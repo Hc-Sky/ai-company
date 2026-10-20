@@ -1,0 +1,28 @@
+# Kit de démarrage — Entreprise IA multi-agents
+
+Ce dossier complète :
+- `GUIDE_DEPLOIEMENT.md` : manuel pas à pas, phase par phase, sécurité, RAG, connecteurs, observabilité, visuel et recette.
+- `CAHIER_DES_CHARGES.md` : exigences F-001…F-030, non fonctionnelles, architecture, risques et planning.
+
+## Ce qui est réellement fourni
+
+- Compose de **démonstration locale** n8n + PostgreSQL + Qdrant (pas Paperclip/OpenClaw).
+- Script de génération de secrets locaux pour `.env`.
+- Quatre exemples de fiches d'agents à adapter.
+- Deux documents **100% fictifs** pour tester le RAG.
+- Code de démonstration Ollama embeddings → Qdrant → API `/search` avec jeton.
+- Schéma JSON pour un futur pont de visualisation Paperclip→CLAW3D (ce pont n'est PAS développé).
+
+## Démarrage minimal
+
+```bash
+./ops/bootstrap-lab.sh
+# examiner infra/.env, figer les images pour un vrai déploiement
+cd infra
+docker compose --env-file .env config
+docker compose --env-file .env up -d db n8n qdrant
+```
+
+Puis suivre le chapitre 7 du guide pour le mini-RAG et les chapitres 2-5 pour Paperclip/agents/OpenClaw. Ce dépôt **n'installe pas automatiquement Paperclip, Agency Agents, Claude, Codex, Langfuse, OpenClaw ou CLAW3D** ; suivre leurs instructions officielles.
+
+**Avertissement :** kit pédagogique ; comptes locaux simples ; ports sur localhost uniquement ; pas de multi-tenance sécurisée ; pas d'autorisation métier au niveau du RAG ; ne pas utiliser des données personnelles ou professionnelles sensibles avant renforcement, audit et validation juridique.
