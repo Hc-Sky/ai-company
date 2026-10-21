@@ -4,22 +4,22 @@
 
 > **Dernière mise à jour : campagne via relais validée après reprise contrôlée (LAB-14/15/16).** Trois runs réussis, trois brouillons PASS, deux sous-tâches créées par relais. Trois brouillons validés par l’utilisateur le 21 octobre 2026 ; LAB-14 clôturé. Aucun envoi ni publication. Voir `projects/campaign-demo/recette-chaine-001/synthese-validation.md`. Le déclenchement de cette chaîne depuis n8n et le fonctionnement continu restent à intégrer.
 
-État établi à partir du guide, du cahier des charges, des fichiers présents et des rapports de recette. Il ne constitue pas une vérification en temps réel de tous les services. Aucun service ni paramètre modifié pendant cet audit.
+Bilan consolidé à partir du guide, des fichiers et des recettes. Les tableaux intègrent les étapes réalisées ; les écarts de l’audit initial sont conservés comme historique. Les six services ont répondu lors du contrôle final Phoenix. Cela ne prouve pas une disponibilité permanente.
 
 ## Conclusion
 
 Le laboratoire local fonctionne pour des scénarios fictifs contrôlés. Deux chaînes ont des preuves : stratégie validée → trois brouillons → revue QA ; brief manuel n8n → recherche documentaire → ticket Paperclip avec sources → reprise sans doublon. Elles ne constituent pas encore une campagne autonome intégrée et exploitable en continu.
 
-## Phases du guide
+## Phases du guide — état actualisé
 
 | Phase | État | Limite principale |
 |---|---|---|
-| S0 Préparation | Partielle | Git initialisé, mais les dossiers du projet apparaissent non suivis ; exploitation et sauvegardes à consolider. |
+| S0 Préparation | Sources consolidées | Git et lanceurs locaux versionnés ; sauvegardes et restauration à éprouver. |
 | S1 Paperclip + Codex | Validé sur scénario local | Exécution technique et stratégie produites ; démarrage encore lié au Terminal. |
-| S2 Équipe de quatre agents | Configurée et partiellement éprouvée | Stratégie approuvée, trois brouillons et QA PASS ; délégation et reprise encore assistées par opérateur. |
+| S2 Équipe de quatre agents | Recette contrôlée validée | CMO → Writer → QA via relais ; LAB-14 approuvé. Correction limitée implémentée mais non éprouvée sur un rejet réel. |
 | S3 n8n | Validé sur recettes manuelles | Connexion, validation, registre, idempotence et reprise testés ; notifications et traitement global des erreurs à compléter. |
 | S4 Recherche documentaire | Validé sur deux documents fictifs | Ollama, Qdrant et API protégée testés ; corpus réel, droits par projet et tests d’obsolescence restent à traiter. |
-| S5 Observabilité et coûts | Non démontré | Aucune preuve de trace Phoenix corrélée ; coûts abonnement non rapprochés. |
+| S5 Observabilité et coûts | Pilote Phoenix validé | Cinq étapes RAG/Ollama corrélées ; refus tracé et recherche disponible pendant une panne du collecteur. Codex/n8n et coûts abonnement non rapprochés. |
 | S6 OpenClaw | Non démontré, optionnel | À ajouter seulement pour un besoin d’outils ou d’interactions identifié. |
 | S7 Visualisation | Non démontré, optionnel | Nécessite de vrais événements et une intégration adaptée. |
 | S8 Recette complète et restauration | Incomplète | Isolation, redémarrage, indisponibilité, limites et restauration à tester. |
@@ -34,7 +34,9 @@ Le laboratoire local fonctionne pour des scénarios fictifs contrôlés. Deux ch
 - docs/rag/recette-locale.json : deux recherches réelles, accès sans clé refusé, versions et empreintes contrôlées.
 - work/n8n-rag-resultat.json dans l’espace de travail Codex : recette LAB-RAG-001, deux transmissions successives, un seul ticket LAB-8 (1b7b6036-3204-4142-9bfe-9d2ff66d84cf), sources vérifiées dans le ticket, clôturé après test. CMO et routine remis en pause ; aucune exécution du CMO ni publication pendant cette recette.
 
-## Écarts à corriger
+## Écarts relevés lors de l’audit initial (historique)
+
+Les points Git et état documentaire ont depuis été traités. Les autres écarts restent à examiner selon les recettes ultérieures ci-dessous.
 
 1. docs/ETAT_DEPLOIEMENT.md décrit un état antérieur : approbation encore annoncée en attente, n8n et RAG annoncés non réalisés. Il doit être actualisé.
 2. Le dépôt principal possède un commit initial, mais les répertoires applicatifs apparaissent non suivis. Initialiser Git ne suffit pas à historiser les modifications. Examiner les fichiers avant tout ajout afin de conserver les secrets exclus.
@@ -49,7 +51,7 @@ Le laboratoire local fonctionne pour des scénarios fictifs contrôlés. Deux ch
 
 1. Consolider l’état, Git, les exports des workflows sans secrets et les procédures de démarrage/arrêt.
 2. Terminer une campagne intégrée : brief enrichi → CMO → Writer → QA → décision humaine, avec chemin de rejet/correction et statuts cohérents.
-3. Installer une observabilité unique, instrumenter le service de recherche et les appels accessibles ; tester une trace corrélée par brief/ticket. Mesurer tokens, durées, erreurs et coûts réellement disponibles. Ne pas assimiler un coût absent à un coût nul.
+3. Étendre le pilote Phoenix validé aux étapes accessibles de la chaîne intégrée, avec liaison brief/ticket. Mesurer tokens, durées, erreurs et coûts réellement disponibles. Ne pas assimiler un coût absent à un coût nul.
 4. Tester indisponibilité des services, documents modifiés/supprimés, refus de publication au point d’action, isolation et reprise après redémarrage.
 5. Sauvegarder bases, volumes, configurations et clés de façon adaptée ; restaurer sur un environnement séparé et mesurer la perte de données et le délai de reprise.
 6. Définir le premier usage métier réel et ses sources autorisées ; ensuite seulement préparer une production limitée. Ajouter OpenClaw ou une visualisation si ce besoin le justifie.
@@ -70,3 +72,8 @@ LAB-12 → LAB-13 : création automatique d’une tâche Writer à partir d’un
 ## Validation humaine de LAB-14
 
 Le 21 octobre 2026, l’utilisateur a validé les trois brouillons de LAB-CHAINE-001. Décision consignée dans Paperclip, empreinte du lot inchangée, LAB-14 terminé. Aucun envoi ni publication autorisé. Agents toujours en pause. Voir projects/campaign-demo/recette-chaine-001/validation-humaine.md.
+
+
+## Phoenix — recette du 21 octobre 2026
+
+Phoenix 20.23.0 en local avec image figée, stockage persistant et traces sans contenu. PHOENIX-001 : recherche authentifiée sur DEMO-001/002, génération Ollama, cinq étapes corrélées reçues ; 670 tokens d’entrée et 358 de sortie déclarés par Ollama. Accès sans clé valide refusé avec erreur tracée ; sentinelles privées absentes des traces ; recherche toujours disponible lorsque Phoenix est arrêté ; traces conservées après redémarrage. Dix-sept tests ciblés passent. Aucun agent réveillé, aucune publication ni appel Codex par cette recette. Le statut de pause de l’atelier est conservé. Voir docs/OBSERVABILITE.md et docs/recettes/phoenix-001.json. Prochaine étape : relier la chaîne contrôlée au brief n8n puis éprouver correction/reprise.

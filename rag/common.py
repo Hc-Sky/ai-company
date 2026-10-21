@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 from ollama import Client as OllamaClient
 from qdrant_client import QdrantClient
+from observability.tracing import traced
 
 ROOT = Path(__file__).resolve().parents[1]
 KNOWLEDGE = ROOT / 'knowledge' / 'company'
@@ -18,11 +19,13 @@ def clients():
 
 
 def embed(ollama: OllamaClient, texts: list[str]) -> list[list[float]]:
-    r = ollama.embed(model=EMBED_MODEL, input=texts)
-    v = r.embeddings
-    if len(v) != len(texts):
-        raise RuntimeError('Embeddings incomplets')
-    return [[float(x) for x in row] for row in v]
+    with traced('ollama.embed', {'openinference.span.kind': 'EMBEDDING',
+                                'embedding.model_name': EMBED_MODEL}):
+        r = ollama.embed(model=EMBED_MODEL, input=texts)
+        v = r.embeddings
+        if len(v) != len(texts):
+            raise RuntimeError('Embeddings incomplets')
+        return [[float(x) for x in row] for row in v]
 
 
 def chunks(text: str, size: int = 900, overlap: int = 120):

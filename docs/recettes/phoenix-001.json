@@ -1,0 +1,101 @@
+{
+  "test_id": "PHOENIX-001",
+  "brief_id": "62925e96-7cb7-4178-be0a-f4033125226a",
+  "trace_id": "0f6548940782227c92827d81881ca19d",
+  "doc_ids": [
+    "DEMO-001",
+    "DEMO-002"
+  ],
+  "metrics": {
+    "model": "qwen3:4b-instruct",
+    "prompt_eval_count": 670,
+    "eval_count": 358,
+    "total_duration": 11610193791,
+    "done_reason": "stop",
+    "trace_id": "0f6548940782227c92827d81881ca19d"
+  },
+  "publication_authorized": false,
+  "codex_calls": 0,
+  "status": "PASS",
+  "error_trace_id": "b617495d2e9d0869ecb84f513c96397e",
+  "unauthorized_status": 401,
+  "trace_redaction_verified": true,
+  "span_count": 5,
+  "verified_spans": [
+    {
+      "name": "recette.brief",
+      "parent_id": null,
+      "start_time": "2026-10-21T14:47:27.838763+00:00",
+      "end_time": "2026-10-21T14:47:39.834567+00:00",
+      "status_code": "OK",
+      "attributes": {
+        "metadata.brief.id": "62925e96-7cb7-4178-be0a-f4033125226a",
+        "brief.id": "62925e96-7cb7-4178-be0a-f4033125226a",
+        "test.scenario": "PHOENIX-001"
+      }
+    },
+    {
+      "name": "ollama.chat",
+      "parent_id": "3e1b99f138b1e1be",
+      "start_time": "2026-10-21T14:47:28.209566+00:00",
+      "end_time": "2026-10-21T14:47:39.833637+00:00",
+      "status_code": "OK",
+      "attributes": {
+        "brief.id": "62925e96-7cb7-4178-be0a-f4033125226a",
+        "metadata.brief.id": "62925e96-7cb7-4178-be0a-f4033125226a",
+        "cost.status": "local_compute_unpriced",
+        "llm.provider": "ollama",
+        "llm.token_count.total": 1028,
+        "llm.token_count.completion": 358,
+        "llm.token_count.prompt": 670,
+        "llm.model_name": "qwen3:4b-instruct"
+      }
+    },
+    {
+      "name": "rag.search",
+      "parent_id": "3e1b99f138b1e1be",
+      "start_time": "2026-10-21T14:47:27.883260+00:00",
+      "end_time": "2026-10-21T14:47:28.208238+00:00",
+      "status_code": "OK",
+      "attributes": {
+        "brief.id": "62925e96-7cb7-4178-be0a-f4033125226a",
+        "metadata.brief.id": "62925e96-7cb7-4178-be0a-f4033125226a"
+      }
+    },
+    {
+      "name": "qdrant.retrieve",
+      "parent_id": "7e7255519ac23d01",
+      "start_time": "2026-10-21T14:47:28.183440+00:00",
+      "end_time": "2026-10-21T14:47:28.207887+00:00",
+      "status_code": "OK",
+      "attributes": {
+        "rag.document_ids": [
+          "DEMO-001",
+          "DEMO-002"
+        ],
+        "rag.result_count": 2
+      }
+    },
+    {
+      "name": "ollama.embed",
+      "parent_id": "7e7255519ac23d01",
+      "start_time": "2026-10-21T14:47:27.893003+00:00",
+      "end_time": "2026-10-21T14:47:28.183216+00:00",
+      "status_code": "OK",
+      "attributes": {
+        "embedding.model_name": "nomic-embed-text"
+      }
+    }
+  ],
+  "collector_outage": {
+    "rag_status": 200,
+    "result_count": 2,
+    "elapsed_seconds": 5.705,
+    "limitation": "Export asynchrone non durable : des traces peuvent être perdues pendant une panne."
+  },
+  "restart_persistence_verified": true,
+  "phoenix_version": "20.23.0",
+  "phoenix_image": "arizephoenix/phoenix@sha256:c542e7de1dc1fdd0f938de337d44ebefa7266e91391eed6e7978523d7f6e1f2f",
+  "targeted_tests_passed": 17,
+  "paperclip_agent_status_preserved": "paused"
+}

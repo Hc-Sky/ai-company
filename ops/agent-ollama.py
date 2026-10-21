@@ -9,6 +9,8 @@ import urllib.error
 from uuid import UUID
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from observability.tracing import traced, attributes, trace_id, flush
 COMPANY = '82309ef1-d0f8-4d02-9082-ee43d1aa8cda'
 PROJECT = '4c9d3ed5-9175-4921-be40-afe7f84dc883'
 MODEL = 'qwen3:4b-instruct'
@@ -53,16 +55,26 @@ def prompt_for(issue, comments):
     return json.dumps({'titre': title, 'brief': description, 'derniers_commentaires': history}, ensure_ascii=False)
 
 
-def generate(prompt):
-    data = request('http://127.0.0.1:11434/api/chat', {
-        'model': MODEL, 'stream': False, 'keep_alive': '2m',
-        'messages': [{'role': 'system', 'content': SYSTEM}, {'role': 'user', 'content': prompt}],
-        'options': {'num_ctx': 8192, 'num_predict': 1400, 'temperature': 0.3},
-    }, timeout=180)
-    text = data.get('message', {}).get('content', '').strip()
-    if not data.get('done') or data.get('done_reason') != 'stop' or not text:
-        raise RuntimeError('Réponse locale vide ou interrompue : aucun livrable accepté.')
-    return text, {k: data.get(k) for k in ['model', 'prompt_eval_count', 'eval_count', 'total_duration', 'done_reason']}
+def generate(prompt, metadata=None):
+    with traced('ollama.chat', {'openinference.span.kind': 'LLM',
+                'llm.model_name': MODEL, 'llm.provider': 'ollama',
+                'cost.status': 'local_compute_unpriced', **(metadata or {})}) as span:
+        data = request('http://127.0.0.1:11434/api/chat', {
+            'model': MODEL, 'stream': False, 'keep_alive': '2m',
+            'messages': [{'role': 'system', 'content': SYSTEM}, {'role': 'user', 'content': prompt}],
+            'options': {'num_ctx': 8192, 'num_predict': 1400, 'temperature': 0.3},
+        }, timeout=180)
+        text = data.get('message', {}).get('content', '').strip()
+        if not data.get('done') or data.get('done_reason') != 'stop' or not text:
+            raise RuntimeError('Réponse locale vide ou interrompue : aucun livrable accepté.')
+        counts = {'llm.token_count.prompt': data.get('prompt_eval_count'),
+                  'llm.token_count.completion': data.get('eval_count')}
+        if all(isinstance(v, int) for v in counts.values()):
+            counts['llm.token_count.total'] = sum(counts.values())
+        attributes(span, counts)
+        metrics = {k: data.get(k) for k in ['model', 'prompt_eval_count', 'eval_count', 'total_duration', 'done_reason']}
+        metrics['trace_id'] = trace_id(span)
+        return text, metrics
 
 
 def main():
@@ -100,7 +112,8 @@ def main():
     if not (context.get('paperclipWake') or {}).get('checkedOutByHarness'):
         api('POST', '/issues/' + iid + '/checkout', {'agentId': aid, 'expectedStatuses': ['todo', 'in_progress']})
     prompt = prompt_for(issue, comments)
-    text, metrics = generate(prompt)
+    text, metrics = generate(prompt, {'paperclip.issue_id': iid, 'paperclip.run_id': rid,
+                                     'paperclip.agent_id': aid})
     out = ROOT / 'outputs/ollama' / iid
     out.mkdir(parents=True, exist_ok=True)
     report = {'issue_id': iid, 'run_id': rid, 'model': MODEL, 'metrics': metrics,
@@ -127,3 +140,5 @@ if __name__ == '__main__':
         # Never emit URLs, headers or bearer tokens in an error response.
         print('Atelier arrêté : ' + type(exc).__name__ + '. Consulter le contexte et les services locaux.', file=sys.stderr)
         sys.exit(1)
+    finally:
+        flush()
