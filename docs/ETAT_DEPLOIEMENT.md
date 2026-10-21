@@ -1,5 +1,7 @@
 # Bilan du déploiement — 21 octobre 2026
 
+> **Rejet et correction réels éprouvés dans LAB-25.** Défaut éditorial détecté, une correction Writer, QA final PASS. Deux revues supplémentaires ont été nécessaires pour réparer le cadrage du cas de test. Lots approuvés inchangés, agents en pause, aucune publication. Voir [la recette et ses incidents](recettes/CORRECTION_REELLE.md).
+
 > **Campagne intégrée n8n validée techniquement : LAB-22/23/24.** Quatre envois n8n, une seule campagne, trois runs modèles réussis, QA PASS. Même parent retrouvé après redémarrage du service de liaison. Nouveau lot validé dans Paperclip le 21 octobre 2026 ; LAB-22 clôturé. Aucun envoi ni publication. Voir [le fonctionnement et les limites](INTEGRATION_N8N_CAMPAGNE.md).
 
 > **Ajout Ollama : atelier local disponible et testé dans LAB-18.** Modèle Qwen3 4B, réponse livrée avec validation humaine, zéro appel Codex pour le test ; les quatre agents Codex restent en pause. Voir [le mode d’emploi](ATELIER_OLLAMA.md). La chaîne complète n’est pas encore migrée vers Ollama.
@@ -18,7 +20,7 @@ Le laboratoire local fonctionne pour des scénarios fictifs contrôlés. Deux ch
 |---|---|---|
 | S0 Préparation | Sources consolidées | Git et lanceurs locaux versionnés ; sauvegardes et restauration à éprouver. |
 | S1 Paperclip + Codex | Validé sur scénario local | Exécution technique et stratégie produites ; démarrage encore lié au Terminal. |
-| S2 Équipe de quatre agents | Recette contrôlée validée | CMO → Writer → QA via relais ; LAB-14 approuvé. Correction limitée implémentée mais non éprouvée sur un rejet réel. |
+| S2 Équipe de quatre agents | Recette contrôlée validée | CMO → Writer → QA via relais ; LAB-14 approuvé. Correction réelle éprouvée ensuite dans LAB-25, avec incidents de cadrage conservés. |
 | S3 n8n | Campagne pilote intégrée | Quatre envois manuels, une campagne CMO → Writer → QA, reprise de la liaison sans doublon ; supervision continue et notifications restent à compléter. |
 | S4 Recherche documentaire | Validé sur deux documents fictifs | Ollama, Qdrant et API protégée testés ; corpus réel, droits par projet et tests d’obsolescence restent à traiter. |
 | S5 Observabilité et coûts | Pilote Phoenix validé | Cinq étapes RAG/Ollama corrélées ; refus tracé et recherche disponible pendant une panne du collecteur. Codex/n8n et coûts abonnement non rapprochés. |
@@ -89,3 +91,8 @@ Workflow manuel Q8nChainDemo001AB importé sans publication. Brief d5964cb1-45c9
 ## Validation humaine de LAB-22
 
 Le 21 octobre 2026, l’utilisateur a accepté dans Paperclip la demande de validation des trois brouillons. Acceptation vérifiée, empreinte du lot inchangée et LAB-22 terminé. Les cinq agents LAB restent en pause. Validation de contenu uniquement ; aucune publication ni aucun envoi. Voir projects/campaign-demo/recette-n8n-001/validation-humaine.md.
+
+
+## Rejet et correction réels — LAB-25
+
+Recette technique sur copie du lot LAB-22 approuvé : premier QA NEEDS_REVISION, correction Writer unique, maintien du rejet sur le plan de test, réparations opérateur des références puis du calendrier, verdict final PASS. Cinq runs réels au total ; aucune boucle de deuxième correction Writer. Les trois runs initialement prévus ont été complétés par deux revues QA dues à des erreurs de préparation du superviseur. Vingt-trois tests ciblés passent ; huit spans vérifiés dans Phoenix sur les trois traces du parcours. Les lots approuvés LAB-14 et LAB-22 sont inchangés, les cinq agents LAB en pause et les réglages Writer/QA restaurés. LAB-25 clôturé comme test technique ; aucune approbation humaine de nouveaux contenus ni publication déduite. Prochaine étape : véritables sauvegardes des données et clés, puis restauration dans un environnement séparé. Les sauvegardes existantes vérifiées ici ne contiennent que des copies de code.

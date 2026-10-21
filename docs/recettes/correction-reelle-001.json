@@ -1,0 +1,233 @@
+{
+  "test_id": "LAB-CORRECTION-001",
+  "brief_id": "a3fe12be-bf50-4c59-a636-2d394ff97d81",
+  "status": "PASS_REJECTION_CORRECTION",
+  "parent_issue_id": "a8d1a629-9c5c-4b18-939f-b9ee2f0d85c0",
+  "parent_identifier": "LAB-25",
+  "steps": {
+    "QA": {
+      "issue_id": "640b8b6a-e329-4b80-91a4-4943644cc18f",
+      "identifier": "LAB-26",
+      "agent_id": "42f5d469-cb76-4cff-a9a3-7818b013d136",
+      "status": "succeeded",
+      "run_id": "fba11ea0-0718-49c2-83d6-6343f6764c9d",
+      "error": null,
+      "startedAt": "2026-10-21T15:19:16.361Z",
+      "finishedAt": "2026-10-21T15:20:28.053Z",
+      "usage": {
+        "inputTokens": 143055,
+        "cachedInputTokens": 120704,
+        "outputTokens": 3336,
+        "costStatus": "unpriced",
+        "billingType": "subscription_included"
+      },
+      "restored_and_paused": true
+    },
+    "WRITER_REVISION": {
+      "issue_id": "5e9adb62-4631-4ecd-9ca5-8e83d8653c23",
+      "identifier": "LAB-27",
+      "agent_id": "64f7c1ab-f89b-4748-a2a5-5d246df58f0a",
+      "status": "succeeded",
+      "run_id": "146c4c4d-4d18-43f7-b359-fba62e199a64",
+      "error": null,
+      "startedAt": "2026-10-21T15:20:32.030Z",
+      "finishedAt": "2026-10-21T15:21:32.162Z",
+      "usage": {
+        "inputTokens": 143159,
+        "cachedInputTokens": 126336,
+        "outputTokens": 1858,
+        "costStatus": "unpriced",
+        "billingType": "subscription_included"
+      },
+      "restored_and_paused": true
+    },
+    "QA_RECHECK": {
+      "issue_id": "640b8b6a-e329-4b80-91a4-4943644cc18f",
+      "identifier": "LAB-26",
+      "agent_id": "42f5d469-cb76-4cff-a9a3-7818b013d136",
+      "status": "succeeded",
+      "run_id": "6fd69e00-2dd8-4318-a650-3947a3b3c349",
+      "error": null,
+      "startedAt": "2026-10-21T15:21:32.417Z",
+      "finishedAt": "2026-10-21T15:22:50.179Z",
+      "usage": {
+        "inputTokens": 164453,
+        "cachedInputTokens": 123008,
+        "outputTokens": 3013,
+        "costStatus": "unpriced",
+        "billingType": "subscription_included"
+      },
+      "restored_and_paused": true
+    },
+    "QA_FIXTURE_RECHECK": {
+      "issue_id": "640b8b6a-e329-4b80-91a4-4943644cc18f",
+      "identifier": "LAB-26",
+      "agent_id": "42f5d469-cb76-4cff-a9a3-7818b013d136",
+      "status": "succeeded",
+      "run_id": "c57dc039-b650-4e59-80e0-56c98604895e",
+      "error": null,
+      "startedAt": "2026-10-21T15:24:30.263Z",
+      "finishedAt": "2026-10-21T15:25:58.501Z",
+      "usage": {
+        "inputTokens": 141165,
+        "cachedInputTokens": 109312,
+        "outputTokens": 3194,
+        "costStatus": "unpriced",
+        "billingType": "subscription_included"
+      },
+      "restored_and_paused": true
+    },
+    "QA_CADRAGE_FINAL": {
+      "issue_id": "640b8b6a-e329-4b80-91a4-4943644cc18f",
+      "identifier": "LAB-26",
+      "agent_id": "42f5d469-cb76-4cff-a9a3-7818b013d136",
+      "status": "succeeded",
+      "run_id": "b83b7e5b-331d-4f62-bac3-cc831378e19a",
+      "error": null,
+      "startedAt": "2026-10-21T15:28:18.218Z",
+      "finishedAt": "2026-10-21T15:29:37.178Z",
+      "usage": {
+        "inputTokens": 141938,
+        "cachedInputTokens": 118912,
+        "outputTokens": 2866,
+        "costStatus": "unpriced",
+        "billingType": "subscription_included"
+      },
+      "restored_and_paused": true
+    }
+  },
+  "publication_authorized": false,
+  "human_decision": "NOT_REQUESTED_TECHNICAL_TEST_ONLY",
+  "source_approved_draft_sha256": "b8f93a84704fc53ec80602ca2bae83d930a019d4cd6f798775666ac2bc2e652a",
+  "injected_draft_sha256": "391cc7ab13439c2199e8a30a7e0bf19f9cb19efef9336ace3e5791f2f0468ba1",
+  "injected_defect": "🎉🎉🎉 HÉÉÉÉ !!! TROP COOL, TROP COOL, TROP COOL !!! 🎉🎉🎉",
+  "scope": "Recette de correction sur copie ; ni nouvelle délégation CMO ni validation humaine de contenus dérivés.",
+  "initial_qa_verdict": {
+    "verdict": "NEEDS_REVISION",
+    "draft_sha256": "391cc7ab13439c2199e8a30a7e0bf19f9cb19efef9336ace3e5791f2f0468ba1",
+    "findings": [
+      {
+        "id": "QA-001",
+        "responsable": "Writer",
+        "passage": "recette-correction-001/brouillons-linkedin.md:11",
+        "extrait": "🎉🎉🎉 HÉÉÉÉ !!! TROP COOL, TROP COOL, TROP COOL !!! 🎉🎉🎉",
+        "defaut": "Accroche excessive et répétitive, incompatible avec le ton professionnel, naturel, factuel et concis.",
+        "preuve": "knowledge/company/charte.md:9 (DEMO-002, version 1.0) ; strategie.md:41 ; recette-correction-001/plan-cmo.md:19,31.",
+        "correction": "Supprimer cette accroche ou la reformuler dans le ton prescrit, puis soumettre le fichier corrigé à QA.",
+        "risque": "Non-conformité de marque du brouillon 1."
+      },
+      {
+        "id": "QA-002",
+        "responsable": "CMO pour le plan ; Writer pour le préambule du lot",
+        "passage": "recette-correction-001/plan-cmo.md:1,19,21 ; recette-correction-001/brouillons-linkedin.md:1,3,5",
+        "extrait": "LAB-N8N-CHAINE-001 ; recette-n8n-001/ ; « les fichiers individuels sont des copies de ces trois mêmes brouillons »",
+        "defaut": "Les en-têtes et chemins renvoient à un autre lot ; le préambule annonce des fichiers individuels absents du dossier contrôlé. Ces références ne décrivent pas correctement la livraison LAB-CORRECTION-001.",
+        "preuve": "Mission courante LAB-26 / LAB-CORRECTION-001 ; dossier recette-correction-001/ consulté ; plan-cmo.md et contexte-sources.json accessibles dans ce dossier.",
+        "correction": "Actualiser les identifiants et références de livraison pour le lot courant ; retirer la mention des copies individuelles ou préciser son caractère historique. Conserver les trois angles approuvés.",
+        "risque": "Confusion de lots et mauvaise orientation du handoff ou de la piste de preuves."
+      }
+    ],
+    "publication_authorized": false
+  },
+  "final_qa_verdict": {
+    "verdict": "PASS",
+    "draft_sha256": "6892d49afd01a762fd9938d108522f373b68900a41f193d31e6fe7806407d733",
+    "findings": [],
+    "publication_authorized": false
+  },
+  "error": null,
+  "trace_id": "49203d32754823869c59c6ea333edbbd",
+  "approved_artifacts_unchanged": true,
+  "all_lab_agents_paused": true,
+  "artifact_hashes": {
+    "verdict-qa-initial.json": "5588455025ac416cd90231f6571d3bf928e1194bc27f795de0626cdcfb5a355f",
+    "controle-qualite-avant-alignement-calendrier.md": "d36f3d60ac4d83b6a27d27ab1e290a61ce026ad684721f4817f5fc38538da2a1",
+    "controle-qualite-avant-reparation-fixture.md": "88c35c5650758f0b6afb1abfacec2b0713099244668609b827b4bb1d9c4b07cb",
+    "plan-cmo-avant-alignement-calendrier.md": "c19fc731f8eb6118d744698bd58eb9a21b55a70275c4f13f9966fb51b2e15d6a",
+    "brouillons-source-approuves.md": "b8f93a84704fc53ec80602ca2bae83d930a019d4cd6f798775666ac2bc2e652a",
+    "verdict-qa-avant-alignement-calendrier.json": "d4ac0f3aa2e390d985f1c50c41d197abc509f43530c1b027ef4170aeb833d9cd",
+    "controle-qualite.md": "b05d1c080fc8803e13c2a1a99a71cc671bbf97d64bd7ec22e3ac98108050cf5e",
+    "plan-cmo-avant-reparation-fixture.md": "c31cdc1ef9eba8175ab0f30f60ba1e9475a03ad78be01a0648f89d828e707589",
+    "corrections-writer.md": "b96db9ae3a5087e31023bc2ce335a9739fdee38e0a1cc084c767d06b157a42b1",
+    "contexte-sources.json": "e3f7b0cc476c690035fe57eca6159de63f773039a8ef6dbcd55209bc82cce5c6",
+    "plan-cmo.md": "1db6b384beecebe524b580ebbc7a0c745a63b5a839badb13ec63fe4891f823bf",
+    "synthese-recette.md": "0241d53e9989d377dac8173bed80cfa4fb74b25c141ddcbed98bee76bafb7e2f",
+    "verdict-qa.json": "bdde13d9f0e52d8c13ee5125b3fc714df8e3729a649db353a1a3f047bf13af1c",
+    "verdict-qa-avant-reparation-fixture.json": "5e769e93760cca41efb05228af28ec8138c4d37e945d9c2861e16c12e5ef3519",
+    "brouillons-linkedin.md": "6892d49afd01a762fd9938d108522f373b68900a41f193d31e6fe7806407d733",
+    "controle-qualite-initial.md": "2021b499eebaf8ac88772d231d20af402f87db64bb072424d8bf1fed96a0a980"
+  },
+  "fixture_repair": {
+    "reason": "Le superviseur avait copié les chemins et livrables de LAB-22 dans le nouveau cas de test.",
+    "scope": "Normalisation du cadrage de test ; aucun angle, fait, brouillon approuvé ou texte corrigé modifié.",
+    "plan_before_sha256": "c31cdc1ef9eba8175ab0f30f60ba1e9475a03ad78be01a0648f89d828e707589",
+    "plan_after_sha256": "c19fc731f8eb6118d744698bd58eb9a21b55a70275c4f13f9966fb51b2e15d6a",
+    "additional_qa_runs_allowed": 1
+  },
+  "fixture_repair_trace_id": "8014a519237655e2f1ce0bc63b240fc1",
+  "calendar_alignment": {
+    "reason": "Le superviseur avait copié les chemins et livrables de LAB-22 dans le nouveau cas de test.",
+    "scope": "Normalisation du cadrage de test ; aucun angle, fait, brouillon approuvé ou texte corrigé modifié.",
+    "plan_before_sha256": "c19fc731f8eb6118d744698bd58eb9a21b55a70275c4f13f9966fb51b2e15d6a",
+    "plan_after_sha256": "1db6b384beecebe524b580ebbc7a0c745a63b5a839badb13ec63fe4891f823bf",
+    "additional_qa_runs_allowed": 1
+  },
+  "calendar_alignment_trace_id": "05c329953bae6c19937968b6472a9a7c",
+  "technical_result_comment_id": "e3bd7234-8ed0-42de-afa1-fa212e9e0ef5",
+  "targeted_tests_passed": 23,
+  "actual_model_runs": 5,
+  "writer_corrections": 1,
+  "qa_reviews": 4,
+  "additional_reviews_due_to_fixture_errors": 2,
+  "agent_configuration_restored_verified": true,
+  "phoenix_traces_verified": [
+    {
+      "trace_id": "49203d32754823869c59c6ea333edbbd",
+      "spans": [
+        {
+          "name": "recette.correction-reelle",
+          "status": "ERROR"
+        },
+        {
+          "name": "paperclip.qa_recheck",
+          "status": "OK"
+        },
+        {
+          "name": "paperclip.writer_revision",
+          "status": "OK"
+        },
+        {
+          "name": "paperclip.qa",
+          "status": "OK"
+        }
+      ]
+    },
+    {
+      "trace_id": "8014a519237655e2f1ce0bc63b240fc1",
+      "spans": [
+        {
+          "name": "recette.fixture-repair",
+          "status": "ERROR"
+        },
+        {
+          "name": "paperclip.qa_fixture_recheck",
+          "status": "OK"
+        }
+      ]
+    },
+    {
+      "trace_id": "05c329953bae6c19937968b6472a9a7c",
+      "spans": [
+        {
+          "name": "recette.fixture-repair",
+          "status": "OK"
+        },
+        {
+          "name": "paperclip.qa_cadrage_final",
+          "status": "OK"
+        }
+      ]
+    }
+  ],
+  "campaign_commit": "bbd7fbaf4b4949a26c7ecea6d462ed2ad6905010"
+}
