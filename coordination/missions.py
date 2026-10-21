@@ -17,6 +17,7 @@ from fastapi import FastAPI, Header, HTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from observability.tracing import traced
 from coordination.lifecycle import maintenance,process_identity,same_process
+from rag import catalogues
 
 ROOT=Path(__file__).resolve().parents[1]
 PRIVATE=ROOT/'.runtime/missions'
@@ -64,20 +65,8 @@ def select_context(issue,cfg):
     raise ValueError('Contexte non activé ou non enregistré. Disponibles : '+available)
 
 def sources(context,cfg):
-    entry=cfg['contexts'][context];cat=cfg['catalogues'][entry['catalogue']]
-    manifest=within(ROOT/cat['manifest'],ROOT/'projects')
-    if sha(manifest)!=cat['manifest_sha256']:raise ValueError('Le catalogue a changé : nouvelle autorisation documentaire nécessaire.')
-    rows=json.loads(manifest.read_text())['documents']
-    if not 1<=len(rows)<=24 or len({r['doc_id'] for r in rows})!=len(rows):raise ValueError('Catalogue invalide')
-    total=0
-    for row in rows:
-        if not re.fullmatch(r'[A-Z0-9][A-Z0-9-]{0,79}',row['doc_id']):raise ValueError('Identifiant documentaire invalide')
-        p=within(manifest.parent/row['path'],manifest.parent/'sources')
-        expected=cat.get('classification','public_business')
-        if expected not in {'public_business','user_provided'} or row['classification']!=expected or sha(p)!=row['sha256']:raise ValueError('Source altérée ou classification non prise en charge')
-        total+=p.stat().st_size
-    if total>150000:raise ValueError('Corpus trop volumineux pour ce parcours')
-    return manifest,rows
+    return catalogues.load(ROOT,cfg,context)
+
 
 def current_issue(job,allow_done=False):
     issue=api('GET','/issues/'+job['issue_id']);cfg=config()
@@ -103,10 +92,14 @@ def interaction(job,key):
     rows=data if isinstance(data,list) else data.get('items',data.get('interactions',[]))
     return next((x for x in rows if x['id']==job.get(key)),None)
 
+def current_knowledge(job):
+    cfg=config()
+    catalogues.bound(ROOT,cfg,job)
+    context=catalogues.inside(ROOT/cfg['contexts'][job['context']]['file'],ROOT/'contexts')
+    if not context.is_file() or sha(context)!=job.get('context_sha256'):raise ValueError('Contexte entreprise modifié ou supprimé : nouveau cadrage nécessaire')
+
 def check_launch(job):
-    current_issue(job);cfg=config()
-    if not cfg['contexts'][job['context']].get('enabled',True):raise ValueError('Contexte mis en attente')
-    sources(job['context'],cfg)
+    current_issue(job);current_knowledge(job)
     folder=work(job)
     if sha(folder/'execution/cadrage.json')!=job['plan_sha256'] or sha(folder/'execution/cadrage.md')!=job['plan_markdown_sha256']:raise ValueError('Cadrage modifié après présentation')
     if sha(folder/'inputs.json')!=job['inputs_sha256']:raise ValueError('Entrées modifiées')
@@ -117,6 +110,7 @@ def check_launch(job):
     return data
 
 def validate_result(job):
+    current_knowledge(job)
     folder=work(job);result=json.loads((folder/'execution/verdict-qa.json').read_text())
     if set(result)!={'verdict','report_sha256','findings','publication_authorized'} or result['verdict'] not in {'PASS','NEEDS_REVISION','BLOCKED'} or not isinstance(result['findings'],list) or result['publication_authorized'] is not False:raise ValueError('Verdict QA invalide')
     if result['report_sha256']!=sha(folder/'execution/livrable.md') or (result['verdict']=='PASS' and result['findings']):raise ValueError('Verdict non conforme au livrable')

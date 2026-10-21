@@ -1,0 +1,74 @@
+{
+  "test_id": "KNOWLEDGE-042",
+  "started_at": "2026-10-21T20:39:31.183726+00:00",
+  "generative_model_calls": 0,
+  "embedding_engine": "Ollama / nomic-embed-text",
+  "business_sources_modified": false,
+  "status": "PASS_RETRIEVAL_AND_REVISION",
+  "checks": {
+    "authorized_retrieval": {
+      "passed": true,
+      "doc_ids": [
+        "A"
+      ],
+      "reference_fact_found": true
+    },
+    "foreign_source": {
+      "refused": true,
+      "reason": "Demande de source hors contexte"
+    },
+    "changed_context": {
+      "refused": true,
+      "reason": "Version documentaire de la mission remplacée : nouveau cadrage nécessaire"
+    },
+    "modified_original": {
+      "refused": true,
+      "reason": "Source modifiée ou supprimée"
+    },
+    "deleted_original": {
+      "refused": true,
+      "reason": "Source modifiée ou supprimée"
+    },
+    "expired_catalogue": {
+      "refused": true,
+      "reason": "Source expirée ou datée dans le futur : révision opérateur nécessaire"
+    },
+    "altered_index": {
+      "refused": true,
+      "reason": "Fragment obsolète ou altéré"
+    },
+    "old_job_after_revision": {
+      "refused": true,
+      "reason": "Version documentaire de la mission remplacée : nouveau cadrage nécessaire"
+    },
+    "retired_source_after_revision": {
+      "refused": true,
+      "reason": "Demande de source hors contexte"
+    },
+    "revision_activation": {
+      "passed": true,
+      "new_reference_fact_found": true,
+      "old_document_absent": true,
+      "active_configuration_matches": true,
+      "fragments": 1
+    },
+    "real_catalogues": {
+      "laboratoire": {
+        "documents_verified": 2,
+        "fragments_retrieved": 4
+      },
+      "la-belle-table": {
+        "documents_verified": 11,
+        "fragments_retrieved": 20
+      }
+    }
+  },
+  "temporary_collections_removed": true,
+  "temporary_sources_removed": true,
+  "os_agent_read_isolation_proven": false,
+  "confidential_data_allowed": false,
+  "completed_at": "2026-10-21T20:39:31.500236+00:00",
+  "unit_tests_passed": 59,
+  "deployed_supervisor_verified": true,
+  "scope": "Supervisor retrieval and version lifecycle only"
+}

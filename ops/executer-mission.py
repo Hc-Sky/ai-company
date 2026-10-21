@@ -14,8 +14,8 @@ sys.path.insert(0,str(ROOT))
 from coordination import missions as m
 from coordination.lifecycle import maintenance
 from observability.tracing import traced,trace_id,flush
-from rag.common import clients,embed,chunks
-from qdrant_client import models as qm
+from rag.common import clients
+from rag import catalogues
 
 spec=importlib.util.spec_from_file_location('chain',ROOT/'ops/tester-chaine-complete.py')
 c=importlib.util.module_from_spec(spec);spec.loader.exec_module(c)
@@ -26,6 +26,7 @@ def checked_text(path):
     return path.read_text()
 
 def check_inputs(job):
+    catalogues.bound(ROOT,m.config(),job)
     folder=m.work(job);p=folder/'inputs.json'
     if m.sha(p)!=job['inputs_sha256']:raise ValueError('Manifeste des entrées modifié')
     for relative,digest in json.loads(p.read_text())['files'].items():
@@ -38,6 +39,8 @@ def check_inputs(job):
 
 def prepare(job):
     issue=m.current_issue(job);cfg=m.config();manifest,rows=m.sources(job['context'],cfg)
+    job['knowledge_binding']=catalogues.binding(cfg,job['context'])
+    m.save(job)
     folder=m.work(job)
     if folder.exists():raise ValueError('Espace de travail déjà créé ; pas de reprise implicite')
     folder.mkdir(parents=True);(folder/'sources').mkdir();(folder/'profils').mkdir();(folder/'execution').mkdir()
@@ -52,17 +55,8 @@ def prepare(job):
         copied.append({**row,'path':str(dest.relative_to(folder))})
     write(folder/'sources-manifest.json',{'documents':copied,'catalogue_manifest_sha256':m.sha(manifest)})
     with traced('missions.rag',{'brief.id':job['issue_id'],'openinference.span.kind':'CHAIN'}):
-        q,ollama=clients();vector=embed(ollama,[(issue['title']+' '+issue['description'])[:1000]])[0];results=[]
-        catalogue=cfg['catalogues'][cfg['contexts'][job['context']]['catalogue']]
-        for row in rows:
-            found=q.query_points(catalogue['collection'],query=vector,query_filter=qm.Filter(must=[
-                qm.FieldCondition(key='doc_id',match=qm.MatchValue(value=row['doc_id'])),
-                qm.FieldCondition(key='classification',match=qm.MatchValue(value=row['classification']))]),limit=2,with_payload=True).points
-            if not found:raise ValueError('Source absente de l’index autorisé')
-            for point in found:
-                p=point.payload
-                if p['sha256']!=row['sha256'] or p['text']!=list(chunks((manifest.parent/row['path']).read_text()))[p['chunk']]:raise ValueError('Index obsolète ou altéré')
-                results.append({'doc_id':p['doc_id'],'text':p['text'],'chunk':p['chunk'],'sha256':p['sha256'],'url':p['url']})
+        q,ollama=clients()
+        results=catalogues.retrieve(ROOT,cfg,job,(issue['title']+' '+issue['description'])[:1000],q,ollama)
         write(folder/'contexte-rag.json',{'results':results,'policy':'Fragments de repérage ; lire les sources originales nécessaires.'})
     files={str(p.relative_to(folder)):m.sha(p) for p in folder.rglob('*') if p.is_file()}
     write(folder/'inputs.json',{'files':files});job['inputs_sha256']=m.sha(folder/'inputs.json')

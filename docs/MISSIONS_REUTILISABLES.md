@@ -46,3 +46,7 @@ L'enregistrement des succès n8n est activé pour garder des états consultables
 LAB-34 est une tâche explicitement technique : comparaison des délais à partir des sources existantes, nouveau brief et nouvel espace, avec le moteur commun. Ses confirmations de cadrage et de résultat ont été acceptées par l'opérateur pour tester le mécanisme. Ces acceptations de test ne sont pas des validations métier de l'utilisateur. CMO, production et QA ont réussi ; verdict documentaire PASS ; aucune correction nécessaire. Les états observés et les contrôles figurent dans `docs/recettes/missions-reutilisables-001.json`.
 
 Références : [API Paperclip](https://docs.paperclip.ing/reference/api/overview/), [confirmations dans les tâches](https://docs.paperclip.ing/reference/api/checkbox-confirmations/), [CLI n8n](https://docs.n8n.io/hosting/cli-commands/).
+
+## Versions documentaires — ajout LAB-42
+
+Les nouvelles missions conservent une liaison au catalogue autorisé ; sources modifiées, supprimées ou expirées (30 jours pour les catalogues actuels) bloquent le lancement ou la validation. Une révision de catalogue impose un nouveau cadrage aux missions ouvertes de l’ancienne version. Les missions terminées ne sont pas réécrites. Voir [la procédure de révision et les limites de permissions](CONNAISSANCES_PERMISSIONS.md). Les missions anciennes encore ouvertes, sans liaison documentaire, nécessiteraient également une nouvelle préparation.

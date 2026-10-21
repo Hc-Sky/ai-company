@@ -6,21 +6,24 @@
       "manifest": "projects/benchmark-la-belle-table/sources-manifest.json",
       "collection": "lbt_benchmark_public_001",
       "description": "Onze observations publiques collectées le 21 octobre 2026 ; menu transcrit antérieurement. Pas de nouvelle collecte automatique.",
-      "manifest_sha256": "1ab7cc92db8d79df5d0677fdf96dc64d4ceb56f67251e951cefab8517c7355be"
+      "manifest_sha256": "1ab7cc92db8d79df5d0677fdf96dc64d4ceb56f67251e951cefab8517c7355be",
+      "max_age_days": 30
     },
     "py-contexte-initial": {
       "manifest": "projects/py-reference/sources-manifest.json",
       "manifest_sha256": "ec6a69b5ed3c1b3351f7982aae4f42708701ecd446b9f3f194bc03f6e2550280",
       "collection": "py_reference_001",
       "classification": "user_provided",
-      "description": "Contexte initial déclaré par l’utilisateur ; aucun historique privé ni connexion métier."
+      "description": "Contexte initial déclaré par l’utilisateur ; aucun historique privé ni connexion métier.",
+      "max_age_days": 30
     },
     "laboratoire-reference": {
       "manifest": "projects/lab-reference/sources-manifest.json",
       "manifest_sha256": "22ec82291c34ab158b6b017b75a80928c0caa00296d6716a609c7ad9b757fde1",
       "collection": "lab_reference_001",
       "classification": "user_provided",
-      "description": "Références de travail non confidentielles sur le socle ; pas un état de santé en direct."
+      "description": "Références de travail non confidentielles sur le socle ; pas un état de santé en direct.",
+      "max_age_days": 30
     }
   },
   "max_parallel": 1,

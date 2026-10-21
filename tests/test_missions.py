@@ -67,7 +67,7 @@ class MissionTests(unittest.TestCase):
             folder=Path(tmp);(folder/'execution').mkdir()
             for name in ['execution/cadrage.json','execution/cadrage.md','inputs.json']:(folder/name).write_text('frozen')
             job={'plan_sha256':m.sha(folder/'execution/cadrage.json'),'plan_markdown_sha256':m.sha(folder/'execution/cadrage.md'),'inputs_sha256':m.sha(folder/'inputs.json'),'context':'x'}
-            with patch.object(m,'current_issue'),patch.object(m,'sources'),patch.object(m,'config',return_value={'contexts':{'x':{}}}),patch.object(m,'work',return_value=folder),patch.object(m,'plan',return_value={'ready':True}),patch.object(m,'interaction',return_value={'status':'pending'}):
+            with patch.object(m,'current_issue'),patch.object(m,'current_knowledge'),patch.object(m,'work',return_value=folder),patch.object(m,'plan',return_value={'ready':True}),patch.object(m,'interaction',return_value={'status':'pending'}):
                 with self.assertRaises(ValueError):m.check_launch(job)
                 (folder/'execution/cadrage.md').write_text('changed')
                 with patch.object(m,'interaction',return_value={'status':'accepted'}):
