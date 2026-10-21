@@ -15,6 +15,7 @@ from qdrant_client import models as m
 from rag.common import clients, embed, chunks
 from rag.policy import validate_vectors
 from observability.tracing import traced, attributes, carrier
+from coordination.lifecycle import maintenance
 
 ROOT=Path(__file__).resolve().parents[1]
 WORK=ROOT/'projects/benchmark-la-belle-table'
@@ -123,6 +124,7 @@ def context(body:dict,x_chain_token:str|None=Header(default=None)):
 @app.post('/benchmark',status_code=202)
 def dispatch(body:dict,x_chain_token:str|None=Header(default=None)):
     authenticate(x_chain_token)
+    if maintenance():raise HTTPException(503,'Maintenance du laboratoire')
     try:
         with traced('n8n.benchmark.accept',{'brief.id':BRIEF_ID,'openinference.span.kind':'CHAIN'}):return accept(body)
     except ValueError:raise HTTPException(422,'Mission refusée')

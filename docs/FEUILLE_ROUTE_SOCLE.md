@@ -4,14 +4,14 @@ Priorité confirmée par l'utilisateur le 21 octobre 2026 : compléter le projet
 
 ## État de départ
 
-Paperclip, n8n, Ollama, Qdrant et Phoenix sont installés. Des chaînes fictives, un benchmark réel approuvé et un parcours documentaire réutilisable ont des preuves. Des profils Agency Agents sélectionnés sont adaptés et versionnés. Une sauvegarde chiffrée et une restauration des données ont été démontrées avant les dernières extensions. Le socle n'est pas encore une plateforme de production autonome, multi-utilisateurs ou multi-entreprises.
+Paperclip, n8n, Ollama, Qdrant et Phoenix sont installés. Des chaînes fictives, un benchmark réel approuvé et un parcours documentaire réutilisable ont des preuves. Des profils Agency Agents sélectionnés sont adaptés et versionnés. Une sauvegarde chiffrée et deux restaurations des données couvrent maintenant les missions, quatre collections et cinq historiques Git. Le redémarrage contrôlé des services et la récupération d’une interruption simulée sont éprouvés (LAB-41). Le socle n'est pas encore une plateforme de production autonome, multi-utilisateurs ou multi-entreprises.
 
 ## Ordre des prochains lots
 
 | Lot | Résultat attendu | Critère de sortie observable |
 |---|---|---|
 | **1. Missions réutilisables** | Une nouvelle demande ne nécessite pas de script propre à la mission. | Dépôt, cadrage, lancement, QA et validation finale éprouvés ; version modifiée et doublon refusés ; états et livrables visibles. Recette principale réussie, limites documentées. |
-| **2. Fiabilité et reprise** | Le socle peut être arrêté, redémarré et réparé sans perdre son état ni rejouer les actions. | Démarrage documenté des services ; arrêt contrôlé d'un worker ; restauration des instructions ; reprise explicite des états incertains ; nouvelle sauvegarde/restauration couvrant toutes les collections et missions. Copie hors machine et clé séparée à organiser. |
+| **2. Fiabilité et reprise — recette locale réussie** | Le socle peut être arrêté, redémarré et réparé sans perdre son état ni rejouer les actions. | Démarrage documenté des services ; arrêt contrôlé d'un worker ; restauration des instructions ; reprise explicite des états incertains ; nouvelle sauvegarde/restauration couvrant toutes les collections et missions. Copie hors machine et clé séparée à organiser. |
 | **3. Connaissances et permissions** | Contextes, projets et documents ont des périmètres techniques cohérents. | Version, fraîcheur, suppression et refus hors projet vérifiés ; aucune donnée sensible avant isolation éprouvée ; corpus de questions étalon. Les consignes dans les prompts ne suffisent pas à satisfaire cette étape. |
 | **4. Usage, coûts et alertes** | L'opérateur comprend consommation, échecs et décisions nécessaires. | Plafonds et alertes effectivement testés ; traces reliées aux tâches ; coût non tarifé explicitement signalé ; aucun succès UI pour un résultat incertain. Mesurer les délais et la fiabilité sur un protocole fixe. |
 | **5. Catalogue de capacités** | Choisir une équipe et un parcours parmi des capacités réellement validées. | Profils versionnés, critères et droits par capacité ; nouveaux rôles testés avant activation. Le trio documentaire actuel ne vaut pas une équipe libre de développement, prospection ou administration. |
@@ -25,3 +25,5 @@ Paperclip, n8n, Ollama, Qdrant et Phoenix sont installés. Des chaînes fictives
 Pour chaque lot : conserver un état constaté, des preuves, les incidents et les limites. Distinguer « configuré », « testé techniquement », « approuvé humainement » et « prêt pour une exploitation continue ». Aucun pourcentage global n'est déduit du nombre de composants installés.
 
 Le cahier des charges et le guide de déploiement restent les références. Notamment : F-009/010 pour arrêt et coûts, F-019/020 pour reprise/restauration, F-021/022/023 pour utilisateurs et recherche, F-024 pour autorisations d'actions, F-026/028/030 pour bureau, équipe développement et modèles. Ces dernières capacités ne sont pas déclarées terminées par la seule recette documentaire.
+
+Preuves du lot 2 : [exploitation locale](EXPLOITATION_LOCALE.md), [redémarrage et récupération](recettes/fiabilite-041.json), [restauration actualisée](recettes/restauration-002.json), [archive seule](recettes/restauration-002-archive-seule.json). La copie hors machine et le rétablissement complet sur un autre Mac restent ouverts ; aucune disponibilité continue n’est déduite de ces tests.

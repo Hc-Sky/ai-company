@@ -1,5 +1,8 @@
 # Sauvegarde et restauration des données du laboratoire
 
+> Mise à jour LAB-41 : la [procédure d’exploitation](EXPLOITATION_LOCALE.md) et les rapports RESTORE-002 étendent la couverture aux contextes, registres des missions et historiques imbriqués. Le présent document et RESTORE-001 restent la preuve initiale.
+
+
 La recette RESTORE-001 crée un paquet chiffré, puis restaure les données dans des moteurs temporaires séparés. Elle ne redémarre ni Paperclip ni n8n depuis la copie et ne lance aucun agent. Le dernier résultat, le chemin du paquet, son empreinte et les durées mesurées sont dans `docs/recettes/restauration-001.json`.
 
 ## Contenu sauvegardé

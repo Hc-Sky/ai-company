@@ -1,5 +1,7 @@
 # Bilan du déploiement — 21 octobre 2026
 
+> **Fiabilité locale éprouvée : LAB-41.** Arrêt et redémarrage des cinq services natifs et quatre conteneurs ; récupération après interruption simulée, instructions et configurations restaurées sans appel modèle. Nouvelle sauvegarde restaurée, puis retestée depuis l’archive seule : quatre collections, 76 fragments, deux états de mission et cinq historiques Git. La copie hors machine, un vrai redémarrage macOS et la réinstallation complète sur un autre Mac restent à éprouver. Voir [la procédure d’exploitation](EXPLOITATION_LOCALE.md).
+
 > **Parcours documentaire réutilisable testé : LAB-33/34/35/36/37, lot LAB-40.** Dépôt Paperclip, cadrage, confirmation de lancement, production, QA et confirmation finale ; trois exécutions réelles réussies et 37 tests ciblés. Les deux confirmations de la recette ont été appliquées par l'opérateur sur une tâche technique, sans prétendre à une validation métier utilisateur. Workflow n8n dédié, sources et espace propres à la version ; refus des anciens cadrages et lancements en double. Les vérifications planifiées récentes ont un statut success ; l'incident des anciens enregistrements d'historique incomplets est conservé séparément. PY est reporté et désactivé à la demande de l'utilisateur. Voir [le mode d'emploi](MISSIONS_REUTILISABLES.md) et [la feuille de route du socle](FEUILLE_ROUTE_SOCLE.md).
 
 > **Premier cas métier réel exécuté : benchmark La Belle Table, LAB-29/30/31/32.** n8n a transmis la mission, Qdrant/Ollama a fourni le contexte de onze observations publiques et CMO → Writer → QA a produit le cadrage, le rapport, le comparatif et un verdict documentaire PASS. Trois profils Agency Agents adaptés et versionnés ont été chargés pendant les runs. Deux incidents de précontrôle conservés, dont une reprise opérateur avant analyse après création du dépôt Git. Trois runs d'analyse réussis, réglages restaurés et agents remis en pause ; validation humaine acceptée le 21 octobre 2026 et LAB-29 clôturé après vérification de l’empreinte du rapport. Voir [le parcours et ses limites](BENCHMARK_REEL.md).
@@ -25,14 +27,14 @@ Le laboratoire local fonctionne pour des scénarios fictifs contrôlés et a ex�
 | Phase | État | Limite principale |
 |---|---|---|
 | S0 Préparation | Sources consolidées | Git et lanceurs versionnés ; sauvegarde globale chiffrée et restauration de données testées, copie hors machine à organiser. |
-| S1 Paperclip + Codex | Validé sur scénario local | Exécution technique et stratégie produites ; démarrage encore lié au Terminal. |
+| S1 Paperclip + Codex | Validé sur scénario local | Exécution technique et stratégie produites ; lanceur commun disponible ; Docker Desktop et Ollama à ouvrir au préalable, démarrage automatique macOS non installé. |
 | S2 Équipe de quatre agents | Recette contrôlée validée | CMO → Writer → QA via relais ; LAB-14 approuvé. Correction réelle éprouvée ensuite dans LAB-25, avec incidents de cadrage conservés. |
 | S3 n8n | Campagne pilote intégrée | Quatre envois manuels, une campagne CMO → Writer → QA, reprise de la liaison sans doublon ; supervision continue et notifications restent à compléter. |
 | S4 Recherche documentaire | Validé sur deux documents fictifs | Ollama, Qdrant et API protégée testés ; corpus réel, droits par projet et tests d’obsolescence restent à traiter. |
 | S5 Observabilité et coûts | Pilote Phoenix validé | Cinq étapes RAG/Ollama corrélées ; refus tracé et recherche disponible pendant une panne du collecteur. Codex/n8n et coûts abonnement non rapprochés. |
 | S6 OpenClaw | Non démontré, optionnel | À ajouter seulement pour un besoin d’outils ou d’interactions identifié. |
 | S7 Visualisation | Non démontré, optionnel | Nécessite de vrais événements et une intégration adaptée. |
-| S8 Recette complète et restauration | Données restaurées en copie isolée | Correction réelle, panne du collecteur et restauration des données éprouvées. Redémarrage applicatif complet, isolation élargie et copie hors machine restent à tester. |
+| S8 Recette complète et restauration | Données restaurées en copie isolée | Correction réelle, panne du collecteur et restauration des données éprouvées. Redémarrage des services locaux éprouvé ; récupération complète sur un autre Mac, isolation élargie et copie hors machine restent à tester. |
 | S9 Production limitée | Non atteinte | Dépend des validations précédentes et du périmètre réel. |
 
 ## Preuves principales

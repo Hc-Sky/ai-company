@@ -7,4 +7,4 @@ if curl -fsS --max-time 2 http://127.0.0.1:3100/api/health >/dev/null 2>&1; then
   exit 0
 fi
 echo "Démarrage de Paperclip local. Gardez cette fenêtre ouverte. Ctrl+C pour arrêter."
-exec ./.runtime/paperclip-cli/node_modules/.bin/paperclipai run --data-dir /Users/webmarketing/Documents/ai-company/.runtime/paperclip-data --no-repair
+exec /Users/webmarketing/Documents/ai-company/.runtime/paperclip-cli/node_modules/.bin/paperclipai run --data-dir /Users/webmarketing/Documents/ai-company/.runtime/paperclip-data --no-repair

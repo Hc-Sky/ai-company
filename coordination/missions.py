@@ -16,6 +16,7 @@ from uuid import UUID
 from fastapi import FastAPI, Header, HTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from observability.tracing import traced
+from coordination.lifecycle import maintenance,process_identity,same_process
 
 ROOT=Path(__file__).resolve().parents[1]
 PRIVATE=ROOT/'.runtime/missions'
@@ -135,7 +136,7 @@ def claim(job,phase,spawn=subprocess.Popen):
     try:
         with open(private/('v'+str(job['version'])+'-'+phase+'.log'),'a') as log:
             proc=spawn([sys.executable,str(ROOT/'ops/executer-mission.py'),job['issue_id'],phase],cwd=ROOT,stdout=log,stderr=log,start_new_session=True)
-        job['pid']=proc.pid;save(job);CHILDREN[proc.pid]=proc
+        job['pid']=proc.pid;job['process_identity']=process_identity(proc.pid);save(job);CHILDREN[proc.pid]=proc
     except Exception:
         job['status']='DISPATCH_FAILED_REQUIRES_REVIEW';save(job);raise
 
@@ -161,19 +162,17 @@ def reconcile(job):
 
 def tick(spawn=subprocess.Popen):
     PRIVATE.mkdir(mode=0o700,parents=True,exist_ok=True);JOBS.mkdir(mode=0o700,exist_ok=True)
+    if maintenance():return {'status':'maintenance','model_dispatch':False}
     for pid,proc in list(CHILDREN.items()):
         if proc.poll() is not None:CHILDREN.pop(pid,None)
     with open(PRIVATE/'dispatch.lock','a') as lock:
         try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         except BlockingIOError:return {'status':'busy'}
+        if maintenance():return {'status':'maintenance','model_dispatch':False}
         cfg=config();jobs=[json.loads(p.read_text()) for p in sorted(JOBS.glob('*.json'))]
         for job in jobs:
             if job['status'] in ACTIVE:
-                pid=job.get('pid')
-                try:
-                    if not pid:raise ProcessLookupError()
-                    os.kill(pid,0)
-                except ProcessLookupError:
+                if not same_process(job.get('process_identity')):
                     if time.time()-job.get('dispatch_at',0)>30:
                         job['status']='INTERRUPTED_REQUIRES_REVIEW';save(job);comment(job,'Processus interrompu : reprise opérateur nécessaire, aucun appel modèle rejoué automatiquement.')
                 return {'status':'busy','issue_id':job['issue_id']}

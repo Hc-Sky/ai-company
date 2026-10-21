@@ -1,0 +1,59 @@
+{
+  "test_id": "LIFECYCLE-041",
+  "model_calls": 0,
+  "simulation_not_business_mission": true,
+  "restart": {
+    "all_healthy": {
+      "maintenance": false,
+      "services": {
+        "paperclip": true,
+        "rag": true,
+        "coordination": true,
+        "benchmark": true,
+        "missions": true
+      },
+      "dependencies": {
+        "ollama": true,
+        "n8n": true,
+        "qdrant": true,
+        "phoenix": true
+      }
+    },
+    "processes_changed": {
+      "paperclip": true,
+      "rag": true,
+      "coordination": true,
+      "benchmark": true,
+      "missions": true
+    },
+    "all_native_ports_observed_down_during_stop": true,
+    "host_reboot_tested": false
+  },
+  "recovery": {
+    "at": 1792614580.935166,
+    "model_calls": 0,
+    "automatic_replay": false,
+    "restored_steps": 1,
+    "exact_originals_restored": true,
+    "job_status": "RECOVERED_REVIEW_REQUIRED",
+    "worker_stopped": true
+  },
+  "status": "PASS",
+  "at": 1792614580.967276,
+  "maintenance_http_checks": {
+    "missions": {
+      "status": 200,
+      "dispatch_refused": true
+    },
+    "benchmark": {
+      "status": 503,
+      "dispatch_refused": true
+    },
+    "campaign": {
+      "status": 503,
+      "dispatch_refused": true
+    }
+  },
+  "unit_tests_passed": 43,
+  "deployed_module_verified": true
+}

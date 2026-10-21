@@ -14,6 +14,10 @@ def issue():return {'id':IID,'identifier':'LAB-TEST','companyId':'company','proj
 def dump(path,data):path.write_text(json.dumps(data))
 
 class MissionTests(unittest.TestCase):
+    def setUp(self):
+        # Unit tests must not depend on the live operator maintenance window.
+        guard=patch.object(m,'maintenance',return_value=False);guard.start();self.addCleanup(guard.stop)
+
     def test_context_required_and_unknown_company_not_guessed(self):
         self.assertEqual(m.select_context(issue(),CFG),'la-belle-table')
         for text in ['Comparer des outils','Entreprise : PY\nAnalyser mon activité']:

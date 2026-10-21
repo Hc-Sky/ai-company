@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
-printf '%s\n' 'Vérification de connectivité : une erreur sur un composant optionnel n’est pas nécessairement un échec global.'
-for target in 'http://127.0.0.1:5678/healthz' 'http://127.0.0.1:6333/healthz' 'http://127.0.0.1:8765/health'; do
+printf '%s\n' 'Vérification des services du laboratoire local.'
+failed=0
+for target in 'http://127.0.0.1:3100/api/health' 'http://127.0.0.1:5678/healthz' 'http://127.0.0.1:6333/healthz' 'http://127.0.0.1:6006/healthz' 'http://127.0.0.1:11434/api/tags' 'http://127.0.0.1:8008/health' 'http://127.0.0.1:8010/health' 'http://127.0.0.1:8011/health' 'http://127.0.0.1:8012/health'; do
   printf '\n%-45s ' "$target"
-  if curl -fsS --max-time 4 "$target" >/dev/null; then echo 'OK'; else echo 'NON DISPONIBLE OU ROUTE NON PRISE EN CHARGE'; fi
+  if curl -fsS --max-time 4 "$target" >/dev/null; then echo 'OK'; else echo 'NON DISPONIBLE'; failed=1; fi
 done
-printf '\nPour Paperclip/OpenClaw : vérifier les consoles et commandes officielles des runtimes.\n'
+exit "$failed"

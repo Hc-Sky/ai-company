@@ -12,6 +12,7 @@ import sys
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 from coordination import missions as m
+from coordination.lifecycle import maintenance
 from observability.tracing import traced,trace_id,flush
 from rag.common import clients,embed,chunks
 from qdrant_client import models as qm
@@ -104,6 +105,7 @@ Produire uniquement execution/controle-qualite.md et execution/verdict-qa.json a
 '''
 
 def run_stage(job,stage,task):
+    if maintenance():raise ValueError('Maintenance : aucune nouvelle étape agent autorisée')
     m.current_issue(job);check_inputs(job)
     folder=m.work(job);before={p.name:m.sha(p) for p in (folder/'execution').iterdir() if p.is_file() and p.name not in {'controle-qualite.md','verdict-qa.json'}} if stage.startswith('QA') else {}
     c.launch(stage,task)
@@ -160,6 +162,7 @@ def main():
         with traced('missions.'+phase,{'brief.id':iid,'paperclip.issue_id':iid,'openinference.span.kind':'CHAIN'}) as span:
             try:
                 m.current_issue(job)
+                if maintenance():raise ValueError('Maintenance : lancement arrêté avant tout appel modèle')
                 agents=m.api('GET','/companies/'+m.config()['company_id']+'/agents')
                 if any(a['status']!='paused' for a in agents):raise ValueError('Agents indisponibles : aucune concurrence autorisée')
                 (frame if phase=='frame' else execute)(job)

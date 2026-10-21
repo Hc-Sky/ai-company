@@ -9,6 +9,7 @@ from pathlib import Path
 import secrets
 import shutil
 import subprocess
+import sys
 import tarfile
 import time
 import urllib.parse
@@ -16,6 +17,8 @@ import urllib.request
 from uuid import uuid4
 
 ROOT=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT))
+from coordination.lifecycle import maintenance
 IMAGES=json.loads((ROOT/'infra/restore-images.lock.json').read_text())
 INSTANCE=ROOT/'.runtime/paperclip-data/instances/default'
 STATE=ROOT/'docs/recettes/restauration-001.json'
@@ -77,7 +80,10 @@ def capture(dest):
     print('Capture des données et configurations…',flush=True)
     agents=http('http://127.0.0.1:3100/api/companies/82309ef1-d0f8-4d02-9082-ee43d1aa8cda/agents')
     if not all(a['status']=='paused' for a in agents):raise RuntimeError('Agents LAB non arrêtés')
-    if sql_n8n('SELECT count(*) FROM workflow_entity WHERE active=true;')!='0':raise RuntimeError('Workflow actif : fenêtre de sauvegarde à examiner')
+    active=json.loads(sql_n8n("SELECT coalesce(json_agg(id),'[]') FROM workflow_entity WHERE active=true;"))
+    if active and (not maintenance() or set(active)!={'ReusableMissions001'}):raise RuntimeError('Workflow actif sans maintenance vérifiée')
+    for p in (ROOT/'.runtime/missions/jobs').glob('*.json'):
+        if json.loads(p.read_text()).get('status') in {'FRAMING','EXECUTING'}:raise RuntimeError('Mission active ou interrompue à examiner avant capture')
     native=INSTANCE/'data/backups'
     if native.is_symlink():raise RuntimeError('Dossier de sauvegardes natif inattendu')
     native.chmod(0o700)
@@ -99,8 +105,14 @@ def capture(dest):
                  'pg_dump','-h','host.docker.internal','-p','54329','-U','paperclip','-d','paperclip',
                  '--no-password','-Fc','--no-owner','--no-acl'],stdout=f)
     target=dest/'databases/n8n.dump';target.parent.mkdir(exist_ok=True,parents=True)
-    with target.open('wb') as f:
-        command(['docker','exec','ai-company-lab-db-1','sh','-c','pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc --no-owner --no-acl'],stdout=f)
+    # Suspend the scheduler while capturing both the database and its reference counts.
+    # Maintenance prevents agent dispatch; pause additionally prevents execution-history drift.
+    command(['docker','pause','ai-company-lab-n8n-1'])
+    try:
+        with target.open('wb') as f:
+            command(['docker','exec','ai-company-lab-db-1','sh','-c','pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc --no-owner --no-acl'],stdout=f)
+        n8n_counts={t:int(sql_n8n('SELECT count(*) FROM '+t+';')) for t in ['workflow_entity','credentials_entity','execution_entity']}
+    finally:command(['docker','unpause','ai-company-lab-n8n-1'])
     copy_tree(INSTANCE/'data/storage',dest/'paperclip/storage')
     copy_tree(INSTANCE/'data/run-logs',dest/'paperclip/run-logs')
     companies=INSTANCE/'companies'
@@ -112,12 +124,19 @@ def capture(dest):
                      (ROOT/'.runtime/rag-token','rag-token'),(ROOT/'.runtime/n8n-chain/token','coordination-token')]:
         copy_file(src,dest/'secrets'/name)
     copy_tree(ROOT/'.runtime/n8n-chain',dest/'coordination')
-    for name in ['agents','docs','infra','knowledge','ops','rag','schemas','observability','coordination','tests','projects']:
+    for name in ['missions','benchmark-lbt','coordination']:
+        copy_tree(ROOT/'.runtime'/name,dest/'runtime-state'/name)
+    for name in ['agents','docs','infra','knowledge','ops','rag','schemas','observability','coordination','tests','projects','contexts','vendor']:
         copy_tree(ROOT/name,dest/'source'/name)
     for p in ROOT.iterdir():
         if p.is_file() and p.name not in {'.env','.DS_Store'}:copy_file(p,dest/'source'/p.name)
-    for repo,name in [(ROOT,'main'),(ROOT/'projects/campaign-demo','campaign')]:
-        (dest/'git').mkdir(exist_ok=True);command(['git','-C',str(repo),'bundle','create',str(dest/'git'/f'{name}.bundle'),'--all'])
+    repos=[ROOT]+sorted({p.parent for p in (ROOT/'projects').rglob('.git') if p.is_dir() and not p.is_symlink()})
+    git_repos=[]
+    for i,repo in enumerate(repos):
+        if not repo.resolve().is_relative_to(ROOT):raise RuntimeError('Dépôt Git hors projet')
+        bundle=f'git/repo-{i}.bundle';(dest/'git').mkdir(exist_ok=True)
+        command(['git','-C',str(repo),'bundle','create',str(dest/bundle),'--all'])
+        git_repos.append({'path':str(repo.relative_to(ROOT)),'bundle':bundle})
     (dest/'source/rag-environment.lock.txt').write_bytes(command([str(ROOT/'.runtime/rag-venv/bin/python'),'-m','pip','freeze']))
     for filename in ['package.json','package-lock.json']:
         copy_file(ROOT/'.runtime/paperclip-cli'/filename,dest/'source/runtime-install/paperclip'/filename)
@@ -129,9 +148,10 @@ def capture(dest):
     command(['docker','exec','ai-company-lab-phoenix-1','python','-c',code])
     command(['docker','cp','ai-company-lab-phoenix-1:'+temp,str(dest/'databases/phoenix.sqlite')])
     command(['docker','exec','ai-company-lab-phoenix-1','python','-c','import os; os.unlink('+repr(temp)+')'])
-    metadata={'images':IMAGES,'primary_paperclip_backup_engine':'pg_dump_18',
+    metadata={'images':IMAGES,'primary_paperclip_backup_engine':'pg_dump_18','git_repos':git_repos,'active_workflows_at_capture':active,
+              'critical_tasks':[{k:task[k] for k in ['id','identifier','status']} for task in [http('http://127.0.0.1:3100/api/issues/'+iid) for iid in ['16136464-503a-4ee9-96fb-861dbca845c4','b35cf130-5b36-4f4f-a2b6-b9c57faeeb4e','cc90a8ac-8bed-4383-b28b-44f736dd2307']]],
               'paperclip_backup':{k:backup[k] for k in ['startedAt','finishedAt','durationMs']},
-              'n8n_counts':{t:int(sql_n8n('SELECT count(*) FROM '+t+';')) for t in ['workflow_entity','credentials_entity','execution_entity']},
+              'n8n_counts':n8n_counts,
               'qdrant':[],'aliases':http('http://127.0.0.1:6333/aliases')['result']['aliases'],
               'ollama_models':[{k:x[k] for k in ['name','digest','size']} for x in http('http://127.0.0.1:11434/api/tags')['models']],
               'codex_claude_login_sessions_included':False,'notes':'Instantanés cohérents par moteur ; pas de transaction globale entre services.'}
@@ -191,13 +211,20 @@ def restore(data,metadata):
     if count!=2:raise RuntimeError('Missions approuvées non retrouvées')
     lab_paused=int(command(['docker','exec',pg18,'psql','-U','postgres','-d','paperclip','-At','-c',"SELECT count(*) FROM agents WHERE company_id='82309ef1-d0f8-4d02-9082-ee43d1aa8cda' AND status='paused';"]))
     if lab_paused!=5:raise RuntimeError('États agents non restaurés')
-    report['checks']['paperclip']={'approved_tasks_done':count,'lab_agents_paused':lab_paused};save()
+    for task in metadata.get('critical_tasks',[]):
+        from uuid import UUID
+        iid=str(UUID(task['id']))
+        status=command(['docker','exec',pg18,'psql','-U','postgres','-d','paperclip','-At','-c',"SELECT status FROM issues WHERE id='"+iid+"';"]).decode().strip()
+        if status!=task['status']:raise RuntimeError('État mission différent après restauration')
+    report['checks']['paperclip']={'approved_tasks_done':count,'lab_agents_paused':lab_paused,'current_tasks_verified':metadata.get('critical_tasks',[])};save()
     pg16=container('n8n',IMAGES['postgres_n8n'],pg='n8n');wait_pg(pg16,'n8n')
     command(['docker','cp',str(data/'databases/n8n.dump'),pg16+':/tmp/n8n.dump'])
     command(['docker','exec',pg16,'pg_restore','-U','postgres','-d','n8n','--no-owner','--no-acl','--exit-on-error','/tmp/n8n.dump'])
     counts={t:int(sql_n8n('SELECT count(*) FROM '+t+';',pg16,True)) for t in metadata['n8n_counts']}
     if counts!=metadata['n8n_counts']:raise RuntimeError('Comptages n8n différents')
-    if sql_n8n('SELECT count(*) FROM workflow_entity WHERE active=true;',pg16,True)!='0':raise RuntimeError('Workflow actif dans la copie')
+    restored_active=json.loads(sql_n8n("SELECT coalesce(json_agg(id),'[]') FROM workflow_entity WHERE active=true;",pg16,True))
+    if set(restored_active)!=set(metadata.get('active_workflows_at_capture',[])):raise RuntimeError('État des workflows différent de la capture')
+    sql_n8n('UPDATE workflow_entity SET active=false WHERE active=true;',pg16,True)
     credentials=sql_n8n('SELECT coalesce(json_agg(t),\'[]\') FROM (SELECT id,data FROM credentials_entity) t;',pg16,True)
     (data/'restored-credentials.json').write_text(credentials)
     cipher_code=r'''const fs=require('fs'),path=require('path'),assert=require('assert');
@@ -216,7 +243,14 @@ for(const r of JSON.parse(fs.readFileSync('/backup/restored-credentials.json','u
     (data/'restored-credentials.json').unlink()
     # The volume archive is extracted only into the private test area.
     with tarfile.open(data/'n8n-files.tar.gz','r:gz') as archive:archive.extractall(WORK/'n8n-volume-restored',filter='data')
-    report['checks']['n8n']={'counts':counts,**check,'active_workflows':0};save()
+    report['checks']['n8n']={'counts':counts,**check,'active_workflows':0,'original_active_workflows':restored_active};save()
+    for i,repo in enumerate(metadata.get('git_repos',[])):
+        target=WORK/('git-check-'+str(i))
+        command(['git','clone','--bare',str(data/repo['bundle']),str(target)])
+        command(['git','-C',str(target),'fsck','--full'])
+    jobs=list((data/'runtime-state/missions/jobs').glob('*.json'))
+    report['checks']['mission_state']={'jobs':len(jobs),'states':[json.loads(p.read_text())['status'] for p in jobs],
+        'contexts_configured':(data/'source/contexts').is_dir(),'git_histories_verified':len(metadata.get('git_repos',[]))};save()
     q=container('qdrant',IMAGES['qdrant'])
     qcode=r'''const fs=require('fs'),assert=require('assert');(async()=>{
  const base='http://'+process.argv[1]+':6333';for(let i=0;i<80;i++){try{if((await fetch(base+'/readyz')).ok)break;}catch{}await new Promise(r=>setTimeout(r,500));}
@@ -247,8 +281,12 @@ def cleanup():
 
 
 def main():
+    global STATE
     parser=argparse.ArgumentParser();parser.add_argument('--archive',type=Path,help='Tester seulement une archive existante, sans contacter les applications sources.')
+    parser.add_argument('--report',type=Path,default=STATE)
+    parser.add_argument('--test-id',default='RESTORE-001')
     args=parser.parse_args()
+    STATE=args.report.resolve();report['test_id']=args.test_id
     os.umask(0o077);WORK.mkdir(mode=0o700,parents=True)
     started=time.monotonic();report['started_at']=dt.datetime.now(dt.timezone.utc).isoformat();save()
     try:

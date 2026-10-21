@@ -97,9 +97,13 @@ def _launch(stage,issue,relay_role=None):
     worker=None;worker_log=None;run=None;last=None
     try:
         content=instructions(stage).replace('recette-chaine-001',OUT.name).replace('LAB-CHAINE-001',TEST)
-        r.api('PUT','/agents/'+aid+'/instructions-bundle/file',{'path':'AGENTS.md','content':content,'baseHash':original['contentHash']})
         configured=dict(agent['adapterConfig'],timeoutSec=180)
         if ADAPTER_CWD is not None:configured['cwd']=str(ADAPTER_CWD)
+        step['injected_instructions_sha256']=hashlib.sha256(content.encode()).hexdigest()
+        step['configured_adapter']=configured
+        step['configured_runtime']={'heartbeat':dict(hb,wakeOnDemand=True)}
+        save()
+        r.api('PUT','/agents/'+aid+'/instructions-bundle/file',{'path':'AGENTS.md','content':content,'baseHash':original['contentHash']})
         r.api('PATCH','/agents/'+aid,{'adapterConfig':configured})
         r.api('POST','/agents/'+aid+'/resume',{})
         update(issue['id'],'todo')

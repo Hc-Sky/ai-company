@@ -14,6 +14,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from rag.common import chunks
 from rag.policy import documents
 from observability.tracing import traced, carrier
+from coordination.lifecycle import maintenance
 
 ROOT = Path(__file__).resolve().parents[1]
 PRIVATE = ROOT / '.runtime/n8n-chain'
@@ -140,6 +141,7 @@ def health():
 @app.post('/campaign',status_code=202)
 async def campaign(request:Request,x_chain_token:str|None=Header(default=None)):
     authenticate(x_chain_token)
+    if maintenance():raise HTTPException(503,'Maintenance du laboratoire')
     data = bytearray()
     async for chunk in request.stream():
         data.extend(chunk)
