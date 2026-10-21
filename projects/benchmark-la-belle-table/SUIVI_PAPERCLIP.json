@@ -1,0 +1,12 @@
+{
+  "projectId": "c435f6bf-4e08-4b5e-b30e-d0e2486e2bef",
+  "issueId": "716d1b43-0158-49a4-bec2-f851843286f9",
+  "identifier": "LAB-29",
+  "url": "http://127.0.0.1:3100/LAB/issues/LAB-29",
+  "status": "in_review",
+  "analysis_origin": "Codex chat research; no laboratory agent run",
+  "independent_qa": false,
+  "lab_agents_paused": true,
+  "scope": "Concurrents locaux + références haut de gamme",
+  "date": "2026-10-21"
+}
