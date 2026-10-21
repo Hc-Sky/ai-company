@@ -20,6 +20,7 @@ PRIVATE=r.PRIVATE/'chaine-001'
 AGENTS={'CMO':r.CMO,'WRITER':r.WRITER,'QA':r.QA}
 state={}
 INCOMING=None
+ADAPTER_CWD=None  # Surcharge opérateur, jamais fournie par une demande d'agent.
 
 def save():
     if state.get('status')=='RUNNING':state.pop('all_agents_paused',None)
@@ -97,7 +98,9 @@ def _launch(stage,issue,relay_role=None):
     try:
         content=instructions(stage).replace('recette-chaine-001',OUT.name).replace('LAB-CHAINE-001',TEST)
         r.api('PUT','/agents/'+aid+'/instructions-bundle/file',{'path':'AGENTS.md','content':content,'baseHash':original['contentHash']})
-        r.api('PATCH','/agents/'+aid,{'adapterConfig':dict(agent['adapterConfig'],timeoutSec=180)})
+        configured=dict(agent['adapterConfig'],timeoutSec=180)
+        if ADAPTER_CWD is not None:configured['cwd']=str(ADAPTER_CWD)
+        r.api('PATCH','/agents/'+aid,{'adapterConfig':configured})
         r.api('POST','/agents/'+aid+'/resume',{})
         update(issue['id'],'todo')
         r.api('PATCH','/agents/'+aid,{'runtimeConfig':{'heartbeat':dict(hb,wakeOnDemand=True)}})

@@ -1,0 +1,111 @@
+{
+  "id": "LbtBenchmark001A",
+  "name": "La Belle Table — benchmark réel CMO Writer QA",
+  "active": false,
+  "nodes": [
+    {
+      "id": "start",
+      "name": "Lancer le benchmark réel",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "context",
+      "name": "Contexte Qdrant et Ollama",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "Q8nChainAuth001AB",
+          "name": "LAB — coordination campagne locale"
+        }
+      },
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8011/context",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\"mission_id\": \"LBT-BENCHMARK-001\", \"publication_authorized\": false}",
+        "options": {
+          "timeout": 120000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "dispatch",
+      "name": "Exécuter les agents Paperclip",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "Q8nChainAuth001AB",
+          "name": "LAB — coordination campagne locale"
+        }
+      },
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8011/benchmark",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\"mission_id\": \"LBT-BENCHMARK-001\", \"publication_authorized\": false}",
+        "options": {
+          "timeout": 15000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Lancer le benchmark réel": {
+      "main": [
+        [
+          {
+            "node": "Contexte Qdrant et Ollama",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Contexte Qdrant et Ollama": {
+      "main": [
+        [
+          {
+            "node": "Exécuter les agents Paperclip",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

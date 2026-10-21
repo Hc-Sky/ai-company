@@ -1,0 +1,124 @@
+{
+  "mission_id": "LBT-BENCHMARK-001",
+  "status": "PASS_AWAITING_HUMAN",
+  "parent": "LAB-29",
+  "parent_status": "in_review",
+  "n8n_workflow_id": "LbtBenchmark001A",
+  "n8n_executions": [
+    "18|success|LbtBenchmark001A",
+    "19|success|LbtBenchmark001A"
+  ],
+  "sources": 11,
+  "qdrant_points": 68,
+  "successful_runs": [
+    {
+      "stage": "CMO",
+      "task": "LAB-30",
+      "run_id": "09b06dd9-12d1-4fb0-8f7b-0a728a646c2a",
+      "status": "succeeded",
+      "usage": {
+        "inputTokens": 239572,
+        "cachedInputTokens": 197248,
+        "outputTokens": 2901,
+        "costStatus": "unpriced",
+        "billingType": "subscription_included"
+      },
+      "settings_restored": true,
+      "comments": 3
+    },
+    {
+      "stage": "WRITER",
+      "task": "LAB-31",
+      "run_id": "29919fba-ef8f-4b3b-8681-91d283a08ec6",
+      "status": "succeeded",
+      "usage": {
+        "inputTokens": 329344,
+        "cachedInputTokens": 287360,
+        "outputTokens": 4592,
+        "costStatus": "unpriced",
+        "billingType": "subscription_included"
+      },
+      "settings_restored": true,
+      "comments": 2
+    },
+    {
+      "stage": "QA",
+      "task": "LAB-32",
+      "run_id": "2232cd2d-4fa5-4d65-9b30-aa9354329516",
+      "status": "succeeded",
+      "usage": {
+        "inputTokens": 559148,
+        "cachedInputTokens": 503168,
+        "outputTokens": 3053,
+        "costStatus": "unpriced",
+        "billingType": "subscription_included"
+      },
+      "settings_restored": true,
+      "comments": 2
+    }
+  ],
+  "preflight_incidents_preserved": true,
+  "phoenix_spans": [
+    {
+      "name": "benchmark.agents.chain",
+      "status": "OK",
+      "trace_id": "4663c95df64400ceda2194a85834bc57"
+    },
+    {
+      "name": "paperclip.qa",
+      "status": "OK",
+      "trace_id": "4663c95df64400ceda2194a85834bc57"
+    },
+    {
+      "name": "paperclip.writer",
+      "status": "OK",
+      "trace_id": "4663c95df64400ceda2194a85834bc57"
+    },
+    {
+      "name": "n8n.benchmark.accept",
+      "status": "OK",
+      "trace_id": "2bcb0893393e91bb9b2997e66398db2a"
+    },
+    {
+      "name": "paperclip.cmo",
+      "status": "OK",
+      "trace_id": "4663c95df64400ceda2194a85834bc57"
+    },
+    {
+      "name": "benchmark.agents.chain",
+      "status": "ERROR",
+      "trace_id": "bf51259c92ccf242c39f85260bc75edc"
+    },
+    {
+      "name": "paperclip.cmo",
+      "status": "ERROR",
+      "trace_id": "bf51259c92ccf242c39f85260bc75edc"
+    },
+    {
+      "name": "n8n.benchmark.accept",
+      "status": "OK",
+      "trace_id": "bf51259c92ccf242c39f85260bc75edc"
+    },
+    {
+      "name": "n8n.benchmark.accept",
+      "status": "OK",
+      "trace_id": "694ade30c86b1eb160eb0bf806aeb61e"
+    },
+    {
+      "name": "benchmark.rag",
+      "status": "OK",
+      "trace_id": "e4895c3f603c0f0c909c6363de052a1e"
+    },
+    {
+      "name": "benchmark.agents.chain",
+      "status": "ERROR",
+      "trace_id": "694ade30c86b1eb160eb0bf806aeb61e"
+    }
+  ],
+  "inputs_unchanged_at_completion": true,
+  "all_agents_paused": true,
+  "publication_authorized": false,
+  "human_decision": "PENDING",
+  "tests_passed": 22,
+  "human_validation_interaction_id": "a9b7fa21-03bf-4b75-91de-573df28542d4"
+}

@@ -1,0 +1,23 @@
+{
+  "repository": "https://github.com/msitarzewski/agency-agents",
+  "commit": "4e3ac3ca6604c75113f52c695dbddcc7af928b46",
+  "files": [
+    {
+      "path": "product/product-trend-researcher.md",
+      "sha256": "69c8e54a9413ba411195e8d5274ee3cd88fa8cda18486db70c0f19ce374550a2"
+    },
+    {
+      "path": "research/research-synthesist.md",
+      "sha256": "3618b4a2a73523147731ae38ac4096cea0e83a7de930f55ea9ea6c69e3c77f30"
+    },
+    {
+      "path": "testing/testing-reality-checker.md",
+      "sha256": "6d32fcdb114233e13902ec6372d50293b120e85d490b5e81d372c29808f988a1"
+    },
+    {
+      "path": "LICENSE",
+      "sha256": "9a45258434d5cedf0af73c9ad4771373701225038d246c49219026c33677f66f"
+    }
+  ],
+  "installation": "Selected reference files only; no upstream scripts executed; adapted per-mission instructions loaded by Paperclip"
+}
