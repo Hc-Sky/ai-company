@@ -1,0 +1,106 @@
+{
+  "test_id": "LAB-E2E-CAMPAGNE-001",
+  "steps": {
+    "CMO": {
+      "agent_id": "88c6687d-11af-41d6-9c6b-5f8fc96d5f9b",
+      "issue_id": "bc8600aa-c3cb-4839-82f0-484b941c0aee",
+      "identifier": "LAB-9",
+      "task_created_by": "operator",
+      "original_status": "paused",
+      "run_id": "7283ab40-893e-450a-8be7-0a72aa05739e",
+      "run_status": "timed_out",
+      "metrics": {
+        "status": "timed_out",
+        "startedAt": "2026-10-21T10:33:15.027Z",
+        "finishedAt": "2026-10-21T10:35:15.476Z",
+        "errorCode": "timeout",
+        "usage": {
+          "billingType": null,
+          "costStatus": null,
+          "inputTokens": null,
+          "cachedInputTokens": null,
+          "outputTokens": null
+        }
+      },
+      "issue_status": "in_review"
+    },
+    "WRITER": {
+      "agent_id": "64f7c1ab-f89b-4748-a2a5-5d246df58f0a",
+      "issue_id": "28959d61-6edc-41cf-85ec-67d8e1e1b081",
+      "identifier": "LAB-10",
+      "task_created_by": "operator",
+      "original_status": "paused",
+      "original_timeout": 120,
+      "run_id": "79e587b4-48ba-4927-8a62-4e9e9b19614d",
+      "run_status": "succeeded",
+      "metrics": {
+        "status": "succeeded",
+        "startedAt": "2026-10-21T10:36:04.749Z",
+        "finishedAt": "2026-10-21T10:37:18.593Z",
+        "errorCode": null,
+        "usage": {
+          "billingType": "subscription_included",
+          "costStatus": "unpriced",
+          "inputTokens": 114573,
+          "cachedInputTokens": 101632,
+          "outputTokens": 2854
+        }
+      },
+      "issue_status": "done"
+    },
+    "QA": {
+      "agent_id": "42f5d469-cb76-4cff-a9a3-7818b013d136",
+      "issue_id": "735a256d-8525-4b26-9ee9-7586c9b692d8",
+      "identifier": "LAB-11",
+      "task_created_by": "operator",
+      "original_status": "paused",
+      "original_timeout": 120,
+      "run_id": "bedc8b99-666b-4952-b556-9aa6316a6c29",
+      "previous_runs": [
+        "31e366c4-d702-46e0-9682-9c8b1efde0fa"
+      ],
+      "run_status": "succeeded",
+      "metrics": {
+        "status": "succeeded",
+        "startedAt": "2026-10-21T10:40:53.168Z",
+        "finishedAt": "2026-10-21T10:41:44.883Z",
+        "errorCode": null,
+        "usage": {
+          "billingType": "subscription_included",
+          "costStatus": "unpriced",
+          "inputTokens": 118916,
+          "cachedInputTokens": 97152,
+          "outputTokens": 1832
+        }
+      },
+      "issue_status": "done"
+    }
+  },
+  "delegation": {
+    "status": "blocked",
+    "reason": "Accès API de l’agent refusé par sa sandbox; aucune tâche enfant créée par le CMO avant son timeout de 120 secondes.",
+    "fallback": "Tâche Writer créée par l’opérateur, rattachée à LAB-9.",
+    "autonomous_campaign_validated": false
+  },
+  "result": {
+    "assisted_campaign": "PASS",
+    "drafts": "PASS (3/3)",
+    "qa_documentation": "PASS après levée B1",
+    "autonomous_delegation": "NOT_VALIDATED",
+    "human_decision": "PENDING",
+    "publication_authorized": false,
+    "agents_restored_and_paused": true,
+    "periodic_wakes": false
+  },
+  "artifacts": {
+    "recette-e2e/brouillons-linkedin.md": "34c5c4aa17d92ea1c3a113eb2cbbf138ec97c6a1ce739677a62e5192c2847fcc",
+    "recette-e2e/contexte-sources.json": "bf78c95bf1ed8f797b893f8e558aecade991118df99048129afe5a59be3480f5",
+    "recette-e2e/controle-qualite-reprise.md": "3f32787932e4755abcf2286c7c448f0a55945eeb53b6b88dc73577d076937fcf",
+    "recette-e2e/controle-qualite.md": "d244c32234f6ffcf2b380cf2fde05bc4ad8331d2a8598d7d3c89eb53b070bf75",
+    "recette-e2e/plan-cmo-avant-preuve.md": "bc19002a0101be513227ee1de89756d4cea821cc79e4690dd8250b9500802d5d",
+    "recette-e2e/plan-cmo.md": "800f72de3abcf26db8be1199823fbf7c4a12527fbe7e0f9ce9c44d9d1d79309b",
+    "recette-e2e/preuve-coordination-operateur.json": "3653016ef70d97094f45ef61805a55046fb4458a3ceb2d71ea28ce92eab90ada",
+    "recette-e2e/synthese-validation.md": "1594e07347395f62a197b7b5dc5b824d325ebf6016493cb1af977ca460640f76"
+  },
+  "campaign_commit": "321d4a6b4e3006fd3710456fa7d0cb7a39a4b086"
+}

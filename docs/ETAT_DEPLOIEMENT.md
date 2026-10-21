@@ -51,3 +51,8 @@ Le laboratoire local fonctionne pour des scénarios fictifs contrôlés. Deux ch
 6. Définir le premier usage métier réel et ses sources autorisées ; ensuite seulement préparer une production limitée. Ajouter OpenClaw ou une visualisation si ce besoin le justifie.
 
 Aucune preuve de publication réelle, d’autonomie complète, d’isolation entre organisations ou de capacité de production n’est déduite des tests locaux réussis.
+
+
+## Mise à jour après campagne du 21 octobre 2026
+
+LAB-9/10/11 : plan CMO, trois nouveaux brouillons et QA réalisés. La campagne assistée est documentée et les textes sont PASS ; le blocage documentaire initial B1 a été levé après preuve opérateur. La délégation autonome reste non validée (API refusée depuis la sandbox du CMO, timeout à 120 secondes). LAB-9 reste en revue pour décision humaine, Writer et QA terminés. Agents en pause, instructions et délais initiaux restaurés. Voir docs/recettes/e2e-campagne-001.json et projects/campaign-demo/recette-e2e/synthese-validation.md. Aucun envoi ni publication.
