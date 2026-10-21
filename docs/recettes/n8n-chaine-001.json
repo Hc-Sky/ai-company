@@ -1,6 +1,6 @@
 {
   "test_id": "LAB-N8N-CHAINE-001",
-  "status": "PASS_AWAITING_HUMAN",
+  "status": "PASS_HUMAN_APPROVED",
   "parent_issue_id": "6d983dbf-7ee7-4a4c-b601-d4ba3afa0e66",
   "parent_identifier": "LAB-22",
   "steps": {
@@ -85,7 +85,7 @@
       "restored_and_paused": true
     }
   },
-  "human_decision": "PENDING",
+  "human_decision": "APPROVED_CONTENT_ONLY",
   "publication_authorized": false,
   "brief_id": "d5964cb1-45c9-457f-a6c7-32c7ef30d415",
   "qa_verdict": {
@@ -107,13 +107,14 @@
     "controle-qualite.md": "a4114591743814b818c325a209087113d223df86015a6a3b9225135d23eb4aa6",
     "sources-writer.md": "56cb6a88b161a05e404786c7a842d372ddbc35c4bea358277a6002263c42088d",
     "reponse-cmo.json": "1eae2d738a251c550842967294b8b7ed55e95fa2ada3ac49a4074d0be79fd316",
+    "validation-humaine.md": "dbde31861845c8cd1b3e05c2d46683a6f1d5ae269b2c4651114f2c0788c0a2ba",
     "contexte-sources.json": "e3f7b0cc476c690035fe57eca6159de63f773039a8ef6dbcd55209bc82cce5c6",
     "autorisation-writer.json": "4dd33c7cfea083daa0f849725ca86860e464368704ac64940b14c3f30fca0916",
     "handoff-cmo.md": "dc8ee4770ed7fa1494967119950365622262ac432cb067da08e64599c5665e80",
     "reponse-writer.json": "afccd068715c768313c5f2a868a3c5ec27065b50adc45653658afbbfa0066be2",
     "plan-cmo.md": "c31cdc1ef9eba8175ab0f30f60ba1e9475a03ad78be01a0648f89d828e707589",
     "brouillon-3.md": "6f09cf78f9fedd992760129775eaa234a99ca934ade4e3f9e5041b39d1bd77b9",
-    "synthese-validation.md": "583b3e949d7399fb0a431b862263683dc7b3a5d2b4501f8b86b3adfa93c18496",
+    "synthese-validation.md": "b23fd0f6b6026b4c49e72dce7be63f28a71529e13039128ab135b74eb93710a8",
     "verdict-qa.json": "3addb7613afbbd149e8a50f4cc724de7f3af4408d6242c16cceef0a6c66ba177",
     "brouillons-linkedin.md": "b8f93a84704fc53ec80602ca2bae83d930a019d4cd6f798775666ac2bc2e652a",
     "brouillon-2.md": "b9162e954169b397a37ecbbc4734b81cb0f951d11c81679eff170c1e0055fc33",
@@ -124,5 +125,15 @@
   "human_review_interaction_id": "939feb23-37d7-4f1d-b0bf-6353d324df7b",
   "unique_children_verified": 2,
   "all_lab_agents_paused": true,
-  "campaign_commit": "18768487838d08c8fc56b6101e37d0da709e7da9"
+  "campaign_commit": "22f45e6147fc998311570d323d4da921cf3ca1fb",
+  "human_validation": {
+    "decision": "APPROVED_CONTENT_ONLY",
+    "interaction_id": "939feb23-37d7-4f1d-b0bf-6353d324df7b",
+    "resolved_at": "2026-10-21T15:13:32.351Z",
+    "resolved_by_user_id": "local-board",
+    "comment_id": "6b0e6274-eba8-4fd3-84fb-8a750d2be0a1",
+    "draft_sha256": "b8f93a84704fc53ec80602ca2bae83d930a019d4cd6f798775666ac2bc2e652a",
+    "publication_authorized": false
+  },
+  "parent_status": "done"
 }

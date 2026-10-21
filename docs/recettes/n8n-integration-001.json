@@ -111,7 +111,7 @@
   "targeted_tests_passed": 20,
   "publication_authorized": false,
   "workflow_published": false,
-  "status": "PASS_AWAITING_HUMAN",
+  "status": "PASS_HUMAN_APPROVED",
   "trace_id": "ccef56c494629ab132b0a728714a5dcc",
   "parent_issue_id": "6d983dbf-7ee7-4a4c-b601-d4ba3afa0e66",
   "parent_identifier": "LAB-22",
@@ -119,7 +119,7 @@
   "unique_child_count": 2,
   "agent_runs": 3,
   "qa_verdict": "PASS",
-  "human_decision": "PENDING",
+  "human_decision": "APPROVED_CONTENT_ONLY",
   "trace_steps": [
     {
       "name": "chain.campaign",
@@ -175,5 +175,14 @@
     }
   ],
   "correction_limit_test": "Test automatisé : un second rejet ne lance pas de deuxième correction ; aucun rejet réel provoqué dans cette campagne.",
-  "campaign_commit": "18768487838d08c8fc56b6101e37d0da709e7da9"
+  "campaign_commit": "22f45e6147fc998311570d323d4da921cf3ca1fb",
+  "human_validation": {
+    "decision": "APPROVED_CONTENT_ONLY",
+    "interaction_id": "939feb23-37d7-4f1d-b0bf-6353d324df7b",
+    "resolved_at": "2026-10-21T15:13:32.351Z",
+    "resolved_by_user_id": "local-board",
+    "comment_id": "6b0e6274-eba8-4fd3-84fb-8a750d2be0a1",
+    "draft_sha256": "b8f93a84704fc53ec80602ca2bae83d930a019d4cd6f798775666ac2bc2e652a",
+    "publication_authorized": false
+  }
 }

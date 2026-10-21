@@ -1,6 +1,6 @@
 # Bilan du déploiement — 21 octobre 2026
 
-> **Campagne intégrée n8n validée techniquement : LAB-22/23/24.** Quatre envois n8n, une seule campagne, trois runs modèles réussis, QA PASS. Même parent retrouvé après redémarrage du service de liaison. Nouveau lot en attente de validation humaine ; aucun envoi ni publication. Voir [le fonctionnement et les limites](INTEGRATION_N8N_CAMPAGNE.md).
+> **Campagne intégrée n8n validée techniquement : LAB-22/23/24.** Quatre envois n8n, une seule campagne, trois runs modèles réussis, QA PASS. Même parent retrouvé après redémarrage du service de liaison. Nouveau lot validé dans Paperclip le 21 octobre 2026 ; LAB-22 clôturé. Aucun envoi ni publication. Voir [le fonctionnement et les limites](INTEGRATION_N8N_CAMPAGNE.md).
 
 > **Ajout Ollama : atelier local disponible et testé dans LAB-18.** Modèle Qwen3 4B, réponse livrée avec validation humaine, zéro appel Codex pour le test ; les quatre agents Codex restent en pause. Voir [le mode d’emploi](ATELIER_OLLAMA.md). La chaîne complète n’est pas encore migrée vers Ollama.
 
@@ -84,3 +84,8 @@ Phoenix 20.23.0 en local avec image figée, stockage persistant et traces sans c
 ## Campagne n8n — recette du 21 octobre 2026
 
 Workflow manuel Q8nChainDemo001AB importé sans publication. Brief d5964cb1-45c9-457f-a6c7-32c7ef30d415 vérifié et transmis avec les deux sources figées. Exécutions n8n 14/15/16/17 réussies : lancement, doublon pendant traitement, reprise après redémarrage du service de liaison, puis relecture après achèvement. Une mission parent LAB-22 et deux enfants LAB-23/24, trois runs modèles réussis, trois brouillons et QA PASS. Cinq étapes Phoenix reçues avec le même identifiant de trace pour l’acceptation et les étapes supervisées ; RAG relié par l’identifiant du brief. Refus d’accès sans clé, d’autre projet et de publication vérifiés. Vingt tests ciblés passent, dont la limite de correction et le refus d’un nouveau corpus non approuvé. Cinq agents LAB remis ou conservés en pause. Nouvelle demande de validation humaine préparée dans LAB-22 ; celle de LAB-14 ne s’applique pas à ce nouveau lot. Aucun envoi ni publication. Voir docs/recettes/n8n-integration-001.json et docs/recettes/n8n-chaine-001.json.
+
+
+## Validation humaine de LAB-22
+
+Le 21 octobre 2026, l’utilisateur a accepté dans Paperclip la demande de validation des trois brouillons. Acceptation vérifiée, empreinte du lot inchangée et LAB-22 terminé. Les cinq agents LAB restent en pause. Validation de contenu uniquement ; aucune publication ni aucun envoi. Voir projects/campaign-demo/recette-n8n-001/validation-humaine.md.
