@@ -1,0 +1,43 @@
+{
+  "project_id": "47aa5307-1d44-48f0-a5a6-19e0165b28f7",
+  "project_name": "Socle technique — feuille de route",
+  "priority": "Generic platform before business adaptation",
+  "issues": [
+    {
+      "identifier": "LAB-40",
+      "id": "16136464-503a-4ee9-96fb-861dbca845c4",
+      "title": "Missions réutilisables — dépôt cadrage lancement et validation",
+      "status": "done"
+    },
+    {
+      "identifier": "LAB-41",
+      "id": "cc90a8ac-8bed-4383-b28b-44f736dd2307",
+      "title": "Fiabiliser arrêt, redémarrage et reprise du socle",
+      "status": "backlog"
+    },
+    {
+      "identifier": "LAB-42",
+      "id": "813e7ff4-f571-4314-b773-28a15776122e",
+      "title": "Éprouver connaissances, versions et permissions",
+      "status": "backlog"
+    },
+    {
+      "identifier": "LAB-43",
+      "id": "deb3090a-61cd-451c-9001-8102a71fd004",
+      "title": "Compléter usage, quotas et alertes",
+      "status": "backlog"
+    },
+    {
+      "identifier": "LAB-44",
+      "id": "97c36885-6026-4bcb-a3ba-8fde980298a4",
+      "title": "Élargir les capacités et les outils avec recettes",
+      "status": "backlog"
+    },
+    {
+      "identifier": "LAB-45",
+      "id": "b3ec3f76-ecee-4e1b-9864-095205549cf4",
+      "title": "Relier visualisation et recette générale aux vrais événements",
+      "status": "backlog"
+    }
+  ]
+}

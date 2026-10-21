@@ -1,0 +1,215 @@
+"""Dépôt Paperclip et transitions fermées pour missions documentaires réutilisables."""
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import subprocess
+import sys
+import time
+import unicodedata
+import urllib.request
+from uuid import UUID
+
+from fastapi import FastAPI, Header, HTTPException
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+from observability.tracing import traced
+
+ROOT=Path(__file__).resolve().parents[1]
+PRIVATE=ROOT/'.runtime/missions'
+JOBS=PRIVATE/'jobs'
+WORKS=ROOT/'projects/missions'
+CONFIG=ROOT/'coordination/missions-config.json'
+BASE='http://127.0.0.1:3100/api'
+TEAM=['CMO','WRITER','QA']
+ACTIVE={'FRAMING','EXECUTING'}
+CHILDREN={}
+MODULE_SHA256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+app=FastAPI(title='Missions documentaires',docs_url=None,redoc_url=None)
+app.add_middleware(TrustedHostMiddleware,allowed_hosts=['127.0.0.1','localhost','host.docker.internal','testserver'])
+
+def api(method,path,data=None):
+    req=urllib.request.Request(BASE+path,data=None if data is None else json.dumps(data).encode(),method=method,headers={'Content-Type':'application/json','Origin':'http://127.0.0.1:3100'})
+    with urllib.request.urlopen(req,timeout=15) as response:return json.load(response)
+
+def sha(path):return hashlib.sha256(path.read_bytes()).hexdigest()
+def config():return json.loads(CONFIG.read_text())
+def uuid(value):
+    if str(UUID(value))!=value:raise ValueError('Identifiant invalide')
+    return value
+def path_for(iid):return JOBS/(uuid(iid)+'.json')
+def save(job):
+    path=path_for(job['issue_id']);tmp=path.with_suffix('.tmp')
+    tmp.write_text(json.dumps(job,ensure_ascii=False,indent=2)+'\n');os.chmod(tmp,0o600);os.replace(tmp,path)
+def fingerprint(issue):
+    return hashlib.sha256(json.dumps({'title':issue['title'],'description':issue.get('description') or ''},ensure_ascii=False,sort_keys=True).encode()).hexdigest()
+def normalized(text):return ''.join(c for c in unicodedata.normalize('NFD',text.casefold()) if unicodedata.category(c)!='Mn').strip()
+def within(path,base):
+    if path.is_symlink() or base.is_symlink() or not path.resolve().is_relative_to(base.resolve()):raise ValueError('Chemin hors périmètre')
+    return path
+
+def select_context(issue,cfg):
+    body=issue.get('description') or ''
+    if len(body)>6000 or not body.strip() or len(issue['title'])>200:raise ValueError('Décrire une mission courte : objectif, résultat attendu et contraintes.')
+    match=re.search(r'(?im)^\s*(?:Entreprise|Contexte)\s*:\s*(.+?)\s*$',body)
+    available=', '.join(x['name'] for x in cfg['contexts'].values() if x.get('enabled',True))
+    if not match:raise ValueError('Ajouter une ligne « Contexte : nom du contexte » parmi : '+available)
+    name=normalized(match.group(1))
+    for key,row in cfg['contexts'].items():
+        if not row.get('enabled',True):continue
+        if name in {normalized(key),normalized(row['name']),*(normalized(x) for x in row.get('aliases',[]))}:return key
+    raise ValueError('Contexte non activé ou non enregistré. Disponibles : '+available)
+
+def sources(context,cfg):
+    entry=cfg['contexts'][context];cat=cfg['catalogues'][entry['catalogue']]
+    manifest=within(ROOT/cat['manifest'],ROOT/'projects')
+    if sha(manifest)!=cat['manifest_sha256']:raise ValueError('Le catalogue a changé : nouvelle autorisation documentaire nécessaire.')
+    rows=json.loads(manifest.read_text())['documents']
+    if not 1<=len(rows)<=24 or len({r['doc_id'] for r in rows})!=len(rows):raise ValueError('Catalogue invalide')
+    total=0
+    for row in rows:
+        if not re.fullmatch(r'[A-Z0-9][A-Z0-9-]{0,79}',row['doc_id']):raise ValueError('Identifiant documentaire invalide')
+        p=within(manifest.parent/row['path'],manifest.parent/'sources')
+        expected=cat.get('classification','public_business')
+        if expected not in {'public_business','user_provided'} or row['classification']!=expected or sha(p)!=row['sha256']:raise ValueError('Source altérée ou classification non prise en charge')
+        total+=p.stat().st_size
+    if total>150000:raise ValueError('Corpus trop volumineux pour ce parcours')
+    return manifest,rows
+
+def current_issue(job,allow_done=False):
+    issue=api('GET','/issues/'+job['issue_id']);cfg=config()
+    if issue['companyId']!=cfg['company_id'] or issue.get('projectId')!=cfg['inbox_project_id'] or issue.get('parentId'):raise ValueError('Mission déplacée hors de la boîte de réception')
+    if issue['status'] in {'cancelled','canceled'} or (issue['status']=='done' and not allow_done):raise ValueError('Mission déjà close')
+    if fingerprint(issue)!=job['brief_sha256']:raise ValueError('Demande modifiée : le cadrage précédent ne permet plus de lancer cette version')
+    return issue
+
+def work(job):return within(WORKS/(job['issue_id']+'-v'+str(job['version'])),WORKS)
+def plan(job):
+    folder=work(job);p=folder/'execution/cadrage.json'
+    data=json.loads(p.read_text());ids={r['doc_id'] for r in json.loads((folder/'sources-manifest.json').read_text())['documents']}
+    fields={'type','summary','deliverables','source_ids','team','ready','missing_information','publication_authorized'}
+    if set(data)!=fields or data['type'] not in {'analyse','benchmark','contenu'} or data['team']!=TEAM or type(data['ready']) is not bool or data['publication_authorized'] is not False:raise ValueError('Cadrage hors schéma')
+    for key,low,high in [('deliverables',1,5),('source_ids',1,24),('missing_information',0,10)]:
+        if not isinstance(data[key],list) or not low<=len(data[key])<=high or any(not isinstance(x,str) or not x.strip() or len(x)>600 for x in data[key]):raise ValueError('Liste de cadrage invalide')
+    if not set(data['source_ids'])<=ids or (data['ready'] and data['missing_information']):raise ValueError('Sources ou informations manquantes incompatibles avec le lancement')
+    if not isinstance(data['summary'],str) or not 1<=len(data['summary'])<=1500:raise ValueError('Résumé invalide')
+    return data
+
+def interaction(job,key):
+    data=api('GET','/issues/'+job['issue_id']+'/interactions')
+    rows=data if isinstance(data,list) else data.get('items',data.get('interactions',[]))
+    return next((x for x in rows if x['id']==job.get(key)),None)
+
+def check_launch(job):
+    current_issue(job);cfg=config()
+    if not cfg['contexts'][job['context']].get('enabled',True):raise ValueError('Contexte mis en attente')
+    sources(job['context'],cfg)
+    folder=work(job)
+    if sha(folder/'execution/cadrage.json')!=job['plan_sha256'] or sha(folder/'execution/cadrage.md')!=job['plan_markdown_sha256']:raise ValueError('Cadrage modifié après présentation')
+    if sha(folder/'inputs.json')!=job['inputs_sha256']:raise ValueError('Entrées modifiées')
+    data=plan(job)
+    if not data['ready']:raise ValueError('Cadrage incomplet')
+    approved=interaction(job,'launch_interaction_id')
+    if not approved or approved['status']!='accepted':raise ValueError('Lancement non validé')
+    return data
+
+def validate_result(job):
+    folder=work(job);result=json.loads((folder/'execution/verdict-qa.json').read_text())
+    if set(result)!={'verdict','report_sha256','findings','publication_authorized'} or result['verdict'] not in {'PASS','NEEDS_REVISION','BLOCKED'} or not isinstance(result['findings'],list) or result['publication_authorized'] is not False:raise ValueError('Verdict QA invalide')
+    if result['report_sha256']!=sha(folder/'execution/livrable.md') or (result['verdict']=='PASS' and result['findings']):raise ValueError('Verdict non conforme au livrable')
+    return result
+
+def confirm(job,key,title,details,accept_label,reject_label):
+    response=api('POST','/issues/'+job['issue_id']+'/interactions',{'kind':'request_confirmation','idempotencyKey':key+':'+job['issue_id']+':v'+str(job['version']), 'title':title,'continuationPolicy':'none','payload':{'version':1,'prompt':title,'detailsMarkdown':details[:19500],'acceptLabel':accept_label,'rejectLabel':reject_label,'supersedeOnUserComment':True}})
+    return response['id']
+
+def comment(job,body):api('POST','/issues/'+job['issue_id']+'/comments',{'body':body})
+
+def claim(job,phase,spawn=subprocess.Popen):
+    # Persist before spawning. An uncertain launch is never automatically replayed.
+    job.pop('all_agents_paused',None)
+    job.update(status='FRAMING' if phase=='frame' else 'EXECUTING',phase=phase,dispatch_at=time.time(),pid=None);save(job)
+    private=PRIVATE/job['issue_id'];private.mkdir(mode=0o700,exist_ok=True)
+    try:
+        with open(private/('v'+str(job['version'])+'-'+phase+'.log'),'a') as log:
+            proc=spawn([sys.executable,str(ROOT/'ops/executer-mission.py'),job['issue_id'],phase],cwd=ROOT,stdout=log,stderr=log,start_new_session=True)
+        job['pid']=proc.pid;save(job);CHILDREN[proc.pid]=proc
+    except Exception:
+        job['status']='DISPATCH_FAILED_REQUIRES_REVIEW';save(job);raise
+
+def reconcile(job):
+    if job['status'] not in {'AWAITING_LAUNCH','AWAITING_RESULT'}:return None
+    try:
+        current_issue(job,allow_done=job['status']=='AWAITING_RESULT')
+        key='launch_interaction_id' if job['status']=='AWAITING_LAUNCH' else 'result_interaction_id'
+        card=interaction(job,key)
+        if card and card['status'] in {'rejected','superseded','cancelled'}:
+            job['status']='PLAN_REJECTED' if key=='launch_interaction_id' else 'RESULT_REJECTED';save(job)
+            comment(job,'Demande à retravailler. Modifier la description pour préparer une nouvelle version ; aucun rejeu automatique des agents.')
+            return None
+        if not card or card['status']!='accepted':return None
+        if key=='launch_interaction_id':check_launch(job);return 'execute'
+        verdict=validate_result(job)
+        if verdict['verdict']!='PASS' or verdict['report_sha256']!=job['reviewed_report_sha256']:raise ValueError('Le résultat approuvé ne correspond plus au contrôle')
+        api('PATCH','/issues/'+job['issue_id'],{'status':'done','comment':'Résultat validé humainement et empreinte conforme au contrôle QA. Mission terminée ; aucune action extérieure autorisée.'})
+        job['status']='APPROVED';job['human_accepted_at']=card.get('resolvedAt');save(job)
+    except ValueError as exc:
+        job['status']='REVIEW_REQUIRED';job['error']=str(exc);save(job);comment(job,str(exc))
+    return None
+
+def tick(spawn=subprocess.Popen):
+    PRIVATE.mkdir(mode=0o700,parents=True,exist_ok=True);JOBS.mkdir(mode=0o700,exist_ok=True)
+    for pid,proc in list(CHILDREN.items()):
+        if proc.poll() is not None:CHILDREN.pop(pid,None)
+    with open(PRIVATE/'dispatch.lock','a') as lock:
+        try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except BlockingIOError:return {'status':'busy'}
+        cfg=config();jobs=[json.loads(p.read_text()) for p in sorted(JOBS.glob('*.json'))]
+        for job in jobs:
+            if job['status'] in ACTIVE:
+                pid=job.get('pid')
+                try:
+                    if not pid:raise ProcessLookupError()
+                    os.kill(pid,0)
+                except ProcessLookupError:
+                    if time.time()-job.get('dispatch_at',0)>30:
+                        job['status']='INTERRUPTED_REQUIRES_REVIEW';save(job);comment(job,'Processus interrompu : reprise opérateur nécessaire, aucun appel modèle rejoué automatiquement.')
+                return {'status':'busy','issue_id':job['issue_id']}
+        for job in jobs:
+            phase=reconcile(job)
+            if phase:
+                claim(job,phase,spawn);return {'status':'dispatched','phase':phase,'issue_id':job['issue_id']}
+        pending=sum(j['status']=='AWAITING_LAUNCH' for j in jobs)
+        if pending>=cfg['max_pending_plans']:return {'status':'waiting_for_validation'}
+        issues=api('GET','/companies/'+cfg['company_id']+'/issues?projectId='+cfg['inbox_project_id'])
+        by_id={j['issue_id']:j for j in jobs}
+        for issue in sorted(issues,key=lambda x:x.get('createdAt','')):
+            if issue.get('companyId')!=cfg['company_id'] or issue.get('parentId') or issue.get('projectId')!=cfg['inbox_project_id'] or issue.get('assigneeAgentId') or issue['status'] not in {'backlog','todo','in_review','blocked'}:continue
+            prior=by_id.get(issue['id']);digest=fingerprint(issue)
+            if prior and prior['brief_sha256']==digest:continue
+            version=prior['version']+1 if prior else 1
+            if prior:
+                history=PRIVATE/issue['id'];history.mkdir(mode=0o700,exist_ok=True)
+                (history/('version-'+str(prior['version'])+'.json')).write_text(json.dumps(prior,ensure_ascii=False,indent=2)+'\n')
+            job={'issue_id':uuid(issue['id']),'identifier':issue['identifier'],'version':version,'brief_sha256':digest,'status':'PREPARING','steps':{},'publication_authorized':False}
+            try:
+                job['context']=select_context(issue,cfg);sources(job['context'],cfg)
+            except ValueError as exc:
+                job.update(status='NEEDS_INFORMATION',error=str(exc));save(job);comment(job,str(exc));continue
+            claim(job,'frame',spawn);return {'status':'dispatched','phase':'frame','issue_id':job['issue_id']}
+        return {'status':'idle'}
+
+def authenticate(value):
+    key=(ROOT/'.runtime/n8n-chain/token').read_text().strip()
+    if not value or not secrets.compare_digest(key,value):raise HTTPException(401,'Unauthorized')
+
+@app.get('/health')
+def health():return {'status':'alive','scope':'documentary-missions','publication_authorized':False,'module_sha256':MODULE_SHA256}
+
+@app.post('/tick')
+def advance(body:dict,x_chain_token:str|None=Header(default=None)):
+    authenticate(x_chain_token)
+    if body!={}:raise HTTPException(422,'Aucun paramètre de commande accepté')
+    with traced('n8n.missions.tick',{'openinference.span.kind':'CHAIN'}):return tick()

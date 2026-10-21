@@ -1,0 +1,26 @@
+{
+  "documents": [
+    {
+      "doc_id": "LAB-CAPACITES",
+      "brand": "Laboratoire",
+      "url": "local-reference:lab/2026-10-21",
+      "path": "sources/LAB-CAPACITES.md",
+      "sha256": "f18bff2f2737e86d6bafda8d416988f8a921d9e6877f1e1b86a3de4f2296eaa9",
+      "method": "Référence opérateur tirée des recettes locales ; pas une vérification en direct",
+      "classification": "user_provided",
+      "version": "1.0",
+      "observed_date": "2026-10-21"
+    },
+    {
+      "doc_id": "LAB-PRINCIPES",
+      "brand": "Laboratoire",
+      "url": "local-reference:lab/2026-10-21",
+      "path": "sources/LAB-PRINCIPES.md",
+      "sha256": "8fa336a814a93ab7dbe522f16944b1ee061ec0fce5ca33e759f9a6bb6937b996",
+      "method": "Référence opérateur tirée des recettes locales ; pas une vérification en direct",
+      "classification": "user_provided",
+      "version": "1.0",
+      "observed_date": "2026-10-21"
+    }
+  ]
+}

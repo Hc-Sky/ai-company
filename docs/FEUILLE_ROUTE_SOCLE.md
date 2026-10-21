@@ -1,0 +1,27 @@
+# Feuille de route — compléter le socle avant contextualisation entreprise
+
+Priorité confirmée par l'utilisateur le 21 octobre 2026 : compléter le projet générique ; l'adaptation à Prestigious Yachting et aux autres activités viendra dans un second temps. Les besoins PY sont conservés en réserve et son contexte est désactivé. Une installation complète ne signifie pas l'activation de tous les outils optionnels : chaque capacité doit avoir un usage et une recette.
+
+## État de départ
+
+Paperclip, n8n, Ollama, Qdrant et Phoenix sont installés. Des chaînes fictives, un benchmark réel approuvé et un parcours documentaire réutilisable ont des preuves. Des profils Agency Agents sélectionnés sont adaptés et versionnés. Une sauvegarde chiffrée et une restauration des données ont été démontrées avant les dernières extensions. Le socle n'est pas encore une plateforme de production autonome, multi-utilisateurs ou multi-entreprises.
+
+## Ordre des prochains lots
+
+| Lot | Résultat attendu | Critère de sortie observable |
+|---|---|---|
+| **1. Missions réutilisables** | Une nouvelle demande ne nécessite pas de script propre à la mission. | Dépôt, cadrage, lancement, QA et validation finale éprouvés ; version modifiée et doublon refusés ; états et livrables visibles. Recette principale réussie, limites documentées. |
+| **2. Fiabilité et reprise** | Le socle peut être arrêté, redémarré et réparé sans perdre son état ni rejouer les actions. | Démarrage documenté des services ; arrêt contrôlé d'un worker ; restauration des instructions ; reprise explicite des états incertains ; nouvelle sauvegarde/restauration couvrant toutes les collections et missions. Copie hors machine et clé séparée à organiser. |
+| **3. Connaissances et permissions** | Contextes, projets et documents ont des périmètres techniques cohérents. | Version, fraîcheur, suppression et refus hors projet vérifiés ; aucune donnée sensible avant isolation éprouvée ; corpus de questions étalon. Les consignes dans les prompts ne suffisent pas à satisfaire cette étape. |
+| **4. Usage, coûts et alertes** | L'opérateur comprend consommation, échecs et décisions nécessaires. | Plafonds et alertes effectivement testés ; traces reliées aux tâches ; coût non tarifé explicitement signalé ; aucun succès UI pour un résultat incertain. Mesurer les délais et la fiabilité sur un protocole fixe. |
+| **5. Catalogue de capacités** | Choisir une équipe et un parcours parmi des capacités réellement validées. | Profils versionnés, critères et droits par capacité ; nouveaux rôles testés avant activation. Le trio documentaire actuel ne vaut pas une équipe libre de développement, prospection ou administration. |
+| **6. Outils et exécution contrôlée** | Les agents peuvent accomplir certaines actions, pas seulement proposer du texte. | Adaptateur à périmètre explicite, autorisation d'action, vérification du résultat, échec et doublon éprouvés. OpenClaw est optionnel, à introduire pour un besoin concret après stabilisation. Pas d'accès général au Mac ou aux comptes par défaut. |
+| **7. Interfaces et visualisation** | Voir les agents et décisions à partir d'événements réels. | Statuts, liens et approbations synchronisés ; pas d'activité visuelle inventée. Pixel Agents / CLAW3D restent des couches complémentaires après le flux fiable. |
+| **8. Recette générale** | Évaluer le système au-delà d'une démonstration réussie. | Jeu préétabli de missions, pannes et refus ; résultats mesurés, limites connues et runbooks à jour. Les objectifs de disponibilité, délai et taux de succès du cahier des charges restent à mesurer. |
+| **9. Pilote entreprise** | Ajouter le contexte et les intégrations d'une activité choisie. | Sources et droits choisis, réponses de référence, pilote accompagné, puis élargissement selon la qualité. PY, Notion, historique de mails et Salesforce appartiennent à ce lot ultérieur. |
+
+## Règles de suivi
+
+Pour chaque lot : conserver un état constaté, des preuves, les incidents et les limites. Distinguer « configuré », « testé techniquement », « approuvé humainement » et « prêt pour une exploitation continue ». Aucun pourcentage global n'est déduit du nombre de composants installés.
+
+Le cahier des charges et le guide de déploiement restent les références. Notamment : F-009/010 pour arrêt et coûts, F-019/020 pour reprise/restauration, F-021/022/023 pour utilisateurs et recherche, F-024 pour autorisations d'actions, F-026/028/030 pour bureau, équipe développement et modèles. Ces dernières capacités ne sont pas déclarées terminées par la seule recette documentaire.

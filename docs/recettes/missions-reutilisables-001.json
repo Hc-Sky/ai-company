@@ -1,0 +1,87 @@
+{
+  "test_issue": "LAB-34",
+  "test_issue_id": "b35cf130-5b36-4f4f-a2b6-b9c57faeeb4e",
+  "status": "PASS_TECHNICAL_RECIPE",
+  "business_user_approval": false,
+  "approval_actor": "operator acting through local-board for a task explicitly labelled RECETTE",
+  "gates_verified": [
+    "No Writer or QA before launch acceptance",
+    "No automatic result approval",
+    "Accepted result closes task after digest verification",
+    "Repeated ticks create no duplicate runs"
+  ],
+  "successful_runs": [
+    {
+      "identifier": "LAB-35",
+      "run_id": "b60d23b0-edd5-4315-b491-e966021ee32c",
+      "status": "succeeded",
+      "restored_and_paused": true
+    },
+    {
+      "identifier": "LAB-36",
+      "run_id": "0a2183e8-1606-40e5-a182-963104708950",
+      "status": "succeeded",
+      "restored_and_paused": true
+    },
+    {
+      "identifier": "LAB-37",
+      "run_id": "72a72efe-73b3-4a8f-83ef-c999a1844c37",
+      "status": "succeeded",
+      "restored_and_paused": true
+    }
+  ],
+  "qa_verdict": {
+    "verdict": "PASS",
+    "report_sha256": "c98d8cee70b561af9ec4344131b4d02091dac4640d8043d9f1df828d423ee375",
+    "findings": [],
+    "publication_authorized": false
+  },
+  "all_agents_paused": true,
+  "tests_passed": 37,
+  "n8n_workflow": "ReusableMissions001",
+  "publication_authorized": false,
+  "py_scope": "Deferred by user; initial context disabled; queued pilot cancelled and framing run cancelled; no production started",
+  "services_healthy": 9,
+  "deployed_code_verified": true,
+  "profiles_and_settings_restored": true,
+  "phoenix_spans": [
+    {
+      "name": "missions.execute",
+      "status": "OK",
+      "trace_id": "69f5a8b23765123bb1b6235ca47ab308"
+    },
+    {
+      "name": "paperclip.qa",
+      "status": "OK",
+      "trace_id": "69f5a8b23765123bb1b6235ca47ab308"
+    },
+    {
+      "name": "paperclip.writer",
+      "status": "OK",
+      "trace_id": "69f5a8b23765123bb1b6235ca47ab308"
+    },
+    {
+      "name": "missions.frame",
+      "status": "OK",
+      "trace_id": "6b2755f920cf0af290abaa6d72ac0bb0"
+    },
+    {
+      "name": "paperclip.cmo",
+      "status": "OK",
+      "trace_id": "6b2755f920cf0af290abaa6d72ac0bb0"
+    },
+    {
+      "name": "missions.rag",
+      "status": "OK",
+      "trace_id": "6b2755f920cf0af290abaa6d72ac0bb0"
+    }
+  ],
+  "active_contexts": [
+    "laboratoire",
+    "la-belle-table"
+  ],
+  "disabled_contexts": [
+    "prestigious-yachting"
+  ],
+  "idle_tick_no_model_dispatch": true
+}

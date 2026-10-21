@@ -1,0 +1,26 @@
+{
+  "documents": [
+    {
+      "doc_id": "PY-ACTIVITES",
+      "brand": "Prestigious Yachting",
+      "url": "user-provided:chat/2026-10-21",
+      "path": "sources/PY-ACTIVITES.md",
+      "sha256": "59ace106a3f211d14aa6f651c034afb54d1f25873938ea74afd8515c5d9e3236",
+      "method": "Contexte non sensible fourni par l’utilisateur, reformulé sans enrichissement externe",
+      "classification": "user_provided",
+      "version": "1.0",
+      "observed_date": "2026-10-21"
+    },
+    {
+      "doc_id": "PY-OUTILS-OBJECTIFS",
+      "brand": "Prestigious Yachting",
+      "url": "user-provided:chat/2026-10-21",
+      "path": "sources/PY-OUTILS-OBJECTIFS.md",
+      "sha256": "392f3d4fdd9c7498c735aa663103cdb621ebbb6e0c10a2cba08814db0ba7e312",
+      "method": "Contexte non sensible fourni par l’utilisateur, reformulé sans enrichissement externe",
+      "classification": "user_provided",
+      "version": "1.0",
+      "observed_date": "2026-10-21"
+    }
+  ]
+}

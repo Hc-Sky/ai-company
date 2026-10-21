@@ -1,5 +1,9 @@
 # Kit de démarrage — Entreprise IA multi-agents
 
+## Installation en cours
+
+L'état actuel et les preuves sont dans [le bilan](docs/ETAT_DEPLOIEMENT.md). Le parcours de [missions documentaires réutilisables](docs/MISSIONS_REUTILISABLES.md) est installé et testé ; la [feuille de route du socle](docs/FEUILLE_ROUTE_SOCLE.md) définit les lots restant à construire. La contextualisation entreprise, notamment PY, est reportée à une phase ultérieure. Les sections ci-dessous décrivent le kit d'origine, pas l'ensemble des travaux réalisés depuis.
+
 Ce dossier complète :
 - `GUIDE_DEPLOIEMENT.md` : manuel pas à pas, phase par phase, sécurité, RAG, connecteurs, observabilité, visuel et recette.
 - `CAHIER_DES_CHARGES.md` : exigences F-001…F-030, non fonctionnelles, architecture, risques et planning.

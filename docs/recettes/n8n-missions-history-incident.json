@@ -1,0 +1,19 @@
+{
+  "workflow_id": "ReusableMissions001",
+  "incident": "Avec saveDataSuccessExecution=none sur cette version installée, cinq anciennes lignes sont restées running alors que les appels étaient terminés. Le statut final de ces enregistrements n’avait pas été conservé.",
+  "affected_execution_ids": [
+    20,
+    21,
+    22,
+    23,
+    24
+  ],
+  "correction": "Enregistrement des succès réactivé. Anciennes lignes du seul workflow concerné marquées crashed pour interrompre l’affichage running ; aucune réussite historique inventée. stoppedAt est l’heure de réparation, pas une mesure de fin d’exécution.",
+  "snapshot_before_repair": "Private operator snapshot retained under .runtime/missions; no credentials exported to repo.",
+  "new_successes_observed": [
+    25,
+    26
+  ],
+  "business_runs_not_replayed": true,
+  "models_relaunched": false
+}
