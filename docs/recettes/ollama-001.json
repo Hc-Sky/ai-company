@@ -1,0 +1,33 @@
+{
+  "model": "qwen3:4b-instruct",
+  "agent_id": "767585a8-9891-4cbe-9b02-1ef25e7dc3fe",
+  "approval_id": "ac4d2eec-d357-4695-a2c9-4b50f83ce6ad",
+  "issue_id": "6fe209e8-6c54-4d60-9bad-5e5906a23b32",
+  "identifier": "LAB-18",
+  "status": "PASS",
+  "initial_failed_run_id": "8d0f7030-1395-4072-9cba-97979661d360",
+  "incident": "Le premier résultat local a été généré, mais Paperclip a exigé un destinataire de revue. Ajout d’une confirmation humaine sans réveil automatique.",
+  "initial_issue_id": "77e516fa-5f26-4e2e-abe1-ed6a463cd04a",
+  "initial_identifier": "LAB-17",
+  "run_id": "24630fa8-8180-46b2-877a-b12479446c7f",
+  "issue_status": "in_review",
+  "review_interaction_ids": [
+    "eb21a4d9-b7f2-4c78-83a7-4155a885267d"
+  ],
+  "codex_calls": 0,
+  "metrics": {
+    "model": "qwen3:4b-instruct",
+    "prompt_eval_count": 330,
+    "eval_count": 420,
+    "total_duration": 11925019208,
+    "done_reason": "stop"
+  },
+  "output_path": "outputs/ollama/6fe209e8-6c54-4d60-9bad-5e5906a23b32/24630fa8-8180-46b2-877a-b12479446c7f.json",
+  "output_sha256": "9fdf095c83fa0478a5f3d431430c1fa54bb8d0b4648cdb75c757edc8715664b5",
+  "codex_agents_paused": true,
+  "limits": [
+    "Atelier de texte uniquement ; chaîne CMO Writer QA non migrée.",
+    "Chat Codex de construction toujours soumis au quota.",
+    "Qualité du modèle local à évaluer ; validation humaine nécessaire."
+  ]
+}

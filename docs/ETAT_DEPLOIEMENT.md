@@ -1,5 +1,7 @@
 # Bilan du déploiement — 21 octobre 2026
 
+> **Ajout Ollama : atelier local disponible et testé dans LAB-18.** Modèle Qwen3 4B, réponse livrée avec validation humaine, zéro appel Codex pour le test ; les quatre agents Codex restent en pause. Voir [le mode d’emploi](ATELIER_OLLAMA.md). La chaîne complète n’est pas encore migrée vers Ollama.
+
 > **Dernière mise à jour : campagne via relais validée après reprise contrôlée (LAB-14/15/16).** Trois runs réussis, trois brouillons PASS, deux sous-tâches créées par relais. Trois brouillons validés par l’utilisateur le 21 octobre 2026 ; LAB-14 clôturé. Aucun envoi ni publication. Voir `projects/campaign-demo/recette-chaine-001/synthese-validation.md`. Le déclenchement de cette chaîne depuis n8n et le fonctionnement continu restent à intégrer.
 
 État établi à partir du guide, du cahier des charges, des fichiers présents et des rapports de recette. Il ne constitue pas une vérification en temps réel de tous les services. Aucun service ni paramètre modifié pendant cet audit.
