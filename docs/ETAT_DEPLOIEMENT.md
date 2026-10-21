@@ -1,6 +1,6 @@
 # Bilan du déploiement — 21 octobre 2026
 
-> **Dernière mise à jour : campagne via relais validée après reprise contrôlée (LAB-14/15/16).** Trois runs réussis, trois brouillons PASS, deux sous-tâches créées par relais. Validation humaine en attente ; aucun envoi ni publication. Voir `projects/campaign-demo/recette-chaine-001/synthese-validation.md`. Le déclenchement de cette chaîne depuis n8n et le fonctionnement continu restent à intégrer.
+> **Dernière mise à jour : campagne via relais validée après reprise contrôlée (LAB-14/15/16).** Trois runs réussis, trois brouillons PASS, deux sous-tâches créées par relais. Trois brouillons validés par l’utilisateur le 21 octobre 2026 ; LAB-14 clôturé. Aucun envoi ni publication. Voir `projects/campaign-demo/recette-chaine-001/synthese-validation.md`. Le déclenchement de cette chaîne depuis n8n et le fonctionnement continu restent à intégrer.
 
 État établi à partir du guide, du cahier des charges, des fichiers présents et des rapports de recette. Il ne constitue pas une vérification en temps réel de tous les services. Aucun service ni paramètre modifié pendant cet audit.
 
@@ -63,3 +63,8 @@ LAB-9/10/11 : plan CMO, trois nouveaux brouillons et QA réalisés. La campagne 
 ## Coordination limitée — test du 21 octobre 2026
 
 LAB-12 → LAB-13 : création automatique d’une tâche Writer à partir d’une demande fichier du CMO, via relais borné côté opérateur. Run CMO réussi ; sept tests automatisés passent. Aucun accès réseau ajouté à la sandbox de l’agent, aucun Writer lancé ni publication. Agents et réglages initiaux restaurés, relais arrêté. L’accès API natif et la chaîne autonome complète restent non validés. Voir docs/decisions/ADR-002-coordination-locale.md et docs/recettes/delegation-relais-001.json.
+
+
+## Validation humaine de LAB-14
+
+Le 21 octobre 2026, l’utilisateur a validé les trois brouillons de LAB-CHAINE-001. Décision consignée dans Paperclip, empreinte du lot inchangée, LAB-14 terminé. Aucun envoi ni publication autorisé. Agents toujours en pause. Voir projects/campaign-demo/recette-chaine-001/validation-humaine.md.

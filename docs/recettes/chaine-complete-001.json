@@ -1,6 +1,6 @@
 {
   "test_id": "LAB-CHAINE-001",
-  "status": "PASS_AWAITING_HUMAN",
+  "status": "PASS_HUMAN_APPROVED",
   "parent_issue_id": "1f00a49a-8481-48f7-ba49-659622a8aafb",
   "parent_identifier": "LAB-14",
   "steps": {
@@ -34,7 +34,7 @@
         "publication_authorized": false,
         "request_sha256": "06c4fb78b5a86935782f905b1d02b26f6e60e128c5724a1954ef0ff520aff67b"
       },
-      "verified_issue_status": "in_review"
+      "verified_issue_status": "done"
     },
     "WRITER": {
       "issue_id": "e79a3d9a-9db2-43a2-965a-1fe21e80d6b0",
@@ -88,7 +88,7 @@
       "verified_issue_status": "done"
     }
   },
-  "human_decision": "PENDING",
+  "human_decision": "APPROVED_CONTENT_ONLY",
   "publication_authorized": false,
   "original_artifacts_unchanged": true,
   "all_agents_paused": true,
@@ -98,12 +98,13 @@
     "demande-cmo.json": "baecf7f9aff80c7025ba685f0d24d8eea5c5c51629e2e69de3abcd135655d18d",
     "controle-qualite.md": "f038f23ae287d01c3d95810ff4e3b547e7836e0e0a911ce4707ff96d5760a163",
     "reponse-cmo.json": "d9070a5806c74c48733fa400e38d2b3c3361bbdcd7964ab03e2a3aef39bbb627",
+    "validation-humaine.md": "ec2e10aa2cf79e14d0f276e275edc5bfb3e74d92b919937a3ab3c0b4e9387f5e",
     "contexte-sources.json": "c7e49bbd8cd2cecd7b694b1b5b4b7d525e67cbb2b334647ffdb0f3087ee1f33a",
     "autorisation-writer.json": "2069a174f53d506d7ada953e99122d3c2db3d577ebb506a2a0b19cf41a07ad27",
     "handoff-cmo.md": "720f1dfa5ddf7f99fc792a6f470faf18d5c6569912f7ee1b969c7601b4565d63",
     "reponse-writer.json": "c94dbb649094339f0f386ac47c5a9f17c5be9553636be7548b7a2bdb28f1fd28",
     "plan-cmo.md": "8839f91c939ad0b0b7e17c28f1d496e761f971382559723b6c2b931b21cd35d2",
-    "synthese-validation.md": "a7a9ecb018511c52a4f0769730e0a1a1f4ccf81ff77eb77d93f9b5d808d2200d",
+    "synthese-validation.md": "cc36aa6f820f535b313109cd2b4f2fdf9ebdb10905cd3be50cd3067ad6d5e9c6",
     "verdict-qa.json": "95f306f161e23388f66a164a6705c98ed1c7f60bd149397127e75ccea2778fad",
     "brouillons-writer.md": "04376f7ceda22013a06fdaf7d9ac526b0443bc26d8836f911422304a0e151f80",
     "brouillons-linkedin.md": "9f2d0f9609bbb606ae2496b308671f440926c5a907f3c59f4dbe55fa467f1de6",
@@ -151,5 +152,12 @@
     "outputTokens": 10666,
     "billing": "subscription_included / unpriced : coût monétaire non disponible"
   },
-  "campaign_commit": "70288f0af8fae0e41bdd95eefb48b701ddeac72b"
+  "campaign_commit": "5e44d5632a9315eba8b6074727d1af2ece1650f8",
+  "human_validation": {
+    "date": "2026-10-21",
+    "statement": "je valide les trois brouillons de lab-14",
+    "paperclip_comment_id": "9aed7514-aa3e-427a-b9df-13a610e45635",
+    "draft_sha256": "9f2d0f9609bbb606ae2496b308671f440926c5a907f3c59f4dbe55fa467f1de6",
+    "scope": "Trois brouillons fictifs ; aucune publication ni envoi autorisé."
+  }
 }
