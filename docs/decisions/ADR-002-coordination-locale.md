@@ -37,3 +37,14 @@ Le test valide la création d’une tâche via relais, pas l’accès API natif 
 Prochaine recette : utiliser ce mécanisme dans un flux de rédaction puis QA, conserver un arrêt avant toute publication et la décision humaine finale. La validation des brouillons de la campagne précédente reste indépendante et en attente sur LAB-9.
 
 Retour arrière : arrêter le processus ponctuel si encore actif ; laisser les agents en pause. Les fichiers du relais peuvent rester versionnés, sans aucun effet tant qu’aucune nouvelle autorisation opérateur n’est créée. Ne pas réutiliser une autorisation expirée ni relancer un modèle pour simplement relire le rapport.
+
+
+## Extension vérifiée — chaîne LAB-CHAINE-001
+
+Le relais accepte désormais deux autorisations distinctes : create_writer_task, seulement depuis le run CMO de la mission autorisée, et create_qa_task, seulement depuis le run Writer d’une sous-tâche rattachée à cette mission. Le rôle destinataire reste fixé par le code. La tâche source, le run et le parent sont vérifiés côté serveur ; la demande ne peut pas les élargir. Le dossier supplémentaire autorisé est strictement recette-chaine-001, avec noms de demandes/réponses fixes.
+
+Pour cette chaîne, les tâches sont créées en backlog pour éviter la récupération native des tâches assignées à un agent en pause. Le superviseur reprend ensuite l’agent, promeut la tâche et demande un seul lancement, puis restaure les réglages. Un blocage d’un autre type n’est pas levé automatiquement.
+
+Résultat : LAB-14 CMO → LAB-15 Writer → LAB-16 QA ; trois runs réussis, trois brouillons PASS. Un premier arrêt a révélé l’état stranded_assigned_issue de LAB-15 ; le traitement a été corrigé et la même tâche reprise, sans relancer le CMO ni créer de doublon. Après cette reprise, Writer puis QA se sont enchaînés. Le parent reste en revue humaine. Aucune publication autorisée.
+
+Douze tests automatisés ciblés passent : neuf sur le relais et ses périmètres, trois sur le verdict QA et la récupération de tâche en pause. La correction de contenu est bornée à un retour Writer puis QA, mais n’a pas été exercée sur des modèles réels puisque le lot a passé la première QA. La création des tâches est déléguée via le relais ; le démarrage des runs reste orchestré par le superviseur déterministe, lancé manuellement pour cette recette.

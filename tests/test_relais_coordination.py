@@ -76,4 +76,24 @@ class RelayTests(unittest.TestCase):
             self.assertEqual(json.loads((work/'reponse.json').read_text())['status'],'PASS')
             self.assertEqual(self.posts,1)
 
+    def test_writer_can_only_request_qa_under_authorized_parent(self):
+        lease=dict(self.lease,operation='create_qa_task',source_issue_id='WRITER-TASK',workspace_name='recette-chaine-001')
+        d=dict(self.d,operation='create_qa_task',assignee_agent_id=r.QA)
+        def call(method,path,data=None):
+            if path=='/issues/WRITER-TASK':return {'id':'WRITER-TASK','parentId':'PARENT','companyId':r.COMPANY,'projectId':r.PROJECT,'assigneeAgentId':r.WRITER}
+            if path=='/heartbeat-runs/RUN':return {'agentId':r.WRITER,'status':'running','contextSnapshot':{'issueId':'WRITER-TASK'}}
+            return self.call(method,path,data)
+        result=r.process(lease,d,call)
+        self.assertEqual(result['assignee_agent_id'],r.QA)
+        self.assertEqual(self.items[0]['status'],'backlog')
+        self.assertFalse(result['target_started_by_relay'])
+        with self.assertRaises(ValueError):r.process(lease,dict(d,assignee_agent_id=r.WRITER),call)
+
+    def test_wrong_task_run_and_workspace_refused(self):
+        lease=dict(self.lease,source_issue_id='OTHER-TASK')
+        with self.assertRaises(ValueError):r.process(lease,self.d,self.call)
+        with self.assertRaises(ValueError):r.workspace(dict(self.lease,workspace_name='../../other'))
+        with self.assertRaises(ValueError):r.route(dict(self.lease,operation='create_admin'))
+        self.assertEqual(self.posts,0)
+
 if __name__=='__main__':unittest.main()

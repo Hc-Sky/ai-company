@@ -1,0 +1,155 @@
+{
+  "test_id": "LAB-CHAINE-001",
+  "status": "PASS_AWAITING_HUMAN",
+  "parent_issue_id": "1f00a49a-8481-48f7-ba49-659622a8aafb",
+  "parent_identifier": "LAB-14",
+  "steps": {
+    "CMO": {
+      "issue_id": "1f00a49a-8481-48f7-ba49-659622a8aafb",
+      "identifier": "LAB-14",
+      "agent_id": "88c6687d-11af-41d6-9c6b-5f8fc96d5f9b",
+      "status": "succeeded",
+      "run_id": "7d1f11e2-d4a2-4f2a-b75a-5ccbcbc84c9d",
+      "error": null,
+      "startedAt": "2026-10-21T11:59:04.887Z",
+      "finishedAt": "2026-10-21T12:00:45.367Z",
+      "usage": {
+        "inputTokens": 246214,
+        "cachedInputTokens": 226048,
+        "outputTokens": 3710,
+        "costStatus": "unpriced",
+        "billingType": "subscription_included"
+      },
+      "restored_and_paused": true,
+      "receipt": {
+        "status": "PASS",
+        "request_id": "LAB-CHAINE-001-CMO",
+        "action": "created",
+        "issue_id": "e79a3d9a-9db2-43a2-965a-1fe21e80d6b0",
+        "identifier": "LAB-15",
+        "parent_issue_id": "1f00a49a-8481-48f7-ba49-659622a8aafb",
+        "assignee_agent_id": "64f7c1ab-f89b-4748-a2a5-5d246df58f0a",
+        "writer_started": false,
+        "target_started_by_relay": false,
+        "publication_authorized": false,
+        "request_sha256": "06c4fb78b5a86935782f905b1d02b26f6e60e128c5724a1954ef0ff520aff67b"
+      },
+      "verified_issue_status": "in_review"
+    },
+    "WRITER": {
+      "issue_id": "e79a3d9a-9db2-43a2-965a-1fe21e80d6b0",
+      "identifier": "LAB-15",
+      "agent_id": "64f7c1ab-f89b-4748-a2a5-5d246df58f0a",
+      "status": "succeeded",
+      "run_id": "6b9f0d9e-3a23-4b01-98f1-95003b694582",
+      "error": null,
+      "startedAt": "2026-10-21T12:02:56.007Z",
+      "finishedAt": "2026-10-21T12:04:43.289Z",
+      "usage": {
+        "inputTokens": 198164,
+        "cachedInputTokens": 177024,
+        "outputTokens": 3967,
+        "costStatus": "unpriced",
+        "billingType": "subscription_included"
+      },
+      "receipt": {
+        "status": "PASS",
+        "request_id": "LAB-CHAINE-001-WRITER",
+        "action": "created",
+        "issue_id": "a4795c15-730d-42e0-9f51-67e24a75c457",
+        "identifier": "LAB-16",
+        "parent_issue_id": "1f00a49a-8481-48f7-ba49-659622a8aafb",
+        "assignee_agent_id": "42f5d469-cb76-4cff-a9a3-7818b013d136",
+        "writer_started": false,
+        "target_started_by_relay": false,
+        "publication_authorized": false,
+        "request_sha256": "3399140024d9ea9484eeddce648d32f5bea8bf640444aca2f16338eeefab1890"
+      },
+      "restored_and_paused": true,
+      "verified_issue_status": "done"
+    },
+    "QA": {
+      "issue_id": "a4795c15-730d-42e0-9f51-67e24a75c457",
+      "identifier": "LAB-16",
+      "agent_id": "42f5d469-cb76-4cff-a9a3-7818b013d136",
+      "status": "succeeded",
+      "run_id": "9c7e0f9b-904a-4e27-9ead-11bb4a8e4f71",
+      "error": null,
+      "startedAt": "2026-10-21T12:04:46.772Z",
+      "finishedAt": "2026-10-21T12:06:10.198Z",
+      "usage": {
+        "inputTokens": 141144,
+        "cachedInputTokens": 119040,
+        "outputTokens": 2989,
+        "costStatus": "unpriced",
+        "billingType": "subscription_included"
+      },
+      "restored_and_paused": true,
+      "verified_issue_status": "done"
+    }
+  },
+  "human_decision": "PENDING",
+  "publication_authorized": false,
+  "original_artifacts_unchanged": true,
+  "all_agents_paused": true,
+  "artifact_hashes": {
+    "autorisation-cmo.json": "9025544aade3cae81ecd7c557f2915a96c807ae29c5a9a1dc6fc1eab4f8d6624",
+    "handoff-writer.md": "162085d21e04e10c6cbe15785dd610d97701fc38cb61ccab63f4afc324f88310",
+    "demande-cmo.json": "baecf7f9aff80c7025ba685f0d24d8eea5c5c51629e2e69de3abcd135655d18d",
+    "controle-qualite.md": "f038f23ae287d01c3d95810ff4e3b547e7836e0e0a911ce4707ff96d5760a163",
+    "reponse-cmo.json": "d9070a5806c74c48733fa400e38d2b3c3361bbdcd7964ab03e2a3aef39bbb627",
+    "contexte-sources.json": "c7e49bbd8cd2cecd7b694b1b5b4b7d525e67cbb2b334647ffdb0f3087ee1f33a",
+    "autorisation-writer.json": "2069a174f53d506d7ada953e99122d3c2db3d577ebb506a2a0b19cf41a07ad27",
+    "handoff-cmo.md": "720f1dfa5ddf7f99fc792a6f470faf18d5c6569912f7ee1b969c7601b4565d63",
+    "reponse-writer.json": "c94dbb649094339f0f386ac47c5a9f17c5be9553636be7548b7a2bdb28f1fd28",
+    "plan-cmo.md": "8839f91c939ad0b0b7e17c28f1d496e761f971382559723b6c2b931b21cd35d2",
+    "synthese-validation.md": "a7a9ecb018511c52a4f0769730e0a1a1f4ccf81ff77eb77d93f9b5d808d2200d",
+    "verdict-qa.json": "95f306f161e23388f66a164a6705c98ed1c7f60bd149397127e75ccea2778fad",
+    "brouillons-writer.md": "04376f7ceda22013a06fdaf7d9ac526b0443bc26d8836f911422304a0e151f80",
+    "brouillons-linkedin.md": "9f2d0f9609bbb606ae2496b308671f440926c5a907f3c59f4dbe55fa467f1de6",
+    "demande-writer.json": "3eab8f93bba1c6c38067598a78057b41d030be9d2b0d13bca28666095041118e"
+  },
+  "incidents": [
+    {
+      "error": "Ticket exécuté avant passage du superviseur",
+      "resolved_by": "Conserver le résultat CMO ; gérer explicitement l’état de récupération des tâches en attente."
+    }
+  ],
+  "recovery_events": [
+    {
+      "issue_id": "e79a3d9a-9db2-43a2-965a-1fe21e80d6b0",
+      "reason": "stranded_assigned_issue",
+      "action": "Mise en backlog puis lancement explicite du même agent ; aucun nouveau ticket"
+    }
+  ],
+  "qa_verdict": {
+    "verdict": "PASS",
+    "draft_sha256": "9f2d0f9609bbb606ae2496b308671f440926c5a907f3c59f4dbe55fa467f1de6",
+    "findings": [],
+    "publication_authorized": false
+  },
+  "task_creation": "CMO→Writer et Writer→QA par relais, aucune création manuelle des sous-tâches",
+  "dispatch": "Superviseur déterministe séquentiel, sans réveils permanents",
+  "verified_unique_children": 2,
+  "manual_interventions": [
+    "Après arrêt contrôlé, correction du traitement des tâches bloquées par la récupération native puis reprise du même ticket LAB-15. Le CMO n’a pas été relancé. Aucune création manuelle des sous-tâches."
+  ],
+  "limits": [
+    "Test lancé par un superviseur local, pas encore déclenché par le brief n8n.",
+    "Aucun run de correction nécessaire : QA PASS dès la première revue. La branche de correction n’a pas été exercée sur un vrai modèle.",
+    "Relais de laboratoire sous un même compte Mac ; pas d’isolation entre agents hostiles.",
+    "Usage abonnement non tarifé ; aucun coût monétaire déduit."
+  ],
+  "tests": {
+    "relay": 9,
+    "verdict_and_recovery": 3,
+    "status": "PASS"
+  },
+  "usage_summary": {
+    "inputTokens": 585522,
+    "cachedInputTokens": 522112,
+    "outputTokens": 10666,
+    "billing": "subscription_included / unpriced : coût monétaire non disponible"
+  },
+  "campaign_commit": "70288f0af8fae0e41bdd95eefb48b701ddeac72b"
+}
