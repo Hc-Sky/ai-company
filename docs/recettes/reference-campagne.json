@@ -1,0 +1,14 @@
+{
+  "campaign_commit": "11811d8083a95d7b9426cc6ebfedafe455c9e356",
+  "files": {
+    "brief.md": "a0b8527f3e2b94dbb8fe9c0cb048e985a12ad61da9b11d4aa9e331793a970cef",
+    "strategie.md": "f7c9694cb36d291837d49c5f4651350c3231f52b2144a7bccda91559729e7538",
+    "strategie-v1-ceo.md": "b05b3e4c51d567eeff8d28ed760c2f7dc49d817a35a753713e01225791a00389",
+    "validation-strategie.md": "3b048fd1471d133ba6603a9bf280a2f6eeb2f42983c3c02e1461637d17f74827",
+    "brouillons-linkedin.md": "91c50f004c97a4dad4b1d0be84bea9a204ab41b483494085dcb78e7d3953d131",
+    "controle-qualite.md": "9cd1ad37893497e2691d60500407a2894df2a48ba43a5cacd17fcb47597cc6a0",
+    "knowledge/company/presentation.md": "7730d06714d2f95bce9877160ee5f2ed98d9008abc2dcad4c0556dcd409fbbb5",
+    "knowledge/company/charte.md": "9387a8814b596c85db12b41ff4b74fc1a6f4fe8fc94a96ced43aefa6754c23c7"
+  },
+  "scope": "Référence des livrables antérieurs, aucune nouvelle exécution d’agent."
+}
