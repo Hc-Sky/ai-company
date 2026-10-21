@@ -56,3 +56,8 @@ Aucune preuve de publication réelle, d’autonomie complète, d’isolation ent
 ## Mise à jour après campagne du 21 octobre 2026
 
 LAB-9/10/11 : plan CMO, trois nouveaux brouillons et QA réalisés. La campagne assistée est documentée et les textes sont PASS ; le blocage documentaire initial B1 a été levé après preuve opérateur. La délégation autonome reste non validée (API refusée depuis la sandbox du CMO, timeout à 120 secondes). LAB-9 reste en revue pour décision humaine, Writer et QA terminés. Agents en pause, instructions et délais initiaux restaurés. Voir docs/recettes/e2e-campagne-001.json et projects/campaign-demo/recette-e2e/synthese-validation.md. Aucun envoi ni publication.
+
+
+## Coordination limitée — test du 21 octobre 2026
+
+LAB-12 → LAB-13 : création automatique d’une tâche Writer à partir d’une demande fichier du CMO, via relais borné côté opérateur. Run CMO réussi ; sept tests automatisés passent. Aucun accès réseau ajouté à la sandbox de l’agent, aucun Writer lancé ni publication. Agents et réglages initiaux restaurés, relais arrêté. L’accès API natif et la chaîne autonome complète restent non validés. Voir docs/decisions/ADR-002-coordination-locale.md et docs/recettes/delegation-relais-001.json.

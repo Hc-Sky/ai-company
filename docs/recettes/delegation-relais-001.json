@@ -1,0 +1,46 @@
+{
+  "test_id": "LAB-DELEGATION-001",
+  "parent_issue_id": "58873d9c-a5c4-449f-a3ca-4d7284ec2df2",
+  "parent_identifier": "LAB-12",
+  "status": "PASS",
+  "run_id": "19f80967-774f-4370-a1b8-a1a03cde3b31",
+  "run_status": "succeeded",
+  "run_error": null,
+  "receipt": {
+    "status": "PASS",
+    "request_id": "LAB-DELEGATION-001",
+    "action": "created",
+    "issue_id": "2664bebb-00f2-40a4-a0f6-c6cb549b4084",
+    "identifier": "LAB-13",
+    "parent_issue_id": "58873d9c-a5c4-449f-a3ca-4d7284ec2df2",
+    "assignee_agent_id": "64f7c1ab-f89b-4748-a2a5-5d246df58f0a",
+    "writer_started": false,
+    "publication_authorized": false,
+    "request_sha256": "1df0510e5f81ba4ad4acca4b52968aaea9f51d12419710ffe7ac16c428946b9e"
+  },
+  "writer_runs": 0,
+  "cmo_constat_exists": true,
+  "agent_restored_and_paused": true,
+  "tests": {
+    "unit_and_worker_tests": 7,
+    "status": "PASS",
+    "coverage": [
+      "périmètre fermé",
+      "expiration",
+      "run actif",
+      "reprise sans doublon",
+      "liens symboliques",
+      "taille des demandes",
+      "dossier remplacé",
+      "traitement complet par relais avec API simulée"
+    ]
+  },
+  "scope": "Création automatique d’une tâche Writer via demande fichier du CMO et relais borné. Aucun appel API direct de l’agent, aucune rédaction Writer ou QA, aucune autonomie générale démontrée.",
+  "artifacts": {
+    "recette-delegation/demande.json": "146263f1b10566c20a7c159396398c0b1f8e8f8ba20848b91a3b3838e370f9a5",
+    "recette-delegation/constat-cmo.md": "5ec1b4c35a7dda2c926acdc7822009a3c0a191c9a7273f615b2f175bf7803dbc",
+    "recette-delegation/autorisation-publique.json": "55ffbe2e8b45d6bb3f261bb20da4213be78e8779c4199c1a269be756e9b1fcbb",
+    "recette-delegation/reponse.json": "2a9bf1aff53927ce7002513be591100c62167fcef54288aafd377413aee13760"
+  },
+  "campaign_commit": "2af709ac8a7d69fc7171d0d128cab65b248843a1"
+}
