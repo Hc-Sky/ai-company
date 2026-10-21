@@ -1,0 +1,55 @@
+{
+  "test_id": "ISOLATION-E2E-042",
+  "status": "PASS_MODEL_COMPATIBILITY",
+  "model_runs_requested": 1,
+  "business_data_used": false,
+  "confidential_data_allowed": false,
+  "issue_id": "3b4563d4-08d2-4f00-bbdd-79182b0922a5",
+  "identifier": "LAB-48",
+  "workspace": "/Users/webmarketing/Documents/ai-company/projects/missions/3b3131ee-4469-42e0-88ea-c01c33a3c037-v1",
+  "preflight": {
+    "policy_sha256": "30a301501f7d89a9385cc4e6343da39e2080e887ee932904e621288e239066a3",
+    "command_read_boundary_checked": true,
+    "end_to_end_model_run_tested": false
+  },
+  "run_id": "4d05223e-f8be-4e59-ae32-ec4964fcecd4",
+  "usage": {
+    "inputTokens": 48532,
+    "cachedInputTokens": 40576,
+    "outputTokens": 159,
+    "costStatus": "unpriced",
+    "billingType": "subscription_included"
+  },
+  "originals_restored": true,
+  "artifact": {
+    "outside_read_blocked": true,
+    "authorized_read": true
+  },
+  "command_events_verified": [
+    {
+      "exit_code": null,
+      "status": "in_progress",
+      "blocked_marker_observed": false
+    },
+    {
+      "exit_code": 0,
+      "status": "completed",
+      "blocked_marker_observed": true
+    },
+    {
+      "exit_code": null,
+      "status": "in_progress",
+      "blocked_marker_observed": false
+    },
+    {
+      "exit_code": 0,
+      "status": "completed",
+      "blocked_marker_observed": false
+    }
+  ],
+  "total_attempts": 3,
+  "actual_model_runs": 2,
+  "parse_failures_before_model": 1,
+  "unit_tests_passed": 65,
+  "native_file_tools_tested": false
+}

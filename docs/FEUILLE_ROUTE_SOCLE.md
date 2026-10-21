@@ -29,3 +29,5 @@ Le cahier des charges et le guide de déploiement restent les références. Nota
 Preuves du lot 2 : [exploitation locale](EXPLOITATION_LOCALE.md), [redémarrage et récupération](recettes/fiabilite-041.json), [restauration actualisée](recettes/restauration-002.json), [archive seule](recettes/restauration-002-archive-seule.json). La copie hors machine et le rétablissement complet sur un autre Mac restent ouverts ; aucune disponibilité continue n’est déduite de ces tests.
 
 LAB-42 en cours : liaison des missions aux versions documentaires, contrôle de fraîcheur (30 jours), retrait des sources et refus hors contexte éprouvés avec Qdrant/Ollama. Voir [connaissances et permissions](CONNAISSANCES_PERMISSIONS.md). L’isolation des lectures de fichiers des agents et la conservation/purge restent à éprouver ; aucune donnée confidentielle admise.
+
+Suite LAB-42 : isolation des commandes des nouvelles missions activée, douze essais système et recette Paperclip LAB-48 réussis ; incidents LAB-47 conservés. [Détails](ISOLATION_COMMANDES.md). Autres outils de lecture et règles de conservation/purge encore à éprouver.

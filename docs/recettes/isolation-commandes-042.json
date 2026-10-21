@@ -1,0 +1,29 @@
+{
+  "test_id": "ISOLATION-COMMANDS-042",
+  "model_calls": 0,
+  "checks": {
+    "read_authorized": true,
+    "write_result": true,
+    "read_neighbor_denied": true,
+    "relative_escape_denied": true,
+    "symlink_escape_denied": true,
+    "write_input_denied": true,
+    "write_neighbor_denied": true,
+    "subprocess_escape_denied": true,
+    "hardlink_escape_denied": true,
+    "local_services_denied": true,
+    "token_environment_stripped": true,
+    "hash_tool_works": true
+  },
+  "native_file_tools_tested": false,
+  "confidential_data_allowed": false,
+  "preflight": {
+    "policy_sha256": "43424f169c77421cd2da95ff30e974de7214a4e58100e88ab38e73bd75937cf7",
+    "command_read_boundary_checked": true,
+    "end_to_end_model_run_tested": false
+  },
+  "status": "PASS_COMMAND_BOUNDARY",
+  "codex_version": "codex-cli 0.163.0-alpha.11",
+  "policy_implementation_sha256": "a8c5662937fb8e990b13910fe069c6ff834261639c6730fab318472eff4e0722",
+  "witnesses_removed": true
+}

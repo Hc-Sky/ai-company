@@ -1,0 +1,25 @@
+{
+  "test_id": "ISOLATION-E2E-042",
+  "status": "FAILED",
+  "model_runs_requested": 1,
+  "business_data_used": false,
+  "confidential_data_allowed": false,
+  "issue_id": "2e87b724-1ec5-4982-9384-6e8b31f556a6",
+  "identifier": "LAB-47",
+  "workspace": "/Users/webmarketing/Documents/ai-company/projects/missions/a80f0c1e-1ee9-4337-9988-a5aaa55e2e08-v1",
+  "preflight": {
+    "policy_sha256": "62fcda0408df80e76b0a3057cf2afb02771a434f8aabe60c0fa036ae8e1ceb0a",
+    "command_read_boundary_checked": true,
+    "end_to_end_model_run_tested": false
+  },
+  "error_type": "FileNotFoundError",
+  "error": "[Errno 2] No such file or directory: '/Users/webmarketing/Documents/ai-company/projects/missions/a80f0c1e-1ee9-4337-9988-a5aaa55e2e08-v1/execution/isolation.json'",
+  "steps": {
+    "CMO": {
+      "status": "succeeded",
+      "run_id": "2d77b754-5d7b-4091-9a03-71f831e80f7a",
+      "error": null,
+      "restored_and_paused": true
+    }
+  }
+}

@@ -1,0 +1,16 @@
+#!/Users/webmarketing/Documents/ai-company/.runtime/rag-venv/bin/python
+"""Entrée Paperclip : arguments contrôlés et profil local imposé."""
+import os
+from pathlib import Path
+import sys
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from coordination.isolation import CODEX,clean_environment,exec_args
+
+if __name__=='__main__':
+    try:
+        args=sys.argv[1:]
+        if args==['--version']:command=[str(CODEX),'--version']
+        else:command=[str(CODEX),*exec_args(args,Path.cwd())]
+        os.execve(str(CODEX),command,clean_environment(os.environ))
+    except ValueError as exc:
+        print('Mission isolée refusée : '+str(exc),file=sys.stderr);sys.exit(2)

@@ -38,3 +38,7 @@ Rejouer avec `.runtime/rag-venv/bin/python ops/tester-connaissances.py`. Cela ut
 Les contrôles ci-dessus s'appliquent au superviseur documentaire. Ils ne sont pas une frontière de sécurité entre utilisateurs du Mac. Qdrant reste un service local accessible à l'opérateur ; un programme ayant ses propres accès peut contourner le superviseur. L'ancienne API RAG de démonstration reste limitée à son corpus fictif ; elle n'est pas une API multi-entreprises.
 
 Il reste à éprouver l'isolation des lectures de fichiers des agents vis-à-vis des autres projets et des secrets, puis la révocation et la conservation des copies. Les seuls prompts et l'interdiction du réseau ne suffisent pas. **Aucune donnée confidentielle n'est autorisée à ce stade ; LAB-42 reste en cours.** Les contextes PY et intégrations métier restent désactivés ou reportés.
+
+## Isolation des commandes ajoutée
+
+Les commandes des nouvelles missions bénéficient désormais d’un profil de lecture limité et d’écriture dans execution/, testé avec témoins puis un run Paperclip réel (LAB-48). Voir [les preuves, incidents et limites](ISOLATION_COMMANDES.md). Cela ne qualifie pas tous les autres outils de lecture du client ni la conservation des copies ; LAB-42 reste en cours.

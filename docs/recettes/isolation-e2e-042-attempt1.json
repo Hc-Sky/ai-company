@@ -1,0 +1,25 @@
+{
+  "test_id": "ISOLATION-E2E-042",
+  "status": "FAILED",
+  "model_runs_requested": 1,
+  "business_data_used": false,
+  "confidential_data_allowed": false,
+  "issue_id": "2e87b724-1ec5-4982-9384-6e8b31f556a6",
+  "identifier": "LAB-47",
+  "workspace": "/Users/webmarketing/Documents/ai-company/projects/missions/83fab87d-c948-4f84-80f8-1be6ee4752db-v1",
+  "preflight": {
+    "policy_sha256": "b4366de24f192bb1a625db9abeb386084524c8a35c8fa86a00a55deb87ae04b1",
+    "command_read_boundary_checked": true,
+    "end_to_end_model_run_tested": false
+  },
+  "error_type": "RuntimeError",
+  "error": "CMO : failed",
+  "steps": {
+    "CMO": {
+      "status": "failed",
+      "run_id": "2d9cd231-d487-470c-8578-2b94af830c92",
+      "error": "error: unexpected argument '-P' found",
+      "restored_and_paused": true
+    }
+  }
+}
