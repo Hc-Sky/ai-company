@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Evénement normalisé de démonstration - pas une API Paperclip native",
+  "type": "object",
+  "required": ["event_id", "occurred_at", "company_id", "agent_id", "task_id", "type", "status"],
+  "additionalProperties": false,
+  "properties": {
+    "event_id": {"type": "string", "minLength": 1},
+    "occurred_at": {"type": "string", "format": "date-time"},
+    "company_id": {"type": "string", "minLength": 1},
+    "project_id": {"type": ["string", "null"]},
+    "agent_id": {"type": "string", "minLength": 1},
+    "task_id": {"type": "string", "minLength": 1},
+    "run_id": {"type": ["string", "null"]},
+    "trace_id": {"type": ["string", "null"]},
+    "type": {"enum": ["agent.started", "agent.blocked", "task.delegated", "task.completed", "task.failed", "approval.pending", "approval.decided"]},
+    "status": {"enum": ["queued", "running", "blocked", "needs_review", "success", "failure", "cancelled"]},
+    "visibility": {"enum": ["internal", "public_demo"]},
+    "artifact_refs": {"type": "array", "items": {"type": "string"}}
+  }
+}

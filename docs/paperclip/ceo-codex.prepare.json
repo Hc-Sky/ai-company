@@ -1,0 +1,30 @@
+{
+  "name": "CEO IA",
+  "role": "ceo",
+  "title": "Direction du laboratoire fictif",
+  "adapterType": "codex_local",
+  "adapterConfig": {
+    "cwd": "/Users/webmarketing/Documents/ai-company/projects/codex-smoke-test",
+    "engine": "cli",
+    "command": "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex",
+    "instructionsFilePath": "/Users/webmarketing/Documents/ai-company/agents/CEO.md",
+    "dangerouslyBypassApprovalsAndSandbox": false,
+    "extraArgs": [
+      "--sandbox",
+      "workspace-write",
+      "-c",
+      "approval_policy=\"never\"",
+      "-c",
+      "sandbox_workspace_write.network_access=false"
+    ],
+    "timeoutSec": 120,
+    "graceSec": 10
+  },
+  "runtimeConfig": {
+    "heartbeat": {
+      "enabled": false,
+      "intervalSec": 0,
+      "wakeOnDemand": false
+    }
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "model": "nomic-embed-text",
+  "checks": [
+    "Accès sans clé ou avec clé incorrecte refusé",
+    "Deux recherches réelles avec sources, versions et empreintes vérifiées"
+  ],
+  "searches": [
+    {
+      "question": "Quel ton utiliser et quelles règles suivre avant de publier ?",
+      "results": [
+        {
+          "score": 0.67615205,
+          "source": "knowledge/company/charte.md",
+          "text": "# Charte éditoriale démo Ton professionnel, naturel, factuel et concis. Le contenu doit distinguer les faits des hypothèses. Ne pas inventer de statistiques, témoignages clients ni résultats chiffrés. Ne jamais publier ni envoyer de message sans approbation d'une personne humaine. Le contrôle qualité doit vérifier que les affirmations proviennent des documents autorisés. En cas de manque d'information, demander une précision au lieu de supposer une réponse.",
+          "chunk": 0,
+          "doc_id": "DEMO-002",
+          "version": "1.0",
+          "content_hash": "9387a8814b596c85db12b41ff4b74fc1a6f4fe8fc94a96ced43aefa6754c23c7"
+        },
+        {
+          "score": 0.6365346,
+          "source": "knowledge/company/presentation.md",
+          "text": "# Entreprise fictive de démonstration Cette entreprise est entièrement fictive. Elle conçoit des campagnes de communication B2B pédagogiques. Aucune information client réelle n'est fournie aux agents. La mission actuelle consiste à proposer trois brouillons de publications LinkedIn autour d'une offre de recrutement fictive, sans les publier.",
+          "chunk": 0,
+          "doc_id": "DEMO-001",
+          "version": "1.0",
+          "content_hash": "7730d06714d2f95bce9877160ee5f2ed98d9008abc2dcad4c0556dcd409fbbb5"
+        }
+      ]
+    },
+    {
+      "question": "Quelle est la mission actuelle de cette entreprise fictive ?",
+      "results": [
+        {
+          "score": 0.8099258,
+          "source": "knowledge/company/presentation.md",
+          "text": "# Entreprise fictive de démonstration Cette entreprise est entièrement fictive. Elle conçoit des campagnes de communication B2B pédagogiques. Aucune information client réelle n'est fournie aux agents. La mission actuelle consiste à proposer trois brouillons de publications LinkedIn autour d'une offre de recrutement fictive, sans les publier.",
+          "chunk": 0,
+          "doc_id": "DEMO-001",
+          "version": "1.0",
+          "content_hash": "7730d06714d2f95bce9877160ee5f2ed98d9008abc2dcad4c0556dcd409fbbb5"
+        },
+        {
+          "score": 0.6392233,
+          "source": "knowledge/company/charte.md",
+          "text": "# Charte éditoriale démo Ton professionnel, naturel, factuel et concis. Le contenu doit distinguer les faits des hypothèses. Ne pas inventer de statistiques, témoignages clients ni résultats chiffrés. Ne jamais publier ni envoyer de message sans approbation d'une personne humaine. Le contrôle qualité doit vérifier que les affirmations proviennent des documents autorisés. En cas de manque d'information, demander une précision au lieu de supposer une réponse.",
+          "chunk": 0,
+          "doc_id": "DEMO-002",
+          "version": "1.0",
+          "content_hash": "9387a8814b596c85db12b41ff4b74fc1a6f4fe8fc94a96ced43aefa6754c23c7"
+        }
+      ]
+    }
+  ],
+  "alias": [
+    {
+      "alias_name": "demo_company_public_active",
+      "collection_name": "demo_company_public_63565d8b11994034a648468ecaf3d7e0"
+    }
+  ],
+  "status": "PASS",
+  "scope": "Recherche d’extraits uniquement; aucun test de génération de réponse ni de publication."
+}

@@ -1,0 +1,33 @@
+{
+  "company_id": "82309ef1-d0f8-4d02-9082-ee43d1aa8cda",
+  "agent_id": "dba55db2-d652-4e3d-970e-d59936e95ff4",
+  "approval_id": "0f758752-aa4a-4c39-a158-13b64ae1c5cb",
+  "issue_id": "c9ea2add-50b1-4500-8960-6b8ed48f959b",
+  "issue_identifier": "LAB-1",
+  "agents": {
+    "CEO": "dba55db2-d652-4e3d-970e-d59936e95ff4",
+    "CMO": "88c6687d-11af-41d6-9c6b-5f8fc96d5f9b",
+    "WRITER": "64f7c1ab-f89b-4748-a2a5-5d246df58f0a",
+    "QA": "42f5d469-cb76-4cff-a9a3-7818b013d136"
+  },
+  "goal_id": "5aeafd91-df59-4825-9b83-7d95da7323ce",
+  "project_id": "4c9d3ed5-9175-4921-be40-afe7f84dc883",
+  "hire_approvals": [
+    "2a874c19-343c-4987-a5d7-2b627ec2b8e6",
+    "8903eb51-d55a-4fd0-81c3-bbe7ac602ead",
+    "ce24566e-a252-438d-9e58-0dc99bf343fc"
+  ],
+  "smoke_run_id": "92883cdb-ed72-492d-9bae-0740b239f9b8",
+  "strategy_issue_id": "c43c5412-a9d0-452e-970f-7ee818060fdd",
+  "strategy_issue_identifier": "LAB-2",
+  "strategy_run_id": "ff207eb2-402b-40ab-a93e-29832214b510",
+  "strategy_initial_failed_run_id": "4aa62533-4ec0-421c-adae-375006b719e9",
+  "strategy_approval_id": "01840733-2993-4114-8ac0-65655ac22e5b",
+  "campaign_parent_id": "3b168baf-18bd-45c7-bd49-3acd858f9bd1",
+  "writer_issue_id": "2c3aee49-7ba3-4670-8a23-c16fdbca6971",
+  "writer_issue_identifier": "LAB-4",
+  "writer_run_id": "4147510a-ac76-44c0-9aea-88c648488f3e",
+  "qa_issue_id": "7fc05fd2-3b94-4b8e-bd49-f6141313a216",
+  "qa_run_id": "7e6e75f4-7734-4897-85ae-b258227d90fe",
+  "drafts_sha256": "91c50f004c97a4dad4b1d0be84bea9a204ab41b483494085dcb78e7d3953d131"
+}

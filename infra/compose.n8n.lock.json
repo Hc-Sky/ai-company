@@ -1,0 +1,10 @@
+{
+  "services": {
+    "db": {
+      "image": "postgres@sha256:ca0bd484cb98bf4b24eb1010e73fb3fcbd6714d240fbc1a10eea5b7dbecb641d"
+    },
+    "n8n": {
+      "image": "docker.n8n.io/n8nio/n8n@sha256:c72fa9f1bd9b59626deeb284824c0495625c3f6d894d395d27e241bf192d9900"
+    }
+  }
+}

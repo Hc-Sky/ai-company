@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+secrets/
+logs/
+backups/
+__pycache__/
+.venv*/
+.runtime/
+node_modules/
+.DS_Store

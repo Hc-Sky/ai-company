@@ -1,0 +1,53 @@
+# Bilan du déploiement — 21 octobre 2026
+
+État établi à partir du guide, du cahier des charges, des fichiers présents et des rapports de recette. Il ne constitue pas une vérification en temps réel de tous les services. Aucun service ni paramètre modifié pendant cet audit.
+
+## Conclusion
+
+Le laboratoire local fonctionne pour des scénarios fictifs contrôlés. Deux chaînes ont des preuves : stratégie validée → trois brouillons → revue QA ; brief manuel n8n → recherche documentaire → ticket Paperclip avec sources → reprise sans doublon. Elles ne constituent pas encore une campagne autonome intégrée et exploitable en continu.
+
+## Phases du guide
+
+| Phase | État | Limite principale |
+|---|---|---|
+| S0 Préparation | Partielle | Git initialisé, mais les dossiers du projet apparaissent non suivis ; exploitation et sauvegardes à consolider. |
+| S1 Paperclip + Codex | Validé sur scénario local | Exécution technique et stratégie produites ; démarrage encore lié au Terminal. |
+| S2 Équipe de quatre agents | Configurée et partiellement éprouvée | Stratégie approuvée, trois brouillons et QA PASS ; délégation et reprise encore assistées par opérateur. |
+| S3 n8n | Validé sur recettes manuelles | Connexion, validation, registre, idempotence et reprise testés ; notifications et traitement global des erreurs à compléter. |
+| S4 Recherche documentaire | Validé sur deux documents fictifs | Ollama, Qdrant et API protégée testés ; corpus réel, droits par projet et tests d’obsolescence restent à traiter. |
+| S5 Observabilité et coûts | Non démontré | Aucune preuve de trace Phoenix corrélée ; coûts abonnement non rapprochés. |
+| S6 OpenClaw | Non démontré, optionnel | À ajouter seulement pour un besoin d’outils ou d’interactions identifié. |
+| S7 Visualisation | Non démontré, optionnel | Nécessite de vrais événements et une intégration adaptée. |
+| S8 Recette complète et restauration | Incomplète | Isolation, redémarrage, indisponibilité, limites et restauration à tester. |
+| S9 Production limitée | Non atteinte | Dépend des validations précédentes et du périmètre réel. |
+
+## Preuves principales
+
+- projects/codex-smoke-test/hello.txt : premier test technique.
+- projects/campaign-demo/strategie.md et validation-strategie.md : stratégie et accord humain.
+- projects/campaign-demo/brouillons-linkedin.md : trois textes fictifs.
+- projects/campaign-demo/controle-qualite.md : verdict PASS sur ces contenus uniquement.
+- docs/rag/recette-locale.json : deux recherches réelles, accès sans clé refusé, versions et empreintes contrôlées.
+- work/n8n-rag-resultat.json dans l’espace de travail Codex : recette LAB-RAG-001, deux transmissions successives, un seul ticket LAB-8 (1b7b6036-3204-4142-9bfe-9d2ff66d84cf), sources vérifiées dans le ticket, clôturé après test. CMO et routine remis en pause ; aucune exécution du CMO ni publication pendant cette recette.
+
+## Écarts à corriger
+
+1. docs/ETAT_DEPLOIEMENT.md décrit un état antérieur : approbation encore annoncée en attente, n8n et RAG annoncés non réalisés. Il doit être actualisé.
+2. Le dépôt principal possède un commit initial, mais les répertoires applicatifs apparaissent non suivis. Initialiser Git ne suffit pas à historiser les modifications. Examiner les fichiers avant tout ajout afin de conserver les secrets exclus.
+3. Scripts et preuves sont répartis entre ai-company et Documents/ChatGPT/PY/work. Centraliser les éléments utiles à l’exploitation.
+4. La routine de réception exige maintenant brief_context. Adapter les anciens workflows avant de les réutiliser.
+5. Certains marqueurs du contexte transmis, notamment preview_only, décrivent l’étape de préparation ; les distinguer du résultat effectif de transmission pour éviter un suivi ambigu.
+6. Les empreintes des images Docker utilisées ont été figées dans des fichiers complémentaires. Vérifier leur usage systématique dans les procédures de démarrage.
+7. Une sauvegarde SQL avait été signalée pendant le déploiement ; son emplacement et son actualité n’ont pas été revalidés ici. La sauvegarde locale du code RAG existe, mais ne remplace pas celle des bases, volumes, clés et configurations. Aucun test de restauration complet attesté.
+8. Une interruption liée au quota avait affecté la rédaction. Des fichiers exploitables et un QA ultérieur existent, mais la reprise automatique face à cette situation n’est pas validée.
+
+## Ordre de travail proposé
+
+1. Consolider l’état, Git, les exports des workflows sans secrets et les procédures de démarrage/arrêt.
+2. Terminer une campagne intégrée : brief enrichi → CMO → Writer → QA → décision humaine, avec chemin de rejet/correction et statuts cohérents.
+3. Installer une observabilité unique, instrumenter le service de recherche et les appels accessibles ; tester une trace corrélée par brief/ticket. Mesurer tokens, durées, erreurs et coûts réellement disponibles. Ne pas assimiler un coût absent à un coût nul.
+4. Tester indisponibilité des services, documents modifiés/supprimés, refus de publication au point d’action, isolation et reprise après redémarrage.
+5. Sauvegarder bases, volumes, configurations et clés de façon adaptée ; restaurer sur un environnement séparé et mesurer la perte de données et le délai de reprise.
+6. Définir le premier usage métier réel et ses sources autorisées ; ensuite seulement préparer une production limitée. Ajouter OpenClaw ou une visualisation si ce besoin le justifie.
+
+Aucune preuve de publication réelle, d’autonomie complète, d’isolation entre organisations ou de capacité de production n’est déduite des tests locaux réussis.

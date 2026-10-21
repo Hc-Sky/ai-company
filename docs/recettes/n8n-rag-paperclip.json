@@ -1,0 +1,30 @@
+{
+  "workflow_id": "5zN4iwhZF4FHUw07",
+  "status": "PASS",
+  "evidence": "Résultat observé dans l'interface n8n",
+  "duration_ms": 487,
+  "brief_id": "LAB-RAG-001",
+  "rag_status": "PASS",
+  "publication_authorized": false,
+  "paperclip_dispatch": "preview_only",
+  "sources": [
+    "knowledge/company/charte.md",
+    "knowledge/company/presentation.md"
+  ],
+  "scope": "Transmission réelle n8n vers Paperclip et reprise séquentielle sans doublon; aucune exécution du CMO ni publication.",
+  "paperclip_issue_id": "1b7b6036-3204-4142-9bfe-9d2ff66d84cf",
+  "paperclip_identifier": "LAB-8",
+  "paperclip_run_id": "5f004ef2-7871-4e25-82e7-a0997362dafe",
+  "attempts": 2,
+  "unique_tickets": 1,
+  "ticket_status": "done",
+  "routine_status": "paused",
+  "cmo_status": "paused",
+  "cmo_runs": "No runs observé dans Paperclip",
+  "first_duration_ms": 932,
+  "retry_duration_ms": 381,
+  "notes": [
+    "La variable brief_context est maintenant requise par la routine. Les anciens workflows de recette sans cette variable doivent être adaptés avant réutilisation.",
+    "Les marqueurs preview_only et external_action_performed:false du contexte décrivent la préparation en amont de la transmission; le résultat présent atteste la création du ticket."
+  ]
+}
