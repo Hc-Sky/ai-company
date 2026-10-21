@@ -1,0 +1,128 @@
+{
+  "test_id": "LAB-N8N-CHAINE-001",
+  "status": "PASS_AWAITING_HUMAN",
+  "parent_issue_id": "6d983dbf-7ee7-4a4c-b601-d4ba3afa0e66",
+  "parent_identifier": "LAB-22",
+  "steps": {
+    "CMO": {
+      "issue_id": "6d983dbf-7ee7-4a4c-b601-d4ba3afa0e66",
+      "identifier": "LAB-22",
+      "agent_id": "88c6687d-11af-41d6-9c6b-5f8fc96d5f9b",
+      "status": "succeeded",
+      "run_id": "7b58014a-a19c-476b-b0e7-f2c3f70bbf5c",
+      "error": null,
+      "startedAt": "2026-10-21T15:01:14.824Z",
+      "finishedAt": "2026-10-21T15:02:17.471Z",
+      "usage": {
+        "inputTokens": 152876,
+        "cachedInputTokens": 139136,
+        "outputTokens": 2988,
+        "costStatus": "unpriced",
+        "billingType": "subscription_included"
+      },
+      "receipt": {
+        "status": "PASS",
+        "request_id": "LAB-N8N-CHAINE-001-CMO",
+        "action": "created",
+        "issue_id": "75cff44e-6cb0-46c4-aa03-68747350f673",
+        "identifier": "LAB-23",
+        "parent_issue_id": "6d983dbf-7ee7-4a4c-b601-d4ba3afa0e66",
+        "assignee_agent_id": "64f7c1ab-f89b-4748-a2a5-5d246df58f0a",
+        "writer_started": false,
+        "target_started_by_relay": false,
+        "publication_authorized": false,
+        "request_sha256": "7d6c943f8504d1b4556b50be09e7bd40bdbdf5100525254d6d567be7837ffc1a"
+      },
+      "restored_and_paused": true
+    },
+    "WRITER": {
+      "issue_id": "75cff44e-6cb0-46c4-aa03-68747350f673",
+      "identifier": "LAB-23",
+      "agent_id": "64f7c1ab-f89b-4748-a2a5-5d246df58f0a",
+      "status": "succeeded",
+      "run_id": "bf9ee48d-5c39-453f-aeaa-a24391f19442",
+      "error": null,
+      "startedAt": "2026-10-21T15:02:20.351Z",
+      "finishedAt": "2026-10-21T15:04:27.688Z",
+      "usage": {
+        "inputTokens": 219268,
+        "cachedInputTokens": 191232,
+        "outputTokens": 4708,
+        "costStatus": "unpriced",
+        "billingType": "subscription_included"
+      },
+      "receipt": {
+        "status": "PASS",
+        "request_id": "LAB-N8N-CHAINE-001-WRITER",
+        "action": "created",
+        "issue_id": "6c348b63-83c2-4ccd-8180-b51ef2f38891",
+        "identifier": "LAB-24",
+        "parent_issue_id": "6d983dbf-7ee7-4a4c-b601-d4ba3afa0e66",
+        "assignee_agent_id": "42f5d469-cb76-4cff-a9a3-7818b013d136",
+        "writer_started": false,
+        "target_started_by_relay": false,
+        "publication_authorized": false,
+        "request_sha256": "641dc25897ff27498e6d80c01ae6b901c89ac78aab300c08cd6a8e41ff86d686"
+      },
+      "restored_and_paused": true
+    },
+    "QA": {
+      "issue_id": "6c348b63-83c2-4ccd-8180-b51ef2f38891",
+      "identifier": "LAB-24",
+      "agent_id": "42f5d469-cb76-4cff-a9a3-7818b013d136",
+      "status": "succeeded",
+      "run_id": "16b05bfe-40b0-492a-b2cb-6768261fbe4a",
+      "error": null,
+      "startedAt": "2026-10-21T15:04:31.390Z",
+      "finishedAt": "2026-10-21T15:06:02.655Z",
+      "usage": {
+        "inputTokens": 126199,
+        "cachedInputTokens": 106624,
+        "outputTokens": 2985,
+        "costStatus": "unpriced",
+        "billingType": "subscription_included"
+      },
+      "restored_and_paused": true
+    }
+  },
+  "human_decision": "PENDING",
+  "publication_authorized": false,
+  "brief_id": "d5964cb1-45c9-457f-a6c7-32c7ef30d415",
+  "qa_verdict": {
+    "verdict": "PASS",
+    "draft_sha256": "b8f93a84704fc53ec80602ca2bae83d930a019d4cd6f798775666ac2bc2e652a",
+    "findings": [],
+    "publication_authorized": false
+  },
+  "task_creation": "CMO→Writer et Writer→QA par relais, aucune création manuelle des sous-tâches",
+  "dispatch": "Superviseur déterministe séquentiel, sans réveils permanents",
+  "original_artifacts_unchanged": true,
+  "all_agents_paused": true,
+  "artifact_hashes": {
+    "brouillon-1.md": "a334dc49688083e85c567cc603db473d77a5bd4be2b5634f2f2a0c6e07aaa1a6",
+    "autorisation-cmo.json": "d8f592d41e9231701fe9504335e76ee29541d96361051b56c06f56c1b3525a9c",
+    "handoff-writer.md": "f770512571b75f258c543439f081bcbc9728b1ca751e6fa8b493d1d26192f76b",
+    "brief-n8n.json": "f09bbf5967a6db43072b56850a58618b1eff20c3bb1a69f6fa94077c02f6a8cf",
+    "demande-cmo.json": "461e52b7e84c9bc785368dc29230c38f50f33b0678611d39574ae8bf526cdbbb",
+    "controle-qualite.md": "a4114591743814b818c325a209087113d223df86015a6a3b9225135d23eb4aa6",
+    "sources-writer.md": "56cb6a88b161a05e404786c7a842d372ddbc35c4bea358277a6002263c42088d",
+    "reponse-cmo.json": "1eae2d738a251c550842967294b8b7ed55e95fa2ada3ac49a4074d0be79fd316",
+    "contexte-sources.json": "e3f7b0cc476c690035fe57eca6159de63f773039a8ef6dbcd55209bc82cce5c6",
+    "autorisation-writer.json": "4dd33c7cfea083daa0f849725ca86860e464368704ac64940b14c3f30fca0916",
+    "handoff-cmo.md": "dc8ee4770ed7fa1494967119950365622262ac432cb067da08e64599c5665e80",
+    "reponse-writer.json": "afccd068715c768313c5f2a868a3c5ec27065b50adc45653658afbbfa0066be2",
+    "plan-cmo.md": "c31cdc1ef9eba8175ab0f30f60ba1e9475a03ad78be01a0648f89d828e707589",
+    "brouillon-3.md": "6f09cf78f9fedd992760129775eaa234a99ca934ade4e3f9e5041b39d1bd77b9",
+    "synthese-validation.md": "583b3e949d7399fb0a431b862263683dc7b3a5d2b4501f8b86b3adfa93c18496",
+    "verdict-qa.json": "3addb7613afbbd149e8a50f4cc724de7f3af4408d6242c16cceef0a6c66ba177",
+    "brouillons-linkedin.md": "b8f93a84704fc53ec80602ca2bae83d930a019d4cd6f798775666ac2bc2e652a",
+    "brouillon-2.md": "b9162e954169b397a37ecbbc4734b81cb0f951d11c81679eff170c1e0055fc33",
+    "demande-writer.json": "c9be27f1aec64c1553a8c6bb44d943524684450d7ec92320a37e03c77245691a"
+  },
+  "trace_id": "ccef56c494629ab132b0a728714a5dcc",
+  "review_comment_id": "25c9ff69-a7be-41a8-8632-e1422f4ffa4a",
+  "human_review_interaction_id": "939feb23-37d7-4f1d-b0bf-6353d324df7b",
+  "unique_children_verified": 2,
+  "all_lab_agents_paused": true,
+  "campaign_commit": "18768487838d08c8fc56b6101e37d0da709e7da9"
+}

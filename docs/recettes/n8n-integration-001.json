@@ -1,0 +1,179 @@
+{
+  "workflow_id": "Q8nChainDemo001AB",
+  "brief_id": "d5964cb1-45c9-457f-a6c7-32c7ef30d415",
+  "attempts": [
+    {
+      "execution_id": null,
+      "execution_status": "success",
+      "result": {
+        "brief_id": "d5964cb1-45c9-457f-a6c7-32c7ef30d415",
+        "existing": false,
+        "status": "DISPATCHED",
+        "parent_issue_id": null,
+        "parent_identifier": null,
+        "qa_verdict": null,
+        "completed_stages": [],
+        "publication_authorized": false,
+        "human_decision": "PENDING",
+        "dispatch_confirmed": true,
+        "campaign_complete": false,
+        "human_validation_required": true,
+        "paperclip_url": null
+      }
+    },
+    {
+      "execution_id": null,
+      "execution_status": "success",
+      "result": {
+        "brief_id": "d5964cb1-45c9-457f-a6c7-32c7ef30d415",
+        "existing": true,
+        "status": "RUNNING",
+        "parent_issue_id": "6d983dbf-7ee7-4a4c-b601-d4ba3afa0e66",
+        "parent_identifier": "LAB-22",
+        "qa_verdict": null,
+        "completed_stages": [],
+        "publication_authorized": false,
+        "human_decision": "PENDING",
+        "dispatch_confirmed": true,
+        "campaign_complete": false,
+        "human_validation_required": true,
+        "paperclip_url": "http://127.0.0.1:3100/LAB/issues/LAB-22"
+      }
+    },
+    {
+      "execution_status": "success",
+      "result": {
+        "brief_id": "d5964cb1-45c9-457f-a6c7-32c7ef30d415",
+        "existing": true,
+        "status": "RUNNING",
+        "parent_issue_id": "6d983dbf-7ee7-4a4c-b601-d4ba3afa0e66",
+        "parent_identifier": "LAB-22",
+        "qa_verdict": null,
+        "completed_stages": [
+          "CMO",
+          "WRITER"
+        ],
+        "publication_authorized": false,
+        "human_decision": "PENDING",
+        "dispatch_confirmed": true,
+        "campaign_complete": false,
+        "human_validation_required": true,
+        "paperclip_url": "http://127.0.0.1:3100/LAB/issues/LAB-22"
+      }
+    },
+    {
+      "execution_status": "success",
+      "result": {
+        "brief_id": "d5964cb1-45c9-457f-a6c7-32c7ef30d415",
+        "existing": true,
+        "status": "PASS_AWAITING_HUMAN",
+        "parent_issue_id": "6d983dbf-7ee7-4a4c-b601-d4ba3afa0e66",
+        "parent_identifier": "LAB-22",
+        "qa_verdict": "PASS",
+        "completed_stages": [
+          "CMO",
+          "WRITER",
+          "QA"
+        ],
+        "publication_authorized": false,
+        "human_decision": "PENDING",
+        "dispatch_confirmed": true,
+        "campaign_complete": true,
+        "human_validation_required": true,
+        "paperclip_url": "http://127.0.0.1:3100/LAB/issues/LAB-22"
+      }
+    }
+  ],
+  "n8n_executions": [
+    {
+      "id": "14",
+      "status": "success"
+    },
+    {
+      "id": "15",
+      "status": "success"
+    },
+    {
+      "id": "16",
+      "status": "success"
+    },
+    {
+      "id": "17",
+      "status": "success"
+    }
+  ],
+  "negative_checks": {
+    "no_auth": 401,
+    "wrong_project": 422,
+    "publication_refused": 422
+  },
+  "bridge_restart_reused_parent": true,
+  "targeted_tests_passed": 20,
+  "publication_authorized": false,
+  "workflow_published": false,
+  "status": "PASS_AWAITING_HUMAN",
+  "trace_id": "ccef56c494629ab132b0a728714a5dcc",
+  "parent_issue_id": "6d983dbf-7ee7-4a4c-b601-d4ba3afa0e66",
+  "parent_identifier": "LAB-22",
+  "unique_parent_count": 1,
+  "unique_child_count": 2,
+  "agent_runs": 3,
+  "qa_verdict": "PASS",
+  "human_decision": "PENDING",
+  "trace_steps": [
+    {
+      "name": "chain.campaign",
+      "status": "OK",
+      "attributes": {
+        "brief.id": "d5964cb1-45c9-457f-a6c7-32c7ef30d415",
+        "metadata.brief.id": "d5964cb1-45c9-457f-a6c7-32c7ef30d415"
+      }
+    },
+    {
+      "name": "paperclip.qa",
+      "status": "OK",
+      "attributes": {
+        "paperclip.agent_id": "42f5d469-cb76-4cff-a9a3-7818b013d136",
+        "paperclip.run_id": "16b05bfe-40b0-492a-b2cb-6768261fbe4a",
+        "paperclip.issue_id": "6c348b63-83c2-4ccd-8180-b51ef2f38891",
+        "brief.id": "d5964cb1-45c9-457f-a6c7-32c7ef30d415",
+        "metadata.paperclip.run_id": "16b05bfe-40b0-492a-b2cb-6768261fbe4a",
+        "metadata.paperclip.agent_id": "42f5d469-cb76-4cff-a9a3-7818b013d136"
+      }
+    },
+    {
+      "name": "paperclip.writer",
+      "status": "OK",
+      "attributes": {
+        "paperclip.agent_id": "64f7c1ab-f89b-4748-a2a5-5d246df58f0a",
+        "paperclip.run_id": "bf9ee48d-5c39-453f-aeaa-a24391f19442",
+        "paperclip.issue_id": "75cff44e-6cb0-46c4-aa03-68747350f673",
+        "brief.id": "d5964cb1-45c9-457f-a6c7-32c7ef30d415",
+        "metadata.paperclip.run_id": "bf9ee48d-5c39-453f-aeaa-a24391f19442",
+        "metadata.paperclip.agent_id": "64f7c1ab-f89b-4748-a2a5-5d246df58f0a"
+      }
+    },
+    {
+      "name": "paperclip.cmo",
+      "status": "OK",
+      "attributes": {
+        "paperclip.agent_id": "88c6687d-11af-41d6-9c6b-5f8fc96d5f9b",
+        "paperclip.run_id": "7b58014a-a19c-476b-b0e7-f2c3f70bbf5c",
+        "paperclip.issue_id": "6d983dbf-7ee7-4a4c-b601-d4ba3afa0e66",
+        "brief.id": "d5964cb1-45c9-457f-a6c7-32c7ef30d415",
+        "metadata.paperclip.run_id": "7b58014a-a19c-476b-b0e7-f2c3f70bbf5c",
+        "metadata.paperclip.agent_id": "88c6687d-11af-41d6-9c6b-5f8fc96d5f9b"
+      }
+    },
+    {
+      "name": "n8n.accept-campaign",
+      "status": "OK",
+      "attributes": {
+        "brief.id": "d5964cb1-45c9-457f-a6c7-32c7ef30d415",
+        "metadata.brief.id": "d5964cb1-45c9-457f-a6c7-32c7ef30d415"
+      }
+    }
+  ],
+  "correction_limit_test": "Test automatisé : un second rejet ne lance pas de deuxième correction ; aucun rejet réel provoqué dans cette campagne.",
+  "campaign_commit": "18768487838d08c8fc56b6101e37d0da709e7da9"
+}

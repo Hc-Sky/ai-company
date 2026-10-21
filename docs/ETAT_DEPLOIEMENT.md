@@ -1,14 +1,16 @@
 # Bilan du déploiement — 21 octobre 2026
 
+> **Campagne intégrée n8n validée techniquement : LAB-22/23/24.** Quatre envois n8n, une seule campagne, trois runs modèles réussis, QA PASS. Même parent retrouvé après redémarrage du service de liaison. Nouveau lot en attente de validation humaine ; aucun envoi ni publication. Voir [le fonctionnement et les limites](INTEGRATION_N8N_CAMPAGNE.md).
+
 > **Ajout Ollama : atelier local disponible et testé dans LAB-18.** Modèle Qwen3 4B, réponse livrée avec validation humaine, zéro appel Codex pour le test ; les quatre agents Codex restent en pause. Voir [le mode d’emploi](ATELIER_OLLAMA.md). La chaîne complète n’est pas encore migrée vers Ollama.
 
-> **Dernière mise à jour : campagne via relais validée après reprise contrôlée (LAB-14/15/16).** Trois runs réussis, trois brouillons PASS, deux sous-tâches créées par relais. Trois brouillons validés par l’utilisateur le 21 octobre 2026 ; LAB-14 clôturé. Aucun envoi ni publication. Voir `projects/campaign-demo/recette-chaine-001/synthese-validation.md`. Le déclenchement de cette chaîne depuis n8n et le fonctionnement continu restent à intégrer.
+> **Dernière mise à jour : campagne via relais validée après reprise contrôlée (LAB-14/15/16).** Trois runs réussis, trois brouillons PASS, deux sous-tâches créées par relais. Trois brouillons validés par l’utilisateur le 21 octobre 2026 ; LAB-14 clôturé. Aucun envoi ni publication. Voir `projects/campaign-demo/recette-chaine-001/synthese-validation.md`. Le déclenchement depuis n8n a été éprouvé ensuite dans LAB-22 ; le fonctionnement continu reste à éprouver.
 
 Bilan consolidé à partir du guide, des fichiers et des recettes. Les tableaux intègrent les étapes réalisées ; les écarts de l’audit initial sont conservés comme historique. Les six services ont répondu lors du contrôle final Phoenix. Cela ne prouve pas une disponibilité permanente.
 
 ## Conclusion
 
-Le laboratoire local fonctionne pour des scénarios fictifs contrôlés. Deux chaînes ont des preuves : stratégie validée → trois brouillons → revue QA ; brief manuel n8n → recherche documentaire → ticket Paperclip avec sources → reprise sans doublon. Elles ne constituent pas encore une campagne autonome intégrée et exploitable en continu.
+Le laboratoire local fonctionne pour des scénarios fictifs contrôlés. Deux chaînes ont des preuves : stratégie validée → trois brouillons → revue QA ; brief manuel n8n → recherche documentaire → ticket Paperclip avec sources → reprise sans doublon. La recette ultérieure LAB-22 les relie désormais sur le brief fictif approuvé. Cela ne démontre pas une exploitation continue ou une autonomie pour des briefs arbitraires.
 
 ## Phases du guide — état actualisé
 
@@ -17,7 +19,7 @@ Le laboratoire local fonctionne pour des scénarios fictifs contrôlés. Deux ch
 | S0 Préparation | Sources consolidées | Git et lanceurs locaux versionnés ; sauvegardes et restauration à éprouver. |
 | S1 Paperclip + Codex | Validé sur scénario local | Exécution technique et stratégie produites ; démarrage encore lié au Terminal. |
 | S2 Équipe de quatre agents | Recette contrôlée validée | CMO → Writer → QA via relais ; LAB-14 approuvé. Correction limitée implémentée mais non éprouvée sur un rejet réel. |
-| S3 n8n | Validé sur recettes manuelles | Connexion, validation, registre, idempotence et reprise testés ; notifications et traitement global des erreurs à compléter. |
+| S3 n8n | Campagne pilote intégrée | Quatre envois manuels, une campagne CMO → Writer → QA, reprise de la liaison sans doublon ; supervision continue et notifications restent à compléter. |
 | S4 Recherche documentaire | Validé sur deux documents fictifs | Ollama, Qdrant et API protégée testés ; corpus réel, droits par projet et tests d’obsolescence restent à traiter. |
 | S5 Observabilité et coûts | Pilote Phoenix validé | Cinq étapes RAG/Ollama corrélées ; refus tracé et recherche disponible pendant une panne du collecteur. Codex/n8n et coûts abonnement non rapprochés. |
 | S6 OpenClaw | Non démontré, optionnel | À ajouter seulement pour un besoin d’outils ou d’interactions identifié. |
@@ -50,7 +52,7 @@ Les points Git et état documentaire ont depuis été traités. Les autres écar
 ## Ordre de travail proposé
 
 1. Consolider l’état, Git, les exports des workflows sans secrets et les procédures de démarrage/arrêt.
-2. Terminer une campagne intégrée : brief enrichi → CMO → Writer → QA → décision humaine, avec chemin de rejet/correction et statuts cohérents.
+2. Valider humainement le nouveau lot LAB-22 ; étendre ensuite le pilote à un autre brief approuvé et éprouver un rejet réel. Le chemin de correction est borné et testé automatiquement, sans rejet provoqué sur cette campagne.
 3. Étendre le pilote Phoenix validé aux étapes accessibles de la chaîne intégrée, avec liaison brief/ticket. Mesurer tokens, durées, erreurs et coûts réellement disponibles. Ne pas assimiler un coût absent à un coût nul.
 4. Tester indisponibilité des services, documents modifiés/supprimés, refus de publication au point d’action, isolation et reprise après redémarrage.
 5. Sauvegarder bases, volumes, configurations et clés de façon adaptée ; restaurer sur un environnement séparé et mesurer la perte de données et le délai de reprise.
@@ -77,3 +79,8 @@ Le 21 octobre 2026, l’utilisateur a validé les trois brouillons de LAB-CHAINE
 ## Phoenix — recette du 21 octobre 2026
 
 Phoenix 20.23.0 en local avec image figée, stockage persistant et traces sans contenu. PHOENIX-001 : recherche authentifiée sur DEMO-001/002, génération Ollama, cinq étapes corrélées reçues ; 670 tokens d’entrée et 358 de sortie déclarés par Ollama. Accès sans clé valide refusé avec erreur tracée ; sentinelles privées absentes des traces ; recherche toujours disponible lorsque Phoenix est arrêté ; traces conservées après redémarrage. Dix-sept tests ciblés passent. Aucun agent réveillé, aucune publication ni appel Codex par cette recette. Le statut de pause de l’atelier est conservé. Voir docs/OBSERVABILITE.md et docs/recettes/phoenix-001.json. Prochaine étape : relier la chaîne contrôlée au brief n8n puis éprouver correction/reprise.
+
+
+## Campagne n8n — recette du 21 octobre 2026
+
+Workflow manuel Q8nChainDemo001AB importé sans publication. Brief d5964cb1-45c9-457f-a6c7-32c7ef30d415 vérifié et transmis avec les deux sources figées. Exécutions n8n 14/15/16/17 réussies : lancement, doublon pendant traitement, reprise après redémarrage du service de liaison, puis relecture après achèvement. Une mission parent LAB-22 et deux enfants LAB-23/24, trois runs modèles réussis, trois brouillons et QA PASS. Cinq étapes Phoenix reçues avec le même identifiant de trace pour l’acceptation et les étapes supervisées ; RAG relié par l’identifiant du brief. Refus d’accès sans clé, d’autre projet et de publication vérifiés. Vingt tests ciblés passent, dont la limite de correction et le refus d’un nouveau corpus non approuvé. Cinq agents LAB remis ou conservés en pause. Nouvelle demande de validation humaine préparée dans LAB-22 ; celle de LAB-14 ne s’applique pas à ce nouveau lot. Aucun envoi ni publication. Voir docs/recettes/n8n-integration-001.json et docs/recettes/n8n-chaine-001.json.

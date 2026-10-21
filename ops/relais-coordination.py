@@ -37,8 +37,8 @@ def route(lease):
 
 def workspace(lease):
     if 'workspace_name' not in lease:return WORK
-    if lease['workspace_name']!='recette-chaine-001':raise ValueError('Espace de travail refusé')
-    return ROOT/'projects/campaign-demo/recette-chaine-001'
+    if lease['workspace_name'] not in {'recette-chaine-001','recette-n8n-001'}:raise ValueError('Espace de travail refusé')
+    return ROOT/'projects/campaign-demo'/lease['workspace_name']
 
 def filenames(lease):
     if 'workspace_name' not in lease:return 'demande.json','reponse.json'

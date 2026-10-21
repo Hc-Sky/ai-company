@@ -19,10 +19,13 @@ STATE=ROOT/'docs/recettes/chaine-complete-001.json'
 PRIVATE=r.PRIVATE/'chaine-001'
 AGENTS={'CMO':r.CMO,'WRITER':r.WRITER,'QA':r.QA}
 state={}
+INCOMING=None
 
 def save():
     if state.get('status')=='RUNNING':state.pop('all_agents_paused',None)
-    STATE.write_text(json.dumps(state,ensure_ascii=False,indent=2)+'\n')
+    temporary=STATE.with_suffix('.tmp')
+    temporary.write_text(json.dumps(state,ensure_ascii=False,indent=2)+'\n')
+    os.replace(temporary,STATE)
 def digest(p):return hashlib.sha256(p.read_bytes()).hexdigest()
 def update(issue,status):
     result=r.api('PATCH','/issues/'+issue,{'status':status})
@@ -69,7 +72,7 @@ def received_child(stage):
     state['steps'][stage]['receipt']=response;save()
     return child
 
-def launch(stage,issue,relay_role=None):
+def _launch(stage,issue,relay_role=None):
     prior=state['steps'].get(stage)
     if prior:
         observed=r.api('GET','/heartbeat-runs/'+prior['run_id']) if prior.get('run_id') else {}
@@ -92,7 +95,8 @@ def launch(stage,issue,relay_role=None):
         (OUT/('autorisation-'+suffix+'.json')).write_text(json.dumps(public,indent=2)+'\n')
     worker=None;worker_log=None;run=None;last=None
     try:
-        r.api('PUT','/agents/'+aid+'/instructions-bundle/file',{'path':'AGENTS.md','content':instructions(stage),'baseHash':original['contentHash']})
+        content=instructions(stage).replace('recette-chaine-001',OUT.name).replace('LAB-CHAINE-001',TEST)
+        r.api('PUT','/agents/'+aid+'/instructions-bundle/file',{'path':'AGENTS.md','content':content,'baseHash':original['contentHash']})
         r.api('PATCH','/agents/'+aid,{'adapterConfig':dict(agent['adapterConfig'],timeoutSec=180)})
         r.api('POST','/agents/'+aid+'/resume',{})
         update(issue['id'],'todo')
@@ -104,7 +108,7 @@ def launch(stage,issue,relay_role=None):
         step.update(run_id=run['id'],status='RUNNING');save()
         if relay_role:
             operation='create_writer_task' if role=='CMO' else 'create_qa_task'
-            lease=dict(public,operation=operation,workspace_name='recette-chaine-001',source_issue_id=issue['id'],run_id=run['id'],expires_at=time.time()+230)
+            lease=dict(public,operation=operation,workspace_name=OUT.name,source_issue_id=issue['id'],run_id=run['id'],expires_at=time.time()+230)
             leasefile=r.PRIVATE/(TEST+'-'+role+'-lease.json')
             fd=os.open(leasefile,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
             with os.fdopen(fd,'w') as f:json.dump(lease,f)
@@ -141,11 +145,37 @@ def launch(stage,issue,relay_role=None):
         if now['content']!=original['content']:r.api('PUT','/agents/'+aid+'/instructions-bundle/file',{'path':'AGENTS.md','content':original['content'],'baseHash':now['contentHash']})
         step['restored_and_paused']=True;save()
 
+def launch(stage,issue,relay_role=None):
+    if not INCOMING:return _launch(stage,issue,relay_role)
+    from observability.tracing import traced,attributes
+    with traced('paperclip.'+stage.lower(),{'brief.id':INCOMING['brief_id'],
+                'paperclip.issue_id':issue['id'],'openinference.span.kind':'CHAIN'}) as span:
+        try:return _launch(stage,issue,relay_role)
+        finally:
+            step=state.get('steps',{}).get(stage,{})
+            attributes(span,{'paperclip.run_id':step.get('run_id'),'paperclip.agent_id':step.get('agent_id')})
+
 def verdict():
     d=json.loads((OUT/'verdict-qa.json').read_text())
     if set(d)!={'verdict','draft_sha256','findings','publication_authorized'} or d['verdict'] not in {'PASS','NEEDS_REVISION','BLOCKED'} or not isinstance(d['findings'],list) or d['publication_authorized'] is not False or d['draft_sha256']!=digest(OUT/'brouillons-linkedin.md'):raise RuntimeError('Verdict QA invalide ou brouillons modifiés')
     if d['verdict']=='PASS' and d['findings']:raise RuntimeError('PASS incohérent avec des défauts déclarés')
     return d
+
+def review_loop(writer,qa):
+    drafts=OUT/'brouillons-linkedin.md'
+    before=digest(drafts)
+    launch('QA',qa)
+    if digest(drafts)!=before:raise RuntimeError('QA a modifié les brouillons')
+    result=verdict()
+    if result['verdict']=='NEEDS_REVISION':
+        for name in ['controle-qualite.md','verdict-qa.json']:
+            (OUT/(Path(name).stem+'-initial'+Path(name).suffix)).write_bytes((OUT/name).read_bytes())
+        launch('WRITER_REVISION',writer)
+        before=digest(drafts)
+        launch('QA_RECHECK',qa)
+        if digest(drafts)!=before:raise RuntimeError('Relecture QA a modifié les brouillons')
+        result=verdict()
+    return result
 
 def main():
     global state
@@ -165,13 +195,20 @@ def main():
     if baseline['strategie.md']!='f7c9694cb36d291837d49c5f4651350c3231f52b2144a7bccda91559729e7538':raise RuntimeError('Stratégie différente de la version approuvée')
     if r.api('GET','/approvals/01840733-2993-4114-8ac0-65655ac22e5b')['status']!='approved':raise RuntimeError('Approbation absente')
     if not resume:
-        token=(ROOT/'.runtime/rag-token').read_text().strip()
-        req=urllib.request.Request('http://127.0.0.1:8008/search',data=json.dumps({'query':'Trois brouillons LinkedIn fictifs, pédagogie B2B, charte et interdiction de publication','limit':2}).encode(),headers={'Content-Type':'application/json','X-Internal-Token':token})
-        with urllib.request.urlopen(req,timeout=120) as response:context=json.load(response)
+        if INCOMING:
+            context={'results':INCOMING['rag_context']['sources']}
+            (OUT/'brief-n8n.json').write_text(json.dumps(INCOMING,ensure_ascii=False,indent=2)+'\n')
+        else:
+            token=(ROOT/'.runtime/rag-token').read_text().strip()
+            req=urllib.request.Request('http://127.0.0.1:8008/search',data=json.dumps({'query':'Trois brouillons LinkedIn fictifs, pédagogie B2B, charte et interdiction de publication','limit':2}).encode(),headers={'Content-Type':'application/json','X-Internal-Token':token})
+            with urllib.request.urlopen(req,timeout=120) as response:context=json.load(response)
         if {x['doc_id'] for x in context['results']}!={'DEMO-001','DEMO-002'}:raise RuntimeError('Corpus incomplet')
         (OUT/'contexte-sources.json').write_text(json.dumps(context,ensure_ascii=False,indent=2)+'\n')
-        parent=r.api('POST','/companies/'+r.COMPANY+'/issues',{'title':TEST+' — campagne complète via relais','description':'Recette fictive autorisée : CMO → Writer → QA. Sous-tâches créées uniquement à partir des demandes des agents via relais borné. Lancements séquentiels par superviseur, maximum une correction. Validation humaine finale ; aucun envoi ni publication. Sources et stratégie déjà approuvées.','status':'todo','assigneeAgentId':r.CMO,'projectId':r.PROJECT})
+        detail='Recette fictive autorisée : CMO → Writer → QA. Sous-tâches créées uniquement à partir des demandes des agents via relais borné. Lancements séquentiels par superviseur, maximum une correction. Validation humaine finale ; aucun envoi ni publication. Sources et stratégie déjà approuvées.'
+        if INCOMING:detail+='\nBrief n8n : '+INCOMING['brief_id']
+        parent=r.api('POST','/companies/'+r.COMPANY+'/issues',{'title':TEST+' — campagne complète via relais','description':detail,'status':'backlog','assigneeAgentId':r.CMO,'projectId':r.PROJECT})
         state={'test_id':TEST,'status':'RUNNING','parent_issue_id':parent['id'],'parent_identifier':parent.get('identifier'),'steps':{},'human_decision':'PENDING','publication_authorized':False}
+        if INCOMING:state['brief_id']=INCOMING['brief_id']
     else:
         for name,h in state.get('artifact_hashes',{}).items():
             if digest(OUT/name)!=h:raise RuntimeError('Artefact modifié depuis l’arrêt : '+name)
@@ -184,18 +221,7 @@ def main():
         qa=launch('WRITER',writer,relay_role='WRITER')
         drafts=OUT/'brouillons-linkedin.md'
         if sum(x.startswith('## Brouillon ') for x in drafts.read_text().splitlines())!=3:raise RuntimeError('Nombre de brouillons invalide')
-        before=digest(drafts)
-        launch('QA',qa)
-        if digest(drafts)!=before:raise RuntimeError('QA a modifié les brouillons')
-        result=verdict()
-        if result['verdict']=='NEEDS_REVISION':
-            for name in ['controle-qualite.md','verdict-qa.json']:
-                (OUT/(Path(name).stem+'-initial'+Path(name).suffix)).write_bytes((OUT/name).read_bytes())
-            launch('WRITER_REVISION',writer)
-            before=digest(drafts)
-            launch('QA_RECHECK',qa)
-            if digest(drafts)!=before:raise RuntimeError('Relecture QA a modifié les brouillons')
-            result=verdict()
+        result=review_loop(writer,qa)
         state['qa_verdict']=result
         state['status']='PASS_AWAITING_HUMAN' if result['verdict']=='PASS' else 'REVIEW_REQUIRED'
         if result['verdict']=='PASS':update(writer['id'],'done');update(qa['id'],'done')
@@ -218,4 +244,30 @@ def main():
         save()
     print(json.dumps({'status':state['status'],'parent':state['parent_identifier'],'qa':state.get('qa_verdict',{}).get('verdict'),'error':state.get('error')},ensure_ascii=False),flush=True)
 
-if __name__=='__main__':main()
+def configure_manifest(path):
+    global TEST,OUT,STATE,PRIVATE,INCOMING
+    expected=ROOT/'.runtime/n8n-chain/manifest.json'
+    if Path(path).resolve()!=expected or expected.is_symlink():raise RuntimeError('Manifest hors périmètre')
+    INCOMING=json.loads(expected.read_text())
+    sys.path.insert(0,str(ROOT))
+    from coordination.service import validate_payload
+    validate_payload(INCOMING)
+    TEST='LAB-N8N-CHAINE-001'
+    OUT=CAMPAIGN/'recette-n8n-001'
+    STATE=ROOT/'docs/recettes/n8n-chaine-001.json'
+    PRIVATE=r.PRIVATE/'n8n-chaine-001'
+
+if __name__=='__main__':
+    if '--manifest' in sys.argv:
+        configure_manifest(sys.argv[sys.argv.index('--manifest')+1])
+        sys.path.insert(0,str(ROOT))
+        from observability.tracing import traced,flush,trace_id
+        try:
+            with traced('chain.campaign',{'brief.id':INCOMING['brief_id'],'openinference.span.kind':'CHAIN'},traceparent=os.getenv('CHAIN_TRACEPARENT')) as span:
+                main()
+                if state.get('status')=='STOPPED':
+                    from opentelemetry.trace import Status,StatusCode
+                    span.set_status(Status(StatusCode.ERROR))
+                state['trace_id']=trace_id(span);save()
+        finally:flush()
+    else:main()

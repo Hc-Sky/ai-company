@@ -10,6 +10,26 @@ spec=importlib.util.spec_from_file_location('chaine',Path(__file__).resolve().pa
 c=importlib.util.module_from_spec(spec);spec.loader.exec_module(c)
 
 class VerdictGateTests(unittest.TestCase):
+    def test_repeated_rejection_has_only_one_correction_and_recheck(self):
+        with tempfile.TemporaryDirectory() as d:
+            out=Path(d);draft=out/'brouillons-linkedin.md';draft.write_text('Version initiale')
+            def launch(stage,issue):
+                if stage=='WRITER_REVISION':draft.write_text('Version corrigée')
+                else:
+                    (out/'controle-qualite.md').write_text('Défaut à corriger')
+                    (out/'verdict-qa.json').write_text(json.dumps({'verdict':'NEEDS_REVISION','draft_sha256':c.digest(draft),'findings':['Défaut'],'publication_authorized':False}))
+            with patch.object(c,'OUT',out),patch.object(c,'launch',side_effect=launch) as run:
+                result=c.review_loop({'id':'WRITER'},{'id':'QA'})
+                self.assertEqual(result['verdict'],'NEEDS_REVISION')
+                self.assertEqual([x.args[0] for x in run.call_args_list],['QA','WRITER_REVISION','QA_RECHECK'])
+                self.assertTrue((out/'verdict-qa-initial.json').exists())
+
+    def test_qa_cannot_modify_the_reviewed_draft(self):
+        with tempfile.TemporaryDirectory() as d:
+            out=Path(d);draft=out/'brouillons-linkedin.md';draft.write_text('Original')
+            with patch.object(c,'OUT',out),patch.object(c,'launch',side_effect=lambda *a:draft.write_text('Modification QA')):
+                with self.assertRaisesRegex(RuntimeError,'QA a modifié'):c.review_loop({}, {})
+
     def test_pass_requires_exact_draft_hash_and_no_publication(self):
         with tempfile.TemporaryDirectory() as d:
             out=Path(d);draft=out/'brouillons-linkedin.md';draft.write_text('Texte fictif')

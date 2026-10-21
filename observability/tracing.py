@@ -60,7 +60,8 @@ def traced(name, values=None, traceparent=None):
             span.set_status(Status(StatusCode.ERROR))
             raise
         else:
-            span.set_status(Status(StatusCode.OK))
+            if span.status.status_code == StatusCode.UNSET:
+                span.set_status(Status(StatusCode.OK))
 
 
 def carrier():
