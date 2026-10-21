@@ -1,0 +1,48 @@
+{
+  "test_id": "RESTORE-001",
+  "run_id": "restore-0d7d91325d",
+  "status": "PASS_DATA_RESTORE",
+  "checks": {
+    "paperclip": {
+      "approved_tasks_done": 2,
+      "lab_agents_paused": 5
+    },
+    "n8n": {
+      "counts": {
+        "workflow_entity": 6,
+        "credentials_entity": 3,
+        "execution_entity": 17
+      },
+      "decrypted_credentials": 3,
+      "restored_local_tokens_matched": 2,
+      "active_workflows": 0
+    },
+    "qdrant": {
+      "collections": 1,
+      "points": 2,
+      "aliases": 1,
+      "query_match": true
+    },
+    "phoenix": {
+      "integrity": "ok",
+      "spans": 39,
+      "traces": 17
+    }
+  },
+  "application_runtimes_started": false,
+  "model_calls": 0,
+  "started_at": "2026-10-21T16:12:34.059604+00:00",
+  "capture_seconds": 1.915,
+  "archive_path": "/Users/webmarketing/Documents/ai-company/backups/lab-20261021T161234Z-restore-0d7d91325d/snapshot.tar.enc",
+  "archive_sha256": "ee9a6f7172d07989a0a9ee528f14111720d481655f307b66353a0956d8580a3d",
+  "encrypted_bytes": 3542463,
+  "restored_files_verified": 300,
+  "encryption": "AES-256-GCM",
+  "encryption_key_separate": true,
+  "component_snapshot_notes": "Instantanés cohérents par moteur ; pas de transaction globale entre services.",
+  "snapshot_manifest_at": "2026-10-21T16:12:35.973914+00:00",
+  "restore_seconds": 3.43,
+  "test_resources_removed": true,
+  "temporary_plaintext_removed": true,
+  "total_seconds": 6.013
+}

@@ -1,5 +1,7 @@
 # Bilan du déploiement — 21 octobre 2026
 
+> **Sauvegarde chiffrée et restauration des données validées : LAB-28.** Un paquet existant a restauré les bases et fichiers dans des moteurs séparés : 300 fichiers vérifiés, clés n8n déchiffrées sans affichage, index et traces retrouvés. Services sources sains ; aucune relance d’agent. Reprise applicative complète et copie hors machine restent à éprouver. Voir [la procédure](SAUVEGARDE_RESTAURATION.md).
+
 > **Rejet et correction réels éprouvés dans LAB-25.** Défaut éditorial détecté, une correction Writer, QA final PASS. Deux revues supplémentaires ont été nécessaires pour réparer le cadrage du cas de test. Lots approuvés inchangés, agents en pause, aucune publication. Voir [la recette et ses incidents](recettes/CORRECTION_REELLE.md).
 
 > **Campagne intégrée n8n validée techniquement : LAB-22/23/24.** Quatre envois n8n, une seule campagne, trois runs modèles réussis, QA PASS. Même parent retrouvé après redémarrage du service de liaison. Nouveau lot validé dans Paperclip le 21 octobre 2026 ; LAB-22 clôturé. Aucun envoi ni publication. Voir [le fonctionnement et les limites](INTEGRATION_N8N_CAMPAGNE.md).
@@ -18,7 +20,7 @@ Le laboratoire local fonctionne pour des scénarios fictifs contrôlés. Deux ch
 
 | Phase | État | Limite principale |
 |---|---|---|
-| S0 Préparation | Sources consolidées | Git et lanceurs locaux versionnés ; sauvegardes et restauration à éprouver. |
+| S0 Préparation | Sources consolidées | Git et lanceurs versionnés ; sauvegarde globale chiffrée et restauration de données testées, copie hors machine à organiser. |
 | S1 Paperclip + Codex | Validé sur scénario local | Exécution technique et stratégie produites ; démarrage encore lié au Terminal. |
 | S2 Équipe de quatre agents | Recette contrôlée validée | CMO → Writer → QA via relais ; LAB-14 approuvé. Correction réelle éprouvée ensuite dans LAB-25, avec incidents de cadrage conservés. |
 | S3 n8n | Campagne pilote intégrée | Quatre envois manuels, une campagne CMO → Writer → QA, reprise de la liaison sans doublon ; supervision continue et notifications restent à compléter. |
@@ -26,7 +28,7 @@ Le laboratoire local fonctionne pour des scénarios fictifs contrôlés. Deux ch
 | S5 Observabilité et coûts | Pilote Phoenix validé | Cinq étapes RAG/Ollama corrélées ; refus tracé et recherche disponible pendant une panne du collecteur. Codex/n8n et coûts abonnement non rapprochés. |
 | S6 OpenClaw | Non démontré, optionnel | À ajouter seulement pour un besoin d’outils ou d’interactions identifié. |
 | S7 Visualisation | Non démontré, optionnel | Nécessite de vrais événements et une intégration adaptée. |
-| S8 Recette complète et restauration | Incomplète | Isolation, redémarrage, indisponibilité, limites et restauration à tester. |
+| S8 Recette complète et restauration | Données restaurées en copie isolée | Correction réelle, panne du collecteur et restauration des données éprouvées. Redémarrage applicatif complet, isolation élargie et copie hors machine restent à tester. |
 | S9 Production limitée | Non atteinte | Dépend des validations précédentes et du périmètre réel. |
 
 ## Preuves principales
@@ -95,4 +97,9 @@ Le 21 octobre 2026, l’utilisateur a accepté dans Paperclip la demande de vali
 
 ## Rejet et correction réels — LAB-25
 
-Recette technique sur copie du lot LAB-22 approuvé : premier QA NEEDS_REVISION, correction Writer unique, maintien du rejet sur le plan de test, réparations opérateur des références puis du calendrier, verdict final PASS. Cinq runs réels au total ; aucune boucle de deuxième correction Writer. Les trois runs initialement prévus ont été complétés par deux revues QA dues à des erreurs de préparation du superviseur. Vingt-trois tests ciblés passent ; huit spans vérifiés dans Phoenix sur les trois traces du parcours. Les lots approuvés LAB-14 et LAB-22 sont inchangés, les cinq agents LAB en pause et les réglages Writer/QA restaurés. LAB-25 clôturé comme test technique ; aucune approbation humaine de nouveaux contenus ni publication déduite. Prochaine étape : véritables sauvegardes des données et clés, puis restauration dans un environnement séparé. Les sauvegardes existantes vérifiées ici ne contiennent que des copies de code.
+Recette technique sur copie du lot LAB-22 approuvé : premier QA NEEDS_REVISION, correction Writer unique, maintien du rejet sur le plan de test, réparations opérateur des références puis du calendrier, verdict final PASS. Cinq runs réels au total ; aucune boucle de deuxième correction Writer. Les trois runs initialement prévus ont été complétés par deux revues QA dues à des erreurs de préparation du superviseur. Vingt-trois tests ciblés passent ; huit spans vérifiés dans Phoenix sur les trois traces du parcours. Les lots approuvés LAB-14 et LAB-22 sont inchangés, les cinq agents LAB en pause et les réglages Writer/QA restaurés. LAB-25 clôturé comme test technique ; aucune approbation humaine de nouveaux contenus ni publication déduite. Prochaine étape : véritables sauvegardes des données et clés, puis restauration dans un environnement séparé. Cette inspection portait seulement sur backups/ et ses copies de code ; les sauvegardes horaires SQL natives de Paperclip ont été retrouvées ensuite dans .runtime.
+
+
+## Sauvegarde et restauration — RESTORE-001
+
+LAB-28 terminé. Paquet global AES-256-GCM avec clé distincte hors Git ; exports PostgreSQL adaptés aux deux versions en place, snapshots Qdrant et sauvegarde SQLite en ligne. Restauration du paquet seul sans contact avec les applications sources : 300 fichiers conformes aux empreintes, deux missions approuvées et cinq agents en pause retrouvés, six workflows et trois identifiants n8n déchiffrés (sans export de leur contenu), deux clés locales comparées, deux points Qdrant et alias conformes avec recherche réelle, 39 spans et 17 traces Phoenix. Corruption et mauvaise clé refusées dans le test de chiffrement. Ressources de restauration et fichiers temporaires déchiffrés supprimés ; services sources sains. La clé de paquet et les archives restent sur ce Mac ; aucune copie hors machine ni planification ajoutée. Les sessions de connexion Codex/Claude et les poids Ollama ne sont pas inclus. La restauration de données est démontrée, pas une reprise applicative complète sur machine neuve. Voir docs/SAUVEGARDE_RESTAURATION.md et docs/recettes/restauration-001.json.

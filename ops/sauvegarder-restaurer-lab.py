@@ -1,0 +1,301 @@
+"""Sauvegarde chiffrée et restauration des données dans des moteurs jetables isolés."""
+import datetime as dt
+import argparse
+import gzip
+import hashlib
+import json
+import os
+from pathlib import Path
+import secrets
+import shutil
+import subprocess
+import tarfile
+import time
+import urllib.parse
+import urllib.request
+from uuid import uuid4
+
+ROOT=Path(__file__).resolve().parents[1]
+IMAGES=json.loads((ROOT/'infra/restore-images.lock.json').read_text())
+INSTANCE=ROOT/'.runtime/paperclip-data/instances/default'
+STATE=ROOT/'docs/recettes/restauration-001.json'
+KEY=ROOT/'.runtime/backup-master.key'
+RUN='restore-'+uuid4().hex[:10]
+WORK=ROOT/'.runtime'/RUN
+NETWORK='ai-company-'+RUN
+LABEL='ai-company.restore='+RUN
+owned=[]
+network_created=False
+report={'test_id':'RESTORE-001','run_id':RUN,'status':'RUNNING','checks':{},'application_runtimes_started':False,'model_calls':0}
+
+
+def save():
+    p=STATE.with_suffix('.tmp');p.write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n');os.replace(p,STATE)
+
+
+def command(args,**kwargs):
+    result=subprocess.run(args,stdout=kwargs.pop('stdout',subprocess.PIPE),stderr=subprocess.PIPE,**kwargs)
+    if result.returncode:
+        with open(WORK/'command-error.log','ab') as f:f.write(result.stderr)
+        raise RuntimeError('Commande de sauvegarde/restauration échouée ; diagnostic privé conservé pendant l’exécution.')
+    return result.stdout
+
+
+def http(url,data=None,headers=None):
+    req=urllib.request.Request(url,data=json.dumps(data).encode() if data is not None else None,
+                               headers={'Content-Type':'application/json',**(headers or {})})
+    with urllib.request.urlopen(req,timeout=120) as r:return json.load(r)
+
+
+def digest(path):return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def copy_file(src,dst):
+    if src.is_symlink():raise ValueError('Lien symbolique interdit dans les fichiers sensibles')
+    dst.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(src,dst)
+    dst.chmod(0o700 if src.stat().st_mode & 0o100 else 0o600)
+
+
+def copy_tree(src,dst):
+    if not src.exists():return
+    for p in src.rglob('*'):
+        if any(x in {'.git','node_modules','__pycache__','.venv','.runtime','backups','logs'} for x in p.relative_to(src).parts):continue
+        if p.name=='.env' or p.name.startswith('.env.') and p.name!='.env.example':continue
+        if p.is_symlink():raise ValueError('Lien symbolique à examiner avant sauvegarde')
+        if p.is_file():copy_file(p,dst/p.relative_to(src))
+
+
+def sql_n8n(query,container='ai-company-lab-db-1',restored=False):
+    if restored:
+        args=['docker','exec',container,'psql','-U','postgres','-d','n8n','-At','-v','ON_ERROR_STOP=1','-c',query]
+    else:
+        args=['docker','exec',container,'sh','-c','psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -v ON_ERROR_STOP=1 -c "$1"','query',query]
+    return command(args).decode().strip()
+
+
+def capture(dest):
+    print('Capture des données et configurations…',flush=True)
+    agents=http('http://127.0.0.1:3100/api/companies/82309ef1-d0f8-4d02-9082-ee43d1aa8cda/agents')
+    if not all(a['status']=='paused' for a in agents):raise RuntimeError('Agents LAB non arrêtés')
+    if sql_n8n('SELECT count(*) FROM workflow_entity WHERE active=true;')!='0':raise RuntimeError('Workflow actif : fenêtre de sauvegarde à examiner')
+    native=INSTANCE/'data/backups'
+    if native.is_symlink():raise RuntimeError('Dossier de sauvegardes natif inattendu')
+    native.chmod(0o700)
+    for path in native.glob('paperclip-*.sql.gz'):
+        if path.is_symlink():raise RuntimeError('Sauvegarde symbolique à examiner')
+        path.chmod(0o600)
+    backup=http('http://127.0.0.1:3100/api/instance/database-backups',{}, {'Origin':'http://127.0.0.1:3100'})
+    Path(backup['backupFile']).chmod(0o600)
+    copy_file(Path(backup['backupFile']),dest/'databases/paperclip.sql.gz')
+    config=json.loads((INSTANCE/'config.json').read_text())
+    if config['database']['mode']!='embedded-postgres' or config['database']['embeddedPostgresPort']!=54329:
+        raise RuntimeError('Le client de capture Paperclip est limité à cette instance intégrée locale')
+    # No server credential is created or changed; never pass a password in argv.
+    pg_env=ROOT/'.runtime/backup-paperclip-client.env'
+    if not pg_env.is_file() or pg_env.is_symlink() or pg_env.stat().st_mode & 0o077:
+        raise RuntimeError('Accès de sauvegarde PostgreSQL privé absent ou permissions insuffisantes')
+    with (dest/'databases/paperclip.dump').open('wb') as f:
+        command(['docker','run','--rm','--env-file',str(pg_env),IMAGES['paperclip_postgres'],
+                 'pg_dump','-h','host.docker.internal','-p','54329','-U','paperclip','-d','paperclip',
+                 '--no-password','-Fc','--no-owner','--no-acl'],stdout=f)
+    target=dest/'databases/n8n.dump';target.parent.mkdir(exist_ok=True,parents=True)
+    with target.open('wb') as f:
+        command(['docker','exec','ai-company-lab-db-1','sh','-c','pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc --no-owner --no-acl'],stdout=f)
+    copy_tree(INSTANCE/'data/storage',dest/'paperclip/storage')
+    copy_tree(INSTANCE/'data/run-logs',dest/'paperclip/run-logs')
+    companies=INSTANCE/'companies'
+    for p in companies.glob('*/agents'):
+        copy_tree(p,dest/'paperclip/companies'/p.parent.name/'agents')
+    for src,name in [(ROOT/'infra/.env','infra.env'),(INSTANCE/'config.json','paperclip-config.json'),
+                     (INSTANCE/'.env','paperclip.env'),(INSTANCE/'secrets/master.key','paperclip-master.key'),
+                     (pg_env,'paperclip-client.env'),
+                     (ROOT/'.runtime/rag-token','rag-token'),(ROOT/'.runtime/n8n-chain/token','coordination-token')]:
+        copy_file(src,dest/'secrets'/name)
+    copy_tree(ROOT/'.runtime/n8n-chain',dest/'coordination')
+    for name in ['agents','docs','infra','knowledge','ops','rag','schemas','observability','coordination','tests','projects']:
+        copy_tree(ROOT/name,dest/'source'/name)
+    for p in ROOT.iterdir():
+        if p.is_file() and p.name not in {'.env','.DS_Store'}:copy_file(p,dest/'source'/p.name)
+    for repo,name in [(ROOT,'main'),(ROOT/'projects/campaign-demo','campaign')]:
+        (dest/'git').mkdir(exist_ok=True);command(['git','-C',str(repo),'bundle','create',str(dest/'git'/f'{name}.bundle'),'--all'])
+    (dest/'source/rag-environment.lock.txt').write_bytes(command([str(ROOT/'.runtime/rag-venv/bin/python'),'-m','pip','freeze']))
+    for filename in ['package.json','package-lock.json']:
+        copy_file(ROOT/'.runtime/paperclip-cli'/filename,dest/'source/runtime-install/paperclip'/filename)
+    volume=dest/'n8n-files.tar.gz'
+    with volume.open('wb') as f:command(['docker','exec','ai-company-lab-n8n-1','tar','-C','/home/node/.n8n','-czf','-','.'],stdout=f)
+    # SQLite online backup includes committed WAL pages, unlike copying phoenix.db alone.
+    temp='/tmp/'+RUN+'.sqlite'
+    code="import sqlite3; a=sqlite3.connect('file:/data/phoenix.db?mode=ro',uri=True); b=sqlite3.connect("+repr(temp)+"); a.backup(b); b.close(); a.close()"
+    command(['docker','exec','ai-company-lab-phoenix-1','python','-c',code])
+    command(['docker','cp','ai-company-lab-phoenix-1:'+temp,str(dest/'databases/phoenix.sqlite')])
+    command(['docker','exec','ai-company-lab-phoenix-1','python','-c','import os; os.unlink('+repr(temp)+')'])
+    metadata={'images':IMAGES,'primary_paperclip_backup_engine':'pg_dump_18',
+              'paperclip_backup':{k:backup[k] for k in ['startedAt','finishedAt','durationMs']},
+              'n8n_counts':{t:int(sql_n8n('SELECT count(*) FROM '+t+';')) for t in ['workflow_entity','credentials_entity','execution_entity']},
+              'qdrant':[],'aliases':http('http://127.0.0.1:6333/aliases')['result']['aliases'],
+              'ollama_models':[{k:x[k] for k in ['name','digest','size']} for x in http('http://127.0.0.1:11434/api/tags')['models']],
+              'codex_claude_login_sessions_included':False,'notes':'Instantanés cohérents par moteur ; pas de transaction globale entre services.'}
+    for i,item in enumerate(http('http://127.0.0.1:6333/collections')['result']['collections']):
+        name=item['name'];url='http://127.0.0.1:6333/collections/'+urllib.parse.quote(name,safe='')
+        snap=http(url+'/snapshots',{})['result'];file=f'qdrant/collection-{i}.snapshot'
+        (dest/'qdrant').mkdir(exist_ok=True)
+        with urllib.request.urlopen(url+'/snapshots/'+urllib.parse.quote(snap['name'],safe=''),timeout=120) as response,(dest/file).open('wb') as f:shutil.copyfileobj(response,f)
+        points=[];offset=None
+        while True:
+            body={'limit':256,'with_payload':True,'with_vector':True}
+            if offset is not None:body['offset']=offset
+            data=http(url+'/points/scroll',body)['result'];points.extend(data['points']);offset=data.get('next_page_offset')
+            if offset is None:break
+        pointfile=f'qdrant/points-{i}.json';(dest/pointfile).write_text(json.dumps(points))
+        metadata['qdrant'].append({'name':name,'snapshot':file,'points_file':pointfile,'point_count':len(points)})
+    (dest/'metadata.json').write_text(json.dumps(metadata,ensure_ascii=False,indent=2))
+    hashes={str(p.relative_to(dest)):digest(p) for p in dest.rglob('*') if p.is_file()}
+    (dest/'manifest.json').write_text(json.dumps({'files':hashes,'created_at':dt.datetime.now(dt.timezone.utc).isoformat()},indent=2))
+    return metadata
+
+
+def container(name,image,pg=None,extra=None):
+    full=NETWORK+'-'+name
+    args=['docker','run','-d','--name',full,'--label',LABEL,'--network','none' if pg else NETWORK]
+    if pg:
+        env=WORK/(name+'.env');env.write_text('POSTGRES_PASSWORD='+secrets.token_urlsafe(32)+'\nPOSTGRES_DB='+pg+'\n')
+        args+=['--env-file',str(env),'--tmpfs','/var/lib/postgresql' if pg=='paperclip' else '/var/lib/postgresql/data']
+    args+=(extra or [])+[image]
+    command(args);owned.append(full)
+    info=json.loads(command(['docker','inspect',full]))[0]
+    if info['HostConfig']['PortBindings']:raise RuntimeError('Port exposé dans la restauration')
+    return full
+
+
+def wait_pg(name,db):
+    for _ in range(60):
+        r=subprocess.run(['docker','exec',name,'pg_isready','-U','postgres','-d',db],capture_output=True)
+        if r.returncode==0:return
+        time.sleep(.5)
+    raise RuntimeError('Moteur de restauration non prêt')
+
+
+def restore(data,metadata):
+    global network_created
+    print('Restauration dans les moteurs isolés…',flush=True)
+    command(['docker','network','create','--internal','--label',LABEL,NETWORK]);network_created=True
+    pg18=container('paperclip',IMAGES['paperclip_postgres'],pg='paperclip');wait_pg(pg18,'paperclip')
+    if (data/'databases/paperclip.dump').exists():
+        command(['docker','cp',str(data/'databases/paperclip.dump'),pg18+':/tmp/paperclip.dump'])
+        command(['docker','exec',pg18,'pg_restore','-U','postgres','-d','paperclip','--no-owner','--no-acl','--exit-on-error','/tmp/paperclip.dump'])
+    else:
+        with gzip.open(data/'databases/paperclip.sql.gz','rb') as f:
+            command(['docker','exec','-i',pg18,'psql','-U','postgres','-d','paperclip','-v','ON_ERROR_STOP=1'],input=f.read())
+    query="SELECT count(*) FROM issues WHERE id IN ('1f00a49a-8481-48f7-ba49-659622a8aafb','6d983dbf-7ee7-4a4c-b601-d4ba3afa0e66') AND status='done';"
+    count=int(command(['docker','exec',pg18,'psql','-U','postgres','-d','paperclip','-At','-c',query]))
+    if count!=2:raise RuntimeError('Missions approuvées non retrouvées')
+    lab_paused=int(command(['docker','exec',pg18,'psql','-U','postgres','-d','paperclip','-At','-c',"SELECT count(*) FROM agents WHERE company_id='82309ef1-d0f8-4d02-9082-ee43d1aa8cda' AND status='paused';"]))
+    if lab_paused!=5:raise RuntimeError('États agents non restaurés')
+    report['checks']['paperclip']={'approved_tasks_done':count,'lab_agents_paused':lab_paused};save()
+    pg16=container('n8n',IMAGES['postgres_n8n'],pg='n8n');wait_pg(pg16,'n8n')
+    command(['docker','cp',str(data/'databases/n8n.dump'),pg16+':/tmp/n8n.dump'])
+    command(['docker','exec',pg16,'pg_restore','-U','postgres','-d','n8n','--no-owner','--no-acl','--exit-on-error','/tmp/n8n.dump'])
+    counts={t:int(sql_n8n('SELECT count(*) FROM '+t+';',pg16,True)) for t in metadata['n8n_counts']}
+    if counts!=metadata['n8n_counts']:raise RuntimeError('Comptages n8n différents')
+    if sql_n8n('SELECT count(*) FROM workflow_entity WHERE active=true;',pg16,True)!='0':raise RuntimeError('Workflow actif dans la copie')
+    credentials=sql_n8n('SELECT coalesce(json_agg(t),\'[]\') FROM (SELECT id,data FROM credentials_entity) t;',pg16,True)
+    (data/'restored-credentials.json').write_text(credentials)
+    cipher_code=r'''const fs=require('fs'),path=require('path'),assert=require('assert');
+const base=path.dirname(require.resolve('/usr/local/lib/node_modules/n8n/node_modules/n8n-core'));
+const {Cipher}=require(path.join(base,'encryption/cipher.js'));
+const env=Object.fromEntries(fs.readFileSync('/backup/secrets/infra.env','utf8').split(/\r?\n/).filter(x=>x.includes('=')&&!x.startsWith('#')).map(x=>{let i=x.indexOf('=');return [x.slice(0,i),x.slice(i+1).replace(/^['"]|['"]$/g,'')]}));
+const cipher=new Cipher({encryptionKey:env.N8N_ENCRYPTION_KEY});let count=0,matched=0;
+for(const r of JSON.parse(fs.readFileSync('/backup/restored-credentials.json','utf8'))){
+ assert(!r.data.includes(':'),'Prefixed credential format requires a separate key-provider test');
+ const value=JSON.parse(cipher.decryptWithInstanceKey(r.data));count++;
+ if(r.id==='9gvoSHZyhP7K2YIj'){if(value.value!==fs.readFileSync('/backup/secrets/rag-token','utf8').trim())throw Error('Restored RAG token mismatch');matched++;}
+ if(r.id==='Q8nChainAuth001AB'){if(value.value!==fs.readFileSync('/backup/secrets/coordination-token','utf8').trim())throw Error('Restored coordination token mismatch');matched++;}
+}assert.equal(matched,2);console.log(JSON.stringify({decrypted_credentials:count,restored_local_tokens_matched:matched}));'''
+    check=json.loads(command(['docker','run','--rm','--network','none','--mount',f'type=bind,source={data},target=/backup,readonly','--entrypoint','node',IMAGES['n8n'],'-e',cipher_code]))
+    if check['decrypted_credentials']!=counts['credentials_entity']:raise RuntimeError('Identifiants non récupérables')
+    (data/'restored-credentials.json').unlink()
+    # The volume archive is extracted only into the private test area.
+    with tarfile.open(data/'n8n-files.tar.gz','r:gz') as archive:archive.extractall(WORK/'n8n-volume-restored',filter='data')
+    report['checks']['n8n']={'counts':counts,**check,'active_workflows':0};save()
+    q=container('qdrant',IMAGES['qdrant'])
+    qcode=r'''const fs=require('fs'),assert=require('assert');(async()=>{
+ const base='http://'+process.argv[1]+':6333';for(let i=0;i<80;i++){try{if((await fetch(base+'/readyz')).ok)break;}catch{}await new Promise(r=>setTimeout(r,500));}
+ async function call(path,body){const r=await fetch(base+path,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw Error('Qdrant restore request failed');return (await r.json()).result;}
+ const m=JSON.parse(fs.readFileSync('/backup/metadata.json','utf8'));let total=0;
+ for(const c of m.qdrant){const form=new FormData();form.append('snapshot',new Blob([fs.readFileSync('/backup/'+c.snapshot)]),'restore.snapshot');
+ const r=await fetch(base+'/collections/'+encodeURIComponent(c.name)+'/snapshots/upload?priority=snapshot&wait=true',{method:'POST',body:form});assert(r.ok,'Snapshot upload failed');
+ const points=[];let offset;do{let p=await call('/collections/'+encodeURIComponent(c.name)+'/points/scroll',{limit:256,with_payload:true,with_vector:true,...(offset?{offset}:{})});points.push(...p.points);offset=p.next_page_offset;}while(offset);
+ const expected=JSON.parse(fs.readFileSync('/backup/'+c.points_file,'utf8'));const sort=a=>a.sort((x,y)=>String(x.id).localeCompare(String(y.id)));assert.deepStrictEqual(sort(points),sort(expected));total+=points.length;
+ if(points.length){const found=await call('/collections/'+encodeURIComponent(c.name)+'/points/query',{query:points[0].vector,limit:1});assert.equal(found.points[0].id,points[0].id);}}
+ if(m.aliases.length)await call('/collections/aliases',{actions:m.aliases.map(a=>({create_alias:a}))});
+ assert.deepStrictEqual((await call('/aliases')).aliases,m.aliases);console.log(JSON.stringify({collections:m.qdrant.length,points:total,aliases:m.aliases.length,query_match:true}));
+})().catch(()=>{process.stderr.write('Qdrant restore validation failed\n');process.exitCode=1});'''
+    check=json.loads(command(['docker','run','--rm','--network',NETWORK,'--mount',f'type=bind,source={data},target=/backup,readonly','--entrypoint','node',IMAGES['n8n'],'-e',qcode,q]))
+    report['checks']['qdrant']=check;save()
+    sqlite_code="import sqlite3,json; c=sqlite3.connect('file:/backup/databases/phoenix.sqlite?mode=ro&immutable=1',uri=True); assert c.execute('PRAGMA integrity_check').fetchone()[0]=='ok'; print(json.dumps({'integrity':'ok','spans':c.execute('SELECT count(*) FROM spans').fetchone()[0],'traces':c.execute('SELECT count(*) FROM traces').fetchone()[0]}))"
+    check=json.loads(command(['docker','run','--rm','--network','none','--mount',f'type=bind,source={data},target=/backup,readonly','--entrypoint','python',IMAGES['phoenix'],'-c',sqlite_code]))
+    if check['spans']<8:raise RuntimeError('Traces Phoenix absentes')
+    report['checks']['phoenix']=check;save()
+
+
+def cleanup():
+    for name in reversed(owned):
+        info=json.loads(command(['docker','inspect',name]))[0]
+        if info['Config']['Labels'].get('ai-company.restore')!=RUN:raise RuntimeError('Ressource non possédée')
+        command(['docker','rm','-f','-v',name])
+    if network_created:command(['docker','network','rm',NETWORK])
+
+
+def main():
+    parser=argparse.ArgumentParser();parser.add_argument('--archive',type=Path,help='Tester seulement une archive existante, sans contacter les applications sources.')
+    args=parser.parse_args()
+    os.umask(0o077);WORK.mkdir(mode=0o700,parents=True)
+    started=time.monotonic();report['started_at']=dt.datetime.now(dt.timezone.utc).isoformat();save()
+    try:
+        if args.archive:
+            sealed=args.archive.resolve()
+            if not sealed.is_file():raise RuntimeError('Archive absente')
+            report.update(from_existing_archive=True,source_applications_contacted=False)
+        else:
+            backupdir=ROOT/'backups'/('lab-'+dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ')+'-'+RUN)
+            backupdir.mkdir(mode=0o700)
+            capture_dir=WORK/'capture';capture_dir.mkdir()
+            metadata=capture(capture_dir);report['capture_seconds']=round(time.monotonic()-started,3);save()
+            plain=WORK/'snapshot.tar.gz'
+            with tarfile.open(plain,'w:gz') as archive:archive.add(capture_dir,arcname='data')
+            if not KEY.exists():
+                fd=os.open(KEY,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
+                with os.fdopen(fd,'wb') as f:f.write(secrets.token_bytes(32))
+            if KEY.is_symlink() or KEY.stat().st_mode & 0o077:raise RuntimeError('Permissions de clé insuffisantes')
+            sealed=backupdir/'snapshot.tar.enc'
+            command(['node',str(ROOT/'ops/backup-crypto.cjs'),'encrypt',str(plain),str(sealed),str(KEY)])
+            shutil.rmtree(capture_dir);plain.unlink()
+        if KEY.is_symlink() or KEY.stat().st_mode & 0o077:raise RuntimeError('Permissions de clé insuffisantes')
+        decrypted=WORK/'authenticated.tar.gz'
+        command(['node',str(ROOT/'ops/backup-crypto.cjs'),'decrypt',str(sealed),str(decrypted),str(KEY)])
+        with tarfile.open(decrypted,'r:gz') as archive:archive.extractall(WORK/'restored',filter='data')
+        data=WORK/'restored/data';manifest=json.loads((data/'manifest.json').read_text())
+        metadata=json.loads((data/'metadata.json').read_text())
+        if metadata['images']!=IMAGES:raise RuntimeError('Images de restauration différentes du paquet approuvé')
+        if not all(digest(data/name)==value for name,value in manifest['files'].items()):raise RuntimeError('Empreintes restaurées différentes')
+        report.update(archive_path=str(sealed),archive_sha256=digest(sealed),encrypted_bytes=sealed.stat().st_size,
+                      restored_files_verified=len(manifest['files']),encryption='AES-256-GCM',encryption_key_separate=True,
+                      component_snapshot_notes=metadata['notes'])
+        report['snapshot_manifest_at']=manifest['created_at']
+        restore_start=time.monotonic();restore(data,metadata)
+        report['restore_seconds']=round(time.monotonic()-restore_start,3)
+        report['status']='PASS_DATA_RESTORE';save()
+    except Exception as exc:
+        report.update(status='FAILED',error_type=type(exc).__name__,error=str(exc));save()
+        if (WORK/'command-error.log').exists():copy_file(WORK/'command-error.log',ROOT/'.runtime'/(RUN+'-diagnostic.log'))
+        print('Arrêt : '+type(exc).__name__+' ; vérifier le rapport de recette.',flush=True)
+        raise
+    finally:
+        cleanup();report['test_resources_removed']=True
+        # No unencrypted backup payload remains in the temporary workspace.
+        shutil.rmtree(WORK);report['temporary_plaintext_removed']=True
+        report['total_seconds']=round(time.monotonic()-started,3);save()
+    print(json.dumps({'status':report['status'],'archive':report['archive_path'],'checks':report['checks']},ensure_ascii=False),flush=True)
+
+
+if __name__=='__main__':main()
