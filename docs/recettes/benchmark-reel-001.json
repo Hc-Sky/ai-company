@@ -1,8 +1,8 @@
 {
   "mission_id": "LBT-BENCHMARK-001",
-  "status": "PASS_AWAITING_HUMAN",
+  "status": "PASS_HUMAN_APPROVED",
   "parent": "LAB-29",
-  "parent_status": "in_review",
+  "parent_status": "done",
   "n8n_workflow_id": "LbtBenchmark001A",
   "n8n_executions": [
     "18|success|LbtBenchmark001A",
@@ -118,7 +118,8 @@
   "inputs_unchanged_at_completion": true,
   "all_agents_paused": true,
   "publication_authorized": false,
-  "human_decision": "PENDING",
+  "human_decision": "APPROVED_ANALYSIS_ONLY",
   "tests_passed": 22,
-  "human_validation_interaction_id": "a9b7fa21-03bf-4b75-91de-573df28542d4"
+  "human_validation_interaction_id": "a9b7fa21-03bf-4b75-91de-573df28542d4",
+  "human_accepted_at": "2026-10-21T18:42:14.176Z"
 }

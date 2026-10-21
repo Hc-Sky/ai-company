@@ -1,6 +1,6 @@
 # Bilan du déploiement — 21 octobre 2026
 
-> **Premier cas métier réel exécuté : benchmark La Belle Table, LAB-29/30/31/32.** n8n a transmis la mission, Qdrant/Ollama a fourni le contexte de onze observations publiques et CMO → Writer → QA a produit le cadrage, le rapport, le comparatif et un verdict documentaire PASS. Trois profils Agency Agents adaptés et versionnés ont été chargés pendant les runs. Deux incidents de précontrôle conservés, dont une reprise opérateur avant analyse après création du dépôt Git. Trois runs d'analyse réussis, réglages restaurés et agents remis en pause ; validation humaine encore attendue. Voir [le parcours et ses limites](BENCHMARK_REEL.md).
+> **Premier cas métier réel exécuté : benchmark La Belle Table, LAB-29/30/31/32.** n8n a transmis la mission, Qdrant/Ollama a fourni le contexte de onze observations publiques et CMO → Writer → QA a produit le cadrage, le rapport, le comparatif et un verdict documentaire PASS. Trois profils Agency Agents adaptés et versionnés ont été chargés pendant les runs. Deux incidents de précontrôle conservés, dont une reprise opérateur avant analyse après création du dépôt Git. Trois runs d'analyse réussis, réglages restaurés et agents remis en pause ; validation humaine acceptée le 21 octobre 2026 et LAB-29 clôturé après vérification de l’empreinte du rapport. Voir [le parcours et ses limites](BENCHMARK_REEL.md).
 
 > **Sauvegarde chiffrée et restauration des données validées : LAB-28.** Un paquet existant a restauré les bases et fichiers dans des moteurs séparés : 300 fichiers vérifiés, clés n8n déchiffrées sans affichage, index et traces retrouvés. Services sources sains ; aucune relance d’agent. Reprise applicative complète et copie hors machine restent à éprouver. Voir [la procédure](SAUVEGARDE_RESTAURATION.md).
 
@@ -16,7 +16,7 @@ Bilan consolidé à partir du guide, des fichiers et des recettes. Les tableaux 
 
 ## Conclusion
 
-Le laboratoire local fonctionne pour des scénarios fictifs contrôlés et a exécuté une première mission réelle bornée : le benchmark La Belle Table, encore en revue humaine. Deux chaînes fictives ont des preuves : stratégie validée → trois brouillons → revue QA ; brief manuel n8n → recherche documentaire → ticket Paperclip avec sources → reprise sans doublon. LAB-22 les relie sur le brief fictif approuvé. Le benchmark utilise désormais un corpus public séparé et des instructions adaptées. Cela ne démontre pas une exploitation continue ou une autonomie pour des briefs arbitraires.
+Le laboratoire local fonctionne pour des scénarios fictifs contrôlés et a exécuté une première mission réelle bornée : le benchmark La Belle Table, désormais validé humainement. Deux chaînes fictives ont des preuves : stratégie validée → trois brouillons → revue QA ; brief manuel n8n → recherche documentaire → ticket Paperclip avec sources → reprise sans doublon. LAB-22 les relie sur le brief fictif approuvé. Le benchmark utilise désormais un corpus public séparé et des instructions adaptées. Cela ne démontre pas une exploitation continue ou une autonomie pour des briefs arbitraires.
 
 ## Phases du guide — état actualisé
 
