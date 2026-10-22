@@ -1,0 +1,82 @@
+{
+  "test_id": "WEB-AUTONOMY-059",
+  "status": "PASS_AUTOMATIC_PUBLIC_WEB_FRAMING",
+  "issue": "LAB-60",
+  "issue_id": "542b3c21-bcb7-45ef-9a5b-ea8801703fdb",
+  "version": 2,
+  "source_pages": 3,
+  "embedded_images": 8,
+  "completed_native_web_events": [
+    {
+      "id": "exec-8d077be5-d0f3-4cba-ba2f-01e7af0030b0",
+      "action_type": "search",
+      "results_count": 24
+    },
+    {
+      "id": "exec-08506fee-ce85-4c50-8429-aa21116cfaa9",
+      "action_type": "open_page",
+      "results_count": 1
+    },
+    {
+      "id": "exec-cd92fa50-7802-404a-9645-b0e1d0dd54a6",
+      "action_type": "other",
+      "results_count": 1
+    }
+  ],
+  "human_confirmation_pending": false,
+  "production_started": false,
+  "manual_source_import_for_successful_run": false,
+  "operator_job_edit_for_successful_run": false,
+  "original_description_truncation_incident": {
+    "version": 1,
+    "model_calls": 0,
+    "fixed_by": "Canonical full issue retrieval before fingerprint"
+  },
+  "unit_tests_passed": 146,
+  "system_command_checks_passed": 12,
+  "cache_roundtrip_without_download": true,
+  "usage": {
+    "identifier": "LAB-60",
+    "version": 2,
+    "status": "AWAITING_LAUNCH",
+    "agent_runs_or_reservations": 1,
+    "input_tokens_known": 381037,
+    "output_tokens_known": 2063,
+    "reported_tokens_known": 383100,
+    "cached_input_tokens_known": 323200,
+    "unknown_usage_stages": [],
+    "usage_complete": true,
+    "agent_duration_seconds_known": 87.903,
+    "durations_complete": true,
+    "cost_amount": null,
+    "cost_status": "unpriced",
+    "account_quota_remaining": null,
+    "stages": [
+      {
+        "stage": "CMO",
+        "run_id": "7e46503d-1758-457b-90ff-79788a45b9d9",
+        "status": "succeeded",
+        "input_tokens": 381037,
+        "output_tokens": 2063,
+        "cached_input_tokens": 323200,
+        "duration_seconds": 87.903,
+        "billing_type": "subscription_included",
+        "reported_cost_status": "unpriced"
+      }
+    ]
+  },
+  "limits": [
+    "HTTPS public uniquement ; pas de session ni cookie",
+    "HTML statique et paquets __bundler pris en charge ; pas de rendu JS général",
+    "Images embarquées PNG/JPEG/WebP non compressées, quatre par page ; pas de capture du rendu",
+    "Quatre pages acquises par version, 16 Mo par réponse, texte extrait 60000 caractères par page, 50 secondes par acquisition de lot",
+    "Trois requêtes de recherche et quatre consultations natives sont des consignes ; les limites techniques sont le délai agent et les plafonds de runs/tokens",
+    "Les pages supplémentaires, la connexion privée et les formats non pris en charge produisent un blocage explicite ; aucune intervention technique cachée"
+  ],
+  "official_reference": "https://learn.chatgpt.com/docs/web-search",
+  "deployed_supervisor_verified": true,
+  "worker_final_change": "Libellé du commentaire de sources simplifié après la recette, sans changement de logique",
+  "human_confirmation_was_pending_at_verification": true,
+  "technical_recipe_closed_without_production": true,
+  "confirmation_status_after_closure": "expired"
+}

@@ -76,7 +76,7 @@ def exec_args(args,folder):
         raise ValueError('Option de lancement non prise en charge : '+arg.split('=')[0])
     if kept.count('-')!=1:raise ValueError('Entrée standard de mission obligatoire')
     policy=profile_args(folder)
-    return ['exec','--ignore-user-config','--ignore-rules','--ephemeral','-c',f'default_permissions="{PROFILE}"',*policy[2:],*kept]
+    return ['exec','--ignore-user-config','--ignore-rules','--ephemeral','-c','web_search="live"','-c',f'default_permissions="{PROFILE}"',*policy[2:],*kept]
 
 def probe(folder):
     folder=workspace(folder)

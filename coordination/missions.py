@@ -19,6 +19,7 @@ from observability.tracing import traced
 from coordination.lifecycle import maintenance,process_identity,same_process
 from rag import catalogues
 from coordination import dialogue
+from coordination import web_sources
 
 ROOT=Path(__file__).resolve().parents[1]
 PRIVATE=ROOT/'.runtime/missions'
@@ -80,6 +81,7 @@ def work(job):return within(WORKS/(job['issue_id']+'-v'+str(job['version'])),WOR
 def plan(job):
     folder=work(job);p=folder/'execution/cadrage.json'
     data=json.loads(p.read_text());ids={r['doc_id'] for r in json.loads((folder/'sources-manifest.json').read_text())['documents']}
+    if job.get('web_sources'):ids.update(row['doc_id'] for row in web_sources.validate(job,folder,config()))
     fields={'type','summary','deliverables','source_ids','team','ready','missing_information','publication_authorized'}
     if set(data)!=fields or data['type'] not in {'analyse','benchmark','contenu'} or data['team']!=TEAM or type(data['ready']) is not bool or data['publication_authorized'] is not False:raise ValueError('Cadrage hors schéma')
     for key,low,high in [('deliverables',1,5),('source_ids',1,24),('missing_information',0,10)]:
@@ -98,6 +100,7 @@ def current_knowledge(job):
     catalogues.bound(ROOT,cfg,job)
     context=catalogues.inside(ROOT/cfg['contexts'][job['context']]['file'],ROOT/'contexts')
     if not context.is_file() or sha(context)!=job.get('context_sha256'):raise ValueError('Contexte entreprise modifié ou supprimé : nouveau cadrage nécessaire')
+    if job.get('web_sources'):web_sources.validate(job,work(job),cfg)
 
 def check_launch(job):
     current_issue(job);current_knowledge(job)
@@ -191,6 +194,9 @@ def tick(spawn=subprocess.Popen):
         by_id={j['issue_id']:j for j in jobs}
         for issue in sorted(issues,key=lambda x:x.get('createdAt','')):
             if issue.get('companyId')!=cfg['company_id'] or issue.get('parentId') or issue.get('projectId')!=cfg['inbox_project_id'] or issue.get('assigneeAgentId') or issue['status'] not in {'backlog','todo','in_review','blocked'}:continue
+            if issue.get('descriptionTruncated'):
+                issue=api('GET','/issues/'+uuid(issue['id']))
+                if issue.get('companyId')!=cfg['company_id'] or issue.get('parentId') or issue.get('projectId')!=cfg['inbox_project_id'] or issue.get('assigneeAgentId') or issue['status'] not in {'backlog','todo','in_review','blocked'}:continue
             prior=by_id.get(issue['id']);digest=fingerprint(issue)
             if prior and prior['brief_sha256']==digest:continue
             version=prior['version']+1 if prior else 1
@@ -214,7 +220,7 @@ def authenticate(value):
     if not value or not secrets.compare_digest(key,value):raise HTTPException(401,'Unauthorized')
 
 @app.get('/health')
-def health():return {'status':'alive','scope':'documentary-missions','publication_authorized':False,'module_sha256':MODULE_SHA256,'knowledge_policy_sha256':catalogues.MODULE_SHA256}
+def health():return {'status':'alive','scope':'documentary-missions','publication_authorized':False,'module_sha256':MODULE_SHA256,'knowledge_policy_sha256':catalogues.MODULE_SHA256,'web':{'acquisition':'public_https_static_or_bundled','search':'configured_live','command_network_enabled':False}}
 
 @app.post('/tick')
 def advance(body:dict,x_chain_token:str|None=Header(default=None)):

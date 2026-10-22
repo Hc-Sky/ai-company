@@ -138,4 +138,12 @@ class MissionTests(unittest.TestCase):
                 self.assertTrue((private/IID/'version-1.json').exists())
             m.CHILDREN.pop(process.pid,None)
 
+    def test_truncated_list_description_is_replaced_by_full_issue_before_fingerprint(self):
+        with TemporaryDirectory() as tmp:
+            private=Path(tmp);jobs=private/'jobs';jobs.mkdir();full=issue();full['description']+=' x'*700
+            listing={**full,'description':full['description'][:1200],'descriptionTruncated':True};claimed=[]
+            def api(method,path,data=None):return full if path=='/issues/'+IID else [listing]
+            with patch.object(m,'PRIVATE',private),patch.object(m,'JOBS',jobs),patch.object(m,'config',return_value=CFG),patch.object(m,'api',side_effect=api),patch.object(m,'sources'),patch.object(m,'claim',side_effect=lambda job,phase,spawn:claimed.append(copy.deepcopy(job))):
+                m.tick();self.assertEqual(claimed[0]['brief_sha256'],m.fingerprint(full));self.assertNotEqual(claimed[0]['brief_sha256'],m.fingerprint(listing))
+
 if __name__=='__main__':unittest.main()

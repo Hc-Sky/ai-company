@@ -18,12 +18,12 @@
   "native_file_tools_tested": false,
   "confidential_data_allowed": false,
   "preflight": {
-    "policy_sha256": "e64c3d802ce1812a4d27aece44938de76ba143629f05b4aa530f31b55348d9ce",
+    "policy_sha256": "398813c5bb51bd0ebdf2f4a388a2b14cdef0e23a573c8420804343efeafbf0b0",
     "command_read_boundary_checked": true,
     "end_to_end_model_run_tested": false
   },
   "status": "PASS_COMMAND_BOUNDARY",
   "codex_version": "codex-cli 0.163.0-alpha.11",
-  "policy_implementation_sha256": "8cf17ffdf71e705d770efa574967253c761fd9e3454c503d21f4b081020ca075",
+  "policy_implementation_sha256": "a873ec508db9593f8e91e23b4815d01f6ebc06b5f9bef3bb1221f885fc6c07b1",
   "witnesses_removed": true
 }

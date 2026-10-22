@@ -22,6 +22,7 @@ class IsolationTests(unittest.TestCase):
     def test_adapter_legacy_args_are_removed_before_applying_profile(self):
         args=i.exec_args(['exec','--json','--sandbox','workspace-write','-c','approval_policy="never"','-c','sandbox_workspace_write.network_access=false','-'],self.folder)
         self.assertNotIn('--sandbox',args);self.assertFalse(any('sandbox_mode' in x for x in args));self.assertIn('--ignore-user-config',args);self.assertIn('--ephemeral',args)
+        self.assertIn('web_search="live"',args);self.assertIn('permissions.lab-mission.network.enabled=false',args)
 
     def test_permission_or_resume_overrides_are_refused(self):
         for args in [['--dangerously-bypass-approvals-and-sandbox'],['--add-dir','/tmp'],['--search'],['resume','some-session'],['-c','permissions.lab-mission.network.enabled=true'],['-c','sandbox_workspace_write.network_access=true']]:

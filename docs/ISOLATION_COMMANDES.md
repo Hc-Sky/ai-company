@@ -27,3 +27,5 @@ Le retrait d'un document des recherches ne supprime pas ses copies historiques. 
 La sauvegarde [RESTORE-004](recettes/restauration-004.json) a ensuite été restaurée dans les moteurs isolés : quatre collections, 76 fragments et huit historiques Git vérifiés. Les services sources répondent, la maintenance est levée et les cinq agents sont en pause.
 
 LAB-52 renforce le contrôle préalable des entrées ; 105 tests ciblés et douze essais système passent. Les cinq dossiers existants sont compatibles. Aucun nouvel appel modèle de bout en bout : la recette LAB-48 conserve son périmètre historique.
+
+Évolution LAB-59 : les prochaines étapes du parcours réutilisable ont désormais la recherche web native en mode live ; le réseau des commandes reste désactivé et les douze essais système repassent. La restriction antérieure « aucune recherche web » ne décrit plus ces nouvelles étapes. L’acquisition HTTPS est assurée par un collecteur du superviseur, sans session ni exécution de script. [Périmètre](WEB_PUBLIC_MISSIONS.md). Cette évolution ne qualifie pas tous les outils natifs ni les données confidentielles.
