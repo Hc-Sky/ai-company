@@ -20,6 +20,7 @@ from coordination.lifecycle import maintenance,process_identity,same_process
 from rag import catalogues
 from coordination import dialogue
 from coordination import web_sources
+from coordination import capabilities
 
 ROOT=Path(__file__).resolve().parents[1]
 PRIVATE=ROOT/'.runtime/missions'
@@ -83,8 +84,11 @@ def plan(job):
     data=json.loads(p.read_text());ids={r['doc_id'] for r in json.loads((folder/'sources-manifest.json').read_text())['documents']}
     if job.get('web_sources'):ids.update(row['doc_id'] for row in web_sources.validate(job,folder,config()))
     fields={'type','summary','deliverables','source_ids','team','ready','missing_information','publication_authorized'}
-    if set(data)!=fields or data['type'] not in {'analyse','benchmark','contenu'} or data['team']!=TEAM or type(data['ready']) is not bool or data['publication_authorized'] is not False:raise ValueError('Cadrage hors schéma')
-    for key,low,high in [('deliverables',1,5),('source_ids',1,24),('missing_information',0,10)]:
+    unavailable=data.get('type')=='indisponible' and 'capabilities_binding' in job
+    if set(data)!=fields or data['type'] not in ({'analyse','benchmark','contenu','indisponible'} if unavailable else {'analyse','benchmark','contenu'}) or data['team']!=([] if unavailable else TEAM) or type(data['ready']) is not bool or data['publication_authorized'] is not False:raise ValueError('Cadrage hors schéma')
+    capabilities.select(job,folder,data['type'])
+    if unavailable and (data['ready'] or data['missing_information'] or data['source_ids']):raise ValueError('Capacité indisponible : aucune clarification ni exécution')
+    for key,low,high in [('deliverables',0 if unavailable else 1,5),('source_ids',0 if unavailable else 1,24),('missing_information',0,10)]:
         if not isinstance(data[key],list) or not low<=len(data[key])<=high or any(not isinstance(x,str) or not x.strip() or len(x)>600 for x in data[key]):raise ValueError('Liste de cadrage invalide')
     if not set(data['source_ids'])<=ids or (data['ready'] and data['missing_information']):raise ValueError('Sources ou informations manquantes incompatibles avec le lancement')
     if not isinstance(data['summary'],str) or not 1<=len(data['summary'])<=1500:raise ValueError('Résumé invalide')
@@ -101,6 +105,7 @@ def current_knowledge(job):
     context=catalogues.inside(ROOT/cfg['contexts'][job['context']]['file'],ROOT/'contexts')
     if not context.is_file() or sha(context)!=job.get('context_sha256'):raise ValueError('Contexte entreprise modifié ou supprimé : nouveau cadrage nécessaire')
     if job.get('web_sources'):web_sources.validate(job,work(job),cfg)
+    capabilities.bound(job,work(job))
 
 def check_launch(job):
     current_issue(job);current_knowledge(job)
@@ -221,6 +226,9 @@ def authenticate(value):
 
 @app.get('/health')
 def health():return {'status':'alive','scope':'documentary-missions','publication_authorized':False,'module_sha256':MODULE_SHA256,'knowledge_policy_sha256':catalogues.MODULE_SHA256,'web':{'acquisition':'public_https_static_or_bundled','search':'configured_live','command_network_enabled':False}}
+
+@app.get('/capabilities')
+def list_capabilities():return capabilities.overview()
 
 @app.post('/tick')
 def advance(body:dict,x_chain_token:str|None=Header(default=None)):

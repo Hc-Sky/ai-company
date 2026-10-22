@@ -1,0 +1,121 @@
+{
+  "version": 1,
+  "capabilities": [
+    {
+      "id": "analyse",
+      "name": "Analyse et synthèse",
+      "status": "active",
+      "description": "Comprendre des documents, répondre à une question et proposer des pistes sourcées.",
+      "team": [
+        "CMO",
+        "WRITER",
+        "QA"
+      ],
+      "writer_focus": "Répondre à la question centrale, hiérarchiser les constats, expliquer les contradictions et distinguer preuves et pistes proposées.",
+      "qa_checks": [
+        "Réponse à la question centrale",
+        "Traçabilité des constats",
+        "Contradictions et inconnues visibles"
+      ],
+      "evidence": [
+        "docs/recettes/missions-reutilisables-001.json"
+      ],
+      "limitations": [
+        "Livrable documentaire",
+        "Sources du contexte et web public pris en charge",
+        "Aucune décision ni action extérieure"
+      ]
+    },
+    {
+      "id": "benchmark",
+      "name": "Benchmark et comparaison",
+      "status": "active",
+      "description": "Comparer plusieurs acteurs ou options avec des critères communs et des sources datées.",
+      "team": [
+        "CMO",
+        "WRITER",
+        "QA"
+      ],
+      "writer_focus": "Comparer sur une grille commune, dater les observations, distinguer concurrents directs et références et marquer les données absentes. Justifier la recommandation sans inventer de classement chiffré.",
+      "qa_checks": [
+        "Critères comparables",
+        "Dates et sources des observations",
+        "Absence de donnée distincte de l'absence de service",
+        "Recommandations justifiées"
+      ],
+      "evidence": [
+        "docs/BENCHMARK_REEL.md"
+      ],
+      "limitations": [
+        "Comparaison documentaire",
+        "Pas de mesure commerciale sans données",
+        "Pas de contact avec les acteurs"
+      ]
+    },
+    {
+      "id": "contenu",
+      "name": "Rédaction et préparation de présentation",
+      "status": "active",
+      "description": "Rédiger une note, un brouillon ou une trame de présentation adaptés au destinataire.",
+      "team": [
+        "CMO",
+        "WRITER",
+        "QA"
+      ],
+      "writer_focus": "Produire un contenu directement exploitable pour l'objectif et le destinataire du cadrage. Distinguer contenu proposé, faits vérifiés et décisions encore attendues.",
+      "qa_checks": [
+        "Objectif et destinataire respectés",
+        "Livrable utilisable",
+        "Aucune validation ou promesse inventée"
+      ],
+      "evidence": [
+        "docs/recettes/lbt-design-acquisition-056.json"
+      ],
+      "limitations": [
+        "Texte et tableaux",
+        "Pas encore de fabrication PowerPoint ou PDF",
+        "Aucun envoi ni publication"
+      ]
+    },
+    {
+      "id": "support-visuel",
+      "name": "Présentation visuelle PowerPoint ou PDF",
+      "status": "planned",
+      "description": "Fabriquer un support mis en page et vérifier son rendu.",
+      "team": [],
+      "writer_focus": "Non disponible.",
+      "qa_checks": [],
+      "evidence": [],
+      "limitations": [
+        "Adaptateur de fabrication et contrôle visuel à qualifier"
+      ]
+    },
+    {
+      "id": "developpement",
+      "name": "Développement logiciel",
+      "status": "planned",
+      "description": "Modifier une application et tester son fonctionnement.",
+      "team": [],
+      "writer_focus": "Non disponible.",
+      "qa_checks": [],
+      "evidence": [],
+      "limitations": [
+        "Équipe et parcours d'exécution à qualifier"
+      ]
+    },
+    {
+      "id": "actions-metier",
+      "name": "Actions dans les outils de l’entreprise",
+      "status": "planned",
+      "description": "Envoyer des messages ou modifier Notion, Salesforce et d’autres outils.",
+      "team": [],
+      "writer_focus": "Non disponible.",
+      "qa_checks": [],
+      "evidence": [],
+      "limitations": [
+        "Connexions, droits et vérification des actions à qualifier",
+        "Pilote PY reporté"
+      ]
+    }
+  ]
+}

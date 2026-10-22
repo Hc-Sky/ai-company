@@ -1,0 +1,33 @@
+{
+  "issue": "LAB-56",
+  "issue_id": "c067ea89-868c-4d29-a917-2263a262c8ab",
+  "version": 2,
+  "status": "APPROVED_BY_USER",
+  "source_acquisition": "manual operator acquisition before v2; not evidence of automatic acquisition",
+  "scope": "documentary comparison of presentation formats, eight-sequence outline, proposed decision grid; no visual deck",
+  "successful_runs": [
+    {
+      "run_id": "865752fa-ff34-43e6-b111-362a425e3e3d",
+      "status": "succeeded",
+      "restored_and_paused": true
+    },
+    {
+      "run_id": "3634ca3d-e991-4796-b23a-67d444b4b08f",
+      "status": "succeeded",
+      "restored_and_paused": true
+    },
+    {
+      "run_id": "c261e1ce-b75d-435e-8934-f8430947c49a",
+      "status": "succeeded",
+      "restored_and_paused": true
+    }
+  ],
+  "qa_verdict": {
+    "verdict": "PASS",
+    "report_sha256": "b1cc8ea2818f4ad79f2b84c8b706764baa9e5863f47e5722f93a16e371ee8a66",
+    "findings": [],
+    "publication_authorized": false
+  },
+  "human_accepted_at": "2026-10-22T12:36:13.105Z",
+  "publication_authorized": false
+}

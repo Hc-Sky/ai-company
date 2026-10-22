@@ -1,5 +1,7 @@
 # Bilan du déploiement — 21 octobre 2026
 
+> **Suite du système — LAB-44 / LAB-64, 22 octobre.** Catalogue versionné des trois parcours documentaires, consignes et contrôles adaptés au choix du CMO, capacités prévues explicitement indisponibles. Équipe toujours CMO → WRITER → QA ; choix de nouveaux spécialistes à qualifier. [Détails](CATALOGUE_CAPACITES.md). LAB-56 a entre-temps terminé sa production documentaire et reçu la validation de l’utilisateur ; aucun support visuel fabriqué.
+
 > **Retrait documentaire éprouvé : LAB-50, suite LAB-42.** Registre de refus des usages futurs, plans opérateur en deux temps et inventaire des copies connues. Recette réelle sur témoins Qdrant/Ollama ; 98 tests ciblés passent. Aucun document métier retiré ou effacé. L’effacement exhaustif et la remise en service complète des anciennes sauvegardes restent à qualifier. Voir [la procédure](RETRAIT_CONSERVATION.md).
 
 > **Lancement unique éprouvé le 22 octobre : LAB-49.** Double-clic sur `Lancer le laboratoire.command` : ouverture de Docker/Ollama si nécessaire, attente des moteurs, relance des services absents, contrôle des catalogues et ouverture de Paperclip. Docker arrêté et services manquants remis en route réellement ; second clic sans doublon ; arrêt complet puis relance réussie. 71 tests ciblés passent ; pas de reboot macOS ni appel modèle pour cette recette. Voir [le mode d’emploi](EXPLOITATION_LOCALE.md).

@@ -47,3 +47,7 @@ LAB-53 : dialogue de clarification dans Paperclip ajouté. Questions natives hum
 Exigence utilisateur du 22 octobre : aucun traitement technique manuel dans le parcours normal. L’acquisition des liens, la préparation des sources et la coordination doivent être autonomes ; questions utiles et validations restent humaines. Le dépannage de LAB-56 ne qualifie pas cette capacité. Priorité LAB-59 : [critères de livraison](ACQUISITION_LIENS_AUTONOMIE.md).
 
 Internet — premier périmètre LAB-59 livré : liens HTTPS publics acquis automatiquement et recherche native live dans les missions réutilisables. LAB-60 v2 : trois pages, huit images embarquées, recherche et consultation observées, cadrage prêt sans import manuel. 146 tests ciblés et douze essais système passent. Réseau des commandes toujours coupé ; pages privées, rendu JS général et reprise autonome des incidents restent hors qualification. [Usage et preuves](WEB_PUBLIC_MISSIONS.md).
+
+LAB-56 : production documentaire réellement terminée puis validée par l’utilisateur le 22 octobre. Trois formats comparés, trame en huit séquences et grille de décisions ; QA PASS. Pas de support visuel fabriqué. [Preuve](recettes/lbt-presentation-056.json).
+
+Suite choisie par l’utilisateur : développement du système d’agents. LAB-44 en cours, premier lot LAB-64 : [catalogue des capacités](CATALOGUE_CAPACITES.md). Trois parcours documentaires explicites, choix par le CMO, consignes et contrôle adaptés, capacités prévues séparées. Équipe encore fixe ; nouveaux spécialistes et outils à qualifier avant activation.

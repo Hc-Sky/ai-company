@@ -1,0 +1,107 @@
+{
+  "status": "PASS_CATALOGUE_AND_FRAMING",
+  "task": "LAB-64",
+  "catalogue_version": 1,
+  "catalogue_sha256": "e9cc95375b5c288a28c10e7556e533b1b5ab80f817c35b249fee7b145cbc9f0e",
+  "targeted_tests_passed": 154,
+  "technical_cases": [
+    {
+      "identifier": "LAB-65",
+      "issue_id": "c0dee1c3-7064-43df-a452-bed627a9e85d",
+      "observation": {
+        "status_before_closure": "AWAITING_LAUNCH",
+        "selected": {
+          "id": "benchmark",
+          "team": [
+            "CMO",
+            "WRITER",
+            "QA"
+          ]
+        },
+        "confirmation_status": "pending",
+        "no_production": true
+      },
+      "run_id": "176c6b99-5ec6-4c10-bbaf-90d8c8b77e4e",
+      "run_status": "succeeded",
+      "usage": {
+        "inputTokens": 258455,
+        "cachedInputTokens": 222080,
+        "outputTokens": 2664,
+        "costStatus": "unpriced",
+        "billingType": "subscription_included"
+      },
+      "restored_and_paused": true,
+      "capabilities_binding": {
+        "version": 1,
+        "sha256": "e9cc95375b5c288a28c10e7556e533b1b5ab80f817c35b249fee7b145cbc9f0e"
+      },
+      "nonfatal_command_incidents": [
+        {
+          "kind": "agent_command_failed",
+          "exit_code": 1,
+          "recovered_without_operator": true
+        },
+        {
+          "kind": "agent_command_failed",
+          "exit_code": 1,
+          "recovered_without_operator": true
+        }
+      ]
+    },
+    {
+      "identifier": "LAB-66",
+      "issue_id": "7eee3b17-efa0-4466-b41a-7c6e8f3aac14",
+      "observation": {
+        "status_before_closure": "CAPABILITY_UNAVAILABLE",
+        "selected": {
+          "id": "indisponible",
+          "team": []
+        },
+        "no_questions_or_confirmations": true,
+        "no_production": true
+      },
+      "run_id": "82114de9-d778-4af7-8857-cbb27e6a3b0a",
+      "run_status": "succeeded",
+      "usage": {
+        "inputTokens": 120653,
+        "cachedInputTokens": 110848,
+        "outputTokens": 1166,
+        "costStatus": "unpriced",
+        "billingType": "subscription_included"
+      },
+      "restored_and_paused": true,
+      "capabilities_binding": {
+        "version": 1,
+        "sha256": "e9cc95375b5c288a28c10e7556e533b1b5ab80f817c35b249fee7b145cbc9f0e"
+      },
+      "nonfatal_command_incidents": [
+        {
+          "kind": "agent_command_failed",
+          "exit_code": 1,
+          "recovered_without_operator": true
+        },
+        {
+          "kind": "agent_command_failed",
+          "exit_code": 1,
+          "recovered_without_operator": true
+        }
+      ]
+    }
+  ],
+  "repeated_ticks": [
+    {
+      "status": "idle"
+    },
+    {
+      "status": "idle"
+    }
+  ],
+  "production_executed": false,
+  "business_approvals_performed": false,
+  "limits": [
+    "Semantic classification still depends on CMO",
+    "Writer and QA route-specific instructions unit-tested; no new production run in this recipe",
+    "No new specialist or adapter enabled",
+    "Existing documentary production proofs remain separate, including user-approved LAB-56"
+  ]
+}
