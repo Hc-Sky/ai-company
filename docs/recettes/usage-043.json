@@ -1,0 +1,108 @@
+{
+  "test_id": "USAGE-043",
+  "model_calls": 0,
+  "counters_for_threshold_tests": "SIMULATED",
+  "checks": {
+    "warning_at_80_percent": true,
+    "normal_duplicate_notice_suppressed": true,
+    "token_threshold_blocks_next_run": true,
+    "five_run_cap_blocks_next_run": true,
+    "uncertain_reservation_survives_restart": true,
+    "missing_measurement_blocks_next_run": true,
+    "two_native_paperclip_notices_received": true
+  },
+  "paperclip_notice_ids": [
+    "b6f525d7-4e9b-4959-94a5-3d41ce9f3bd9",
+    "9ecd2037-97db-4191-bbc0-6a2fd933555d"
+  ],
+  "historical_mission_measurements": [
+    {
+      "identifier": "LAB-38",
+      "version": 1,
+      "status": "DEFERRED_BY_USER",
+      "agent_runs_or_reservations": 1,
+      "input_tokens_known": 0,
+      "output_tokens_known": 0,
+      "reported_tokens_known": 0,
+      "cached_input_tokens_known": 0,
+      "unknown_usage_stages": [
+        "CMO"
+      ],
+      "usage_complete": false,
+      "agent_duration_seconds_known": 34.894,
+      "durations_complete": true,
+      "cost_amount": null,
+      "cost_status": "unpriced",
+      "account_quota_remaining": null,
+      "stages": [
+        {
+          "stage": "CMO",
+          "run_id": "f0ce11a7-425a-4e99-a9d7-1ab976cc388c",
+          "status": "cancelled",
+          "input_tokens": null,
+          "output_tokens": null,
+          "cached_input_tokens": null,
+          "duration_seconds": 34.894,
+          "billing_type": null,
+          "reported_cost_status": null
+        }
+      ]
+    },
+    {
+      "identifier": "LAB-34",
+      "version": 1,
+      "status": "APPROVED",
+      "agent_runs_or_reservations": 3,
+      "input_tokens_known": 578145,
+      "output_tokens_known": 5878,
+      "reported_tokens_known": 584023,
+      "cached_input_tokens_known": 486016,
+      "unknown_usage_stages": [],
+      "usage_complete": true,
+      "agent_duration_seconds_known": 155.07,
+      "durations_complete": true,
+      "cost_amount": null,
+      "cost_status": "unpriced",
+      "account_quota_remaining": null,
+      "stages": [
+        {
+          "stage": "CMO",
+          "run_id": "b60d23b0-edd5-4315-b491-e966021ee32c",
+          "status": "succeeded",
+          "input_tokens": 236105,
+          "output_tokens": 1914,
+          "cached_input_tokens": 203648,
+          "duration_seconds": 49.722,
+          "billing_type": "subscription_included",
+          "reported_cost_status": "unpriced"
+        },
+        {
+          "stage": "QA",
+          "run_id": "72a72efe-73b3-4a8f-83ef-c999a1844c37",
+          "status": "succeeded",
+          "input_tokens": 192590,
+          "output_tokens": 2624,
+          "cached_input_tokens": 162560,
+          "duration_seconds": 63.858,
+          "billing_type": "subscription_included",
+          "reported_cost_status": "unpriced"
+        },
+        {
+          "stage": "WRITER",
+          "run_id": "0a2183e8-1606-40e5-a182-963104708950",
+          "status": "succeeded",
+          "input_tokens": 149450,
+          "output_tokens": 1340,
+          "cached_input_tokens": 119808,
+          "duration_seconds": 41.49,
+          "billing_type": "subscription_included",
+          "reported_cost_status": "unpriced"
+        }
+      ]
+    }
+  ],
+  "status": "PASS_USAGE_GUARDS",
+  "monetary_cost_measured": false,
+  "account_quota_measured": false,
+  "unit_tests_passed": 116
+}

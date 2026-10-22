@@ -1,0 +1,5 @@
+{
+  "max_agent_runs": 5,
+  "max_reported_tokens": 1000000,
+  "warning_percent": 80
+}

@@ -17,6 +17,7 @@ from observability.tracing import traced,trace_id,flush
 from rag.common import clients
 from rag import catalogues
 from coordination import isolation
+from coordination import usage
 
 spec=importlib.util.spec_from_file_location('chain',ROOT/'ops/tester-chaine-complete.py')
 c=importlib.util.module_from_spec(spec);spec.loader.exec_module(c)
@@ -104,7 +105,11 @@ def run_stage(job,stage,task):
     m.current_issue(job);check_inputs(job)
     job['command_isolation']=isolation.probe(m.work(job));m.save(job)
     folder=m.work(job);before={p.name:m.sha(p) for p in (folder/'execution').iterdir() if p.is_file() and p.name not in {'controle-qualite.md','verdict-qa.json'}} if stage.startswith('QA') else {}
-    c.launch(stage,task)
+    usage.guard(job,stage);m.save(job)
+    try:
+        c.launch(stage,task)
+    finally:
+        usage.publish(job,m.save,m.comment)
     check_inputs(job)
     if any(m.sha(folder/'execution'/name)!=digest for name,digest in before.items()):raise ValueError('QA a modifié un fichier amont')
     if stage!='CMO' and (m.sha(folder/'execution/cadrage.json')!=job['plan_sha256'] or m.sha(folder/'execution/cadrage.md')!=job['plan_markdown_sha256']):raise ValueError('Cadrage accepté modifié')

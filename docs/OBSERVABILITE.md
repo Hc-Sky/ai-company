@@ -32,3 +32,5 @@ Depuis ai-company, utiliser `.runtime/rag-venv/bin/python ops/tester-observabili
 Versions figées : Phoenix **20.23.0**, image par empreinte ; SDK et exportateur HTTP OpenTelemetry **1.45.1**. Les dépendances sont installées dans `.runtime/rag-venv`, pas dans le Python système.
 
 Sources officielles : [déploiement Docker Phoenix](https://arize.com/docs/phoenix/self-hosting/deployment-options/docker), [OpenTelemetry OTLP](https://opentelemetry.io/docs/specs/otlp/). La réception protobuf et les routes de lecture ont été contrôlées dans le code et l’API de la version installée.
+
+LAB-43 en cours : [suivi de consommation et alertes](USAGE_COUTS_ALERTES.md) ajouté aux prochaines étapes du parcours réutilisable. 116 tests ciblés réussis, deux alertes techniques reçues dans Paperclip sans appel modèle ; rapport historique disponible. Plafonds par version et contrôles entre runs, pas de quota compte ou montant facturé déduit. LAB-42 reste ouvert ; priorité actuelle à l’usage puis l’interface.
