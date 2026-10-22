@@ -1,0 +1,22 @@
+{
+  "status": "PREPARED_AWAITING_NATIVE_HIRE_APPROVAL",
+  "task": "LAB-69",
+  "agent_id": "07319435-aafe-4088-bd96-f66035e1f03a",
+  "approval_id": "86260c5a-adc4-4c0b-8e9f-b14090ed1bff",
+  "agent_status": "pending_approval",
+  "approval_status": "pending",
+  "targeted_tests_passed": 163,
+  "model_calls": 0,
+  "specialist_enabled": false,
+  "active_benchmark_team": [
+    "CMO",
+    "WRITER",
+    "QA"
+  ],
+  "business_approvals_performed": false,
+  "remaining": [
+    "User native hire approval",
+    "Real controlled specialist production and independent QA",
+    "Activate specialist team after successful qualification"
+  ]
+}

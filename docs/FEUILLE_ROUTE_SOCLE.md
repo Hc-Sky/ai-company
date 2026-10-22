@@ -51,3 +51,5 @@ Internet — premier périmètre LAB-59 livré : liens HTTPS publics acquis auto
 LAB-56 : production documentaire réellement terminée puis validée par l’utilisateur le 22 octobre. Trois formats comparés, trame en huit séquences et grille de décisions ; QA PASS. Pas de support visuel fabriqué. [Preuve](recettes/lbt-presentation-056.json).
 
 Suite choisie par l’utilisateur : développement du système d’agents. LAB-44 en cours, premier lot LAB-64 : [catalogue des capacités](CATALOGUE_CAPACITES.md). Trois parcours documentaires explicites, choix par le CMO, consignes et contrôle adaptés, capacités prévues séparées. Équipe encore fixe ; nouveaux spécialistes et outils à qualifier avant activation.
+
+LAB-69 : [premier spécialiste de recherche](SPECIALISTE_RECHERCHE.md) préparé avec une équipe benchmark distincte, sans run supplémentaire. 163 tests ciblés passent. Recrutement natif en attente d’approbation utilisateur ; activation désactivée et catalogue actuel inchangé. Recette réelle du spécialiste encore à effectuer après approbation.

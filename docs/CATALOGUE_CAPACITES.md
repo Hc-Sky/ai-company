@@ -37,3 +37,5 @@ La production et le contrôle adaptés au parcours ont été vérifiés par test
 ## Suite du lot
 
 Qualifier un premier spécialiste avec une mission concrète, son adaptateur, ses entrées, ses fichiers de sortie et son contrôle. La sélection d’équipes différentes, la fabrication de supports et l’interface quotidienne restent à construire. LAB-44 reste en cours après ce premier lot ; le catalogue ne signifie pas que toute la bibliothèque Agency Agents est opérationnelle.
+
+LAB-69 prépare le rôle RESEARCH pour remplacer WRITER dans les benchmarks. L’intégration et les refus sont testés ; recrutement à approuver, qualification réelle à effectuer. L’équipe active n’a pas encore changé. [État et procédure](SPECIALISTE_RECHERCHE.md).

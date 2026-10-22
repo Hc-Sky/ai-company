@@ -77,10 +77,16 @@ def sql_n8n(query,container='ai-company-lab-db-1',restored=False):
     return command(args).decode().strip()
 
 
+def verify_agent_states(actual,expected=None):
+    if expected is None:
+        if sum(status=='paused' for status in actual.values())!=5:raise RuntimeError('États agents historiques non restaurés')
+    elif actual!=expected:raise RuntimeError('États agents non restaurés')
+
+
 def capture(dest):
     print('Capture des données et configurations…',flush=True)
     agents=http('http://127.0.0.1:3100/api/companies/82309ef1-d0f8-4d02-9082-ee43d1aa8cda/agents')
-    if not all(a['status']=='paused' for a in agents):raise RuntimeError('Agents LAB non arrêtés')
+    if not all(a['status'] in {'paused','pending_approval','terminated'} for a in agents):raise RuntimeError('Agents LAB non arrêtés')
     active=json.loads(sql_n8n("SELECT coalesce(json_agg(id),'[]') FROM workflow_entity WHERE active=true;"))
     if active and (not maintenance() or set(active)!={'ReusableMissions001'}):raise RuntimeError('Workflow actif sans maintenance vérifiée')
     for p in (ROOT/'.runtime/missions/jobs').glob('*.json'):
@@ -150,6 +156,7 @@ def capture(dest):
     command(['docker','cp','ai-company-lab-phoenix-1:'+temp,str(dest/'databases/phoenix.sqlite')])
     command(['docker','exec','ai-company-lab-phoenix-1','python','-c','import os; os.unlink('+repr(temp)+')'])
     metadata={'images':IMAGES,'primary_paperclip_backup_engine':'pg_dump_18','git_repos':git_repos,'active_workflows_at_capture':active,
+              'lab_agents':{a['id']:a['status'] for a in agents},
               'critical_tasks':[{k:task[k] for k in ['id','identifier','status']} for task in [http('http://127.0.0.1:3100/api/issues/'+iid) for iid in ['16136464-503a-4ee9-96fb-861dbca845c4','b35cf130-5b36-4f4f-a2b6-b9c57faeeb4e','cc90a8ac-8bed-4383-b28b-44f736dd2307']]],
               'paperclip_backup':{k:backup[k] for k in ['startedAt','finishedAt','durationMs']},
               'n8n_counts':n8n_counts,
@@ -210,14 +217,15 @@ def restore(data,metadata):
     query="SELECT count(*) FROM issues WHERE id IN ('1f00a49a-8481-48f7-ba49-659622a8aafb','6d983dbf-7ee7-4a4c-b601-d4ba3afa0e66') AND status='done';"
     count=int(command(['docker','exec',pg18,'psql','-U','postgres','-d','paperclip','-At','-c',query]))
     if count!=2:raise RuntimeError('Missions approuvées non retrouvées')
-    lab_paused=int(command(['docker','exec',pg18,'psql','-U','postgres','-d','paperclip','-At','-c',"SELECT count(*) FROM agents WHERE company_id='82309ef1-d0f8-4d02-9082-ee43d1aa8cda' AND status='paused';"]))
-    if lab_paused!=5:raise RuntimeError('États agents non restaurés')
+    agent_states=json.loads(command(['docker','exec',pg18,'psql','-U','postgres','-d','paperclip','-At','-c',"SELECT coalesce(json_object_agg(id,status),'{}') FROM agents WHERE company_id='82309ef1-d0f8-4d02-9082-ee43d1aa8cda';"]))
+    verify_agent_states(agent_states,metadata.get('lab_agents'))
+    lab_paused=sum(status=='paused' for status in agent_states.values())
     for task in metadata.get('critical_tasks',[]):
         from uuid import UUID
         iid=str(UUID(task['id']))
         status=command(['docker','exec',pg18,'psql','-U','postgres','-d','paperclip','-At','-c',"SELECT status FROM issues WHERE id='"+iid+"';"]).decode().strip()
         if status!=task['status']:raise RuntimeError('État mission différent après restauration')
-    report['checks']['paperclip']={'approved_tasks_done':count,'lab_agents_paused':lab_paused,'current_tasks_verified':metadata.get('critical_tasks',[])};save()
+    report['checks']['paperclip']={'approved_tasks_done':count,'lab_agents_paused':lab_paused,'agent_states_verified':agent_states,'current_tasks_verified':metadata.get('critical_tasks',[])};save()
     pg16=container('n8n',IMAGES['postgres_n8n'],pg='n8n');wait_pg(pg16,'n8n')
     command(['docker','cp',str(data/'databases/n8n.dump'),pg16+':/tmp/n8n.dump'])
     command(['docker','exec',pg16,'pg_restore','-U','postgres','-d','n8n','--no-owner','--no-acl','--exit-on-error','/tmp/n8n.dump'])

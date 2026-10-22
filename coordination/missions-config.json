@@ -64,5 +64,11 @@
       "file": "contexts/la-belle-table-presentation/CONTEXTE.md",
       "catalogue": "la-belle-table-presentation"
     }
+  },
+  "specialists": {
+    "RESEARCH": {
+      "agent_id": "07319435-aafe-4088-bd96-f66035e1f03a",
+      "enabled": false
+    }
   }
 }

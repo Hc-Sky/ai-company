@@ -98,7 +98,7 @@ def quiescent(require_paperclip=True):
             raise RuntimeError('Configuration temporaire à récupérer : '+job.get('identifier',p.stem))
     if not require_paperclip:return
     with urllib.request.urlopen('http://127.0.0.1:3100/api/companies/82309ef1-d0f8-4d02-9082-ee43d1aa8cda/agents',timeout=10) as r:agents=json.load(r)
-    if not all(a['status']=='paused' for a in agents):raise RuntimeError('Mettre les agents en pause avant arrêt')
+    if not all(a['status'] in {'paused','pending_approval','terminated'} for a in agents):raise RuntimeError('Mettre les agents en pause avant arrêt')
     with urllib.request.urlopen('http://127.0.0.1:3100/api/companies/82309ef1-d0f8-4d02-9082-ee43d1aa8cda/live-runs',timeout=10) as r:runs=json.load(r)
     if runs:raise RuntimeError('Exécution agent encore active : arrêt refusé')
 

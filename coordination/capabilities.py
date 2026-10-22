@@ -2,10 +2,12 @@
 import hashlib
 import json
 from pathlib import Path
+from uuid import UUID
 
 CATALOGUE=Path(__file__).with_name('capabilities.json')
 TEAM=['CMO','WRITER','QA']
 SUPPORTED={'analyse','benchmark','contenu'}
+RESEARCH_TEAM=['CMO','RESEARCH','QA']
 
 
 def load():
@@ -27,7 +29,8 @@ def load():
         for field in ['team','qa_checks','evidence','limitations']:
             if not isinstance(row[field],list) or any(not isinstance(x,str) or not x.strip() for x in row[field]):
                 raise ValueError('Liste de capacité invalide')
-        if row['status']=='active' and (key not in SUPPORTED or row['team']!=TEAM or not row['evidence'] or not row['qa_checks']):
+        teams=[TEAM,RESEARCH_TEAM] if key=='benchmark' else [TEAM]
+        if row['status']=='active' and (key not in SUPPORTED or row['team'] not in teams or not row['evidence'] or not row['qa_checks']):
             raise ValueError('Parcours non pris en charge par le superviseur')
         if row['status']=='planned' and row['team']:raise ValueError('Équipe non qualifiée')
     return data
@@ -71,14 +74,39 @@ def guidance(job,folder,role,key=None):
     if data is None:return ''
     if role=='CMO':
         return '\n## Capacités disponibles\nLire capacites.json. Choisir le type selon le résultat demandé, pas selon le nom du contexte. '+\
-            'Les types actifs sont : '+', '.join(r['id']+' ('+r['description']+')' for r in data['capabilities'] if r['status']=='active')+'. '+\
+            'Les types actifs sont : '+', '.join(r['id']+' ('+r['description']+' ; équipe '+ ' → '.join(r['team'])+')' for r in data['capabilities'] if r['status']=='active')+'. '+\
+            'Le champ team doit recopier exactement l’équipe du parcours choisi dans capacites.json. '+\
             'Si le résultat demandé nécessite une capacité absente ou prévue, ne pas le remplacer silencieusement par du texte. '+\
             'Retourner type="indisponible", ready=false, team=[], source_ids=[], missing_information=[], et expliquer la limite dans summary et cadrage.md. '+\
             'Ne pas demander des identifiants ni poser des questions qui ne peuvent pas rendre cette capacité disponible. '+\
             'Une demande explicitement documentaire reste possible : texte pour diapositives, brouillon de mail ou analyse de code ne signifient pas fabrication ou envoi.\n'
     row=select(job,folder,key)
     if row is None:raise ValueError('Aucune équipe exécutable pour cette capacité')
-    return '\n## Parcours sélectionné : '+row['name']+'\n'+(row['writer_focus'] if role=='WRITER' else 'Contrôler aussi : '+' ; '.join(row['qa_checks']))+'\n'
+    return '\n## Parcours sélectionné : '+row['name']+'\n'+(row['writer_focus'] if role in {'WRITER','RESEARCH'} else 'Contrôler aussi : '+' ; '.join(row['qa_checks']))+'\n'
+
+
+def bind_specialists(job,folder,cfg):
+    data=cfg.get('specialists',{})
+    (folder/'specialistes.json').write_text(json.dumps(data,ensure_ascii=False,indent=2)+'\n')
+    job['specialists_binding']={'sha256':digest(data)}
+
+
+def bound_specialists(job,folder,cfg):
+    receipt=job.get('specialists_binding')
+    if receipt is None:return {}
+    data=cfg.get('specialists',{})
+    if receipt!={'sha256':digest(data)}:raise ValueError('Spécialistes modifiés : nouveau cadrage nécessaire')
+    p=folder/'specialistes.json'
+    if p.is_symlink() or digest(json.loads(p.read_text()))!=receipt['sha256']:raise ValueError('Équipe de mission modifiée')
+    return data
+
+
+def specialist(job,folder,cfg):
+    row=bound_specialists(job,folder,cfg).get('RESEARCH',{})
+    if set(row)!={'agent_id','enabled'} or row['enabled'] is not True:
+        raise ValueError('Spécialiste RESEARCH non activé : qualification nécessaire')
+    if str(UUID(row['agent_id']))!=row['agent_id']:raise ValueError('Identité spécialiste invalide')
+    return row['agent_id']
 
 
 def overview():
