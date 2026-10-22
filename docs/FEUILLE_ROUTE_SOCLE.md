@@ -31,3 +31,5 @@ Preuves du lot 2 : [exploitation locale](EXPLOITATION_LOCALE.md), [redémarrage 
 LAB-42 en cours : liaison des missions aux versions documentaires, contrôle de fraîcheur (30 jours), retrait des sources et refus hors contexte éprouvés avec Qdrant/Ollama. Voir [connaissances et permissions](CONNAISSANCES_PERMISSIONS.md). L’isolation des lectures de fichiers des agents et la conservation/purge restent à éprouver ; aucune donnée confidentielle admise.
 
 Suite LAB-42 : isolation des commandes des nouvelles missions activée, douze essais système et recette Paperclip LAB-48 réussis ; incidents LAB-47 conservés. [Détails](ISOLATION_COMMANDES.md). Autres outils de lecture et règles de conservation/purge encore à éprouver.
+
+LAB-49 terminé le 22 octobre : lanceur macOS unique à la racine, démarrage de Docker/Ollama si besoin, services relancés et vérifiés, second clic sans doublon. [Preuve](recettes/lanceur-049.json). Cela complète l’exploitation locale sans clôturer LAB-42 ni la récupération sur une autre machine.

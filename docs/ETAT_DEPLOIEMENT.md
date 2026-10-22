@@ -1,5 +1,7 @@
 # Bilan du déploiement — 21 octobre 2026
 
+> **Lancement unique éprouvé le 22 octobre : LAB-49.** Double-clic sur `Lancer le laboratoire.command` : ouverture de Docker/Ollama si nécessaire, attente des moteurs, relance des services absents, contrôle des catalogues et ouverture de Paperclip. Docker arrêté et services manquants remis en route réellement ; second clic sans doublon ; arrêt complet puis relance réussie. 71 tests ciblés passent ; pas de reboot macOS ni appel modèle pour cette recette. Voir [le mode d’emploi](EXPLOITATION_LOCALE.md).
+
 > **Isolation des commandes éprouvée : suite LAB-42, recette LAB-48.** Lecture limitée à la mission et aux chemins système minimaux, écriture dans execution/, réseau des commandes coupé. Douze essais système et un run agent vérifié ; deux incidents de préparation conservés, dont un run sans livrable. Agents remis en pause, aucune donnée confidentielle utilisée. Cela ne qualifie pas tous les outils de lecture ni la conservation/purge ; LAB-42 reste en cours. Voir [les détails](ISOLATION_COMMANDES.md).
 
 > **Connaissances et versions renforcées : LAB-42 en cours.** Le superviseur lie les nouvelles missions à un catalogue précis, refuse les sources modifiées, supprimées ou périmées et invalide les anciens cadrages après changement de version. Recette réelle Qdrant/Ollama et 59 tests ciblés réussis, sans génération IA. Isolation des fichiers accessibles aux agents et politique de purge encore à éprouver ; aucune donnée confidentielle admise. Voir [les preuves et limites](CONNAISSANCES_PERMISSIONS.md).

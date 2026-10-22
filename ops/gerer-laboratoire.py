@@ -20,6 +20,59 @@ SERVICES=[('paperclip',3100,'paperclipai run','start-paperclip.command','/api/he
           ('benchmark',8011,'uvicorn coordination.benchmark:app','start-benchmark.command','/health'),
           ('missions',8012,'uvicorn coordination.missions:app','start-missions.command','/health')]
 CONTAINERS=['ai-company-lab-'+x+'-1' for x in ['n8n','phoenix','qdrant','db']]
+DOCKER='/Applications/Docker.app/Contents/Resources/bin/docker'
+OPERATION_LOG=None
+FRIENDLY=False
+SERVICE_LABELS={'paperclip':'Paperclip','rag':'recherche documentaire','coordination':'liaison des campagnes','benchmark':'liaison des benchmarks','missions':'superviseur des missions'}
+
+def progress(message):
+    if FRIENDLY:print(message,flush=True)
+
+def wait_ready(check,label,timeout):
+    deadline=time.monotonic()+timeout;next_notice=0
+    while not check():
+        if time.monotonic()>=deadline:raise RuntimeError(label+' ne répond pas encore. Relancer le lanceur après vérification de l’application.')
+        if time.monotonic()>=next_notice:
+            progress('En attente : '+label+'…');next_notice=time.monotonic()+15
+        time.sleep(2)
+
+def docker_ready():
+    try:return subprocess.run([DOCKER,'info','--format','{{.ServerVersion}}'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=5).returncode==0
+    except (OSError,subprocess.TimeoutExpired):return False
+
+def open_app(path):
+    if not Path(path).is_dir():raise RuntimeError('Application absente : '+Path(path).stem)
+    result=subprocess.run(['/usr/bin/open','-g','-a',path],capture_output=True,timeout=15)
+    if result.returncode:raise RuntimeError('Impossible d’ouvrir '+Path(path).stem+'. Ouvrir cette application puis relancer le lanceur.')
+
+def dependencies():
+    if not docker_ready():
+        progress('Ouverture de Docker Desktop…');open_app('/Applications/Docker.app')
+        wait_ready(docker_ready,'Docker Desktop',180)
+    progress('Docker Desktop prêt.')
+    if not healthy(11434,'/api/tags'):
+        if listener(11434):raise RuntimeError('Le port Ollama est occupé mais ne répond pas correctement.')
+        progress('Ouverture d’Ollama…');open_app('/Applications/Ollama.app')
+        wait_ready(lambda:healthy(11434,'/api/tags'),'Ollama',90)
+    progress('Ollama prêt.')
+
+def knowledge_status():
+    # Read-only checks: no download, indexing, embedding or agent execution.
+    from rag.common import clients
+    from rag import catalogues
+    cfg=json.loads((ROOT/'coordination/missions-config.json').read_text())
+    with urllib.request.urlopen('http://127.0.0.1:11434/api/tags',timeout=5) as r:models=json.load(r)['models']
+    if not any(x['name'].split(':')[0]=='nomic-embed-text' for x in models):raise RuntimeError('Modèle documentaire nomic-embed-text absent ; installation à reprendre.')
+    warnings=[]
+    if not any(x['name']=='qwen3:4b-instruct' for x in models):warnings.append('Le modèle de l’atelier Ollama est absent.')
+    q,_=clients()
+    for context,entry in cfg['contexts'].items():
+        if not entry.get('enabled',True):continue
+        try:
+            manifest,rows=catalogues.load(ROOT,cfg,context)
+            catalogues.verify_index(q,catalogues.binding(cfg,context)['collection'],catalogues.expected_points(manifest,rows))
+        except ValueError:warnings.append('Connaissances à réviser : '+entry['name']+' ; les missions de ce contexte seront refusées.')
+    return warnings
 
 def healthy(port,path):
     try:
@@ -71,40 +124,74 @@ def stop():
             deadline=time.monotonic()+30
             while same_process(identity) and time.monotonic()<deadline:time.sleep(.2)
             if same_process(identity):raise RuntimeError('Arrêt gracieux incomplet : '+service[0])
-        subprocess.run(['docker','stop','--time','30',*CONTAINERS],check=True,stdout=subprocess.DEVNULL)
+        if docker_ready():subprocess.run([DOCKER,'stop','--time','30',*CONTAINERS],check=True,stdout=subprocess.DEVNULL)
 
 def start():
     maintenance_on()
-    if not healthy(11434,'/api/tags'):raise RuntimeError('Ouvrir Ollama avant le démarrage')
-    subprocess.run(['bash',str(ROOT/'ops/start-infra.command')],check=True,stdout=subprocess.DEVNULL)
+    dependencies()
+    progress('Démarrage des bases, de n8n et de Phoenix…')
+    with open(OPERATION_LOG or os.devnull,'ab') as log:
+        subprocess.run(['bash',str(ROOT/'ops/start-infra.command')],check=True,stdout=log,stderr=log,timeout=210)
+    for label,port,path in [('Qdrant',6333,'/readyz'),('n8n',5678,'/healthz'),('Phoenix',6006,'/healthz')]:
+        wait_ready(lambda p=port,h=path:healthy(p,h),label,60)
     logs=ROOT/'.runtime/lifecycle';logs.mkdir(mode=0o700,exist_ok=True)
     for service in SERVICES:
         identity=listener(service[1])
         if identity and not owned(service,identity):raise RuntimeError('Port occupé par un processus étranger : '+service[0])
+        progress(('Vérification : ' if identity else 'Démarrage : ')+SERVICE_LABELS[service[0]]+'…')
+        child=None
         if not identity:
             with (logs/(service[0]+'.log')).open('ab') as log:
-                subprocess.Popen(['bash',str(ROOT/'ops'/service[3])],cwd=ROOT,stdout=log,stderr=log,start_new_session=True)
+                child=subprocess.Popen(['bash',str(ROOT/'ops'/service[3])],cwd=ROOT,stdin=subprocess.DEVNULL,stdout=log,stderr=log,start_new_session=True)
         deadline=time.monotonic()+90
-        while not healthy(service[1],service[4]) and time.monotonic()<deadline:time.sleep(.5)
+        while not healthy(service[1],service[4]) and time.monotonic()<deadline:
+            if child and child.poll() is not None:raise RuntimeError('Échec du service '+service[0]+' ; consulter '+str(logs/(service[0]+'.log')))
+            time.sleep(.5)
         if not healthy(service[1],service[4]):raise RuntimeError('Service non prêt : '+service[0])
     # Unexpected jobs stay frozen, even after a successful application restart.
     quiescent()
+    warnings=knowledge_status()
     MAINTENANCE.unlink(missing_ok=True)
+    for warning in warnings:progress('À vérifier : '+warning)
+    return warnings
 
 def status():
     return {'maintenance':MAINTENANCE.exists(),'services':{s[0]:healthy(s[1],s[4]) for s in SERVICES},
             'dependencies':{k:healthy(p,h) for k,p,h in [('ollama',11434,'/api/tags'),('n8n',5678,'/healthz'),('qdrant',6333,'/healthz'),('phoenix',6006,'/healthz')]}}
 
 def main():
+    global FRIENDLY,OPERATION_LOG
     parser=argparse.ArgumentParser();parser.add_argument('action',choices=['status','start','stop','restart','maintenance'])
+    parser.add_argument('--friendly',action='store_true',help='Affichage lisible pour le lanceur macOS')
     args=parser.parse_args();os.umask(0o077)
+    FRIENDLY=args.friendly
+    os.environ['PATH']=os.pathsep.join([str(Path(DOCKER).parent),'/usr/local/bin','/opt/homebrew/bin','/usr/bin','/bin','/usr/sbin','/sbin',os.environ.get('PATH','')])
     if args.action=='status':print(json.dumps(status()));return
     (ROOT/'.runtime').mkdir(exist_ok=True)
-    with (ROOT/'.runtime/lifecycle.lock').open('a') as lock:
-        fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        if args.action=='maintenance':maintenance_on()
-        if args.action in {'stop','restart'}:stop()
-        if args.action in {'start','restart'}:start()
-    print(json.dumps(status()))
+    logs=ROOT/'.runtime/lifecycle';logs.mkdir(mode=0o700,exist_ok=True)
+    OPERATION_LOG=logs/('operation-'+str(time.time_ns())+'.log')
+    warnings=[]
+    try:
+        with (ROOT/'.runtime/lifecycle.lock').open('a') as lock:
+            try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            except BlockingIOError:raise RuntimeError('Un démarrage ou un arrêt est déjà en cours. Attendre sa fin.')
+            if args.action=='maintenance':maintenance_on()
+            if args.action in {'stop','restart'}:stop()
+            if args.action in {'start','restart'}:warnings=start()
+        result=status();result.update(action=args.action,warnings=warnings)
+        if args.action in {'start','restart'}:
+            if not all(result['services'].values()) or not all(result['dependencies'].values()) or result['maintenance']:
+                maintenance_on();raise RuntimeError('Un service ne répond plus lors du contrôle final.')
+        (logs/'dernier-resultat.json').write_text(json.dumps(result,ensure_ascii=False,indent=2)+'\n')
+        if FRIENDLY:
+            progress(('Services démarrés ; des vérifications restent nécessaires (voir ci-dessus).' if warnings else 'Laboratoire prêt.') if args.action in {'start','restart'} else 'Opération terminée.')
+            progress('Paperclip : http://127.0.0.1:3100/LAB/inbox/mine')
+            progress('Tu peux fermer cette fenêtre : les services restent en route.')
+        else:print(json.dumps(result))
+    except Exception as exc:
+        (logs/'dernier-resultat.json').write_text(json.dumps({'action':args.action,'status':'FAILED','error':str(exc),'maintenance':MAINTENANCE.exists()},ensure_ascii=False,indent=2)+'\n')
+        if not FRIENDLY:raise
+        print('Opération arrêtée : '+str(exc)+'\nDiagnostic : '+str(logs)+'\nLa maintenance reste active si le démarrage est incomplet.',flush=True)
+        sys.exit(1)
 
 if __name__=='__main__':main()

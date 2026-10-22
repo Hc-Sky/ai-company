@@ -1,0 +1,70 @@
+{
+  "test_id": "ONECLICK-049",
+  "tested_on": "2026-10-22",
+  "first_observation": {
+    "docker_engine": false,
+    "paperclip": true,
+    "ollama": true,
+    "rag": false,
+    "coordination": false,
+    "benchmark": false,
+    "missions": false
+  },
+  "docker_app_opened_by_launcher": true,
+  "initial_missing_services_started": true,
+  "minimal_terminal_path_tested": true,
+  "second_click_reused_all_native_pids": true,
+  "model_calls": 0,
+  "unit_tests_passed": 71,
+  "macos_reboot_tested": false,
+  "ollama_cold_open_tested": "unit_test_only",
+  "all_services_after_first_start": {
+    "maintenance": false,
+    "services": {
+      "paperclip": true,
+      "rag": true,
+      "coordination": true,
+      "benchmark": true,
+      "missions": true
+    },
+    "dependencies": {
+      "ollama": true,
+      "n8n": true,
+      "qdrant": true,
+      "phoenix": true
+    }
+  },
+  "controlled_stop_observed": {
+    "maintenance": true,
+    "services": {
+      "paperclip": false,
+      "rag": false,
+      "coordination": false,
+      "benchmark": false,
+      "missions": false
+    },
+    "dependencies": {
+      "ollama": true,
+      "n8n": false,
+      "qdrant": false,
+      "phoenix": false
+    }
+  },
+  "status": "PASS_ONECLICK_RESTART",
+  "controlled_restart_all_services": {
+    "maintenance": false,
+    "services": {
+      "paperclip": true,
+      "rag": true,
+      "coordination": true,
+      "benchmark": true,
+      "missions": true
+    },
+    "dependencies": {
+      "ollama": true,
+      "n8n": true,
+      "qdrant": true,
+      "phoenix": true
+    }
+  }
+}

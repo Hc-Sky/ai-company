@@ -1,0 +1,77 @@
+{
+  "test_id": "RESTORE-005-ONECLICK",
+  "run_id": "restore-045a07deb0",
+  "status": "PASS_DATA_RESTORE",
+  "checks": {
+    "paperclip": {
+      "approved_tasks_done": 2,
+      "lab_agents_paused": 5,
+      "current_tasks_verified": [
+        {
+          "id": "16136464-503a-4ee9-96fb-861dbca845c4",
+          "identifier": "LAB-40",
+          "status": "done"
+        },
+        {
+          "id": "b35cf130-5b36-4f4f-a2b6-b9c57faeeb4e",
+          "identifier": "LAB-34",
+          "status": "done"
+        },
+        {
+          "id": "cc90a8ac-8bed-4383-b28b-44f736dd2307",
+          "identifier": "LAB-41",
+          "status": "done"
+        }
+      ]
+    },
+    "n8n": {
+      "counts": {
+        "workflow_entity": 8,
+        "credentials_entity": 3,
+        "execution_entity": 162
+      },
+      "decrypted_credentials": 3,
+      "restored_local_tokens_matched": 2,
+      "active_workflows": 0,
+      "original_active_workflows": [
+        "ReusableMissions001"
+      ]
+    },
+    "mission_state": {
+      "jobs": 2,
+      "states": [
+        "DEFERRED_BY_USER",
+        "APPROVED"
+      ],
+      "contexts_configured": true,
+      "git_histories_verified": 8
+    },
+    "qdrant": {
+      "collections": 4,
+      "points": 76,
+      "aliases": 1,
+      "query_match": true
+    },
+    "phoenix": {
+      "integrity": "ok",
+      "spans": 247,
+      "traces": 209
+    }
+  },
+  "application_runtimes_started": false,
+  "model_calls": 0,
+  "started_at": "2026-10-22T07:18:39.888790+00:00",
+  "capture_seconds": 2.361,
+  "archive_path": "/Users/webmarketing/Documents/ai-company/backups/lab-20261022T071839Z-restore-045a07deb0/snapshot.tar.enc",
+  "archive_sha256": "eb78d397b9fef2ba276cd034ffabea5df7dce8b1537f32a02073906b55265ddc",
+  "encrypted_bytes": 6179505,
+  "restored_files_verified": 514,
+  "encryption": "AES-256-GCM",
+  "encryption_key_separate": true,
+  "component_snapshot_notes": "Instantanés cohérents par moteur ; pas de transaction globale entre services.",
+  "snapshot_manifest_at": "2026-10-22T07:18:42.249194+00:00",
+  "restore_seconds": 4.114,
+  "test_resources_removed": true,
+  "temporary_plaintext_removed": true,
+  "total_seconds": 7.418
+}

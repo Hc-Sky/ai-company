@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import patch
+from unittest.mock import patch,Mock
 from coordination import lifecycle as l,missions as m
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -14,6 +14,35 @@ manager=load('manager','gerer-laboratoire.py')
 recovery=load('recovery','recuperer-mission.py')
 
 class LifecycleTests(unittest.TestCase):
+    def test_running_apps_are_not_opened_again(self):
+        with patch.object(manager,'docker_ready',return_value=True),patch.object(manager,'healthy',return_value=True),patch.object(manager,'open_app') as launch:
+            manager.dependencies();launch.assert_not_called()
+
+    def test_missing_docker_is_opened_then_waited_for(self):
+        with patch.object(manager,'docker_ready',return_value=False),patch.object(manager,'healthy',return_value=True),patch.object(manager,'open_app') as launch,patch.object(manager,'wait_ready') as wait:
+            manager.dependencies();launch.assert_called_once_with('/Applications/Docker.app')
+            self.assertEqual(wait.call_args.args[1],'Docker Desktop')
+
+    def test_missing_ollama_is_opened_then_waited_for(self):
+        with patch.object(manager,'docker_ready',return_value=True),patch.object(manager,'healthy',return_value=False),patch.object(manager,'listener',return_value=None),patch.object(manager,'open_app') as launch,patch.object(manager,'wait_ready') as wait:
+            manager.dependencies();launch.assert_called_once_with('/Applications/Ollama.app')
+            self.assertEqual(wait.call_args.args[1],'Ollama')
+
+    def test_foreign_ollama_port_is_not_overwritten(self):
+        with patch.object(manager,'docker_ready',return_value=True),patch.object(manager,'healthy',return_value=False),patch.object(manager,'listener',return_value={'pid':123}),patch.object(manager,'open_app') as launch:
+            with self.assertRaisesRegex(RuntimeError,'port Ollama'):manager.dependencies()
+            launch.assert_not_called()
+
+    def test_timeout_is_bounded_without_waiting_in_test(self):
+        with patch.object(manager.time,'monotonic',side_effect=[0,181]),patch.object(manager.time,'sleep') as sleep:
+            with self.assertRaisesRegex(RuntimeError,'ne répond pas'):manager.wait_ready(lambda:False,'Docker',180)
+            sleep.assert_not_called()
+
+    def test_dependency_failure_never_starts_native_services(self):
+        with patch.object(manager,'maintenance_on') as maintenance,patch.object(manager,'dependencies',side_effect=RuntimeError('not ready')),patch.object(manager.subprocess,'Popen') as spawn:
+            with self.assertRaises(RuntimeError):manager.start()
+            maintenance.assert_called_once();spawn.assert_not_called()
+
     def test_pid_reuse_is_not_original_process(self):
         before={'pid':123,'started_at':'before','command':'worker'}
         with patch.object(l,'process_identity',return_value={**before,'started_at':'after'}):

@@ -44,6 +44,12 @@
       "id": "3b68f123-513f-4707-a423-be1ca8956bfa",
       "title": "Organiser la copie hors machine et la récupération sur un autre Mac",
       "status": "backlog"
+    },
+    {
+      "id": "4a71de6d-767e-49c7-8de4-3405aec4e3e6",
+      "identifier": "LAB-49",
+      "title": "Lanceur unique macOS — ouvrir les dépendances et remettre le laboratoire en route",
+      "status": "done"
     }
   ]
 }
