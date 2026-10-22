@@ -18,5 +18,8 @@
     "User native hire approval",
     "Real controlled specialist production and independent QA",
     "Activate specialist team after successful qualification"
-  ]
+  ],
+  "restore_proof": "docs/recettes/restauration-014.json",
+  "restore_status": "PASS_DATA_RESTORE",
+  "services_ready_after_reload": true
 }

@@ -27,6 +27,8 @@ Le catalogue actif reste dans sa version 1 et le benchmark utilise toujours WRIT
 
 Ces tests utilisent des sorties et des réponses d’API simulées : ils ne prouvent pas un benchmark réel effectué par le nouveau spécialiste. Aucune consommation modèle dans cette préparation.
 
+Sauvegarde et restauration des données vérifiées : [RESTORE-014](recettes/restauration-014.json), cinq agents en pause et le candidat exactement conservé en attente d’approbation, sept états de mission, cinq collections et quatorze historiques Git. Aucun runtime applicatif ni modèle lancé dans la copie restaurée. Cette capture précède le passage de LAB-69 en revue ; la demande native de recrutement était déjà enregistrée. Cela ne qualifie pas le nouveau spécialiste.
+
 ## Après l’accord de recrutement
 
 Vérifier la décision native, placer l’agent approuvé en pause, puis effectuer une recette explicitement technique avec cadrage, production RESEARCH et QA. Conserver erreurs éventuelles, empreintes, consommation et restauration des paramètres. Activer l’équipe spécialisée dans le catalogue seulement après résultat concluant ; sinon conserver l’équipe actuelle. Ne pas approuver une mission métier à la place de l’utilisateur.
