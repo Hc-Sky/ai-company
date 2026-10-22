@@ -1,0 +1,107 @@
+{
+  "issue": "LAB-56",
+  "source_documents": [
+    {
+      "doc_id": "LBT-MAQUETTE-D4",
+      "brand": "La Belle Table",
+      "url": "https://la-belle-table-d4-l-assemblage-45c4.vercel.app/",
+      "path": "sources/LBT-MAQUETTE-D4.md",
+      "sha256": "39baf40f3ee0d428a8cd16800f90bdb23f3e453e070667b765823a5f8747a476",
+      "method": "Acquisition opérateur dans le navigateur, ou transcription des réponses utilisateur et observation des captures ; pas un import autonome",
+      "classification": "user_provided",
+      "version": "1.0",
+      "observed_date": "2026-10-22"
+    },
+    {
+      "doc_id": "LBT-DESIGN-SYSTEM-D4",
+      "brand": "La Belle Table",
+      "url": "https://la-belle-table-d4-syst-me-de-design.vercel.app/",
+      "path": "sources/LBT-DESIGN-SYSTEM-D4.md",
+      "sha256": "71b4dd2d0e597943736689ee44b6de1e7f5d528d784d6a25db0d12f893d47c97",
+      "method": "Acquisition opérateur dans le navigateur, ou transcription des réponses utilisateur et observation des captures ; pas un import autonome",
+      "classification": "user_provided",
+      "version": "1.0",
+      "observed_date": "2026-10-22"
+    },
+    {
+      "doc_id": "LBT-BRIEF-VALIDATION",
+      "brand": "La Belle Table",
+      "url": "local-reference:paperclip/LAB-56/2026-10-22",
+      "path": "sources/LBT-BRIEF-VALIDATION.md",
+      "sha256": "6a4b88c5d9f2fb1e6eb65a14ae61ccdc3663aa2e910409bfc0697bc6d9f4c254",
+      "method": "Acquisition opérateur dans le navigateur, ou transcription des réponses utilisateur et observation des captures ; pas un import autonome",
+      "classification": "user_provided",
+      "version": "1.0",
+      "observed_date": "2026-10-22"
+    },
+    {
+      "doc_id": "LBT-OBSERVATIONS-VISUELLES",
+      "brand": "La Belle Table",
+      "url": "local-reference:operator/LAB-56/2026-10-22",
+      "path": "sources/LBT-OBSERVATIONS-VISUELLES.md",
+      "sha256": "9e50d39d1b7b4e7d39f25edf5705d8b4684b0a2fcbe21e63e494672c49a790d1",
+      "method": "Acquisition opérateur dans le navigateur, ou transcription des réponses utilisateur et observation des captures ; pas un import autonome",
+      "classification": "user_provided",
+      "version": "1.0",
+      "observed_date": "2026-10-22"
+    }
+  ],
+  "acquisition": "MANUAL_OPERATOR_BROWSER_CAPTURE",
+  "automatic_link_import_available": false,
+  "screenshots": [
+    {
+      "path": "projects/lbt-design-presentation/visuels/design-system-accueil.png",
+      "sha256": "16c7d3b449ea36e6375c4df1985ce00384d049d17d434f9b1a2c44396223b269"
+    },
+    {
+      "path": "projects/lbt-design-presentation/visuels/maquette-accueil.png",
+      "sha256": "3aa3bdac01eeda56a17b3f0f536478a96a414073997bb642fd8e6a12a652c57c"
+    }
+  ],
+  "index": {
+    "collection": "lbt_design_presentation_001",
+    "documents": 4,
+    "fragments": 69,
+    "created": true
+  },
+  "previous_version_usage_preserved": true,
+  "production_authorized": false,
+  "new_version": 2,
+  "new_version_state": "AWAITING_LAUNCH",
+  "catalogue_retrieval_verified": true,
+  "new_plan_ready": true,
+  "repeated_questions_after_import": 0,
+  "human_approval_pending": true,
+  "usage_new_version": {
+    "identifier": "LAB-56",
+    "version": 2,
+    "status": "AWAITING_LAUNCH",
+    "agent_runs_or_reservations": 1,
+    "input_tokens_known": 187303,
+    "output_tokens_known": 2304,
+    "reported_tokens_known": 189607,
+    "cached_input_tokens_known": 158336,
+    "unknown_usage_stages": [],
+    "usage_complete": true,
+    "agent_duration_seconds_known": 51.234,
+    "durations_complete": true,
+    "cost_amount": null,
+    "cost_status": "unpriced",
+    "account_quota_remaining": null,
+    "stages": [
+      {
+        "stage": "CMO",
+        "run_id": "865752fa-ff34-43e6-b111-362a425e3e3d",
+        "status": "succeeded",
+        "input_tokens": 187303,
+        "output_tokens": 2304,
+        "cached_input_tokens": 158336,
+        "duration_seconds": 51.234,
+        "billing_type": "subscription_included",
+        "reported_cost_status": "unpriced"
+      }
+    ]
+  },
+  "autonomy_followup": "LAB-59",
+  "automatic_acquisition_qualified": false
+}

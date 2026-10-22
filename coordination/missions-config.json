@@ -24,6 +24,14 @@
       "classification": "user_provided",
       "description": "Références de travail non confidentielles sur le socle ; pas un état de santé en direct.",
       "max_age_days": 30
+    },
+    "la-belle-table-presentation": {
+      "manifest": "projects/lbt-design-presentation/sources-manifest.json",
+      "manifest_sha256": "8e995fab6d0b798d45d3845414379bd826cfb19ba0100e755264d6d96b1603f0",
+      "collection": "lbt_design_presentation_001",
+      "max_age_days": 30,
+      "classification": "user_provided",
+      "description": "Pages D4 et réponses fournies dans LAB-56 ; acquisition opérateur du 22 octobre 2026."
     }
   },
   "max_parallel": 1,
@@ -50,6 +58,11 @@
       ],
       "file": "contexts/laboratoire/CONTEXTE.md",
       "catalogue": "laboratoire-reference"
+    },
+    "la-belle-table-presentation": {
+      "name": "La Belle Table — présentation DA",
+      "file": "contexts/la-belle-table-presentation/CONTEXTE.md",
+      "catalogue": "la-belle-table-presentation"
     }
   }
 }

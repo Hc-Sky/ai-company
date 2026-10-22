@@ -1,0 +1,48 @@
+{
+  "documents": [
+    {
+      "doc_id": "LBT-MAQUETTE-D4",
+      "brand": "La Belle Table",
+      "url": "https://la-belle-table-d4-l-assemblage-45c4.vercel.app/",
+      "path": "sources/LBT-MAQUETTE-D4.md",
+      "sha256": "39baf40f3ee0d428a8cd16800f90bdb23f3e453e070667b765823a5f8747a476",
+      "method": "Acquisition opérateur dans le navigateur, ou transcription des réponses utilisateur et observation des captures ; pas un import autonome",
+      "classification": "user_provided",
+      "version": "1.0",
+      "observed_date": "2026-10-22"
+    },
+    {
+      "doc_id": "LBT-DESIGN-SYSTEM-D4",
+      "brand": "La Belle Table",
+      "url": "https://la-belle-table-d4-syst-me-de-design.vercel.app/",
+      "path": "sources/LBT-DESIGN-SYSTEM-D4.md",
+      "sha256": "71b4dd2d0e597943736689ee44b6de1e7f5d528d784d6a25db0d12f893d47c97",
+      "method": "Acquisition opérateur dans le navigateur, ou transcription des réponses utilisateur et observation des captures ; pas un import autonome",
+      "classification": "user_provided",
+      "version": "1.0",
+      "observed_date": "2026-10-22"
+    },
+    {
+      "doc_id": "LBT-BRIEF-VALIDATION",
+      "brand": "La Belle Table",
+      "url": "local-reference:paperclip/LAB-56/2026-10-22",
+      "path": "sources/LBT-BRIEF-VALIDATION.md",
+      "sha256": "6a4b88c5d9f2fb1e6eb65a14ae61ccdc3663aa2e910409bfc0697bc6d9f4c254",
+      "method": "Acquisition opérateur dans le navigateur, ou transcription des réponses utilisateur et observation des captures ; pas un import autonome",
+      "classification": "user_provided",
+      "version": "1.0",
+      "observed_date": "2026-10-22"
+    },
+    {
+      "doc_id": "LBT-OBSERVATIONS-VISUELLES",
+      "brand": "La Belle Table",
+      "url": "local-reference:operator/LAB-56/2026-10-22",
+      "path": "sources/LBT-OBSERVATIONS-VISUELLES.md",
+      "sha256": "9e50d39d1b7b4e7d39f25edf5705d8b4684b0a2fcbe21e63e494672c49a790d1",
+      "method": "Acquisition opérateur dans le navigateur, ou transcription des réponses utilisateur et observation des captures ; pas un import autonome",
+      "classification": "user_provided",
+      "version": "1.0",
+      "observed_date": "2026-10-22"
+    }
+  ]
+}

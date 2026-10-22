@@ -1,0 +1,79 @@
+{
+  "test_id": "RESTORE-012",
+  "run_id": "restore-212a14559e",
+  "status": "PASS_DATA_RESTORE",
+  "checks": {
+    "paperclip": {
+      "approved_tasks_done": 2,
+      "lab_agents_paused": 5,
+      "current_tasks_verified": [
+        {
+          "id": "16136464-503a-4ee9-96fb-861dbca845c4",
+          "identifier": "LAB-40",
+          "status": "done"
+        },
+        {
+          "id": "b35cf130-5b36-4f4f-a2b6-b9c57faeeb4e",
+          "identifier": "LAB-34",
+          "status": "done"
+        },
+        {
+          "id": "cc90a8ac-8bed-4383-b28b-44f736dd2307",
+          "identifier": "LAB-41",
+          "status": "done"
+        }
+      ]
+    },
+    "n8n": {
+      "counts": {
+        "workflow_entity": 8,
+        "credentials_entity": 3,
+        "execution_entity": 307
+      },
+      "decrypted_credentials": 3,
+      "restored_local_tokens_matched": 2,
+      "active_workflows": 0,
+      "original_active_workflows": [
+        "ReusableMissions001"
+      ]
+    },
+    "mission_state": {
+      "jobs": 4,
+      "states": [
+        "AWAITING_LAUNCH",
+        "DEFERRED_BY_USER",
+        "APPROVED",
+        "AWAITING_LAUNCH"
+      ],
+      "contexts_configured": true,
+      "git_histories_verified": 11
+    },
+    "qdrant": {
+      "collections": 5,
+      "points": 145,
+      "aliases": 1,
+      "query_match": true
+    },
+    "phoenix": {
+      "integrity": "ok",
+      "spans": 432,
+      "traces": 381
+    }
+  },
+  "application_runtimes_started": false,
+  "model_calls": 0,
+  "started_at": "2026-10-22T10:03:55.286183+00:00",
+  "capture_seconds": 2.415,
+  "archive_path": "/Users/webmarketing/Documents/ai-company/backups/lab-20261022T100355Z-restore-212a14559e/snapshot.tar.enc",
+  "archive_sha256": "ebd2e3fb6e4ba8b2e0dddf3cc377de3255255f646110661b33e0a49febcae9a3",
+  "encrypted_bytes": 8072792,
+  "restored_files_verified": 644,
+  "encryption": "AES-256-GCM",
+  "encryption_key_separate": true,
+  "component_snapshot_notes": "Instantanés cohérents par moteur ; pas de transaction globale entre services.",
+  "snapshot_manifest_at": "2026-10-22T10:03:57.700663+00:00",
+  "restore_seconds": 4.602,
+  "test_resources_removed": true,
+  "temporary_plaintext_removed": true,
+  "total_seconds": 8.213
+}
