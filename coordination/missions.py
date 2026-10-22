@@ -18,6 +18,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from observability.tracing import traced
 from coordination.lifecycle import maintenance,process_identity,same_process
 from rag import catalogues
+from coordination import dialogue
 
 ROOT=Path(__file__).resolve().parents[1]
 PRIVATE=ROOT/'.runtime/missions'
@@ -117,7 +118,7 @@ def validate_result(job):
     return result
 
 def confirm(job,key,title,details,accept_label,reject_label):
-    response=api('POST','/issues/'+job['issue_id']+'/interactions',{'kind':'request_confirmation','idempotencyKey':key+':'+job['issue_id']+':v'+str(job['version']), 'title':title,'continuationPolicy':'none','payload':{'version':1,'prompt':title,'detailsMarkdown':details[:19500],'acceptLabel':accept_label,'rejectLabel':reject_label,'supersedeOnUserComment':True}})
+    response=api('POST','/issues/'+job['issue_id']+'/interactions',{'kind':'request_confirmation','resolverPolicy':'human_only','idempotencyKey':key+':'+job['issue_id']+':v'+str(job['version']), 'title':title,'continuationPolicy':'none','payload':{'version':1,'prompt':title,'detailsMarkdown':details[:19500],'acceptLabel':accept_label,'rejectLabel':reject_label,'supersedeOnUserComment':True}})
     return response['id']
 
 def comment(job,body):api('POST','/issues/'+job['issue_id']+'/comments',{'body':body})
@@ -125,7 +126,7 @@ def comment(job,body):api('POST','/issues/'+job['issue_id']+'/comments',{'body':
 def claim(job,phase,spawn=subprocess.Popen):
     # Persist before spawning. An uncertain launch is never automatically replayed.
     job.pop('all_agents_paused',None)
-    job.update(status='FRAMING' if phase=='frame' else 'EXECUTING',phase=phase,dispatch_at=time.time(),pid=None);save(job)
+    job.update(status='FRAMING' if phase in {'frame','clarify'} else 'EXECUTING',phase=phase,dispatch_at=time.time(),pid=None);save(job)
     private=PRIVATE/job['issue_id'];private.mkdir(mode=0o700,exist_ok=True)
     try:
         with open(private/('v'+str(job['version'])+'-'+phase+'.log'),'a') as log:
@@ -135,6 +136,16 @@ def claim(job,phase,spawn=subprocess.Popen):
         job['status']='DISPATCH_FAILED_REQUIRES_REVIEW';save(job);raise
 
 def reconcile(job):
+    if job['status']=='AWAITING_INFORMATION':
+        try:
+            current_issue(job)
+            phase=dialogue.consume(job,interaction(job,'question_interaction_id'),config())
+            if phase:
+                sources(job['context'],config())
+                if phase=='clarify':current_knowledge(job)
+            save(job);return phase
+        except ValueError as exc:
+            job.update(status='REVIEW_REQUIRED',error=str(exc));save(job);comment(job,str(exc));return None
     if job['status'] not in {'AWAITING_LAUNCH','AWAITING_RESULT'}:return None
     try:
         current_issue(job,allow_done=job['status']=='AWAITING_RESULT')
@@ -174,7 +185,7 @@ def tick(spawn=subprocess.Popen):
             phase=reconcile(job)
             if phase:
                 claim(job,phase,spawn);return {'status':'dispatched','phase':phase,'issue_id':job['issue_id']}
-        pending=sum(j['status']=='AWAITING_LAUNCH' for j in jobs)
+        pending=sum(j['status'] in {'AWAITING_LAUNCH','AWAITING_INFORMATION'} for j in jobs)
         if pending>=cfg['max_pending_plans']:return {'status':'waiting_for_validation'}
         issues=api('GET','/companies/'+cfg['company_id']+'/issues?projectId='+cfg['inbox_project_id'])
         by_id={j['issue_id']:j for j in jobs}
@@ -188,7 +199,11 @@ def tick(spawn=subprocess.Popen):
                 (history/('version-'+str(prior['version'])+'.json')).write_text(json.dumps(prior,ensure_ascii=False,indent=2)+'\n')
             job={'issue_id':uuid(issue['id']),'identifier':issue['identifier'],'version':version,'brief_sha256':digest,'status':'PREPARING','steps':{},'publication_authorized':False}
             try:
-                job['context']=select_context(issue,cfg);sources(job['context'],cfg)
+                job['context']=dialogue.natural_context(issue,cfg,select_context,normalized)
+                if job['context'] is None:
+                    dialogue.ask(job,['Pour quelle activité ou quel contexte souhaitez-vous travailler ?'],api,save,'context',cfg)
+                    return {'status':'waiting_for_information','issue_id':job['issue_id']}
+                sources(job['context'],cfg)
             except ValueError as exc:
                 job.update(status='NEEDS_INFORMATION',error=str(exc));save(job);comment(job,str(exc));continue
             claim(job,'frame',spawn);return {'status':'dispatched','phase':'frame','issue_id':job['issue_id']}

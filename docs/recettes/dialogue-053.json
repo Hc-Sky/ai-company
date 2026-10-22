@@ -1,0 +1,81 @@
+{
+  "test_id": "DIALOGUE-053",
+  "status": "PASS_VERIFIED_PLAN_AFTER_OPERATOR_FINALIZATION",
+  "issue": "LAB-54",
+  "issue_id": "6a92dea5-7eb2-45c4-ac03-582e2db05b67",
+  "unit_tests_passed": 132,
+  "real_model_runs": 2,
+  "user_answers": "SIMULATED_TECHNICAL_RECIPE",
+  "questions": [
+    "À qui la présentation du projet de laboratoire est-elle destinée ?",
+    "Quel format souhaitez-vous pour cette présentation : diaporama, note écrite ou autre format à préciser ?"
+  ],
+  "checks": {
+    "native_human_questions": true,
+    "answers_preserved_same_issue_and_version": true,
+    "ready_plan_matches_target_and_format": true,
+    "human_launch_confirmation_pending": true,
+    "production_not_started": true,
+    "all_agents_paused": true,
+    "budget_includes_both_runs": true
+  },
+  "incidents": [
+    {
+      "error": "KeyError: CMO_CLARIFY_1",
+      "model_dispatched_for_failed_attempt": false,
+      "fix": "CMO role routing before API call",
+      "operator_restart": true
+    },
+    {
+      "error": "Cadrage accepté modifié",
+      "model_run_succeeded": true,
+      "fix": "Framing may reformulate an unaccepted plan",
+      "operator_finalization_without_new_model": true
+    }
+  ],
+  "fully_automatic_fresh_model_recipe_after_all_fixes": false,
+  "usage": {
+    "identifier": "LAB-54",
+    "version": 1,
+    "status": "AWAITING_LAUNCH",
+    "agent_runs_or_reservations": 2,
+    "input_tokens_known": 251204,
+    "output_tokens_known": 2676,
+    "reported_tokens_known": 253880,
+    "cached_input_tokens_known": 206848,
+    "unknown_usage_stages": [],
+    "usage_complete": true,
+    "agent_duration_seconds_known": 94.339,
+    "durations_complete": true,
+    "cost_amount": null,
+    "cost_status": "unpriced",
+    "account_quota_remaining": null,
+    "stages": [
+      {
+        "stage": "CMO",
+        "run_id": "bd465109-ef71-4616-8291-59d733503181",
+        "status": "succeeded",
+        "input_tokens": 137890,
+        "output_tokens": 1370,
+        "cached_input_tokens": 118272,
+        "duration_seconds": 50.116,
+        "billing_type": "subscription_included",
+        "reported_cost_status": "unpriced"
+      },
+      {
+        "stage": "CMO_CLARIFY_1",
+        "run_id": "2c9b9798-10b0-4139-9366-6ba8d941dcc5",
+        "status": "succeeded",
+        "input_tokens": 113314,
+        "output_tokens": 1306,
+        "cached_input_tokens": 88576,
+        "duration_seconds": 44.223,
+        "billing_type": "subscription_included",
+        "reported_cost_status": "unpriced"
+      }
+    ]
+  },
+  "publication_authorized": false,
+  "automatic_transition_test_with_fixture_model_outputs": true,
+  "deployed_supervisor_sha256_verified": true
+}

@@ -33,12 +33,12 @@ def recover(job):
     if job.get('status') not in {'FRAMING','EXECUTING','INTERRUPTED_REQUIRES_REVIEW','STOPPED_REVIEW_REQUIRED','DISPATCH_FAILED_REQUIRES_REVIEW'}:raise ValueError('État non récupérable par cette commande')
     version=job['version']
     if type(version) is not int or version<1:raise ValueError('Version invalide')
-    if job['phase'] not in {'frame','execute'}:raise ValueError('Phase inconnue')
+    if job['phase'] not in {'frame','clarify','execute'}:raise ValueError('Phase inconnue')
     folder=m.PRIVATE/m.uuid(job['issue_id'])/f'v{version}-{job["phase"]}'
     plans=[]
     for stage,step in job.get('steps',{}).items():
         if step.get('restored_and_paused'):continue
-        role={'WRITER_REVISION':'WRITER','QA_RECHECK':'QA'}.get(stage,stage)
+        role='CMO' if stage.startswith('CMO_CLARIFY_') else {'WRITER_REVISION':'WRITER','QA_RECHECK':'QA'}.get(stage,stage)
         if role not in AGENTS or step['agent_id']!=AGENTS[role]:raise ValueError('Agent hors périmètre')
         snapshot=m.within(folder/(stage+'-original.json'),m.PRIVATE)
         original=json.loads(snapshot.read_text());aid=step['agent_id'];agent=m.api('GET','/agents/'+aid)

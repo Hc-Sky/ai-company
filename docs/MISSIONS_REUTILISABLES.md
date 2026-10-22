@@ -50,3 +50,5 @@ Références : [API Paperclip](https://docs.paperclip.ing/reference/api/overview
 ## Versions documentaires — ajout LAB-42
 
 Les nouvelles missions conservent une liaison au catalogue autorisé ; sources modifiées, supprimées ou expirées (30 jours pour les catalogues actuels) bloquent le lancement ou la validation. Une révision de catalogue impose un nouveau cadrage aux missions ouvertes de l’ancienne version. Les missions terminées ne sont pas réécrites. Voir [la procédure de révision et les limites de permissions](CONNAISSANCES_PERMISSIONS.md). Les missions anciennes encore ouvertes, sans liaison documentaire, nécessiteraient également une nouvelle préparation.
+
+LAB-53 : dialogue de clarification dans Paperclip ajouté. Questions natives humaines, reconnaissance ou sélection du contexte actif, réponses conservées dans la version et recadrage avant validation. Deux runs CMO réels dans LAB-54 ; deux défauts corrigés, finalisation du cadrage après revue opérateur, aucune production. 132 tests ciblés réussis. [Usage, preuves et limites](DIALOGUE_MISSIONS.md). Équipe toujours fixe ; sélection de spécialistes et interface dédiée ultérieures.

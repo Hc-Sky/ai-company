@@ -44,7 +44,7 @@ def relay_instructions(role):
     return f'''\n## Transmission par le relais autorisé\nAprès avoir terminé ton fichier, lire recette-chaine-001/autorisation-{suffix}.json. Écrire recette-chaine-001/demande-{suffix}.json avec EXACTEMENT ces clés : operation="{operation}", request_id et parent_issue_id copiés de l’autorisation, assignee_agent_id="{target}", title="{title}", description=un brief court indiquant les chemins des livrables, les deux sources autorisées, le caractère fictif et l’interdiction de publication. Aucun autre champ. Ne pas appeler d’API. Le relais déjà lancé applique cette demande à un seul destinataire et écrit recette-chaine-001/reponse-{suffix}.json. Lire cette réponse locale (maximum 20 secondes d’attente). Mentionner l’identifiant reçu et le statut observé dans recette-chaine-001/handoff-{suffix}.md. Une réponse absente ou REFUSED est un blocage, jamais une délégation réussie. Ne pas relancer une autre demande ni attendre l’exécution de l’agent suivant.\n'''
 
 def instructions(stage):
-    role='WRITER' if stage=='WRITER_REVISION' else ('QA' if stage in {'QA_RECHECK','QA_FIXTURE_RECHECK','QA_CADRAGE_FINAL'} else stage)
+    role='CMO' if stage.startswith('CMO_CLARIFY_') else 'WRITER' if stage=='WRITER_REVISION' else ('QA' if stage in {'QA_RECHECK','QA_FIXTURE_RECHECK','QA_CADRAGE_FINAL'} else stage)
     s=(ROOT/'agents'/f'{role}.md').read_text()+common()
     if stage=='CMO':
         return s+'''Produire recette-chaine-001/plan-cmo.md (une page environ) : reprendre sans modification les trois angles de la stratégie approuvée, donner un brief au Writer, les sources/version, limites et critères QA. Ne pas rédiger les textes.''' +relay_instructions('CMO')
@@ -81,7 +81,7 @@ def _launch(stage,issue,relay_role=None):
         if prior.get('status')!='succeeded' or observed.get('status')!='succeeded' or not prior.get('restored_and_paused'):raise RuntimeError('Étape existante non réutilisable sans revue : '+stage)
         print(stage+' déjà réussi : résultat conservé, aucun nouvel appel modèle.',flush=True)
         return received_child(stage) if relay_role else None
-    role='WRITER' if stage=='WRITER_REVISION' else ('QA' if stage in {'QA_RECHECK','QA_FIXTURE_RECHECK','QA_CADRAGE_FINAL'} else stage)
+    role='CMO' if stage.startswith('CMO_CLARIFY_') else 'WRITER' if stage=='WRITER_REVISION' else ('QA' if stage in {'QA_RECHECK','QA_FIXTURE_RECHECK','QA_CADRAGE_FINAL'} else stage)
     aid=AGENTS[role];agent=r.api('GET','/agents/'+aid)
     if agent['status']!='paused':raise RuntimeError('Agent non disponible pour une exécution contrôlée')
     hb=agent['runtimeConfig']['heartbeat']
