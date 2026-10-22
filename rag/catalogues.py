@@ -8,6 +8,7 @@ from uuid import uuid4
 from qdrant_client import models as qm
 from rag.common import chunks,embed
 from rag.policy import validate_vectors
+from coordination.restore_policy import check_floor
 
 MODULE_SHA256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
 
@@ -29,6 +30,7 @@ def inside(path,base):
     return path
 
 def load(root,cfg,context,now=None):
+    check_floor(root,cfg)
     now=now or datetime.now(timezone.utc)
     entry=cfg['contexts'].get(context)
     if not entry or not entry.get('enabled',True):raise ValueError('Contexte non autorisé')

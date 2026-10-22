@@ -112,4 +112,13 @@ class RetentionTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'Agents à arrêter'):module.main()
             apply.assert_not_called()
 
+    def test_crash_after_floor_write_keeps_old_config_blocked(self):
+        from coordination import restore_policy as policy
+        plan=r.plan(self.root,self.cfg,'a','A');before=self.path.read_bytes();original=policy.atomic_new_or_replace
+        def interrupted(path,data):original(path,data);raise RuntimeError('simulated interruption after durable denial')
+        with patch.object(policy,'atomic_new_or_replace',side_effect=interrupted):
+            with self.assertRaises(RuntimeError):r.apply(self.root,self.path,plan)
+        self.assertEqual(self.path.read_bytes(),before)
+        with self.assertRaisesRegex(ValueError,'antérieure'):c.load(self.root,self.cfg,'a')
+
 if __name__=='__main__':unittest.main()

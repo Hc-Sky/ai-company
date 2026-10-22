@@ -54,3 +54,5 @@ La restauration des moteurs mesure une récupération de données sur le Mac act
 Pour une reprise applicative complète : restaurer dans des volumes durables neufs, adapter les chemins et accès, réinstaller les dépendances manquantes, reconnecter les abonnements, conserver les agents et workflows désactivés, puis effectuer une recette dédiée avant activation. Cette étape n’a pas été simulée ici. Aucune donnée n’a été restaurée par-dessus les services en fonctionnement.
 
 Sources officielles : [sauvegarde PostgreSQL](https://www.postgresql.org/docs/18/app-pgdump.html), [snapshots Qdrant](https://qdrant.tech/documentation/tutorials-operations/create-snapshot/), [clé de chiffrement n8n](https://docs.n8n.io/hosting/configuration/configuration-examples/encryption-key/). La sauvegarde SQLite utilise l’API `Connection.backup`, et le déchiffrement n8n la bibliothèque de la version installée.
+
+Pour une ancienne archive après des retraits, utiliser la [préparation documentaire LAB-51](RECONCILIATION_RESTAURATION.md). L’export et la réconciliation ne constituent pas une remise en service.

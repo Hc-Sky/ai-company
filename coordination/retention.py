@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 from uuid import uuid4
 from rag import catalogues as c
+from coordination.restore_policy import preserve_floor
 
 UNCOVERED=[
     'Contenu dérivé des livrables et commentaires Paperclip : revue nécessaire',
@@ -86,6 +87,13 @@ def apply(root,config_path,data):
         json.dump(updated,f,ensure_ascii=False,indent=2);f.write('\n');f.flush();os.fsync(f.fileno())
     try:
         if config_path.read_bytes()!=before:raise ValueError('Configuration modifiée avant activation')
+        # Persist denials first: a crash before config replacement fails closed on reads.
+        combined=preserve_floor(root,updated['withdrawn_sources'])
+        if combined!=updated['withdrawn_sources']:
+            updated['withdrawn_sources']=combined
+            with temp.open('w') as f:
+                json.dump(updated,f,ensure_ascii=False,indent=2);f.write('\n');f.flush();os.fsync(f.fileno())
+        if config_path.read_bytes()!=before:raise ValueError('Configuration modifiée après conservation du garde-fou')
         os.replace(temp,config_path)
     finally:temp.unlink(missing_ok=True)
     return {'status':'WITHDRAWN_FOR_FUTURE_USE','context':context,'doc_id':doc_id,

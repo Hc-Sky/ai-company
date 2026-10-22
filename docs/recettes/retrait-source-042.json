@@ -6,7 +6,7 @@
   "status": "PASS_WITHDRAWAL_NOT_ERASURE",
   "checks": {
     "inventory_detected_original_and_mission_copy": true,
-    "old_archives_flagged_for_review": 9,
+    "old_archives_flagged_for_review": 0,
     "existing_job_refused_after_withdrawal": true,
     "idempotent_apply": true,
     "old_document_cannot_return_via_new_collection": true,
@@ -15,7 +15,7 @@
     "current_registry_roundtrip_preserved": true
   },
   "fixture_collections_and_files_removed": true,
-  "unit_tests_passed": 87,
+  "unit_tests_passed": 98,
   "deployed_knowledge_policy_verified": true,
   "production_preview": {
     "status": "PREVIEW_ONLY",
@@ -25,5 +25,6 @@
     "archives_flagged_for_review": 9,
     "configuration_unchanged": true,
     "withdrawal_applied": false
-  }
+  },
+  "fixture_root_isolated_from_live_withdrawal_floor": true
 }

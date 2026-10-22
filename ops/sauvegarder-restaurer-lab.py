@@ -19,6 +19,7 @@ from uuid import uuid4
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 from coordination.lifecycle import maintenance
+from coordination.restore_policy import safe,digest as config_digest
 IMAGES=json.loads((ROOT/'infra/restore-images.lock.json').read_text())
 INSTANCE=ROOT/'.runtime/paperclip-data/instances/default'
 STATE=ROOT/'docs/recettes/restauration-001.json'
@@ -285,6 +286,7 @@ def main():
     parser=argparse.ArgumentParser();parser.add_argument('--archive',type=Path,help='Tester seulement une archive existante, sans contacter les applications sources.')
     parser.add_argument('--report',type=Path,default=STATE)
     parser.add_argument('--test-id',default='RESTORE-001')
+    parser.add_argument('--export-config',type=Path,help='Exporter la configuration documentaire vérifiée dans un nouveau dossier privé de candidats, sans activation.')
     args=parser.parse_args()
     STATE=args.report.resolve();report['test_id']=args.test_id
     os.umask(0o077);WORK.mkdir(mode=0o700,parents=True)
@@ -322,6 +324,23 @@ def main():
         report['snapshot_manifest_at']=manifest['created_at']
         restore_start=time.monotonic();restore(data,metadata)
         report['restore_seconds']=round(time.monotonic()-restore_start,3)
+        if args.export_config:
+            base=ROOT/'.runtime/restore-candidates';base.mkdir(mode=0o700,exist_ok=True)
+            target=args.export_config.absolute();safe(target,base)
+            target.mkdir(mode=0o700,parents=False,exist_ok=False)
+            cfg=json.loads((data/'source/coordination/missions-config.json').read_text())
+            copy_file(data/'source/coordination/missions-config.json',target/'archived-config.json')
+            floorfile=data/'runtime-state/missions/withdrawal-floor.json'
+            archived_floor=json.loads(floorfile.read_text()) if floorfile.exists() else {'schema':1,'withdrawn_sources':[]}
+            if archived_floor.get('schema')!=1:raise ValueError('Garde-fou archivé invalide')
+            from coordination.restore_policy import records
+            records(archived_floor.get('withdrawn_sources'))
+            (target/'archived-withdrawal-floor.json').write_text(json.dumps(archived_floor,ensure_ascii=False,indent=2)+'\n')
+            (target/'receipt.json').write_text(json.dumps({'schema':1,'status':'UNRECONCILED_DO_NOT_ACTIVATE',
+                'source_config_sha256':config_digest(cfg),'archive_sha256':report['archive_sha256'],
+                'archived_floor_sha256':config_digest(archived_floor),
+                'application_runtimes_started':False,'activation_allowed':False},indent=2)+'\n')
+            report['configuration_export']={'path':str(target),'activation_allowed':False,'status':'UNRECONCILED_DO_NOT_ACTIVATE'}
         report['status']='PASS_DATA_RESTORE';save()
     except Exception as exc:
         report.update(status='FAILED',error_type=type(exc).__name__,error=str(exc));save()

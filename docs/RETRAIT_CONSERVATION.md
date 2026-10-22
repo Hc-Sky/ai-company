@@ -50,13 +50,13 @@ Aucune durée de purge automatique n'a été choisie. Les archives historiques n
 
 La configuration avec le registre et les plans privés dans `.runtime/missions/withdrawal-plans/` entrent dans la sauvegarde existante. Les restaurations de recette ne démarrent pas les applications copiées.
 
-Une archive ancienne, créée avant un retrait, ne peut pas connaître ce retrait. Avant une remise en service depuis cette archive, il faut rapprocher sa configuration du registre actuel et conserver les retraits postérieurs à l'archive. Cette réconciliation d'une ancienne archive avant activation n'est pas automatisée ni démontrée à ce stade. Il ne faut pas remplacer le registre actuel par celui d'un ancien paquet. Cette limite fait partie du travail restant de LAB-42.
+Une archive ancienne, créée avant un retrait, ne peut pas connaître ce retrait. Avant une remise en service depuis cette archive, il faut rapprocher sa configuration du registre actuel et conserver les retraits postérieurs à l'archive. La préparation hors ligne est maintenant éprouvée : voir [LAB-51](RECONCILIATION_RESTAURATION.md). La remise en service complète des applications restaurées reste à qualifier. Il ne faut pas remplacer le registre actuel par celui d'un ancien paquet. Cette limite fait partie du travail restant de LAB-42.
 
 ## Preuves
 
 [retrait-source-042.json](recettes/retrait-source-042.json) conserve la recette réelle : recherche initialement autorisée, aperçu retrouvant original et copie de mission, retrait sans effacement, refus de l'ancien job, répétition sans doublon, refus de réintroduction sous une autre collection et nouvelle version ne gardant que la source autorisée. Les témoins et index de recette ont été supprimés après le test ; aucune source métier ni configuration active n'a été retirée.
 
-Un aperçu réel sur LAB-CAPACITES a été produit, avec configuration inchangée et aucun retrait appliqué. Les 87 tests ciblés passent, dont les cas de plan modifié, changement de configuration, copie ajoutée après aperçu, lien symbolique, contexte distinct et nouvelle empreinte d'un document retiré. Aucun appel à un modèle de génération n'a été effectué pour cette sous-étape ; seuls les embeddings locaux ont servi à la recette Qdrant.
+Un aperçu réel sur LAB-CAPACITES a été produit, avec configuration inchangée et aucun retrait appliqué. Les 98 tests ciblés passent, dont les cas de plan modifié, changement de configuration, copie ajoutée après aperçu, lien symbolique, contexte distinct et nouvelle empreinte d'un document retiré. Aucun appel à un modèle de génération n'a été effectué pour cette sous-étape ; seuls les embeddings locaux ont servi à la recette Qdrant.
 
 LAB-42 reste en cours : retrait des usages futurs éprouvé ; effacement physique exhaustif, restauration d'anciens états avec réconciliation et autres voies de lecture encore à qualifier.
 

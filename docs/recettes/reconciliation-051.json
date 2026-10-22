@@ -1,0 +1,15 @@
+{
+  "status": "PASS_OFFLINE_PREPARATION",
+  "archive_restore_report": "restauration-007-ancienne-archive.json",
+  "withdrawals_added_after_archive": "SIMULATED_FIXTURE_ONLY",
+  "disabled_context_fixture": "la-belle-table",
+  "withdrawn_source_blocked": "Source retirée par l’opérateur : réutilisation refusée",
+  "active_config_unchanged": true,
+  "live_floor_unchanged": true,
+  "activation_allowed": false,
+  "application_runtimes_started": false,
+  "model_calls": 0,
+  "unit_tests_passed": 98,
+  "deployed_knowledge_policy_verified": true,
+  "production_withdrawal_registry_empty": true
+}
