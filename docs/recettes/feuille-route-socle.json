@@ -50,6 +50,12 @@
       "identifier": "LAB-49",
       "title": "Lanceur unique macOS — ouvrir les dépendances et remettre le laboratoire en route",
       "status": "done"
+    },
+    {
+      "id": "418f8349-5995-47c3-a662-42813e47e4c4",
+      "identifier": "LAB-50",
+      "title": "Retrait documentaire — registre de refus et inventaire des copies conservées",
+      "status": "done"
     }
   ]
 }

@@ -42,3 +42,7 @@ Il reste à éprouver l'isolation des lectures de fichiers des agents vis-à-vis
 ## Isolation des commandes ajoutée
 
 Les commandes des nouvelles missions bénéficient désormais d’un profil de lecture limité et d’écriture dans execution/, testé avec témoins puis un run Paperclip réel (LAB-48). Voir [les preuves, incidents et limites](ISOLATION_COMMANDES.md). Cela ne qualifie pas tous les autres outils de lecture du client ni la conservation des copies ; LAB-42 reste en cours.
+
+## Retrait documentaire ajouté
+
+Un registre par contexte et identifiant empêche la réutilisation d’une source retirée, y compris sous une nouvelle version. Le retrait est prévisualisé et appliqué explicitement en maintenance. L’inventaire indique les copies sources connues et les catégories historiques à examiner. Les copies ne sont pas effacées par cette opération. Voir [la procédure et les preuves LAB-50](RETRAIT_CONSERVATION.md). LAB-42 reste en cours.

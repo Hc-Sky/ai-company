@@ -33,3 +33,5 @@ LAB-42 en cours : liaison des missions aux versions documentaires, contrôle de 
 Suite LAB-42 : isolation des commandes des nouvelles missions activée, douze essais système et recette Paperclip LAB-48 réussis ; incidents LAB-47 conservés. [Détails](ISOLATION_COMMANDES.md). Autres outils de lecture et règles de conservation/purge encore à éprouver.
 
 LAB-49 terminé le 22 octobre : lanceur macOS unique à la racine, démarrage de Docker/Ollama si besoin, services relancés et vérifiés, second clic sans doublon. [Preuve](recettes/lanceur-049.json). Cela complète l’exploitation locale sans clôturer LAB-42 ni la récupération sur une autre machine.
+
+LAB-50, sous-étape LAB-42 terminée : registre de retrait et inventaire des copies connues éprouvés avec témoins. Les sources retirées sont refusées pour les usages futurs, y compris après changement de version. Prévisualisation en deux temps, aucun effacement métier. [Procédure et limites](RETRAIT_CONSERVATION.md). L’effacement exhaustif, la réconciliation d’une ancienne archive avant activation et les autres voies de lecture restent ouverts.

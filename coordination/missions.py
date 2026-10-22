@@ -199,7 +199,7 @@ def authenticate(value):
     if not value or not secrets.compare_digest(key,value):raise HTTPException(401,'Unauthorized')
 
 @app.get('/health')
-def health():return {'status':'alive','scope':'documentary-missions','publication_authorized':False,'module_sha256':MODULE_SHA256}
+def health():return {'status':'alive','scope':'documentary-missions','publication_authorized':False,'module_sha256':MODULE_SHA256,'knowledge_policy_sha256':catalogues.MODULE_SHA256}
 
 @app.post('/tick')
 def advance(body:dict,x_chain_token:str|None=Header(default=None)):

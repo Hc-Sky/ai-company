@@ -9,7 +9,16 @@ from qdrant_client import models as qm
 from rag.common import chunks,embed
 from rag.policy import validate_vectors
 
+MODULE_SHA256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+
 def sha(path):return hashlib.sha256(path.read_bytes()).hexdigest()
+
+def withdrawn(cfg,context,doc_id):
+    records=cfg.get('withdrawn_sources',[])
+    if not isinstance(records,list):raise ValueError('Registre de retrait invalide')
+    for row in records:
+        if not isinstance(row,dict) or not isinstance(row.get('context'),str) or not isinstance(row.get('doc_id'),str):raise ValueError('Registre de retrait invalide')
+    return any(row['context']==context and row['doc_id']==doc_id for row in records)
 
 def inside(path,base):
     path=Path(path);base=Path(base)
@@ -36,6 +45,7 @@ def load(root,cfg,context,now=None):
     total=0
     for row in rows:
         if not re.fullmatch(r'[A-Z0-9][A-Z0-9-]{0,79}',row['doc_id']):raise ValueError('Identifiant documentaire invalide')
+        if withdrawn(cfg,context,row['doc_id']):raise ValueError('Source retirée par l’opérateur : réutilisation refusée')
         path=inside(manifest.parent/row['path'],manifest.parent/'sources')
         classification=cat.get('classification','public_business')
         if classification not in {'public_business','user_provided'} or row['classification']!=classification:raise ValueError('Classification documentaire refusée')

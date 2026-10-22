@@ -1,5 +1,7 @@
 # Bilan du déploiement — 21 octobre 2026
 
+> **Retrait documentaire éprouvé : LAB-50, suite LAB-42.** Registre de refus des usages futurs, plans opérateur en deux temps et inventaire des copies connues. Recette réelle sur témoins Qdrant/Ollama ; 87 tests ciblés passent. Aucun document métier retiré ou effacé. L’effacement exhaustif et la réconciliation des anciennes sauvegardes avant activation restent à développer. Voir [la procédure](RETRAIT_CONSERVATION.md).
+
 > **Lancement unique éprouvé le 22 octobre : LAB-49.** Double-clic sur `Lancer le laboratoire.command` : ouverture de Docker/Ollama si nécessaire, attente des moteurs, relance des services absents, contrôle des catalogues et ouverture de Paperclip. Docker arrêté et services manquants remis en route réellement ; second clic sans doublon ; arrêt complet puis relance réussie. 71 tests ciblés passent ; pas de reboot macOS ni appel modèle pour cette recette. Voir [le mode d’emploi](EXPLOITATION_LOCALE.md).
 
 > **Isolation des commandes éprouvée : suite LAB-42, recette LAB-48.** Lecture limitée à la mission et aux chemins système minimaux, écriture dans execution/, réseau des commandes coupé. Douze essais système et un run agent vérifié ; deux incidents de préparation conservés, dont un run sans livrable. Agents remis en pause, aucune donnée confidentielle utilisée. Cela ne qualifie pas tous les outils de lecture ni la conservation/purge ; LAB-42 reste en cours. Voir [les détails](ISOLATION_COMMANDES.md).

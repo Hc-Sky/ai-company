@@ -22,7 +22,7 @@ Les neuf services contrôlés répondent : Paperclip, n8n, Ollama, Qdrant, Phoen
 - **Exploitation :** lancement unique macOS, arrêt contrôlé, redémarrage sans doublon et récupération après interruption simulée. Le lanceur ouvre Docker/Ollama si nécessaire, vérifie les services et ouvre Paperclip.
 - **Sauvegarde :** paquet chiffré et restaurations réelles dans des moteurs isolés. RESTORE-005 vérifie 514 fichiers, quatre collections / 76 fragments, huit historiques Git, les bases et la récupération des identifiants sans exposition. Archive et clé restent sur ce Mac ; la récupération complète sur un autre Mac n’est pas démontrée.
 
-Les derniers contrôles enregistrés totalisent **71 tests ciblés réussis**. Ce nombre ne constitue pas une couverture exhaustive de toutes les exigences. Le redémarrage après arrêt des services a été testé ; un reboot macOS n’est pas revendiqué.
+Les derniers contrôles enregistrés totalisent **87 tests ciblés réussis**. Ce nombre ne constitue pas une couverture exhaustive de toutes les exigences. Le redémarrage après arrêt des services a été testé ; un reboot macOS n’est pas revendiqué.
 
 ## Position par rapport à la feuille de route
 
@@ -66,3 +66,5 @@ Les trois premières priorités peuvent avancer partiellement en parallèle. Auc
 - [Connaissances](CONNAISSANCES_PERMISSIONS.md), [isolation des commandes](ISOLATION_COMMANDES.md), [LAB-42 en cours](http://127.0.0.1:3100/LAB/issues/LAB-42).
 - [Lancement et exploitation](EXPLOITATION_LOCALE.md), [recette LAB-49](recettes/lanceur-049.json).
 - [Dernière restauration de données](recettes/restauration-005.json).
+
+Complément du 22 octobre — LAB-50 : registre de retrait et inventaire non destructif des copies connues ajoutés et éprouvés. Aucun retrait métier appliqué. [Preuves et limites](RETRAIT_CONSERVATION.md). Le lot LAB-42 reste en cours.

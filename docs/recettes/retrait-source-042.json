@@ -1,0 +1,29 @@
+{
+  "test_id": "WITHDRAWAL-042",
+  "generative_model_calls": 0,
+  "production_configuration_modified": false,
+  "physical_business_copies_deleted": 0,
+  "status": "PASS_WITHDRAWAL_NOT_ERASURE",
+  "checks": {
+    "inventory_detected_original_and_mission_copy": true,
+    "old_archives_flagged_for_review": 9,
+    "existing_job_refused_after_withdrawal": true,
+    "idempotent_apply": true,
+    "old_document_cannot_return_via_new_collection": true,
+    "remaining_document_usable_in_new_version": true,
+    "historical_copies_explicitly_preserved": true,
+    "current_registry_roundtrip_preserved": true
+  },
+  "fixture_collections_and_files_removed": true,
+  "unit_tests_passed": 87,
+  "deployed_knowledge_policy_verified": true,
+  "production_preview": {
+    "status": "PREVIEW_ONLY",
+    "context": "laboratoire",
+    "doc_id": "LAB-CAPACITES",
+    "known_source_copy_count": 1,
+    "archives_flagged_for_review": 9,
+    "configuration_unchanged": true,
+    "withdrawal_applied": false
+  }
+}
