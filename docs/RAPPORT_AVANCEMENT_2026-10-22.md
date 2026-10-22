@@ -70,3 +70,5 @@ Les trois premières priorités peuvent avancer partiellement en parallèle. Auc
 Complément du 22 octobre — LAB-50 : registre de retrait et inventaire non destructif des copies connues ajoutés et éprouvés. Aucun retrait métier appliqué. [Preuves et limites](RETRAIT_CONSERVATION.md). Le lot LAB-42 reste en cours.
 
 LAB-51 : préparation hors ligne d’une ancienne configuration en conservant les retraits récents et les contextes désactivés. Archive chiffrée réellement restaurée, décisions postérieures simulées sur témoins ; aucune activation ni modification métier. [Procédure et limites](RECONCILIATION_RESTAURATION.md). LAB-42 reste en cours.
+
+LAB-52 : contrôle préalable des entrées de mission renforcé (liens, fichiers spéciaux, configurations imbriquées et bornes de parcours). 105 tests ciblés réussis, douze essais système repassés, cinq dossiers existants compatibles. Aucun contenu métier modifié ni appel modèle ; autres outils natifs toujours à qualifier. [Procédure et limites](CONTROLE_ENTREES_MISSION.md). LAB-42 reste en cours.

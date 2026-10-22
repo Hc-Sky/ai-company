@@ -8,7 +8,7 @@ Sur ce Mac, Codex CLI 0.163.0-alpha.11 applique un profil de permissions fixe au
 
 Le choix du profil suit la [documentation officielle OpenAI sur les permissions](https://learn.chatgpt.com/docs/permissions) : les profils de permissions doivent être séparés des anciens réglages sandbox. Le lanceur traduit les arguments historiques attendus par l'adaptateur Paperclip, ignore la configuration utilisateur pour cet appel et impose son profil. Il ne modifie pas la configuration globale du Mac ou de Codex. Ces interfaces restent en évolution ; une mise à jour doit repasser les recettes.
 
-Avant chaque étape, un précontrôle sans modèle vérifie la lecture du brief et le refus d'un fichier témoin extérieur. Un échec bloque l'étape. Les configurations locales de type `.codex`, `.agents` ou `AGENTS.md` à la racine de la mission sont refusées par ce parcours. Pour calculer les empreintes, les instructions indiquent `/usr/bin/openssl dgst -sha256` : le runtime Perl de `shasum` n'est pas lisible dans le profil testé.
+Avant chaque étape, un précontrôle sans modèle vérifie la lecture du brief et le refus d'un fichier témoin extérieur. Un échec bloque l'étape. Les configurations locales de type `.codex`, `.agents` ou `AGENTS.md` sont refusées à tous les niveaux, avec contrôle de casse. Les liens préexistants et fichiers spéciaux sont aussi refusés : voir [LAB-52](CONTROLE_ENTREES_MISSION.md). Pour calculer les empreintes, les instructions indiquent `/usr/bin/openssl dgst -sha256` : le runtime Perl de `shasum` n'est pas lisible dans le profil testé.
 
 ## Preuves et incidents
 
@@ -25,3 +25,5 @@ La preuve porte sur les **commandes exécutées par Codex**, dont une commande r
 Le retrait d'un document des recherches ne supprime pas ses copies historiques. Les règles de conservation, révocation et purge des espaces, journaux et sauvegardes restent à définir et éprouver. LAB-42 reste en cours ; aucune donnée confidentielle n'est admise. PY reste désactivé. Une mise à jour du client, un outil supplémentaire ou une modification des permissions nécessite une nouvelle qualification.
 
 La sauvegarde [RESTORE-004](recettes/restauration-004.json) a ensuite été restaurée dans les moteurs isolés : quatre collections, 76 fragments et huit historiques Git vérifiés. Les services sources répondent, la maintenance est levée et les cinq agents sont en pause.
+
+LAB-52 renforce le contrôle préalable des entrées ; 105 tests ciblés et douze essais système passent. Les cinq dossiers existants sont compatibles. Aucun nouvel appel modèle de bout en bout : la recette LAB-48 conserve son périmètre historique.

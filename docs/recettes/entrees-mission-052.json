@@ -1,0 +1,58 @@
+{
+  "test_id": "MISSION-ENTRIES-052",
+  "model_calls": 0,
+  "checks": {
+    "outside_symlink_refused": true,
+    "broken_symlink_refused": true,
+    "directory_symlink_refused": true,
+    "hardlink_refused": true,
+    "fifo_refused_without_opening": true,
+    "nested_AGENTS.md_refused": true,
+    "nested_.CoDeX_refused": true,
+    "nested_.agents_refused": true,
+    "regular_mission_accepted": true,
+    "outside_witness_unchanged": true,
+    "entry_limit_enforced": true
+  },
+  "native_file_tools_tested": false,
+  "confidential_data_allowed": false,
+  "business_files_modified": false,
+  "existing_missions_metadata_only": [
+    {
+      "mission": "3b3131ee-4469-42e0-88ea-c01c33a3c037-v1",
+      "entries_checked": 48,
+      "links_followed": false,
+      "file_contents_read": false
+    },
+    {
+      "mission": "7beaa2e0-5725-4179-88ff-a1832f6063e5-v1",
+      "entries_checked": 78,
+      "links_followed": false,
+      "file_contents_read": false
+    },
+    {
+      "mission": "83fab87d-c948-4f84-80f8-1be6ee4752db-v1",
+      "entries_checked": 43,
+      "links_followed": false,
+      "file_contents_read": false
+    },
+    {
+      "mission": "a80f0c1e-1ee9-4337-9988-a5aaa55e2e08-v1",
+      "entries_checked": 43,
+      "links_followed": false,
+      "file_contents_read": false
+    },
+    {
+      "mission": "b35cf130-5b36-4f4f-a2b6-b9c57faeeb4e-v1",
+      "entries_checked": 123,
+      "links_followed": false,
+      "file_contents_read": false
+    }
+  ],
+  "policy_implementation_sha256": "8cf17ffdf71e705d770efa574967253c761fd9e3454c503d21f4b081020ca075",
+  "status": "PASS_ENTRY_PREFLIGHT",
+  "witnesses_removed": true,
+  "unit_tests_passed": 105,
+  "system_command_checks_passed": 12,
+  "new_end_to_end_model_run": false
+}

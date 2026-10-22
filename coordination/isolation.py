@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import subprocess
 import shlex
+import stat
 import tempfile
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -13,12 +14,29 @@ CODEX=Path('/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/
 WRAPPER=ROOT/'ops/codex-mission-isole'
 PROFILE='lab-mission'
 
+def audit_tree(folder,max_entries=5000,max_depth=32):
+    """Metadata only; never follow links or open a potentially blocking special file."""
+    pending=[(folder,0)];count=0
+    while pending:
+        directory,depth=pending.pop()
+        if depth>max_depth:raise ValueError('Dossier de mission trop profond pour le contrôle')
+        with os.scandir(directory) as entries:
+            for entry in entries:
+                count+=1
+                if count>max_entries:raise ValueError('Trop de fichiers pour le contrôle de mission')
+                metadata=entry.stat(follow_symlinks=False)
+                if stat.S_ISLNK(metadata.st_mode):raise ValueError('Lien symbolique interdit dans la mission')
+                if entry.name.casefold() in {'.codex','.agents','agents.md'}:raise ValueError('Configuration locale non prise en charge dans cette mission')
+                if stat.S_ISDIR(metadata.st_mode):pending.append((Path(entry.path),depth+1))
+                elif not stat.S_ISREG(metadata.st_mode):raise ValueError('Fichier spécial interdit dans la mission')
+                elif metadata.st_nlink!=1:raise ValueError('Lien physique multiple interdit dans la mission')
+    return {'entries_checked':count,'links_followed':False,'file_contents_read':False}
+
 def workspace(path):
     path=Path(path).absolute();base=ROOT/'projects/missions'
     if path.parent!=base or not re.fullmatch(r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-v[1-9][0-9]*',path.name):raise ValueError('Dossier hors des missions enregistrées')
     if path.resolve()!=path or not path.is_dir() or (path/'execution').is_symlink() or not (path/'execution').is_dir():raise ValueError('Dossier de mission ou sortie non conforme')
-    for name in ['.codex','.agents','AGENTS.md']:
-        if (path/name).exists():raise ValueError('Configuration locale non prise en charge dans cette mission')
+    audit_tree(path)
     return path
 
 def profile_args(folder):

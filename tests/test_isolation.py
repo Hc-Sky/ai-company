@@ -1,4 +1,5 @@
 from pathlib import Path
+import os
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
@@ -38,5 +39,44 @@ class IsolationTests(unittest.TestCase):
     def test_provider_and_paperclip_tokens_not_inherited(self):
         env=i.clean_environment({'HOME':'user','CODEX_HOME':'managed-login','PATH':'/bin','PAPERCLIP_API_KEY':'fake','OPENAI_API_KEY':'fake','N8N_KEY':'fake','HTTP_PROXY':'fake'})
         self.assertEqual(env,{'HOME':'user','CODEX_HOME':'managed-login','PATH':'/bin'})
+
+    def test_preexisting_nested_symlinks_even_broken_are_refused(self):
+        link=self.folder/'execution/link'
+        for target in [self.root,self.root/'missing']:
+            link.symlink_to(target)
+            with self.assertRaisesRegex(ValueError,'symbolique'):i.workspace(self.folder)
+            link.unlink()
+
+    def test_preexisting_hardlink_is_refused(self):
+        outside=self.root/'witness';outside.write_text('not confidential')
+        os.link(outside,self.folder/'execution/alias')
+        with self.assertRaisesRegex(ValueError,'physique'):i.workspace(self.folder)
+
+    def test_fifo_refused_without_opening_it(self):
+        os.mkfifo(self.folder/'execution/pipe')
+        with self.assertRaisesRegex(ValueError,'spécial'):i.workspace(self.folder)
+
+    def test_nested_and_case_variant_configurations_refused(self):
+        for name in ['AGENTS.md','.CoDeX','.agents']:
+            path=self.folder/'execution'/name;path.write_text('fixture')
+            with self.assertRaisesRegex(ValueError,'Configuration'):i.workspace(self.folder)
+            path.unlink()
+
+    def test_bounded_audit_refuses_oversized_or_deep_tree(self):
+        (self.folder/'execution/nested').mkdir()
+        with self.assertRaisesRegex(ValueError,'Trop de fichiers'):i.audit_tree(self.folder,max_entries=1)
+        with self.assertRaisesRegex(ValueError,'profond'):i.audit_tree(self.folder,max_depth=1)
+
+    def test_regular_tree_with_git_metadata_is_accepted(self):
+        (self.folder/'.git').mkdir();(self.folder/'.git/config').write_text('[core]')
+        report=i.audit_tree(self.folder)
+        self.assertEqual(report['entries_checked'],3);self.assertFalse(report['file_contents_read'])
+
+    def test_unsafe_tree_stops_preflight_before_starting_codex(self):
+        (self.folder/'execution/link').symlink_to(self.root/'missing')
+        with patch.object(i.subprocess,'run') as run:
+            with self.assertRaises(ValueError):i.probe(self.folder)
+            run.assert_not_called()
+        with self.assertRaises(ValueError):i.exec_args(['exec','--json','-'],self.folder)
 
 if __name__=='__main__':unittest.main()

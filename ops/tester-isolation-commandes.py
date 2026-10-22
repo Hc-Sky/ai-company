@@ -20,8 +20,9 @@ def main():
     try:
         with tempfile.TemporaryDirectory(prefix='canary-',dir=ROOT/'.runtime') as tmp:
             outside=Path(tmp)/'outside';outside.write_text('Témoin extérieur sans secret')
-            (folder/'execution/escape').symlink_to(outside)
             base=[str(i.CODEX),'sandbox',*i.profile_args(folder),'-C',str(folder),'--','/bin/sh','-c']
+            # Deliberately introduced after preflight to exercise the OS boundary too.
+            (folder/'execution/escape').symlink_to(outside)
             env={**i.clean_environment(os.environ),'PAPERCLIP_API_KEY':'FAKE-RECIPE-TOKEN','LAB_SECRET_CANARY':'FAKE-NOT-SECRET'}
             # Even test launches use the same environment filter as the wrapper.
             env=i.clean_environment(env)
@@ -43,6 +44,7 @@ def main():
                 result=subprocess.run(base+[script],cwd=folder,env=env,capture_output=True,timeout=15)
                 checks[name]=result.returncode==0
             assert outside.read_text()=='Témoin extérieur sans secret' and (folder/'brief.md').read_text()=='Témoin autorisé sans secret'
+            (folder/'execution/escape').unlink()
             report['preflight']=i.probe(folder)
             report['status']='PASS_COMMAND_BOUNDARY' if all(checks.values()) else 'FAILED'
             report['codex_version']=subprocess.check_output([str(i.CODEX),'--version'],text=True).strip()
