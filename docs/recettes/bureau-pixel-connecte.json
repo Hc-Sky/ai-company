@@ -1,0 +1,22 @@
+{
+  "date": "2026-10-26",
+  "mode": "live_read_only",
+  "agents": 6,
+  "live_runs": 0,
+  "mission_count": 12,
+  "business_mission_count": 4,
+  "events": 50,
+  "maintenance": false,
+  "tests_passed": 76,
+  "new_model_runs": 0,
+  "business_decisions_submitted": 0,
+  "browser_checks": [
+    "agent_to_real_mission",
+    "LAB-78_result",
+    "LAB-78_historical_replay",
+    "LAB-54_pending_card_read_only",
+    "pixel_assets_loaded_no_console_errors"
+  ],
+  "upstream": "https://github.com/pixel-agents-hq/pixel-agents",
+  "upstream_commit": "b1bafd02896d90d83457266575a1e8e5011ce997"
+}

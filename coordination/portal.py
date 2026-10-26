@@ -90,8 +90,16 @@ def index(request:Request):
 
 @router.get('/atelier/assets/{name}')
 def assets(name:str):
-    if name not in {'app.js','app.css'}:raise HTTPException(404)
+    if name not in {'app.js','app.css','office.js','office.css'}:raise HTTPException(404)
     return FileResponse(ASSETS/name,headers={'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff'})
+
+
+@router.get('/atelier/pixel/{name:path}')
+def pixel_asset(name:str):
+    # Only bundled public assets, no arbitrary path or source checkout exposure.
+    root=(ASSETS/'pixel').resolve();p=(root/name).resolve()
+    if root not in p.parents or p.suffix not in {'.png','.json','.txt'} or not p.is_file():raise HTTPException(404)
+    return FileResponse(p,headers={'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff'})
 
 
 @router.get('/atelier/api/snapshot',dependencies=[Depends(guard)])
@@ -102,12 +110,20 @@ def snapshot():
         agents=m.api('GET','/companies/'+cfg['company_id']+'/agents')
         runs=m.api('GET','/companies/'+cfg['company_id']+'/live-runs')
     except (OSError,ValueError):raise HTTPException(503,'Paperclip ne répond pas. Le dernier état affiché peut être ancien.')
-    rows=[]
+    rows=[];jobs={};pending=set()
     for issue in issues:
         if issue.get('companyId')==cfg['company_id'] and issue.get('projectId')==cfg['inbox_project_id'] and not issue.get('parentId'):
-            try:rows.append(public_job(issue,job_for(issue['id'])))
-            except (OSError,ValueError):rows.append(public_job(issue,{'status':'UNREADABLE'}))
-    return {'updated_at':datetime.now(timezone.utc).isoformat(),'maintenance':m.maintenance(),
+            try:
+                job=job_for(issue['id']);jobs[issue['id']]=job
+                key={'AWAITING_INFORMATION':'question_interaction_id','AWAITING_LAUNCH':'launch_interaction_id','AWAITING_RESULT':'result_interaction_id'}.get((job or {}).get('status'))
+                if key and job.get('brief_sha256')==m.fingerprint(issue):
+                    card=m.interaction(job,key)
+                    if card and card.get('status')=='pending' and card.get('issueId')==issue['id'] and card.get('resolverPolicy')=='human_only':pending.add(issue['id'])
+                rows.append(public_job(issue,job))
+            except (OSError,ValueError):
+                jobs.pop(issue['id'],None);rows.append(public_job(issue,{'status':'UNREADABLE'}))
+    from coordination.office import project
+    return {'office':project(rows,jobs,agents,runs,pending),'updated_at':datetime.now(timezone.utc).isoformat(),'maintenance':m.maintenance(),
             'missions':sorted(rows,key=lambda r:r.get('updated_at') or '',reverse=True),
             'contexts':[{'id':k,'name':v['name']} for k,v in cfg['contexts'].items() if v.get('enabled',True)],
             'capabilities':m.capabilities.overview(),

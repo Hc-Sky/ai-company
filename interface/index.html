@@ -1,51 +1,14 @@
-<!doctype html>
-<html lang="fr">
-<head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="atelier-token" content="__TOKEN__">
-  <title>L’Atelier — votre équipe IA</title>
-  <link rel="stylesheet" href="/atelier/assets/app.css">
-  <script src="/atelier/assets/app.js" defer></script>
-</head>
-<body>
-<a href="#main" class="skip">Aller au contenu</a>
-<aside class="sidebar">
-  <a class="brand" href="/atelier"><span class="brand-mark">a<span>·</span></span><span>L’Atelier<small>VOTRE ÉQUIPE IA</small></span></a>
-  <nav aria-label="Navigation principale">
-    <button class="nav active" data-view="missions"><span>◈</span> Missions</button>
-    <button class="nav" data-view="team"><span>◎</span> Équipe</button>
-    <button class="nav" data-view="capabilities"><span>▦</span> Capacités</button>
-  </nav>
-  <div class="sidebar-bottom"><span class="local-dot"></span> Sur votre Mac<br><small>Vos missions, reliées à Paperclip.</small><a href="http://127.0.0.1:3100/LAB/inbox/mine" target="_blank" rel="noopener">Ouvrir Paperclip ↗</a></div>
-</aside>
-<main id="main">
-  <header class="topbar"><span id="breadcrumb">ESPACE DE TRAVAIL / MISSIONS</span><span id="connection" role="status">Connexion…</span></header>
-  <div id="notice" role="status" class="notice hidden"></div>
-  <section id="missions-view" class="view">
-    <div class="page-heading"><div><p class="eyebrow">DU BESOIN AU RÉSULTAT</p><h1>Une demande.<br>La bonne équipe.</h1><p class="intro">Confiez un objectif. L’équipe précise le besoin,<br>prépare le travail et vous laisse les décisions.</p></div><div class="heading-note"><span class="mini-orbit">◌</span><p>Des agents spécialisés.<br>Un suivi commun.<br><strong>Vos validations.</strong></p></div></div>
-    <div class="workspace">
-      <div class="left-column">
-        <section class="composer panel"><div class="section-label"><span class="number">01</span> NOUVELLE MISSION</div><h2>Que souhaitez-vous obtenir ?</h2>
-          <form id="mission-form">
-            <label for="brief">Votre demande</label><textarea id="brief" name="description" minlength="15" maxlength="5000" rows="5" required placeholder="Ex. Comparer les offres de nos concurrents et proposer trois pistes pour mieux présenter notre service…"></textarea>
-            <p class="field-hint">Vous pouvez ajouter vos liens publics et le résultat attendu.</p>
-            <label for="context">Pour quelle activité ? <span class="optional">facultatif</span></label><select id="context"><option value="">L’équipe me le demandera</option></select>
-            <div class="form-bottom"><button class="primary" id="submit-mission" type="submit">Confier la mission <span>↗</span></button><button class="text-button" type="reset">Effacer</button></div>
-            <p id="form-feedback" class="feedback" aria-live="polite"></p>
-          </form>
-        </section>
-        <section class="panel mission-panel"><div class="list-heading"><div class="section-label"><span class="number">02</span> VOS MISSIONS</div><span id="mission-count" class="count">—</span></div>
-          <div class="filters" role="group" aria-label="Filtrer les missions"><button class="filter active" data-filter="all">Toutes</button><button class="filter" data-filter="attention">À vous de jouer <span id="attention-count"></span></button><button class="filter" data-filter="active">En cours</button><button class="filter" data-filter="done">Terminées</button></div>
-          <label class="test-toggle"><input type="checkbox" id="include-tests"> Inclure les essais techniques</label>
-          <div id="mission-list" class="mission-list"><p class="empty">Chargement des missions…</p></div>
-        </section>
-      </div>
-      <section class="panel detail-panel" id="mission-detail" aria-live="polite"><div class="detail-empty"><span class="large-symbol">↗</span><h2>Le travail prend forme ici.</h2><p>Sélectionnez une mission pour voir son équipe,<br>ses questions, ses validations et ses résultats.</p><div class="journey"><span>Demande</span><i>→</i><span>Cadrage</span><i>→</i><span>Production</span><i>→</i><span>Validation</span></div></div></section>
-    </div>
-    <section class="team-strip"><div><p class="eyebrow">LES RÔLES À VOTRE SERVICE</p><h2>Une équipe d’agents, visible.</h2><p>Les états ci-dessous proviennent de Paperclip.</p></div><div id="team-preview" class="agent-grid"></div></section>
-  </section>
-  <section id="team-view" class="view hidden"><p class="eyebrow">LES RÔLES MOBILISABLES</p><h1>Votre équipe.</h1><p class="intro">Un agent s’active pour une mission. Aucun travail ne lui est attribué sans exécution réelle.</p><div id="team-full" class="full-grid"></div></section>
-  <section id="capabilities-view" class="view hidden"><p class="eyebrow">CE QUE L’ÉQUIPE PEUT FAIRE</p><h1>Des capacités concrètes.</h1><p class="intro">Les parcours disponibles sont séparés des outils encore à préparer.</p><div id="capability-list" class="full-grid"></div></section>
-  <footer><span>L’Atelier · laboratoire local</span><span id="last-update">État non encore reçu</span></footer>
-</main>
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="atelier-token" content="__TOKEN__"><title>L’Atelier — votre bureau IA</title><link rel="stylesheet" href="/atelier/assets/app.css"><link rel="stylesheet" href="/atelier/assets/office.css"><script src="/atelier/assets/office.js" defer></script><script src="/atelier/assets/app.js" defer></script></head>
+<body><a href="#main" class="skip">Aller au contenu</a>
+<header class="bureau-header"><a class="brand" href="/atelier"><span class="brand-mark">a<span>·</span></span><span>L’Atelier<small>VOTRE ÉQUIPE, AU MÊME ENDROIT.</small></span></a><nav aria-label="Navigation principale"><button class="nav active" data-view="missions">Le bureau</button><button class="nav" data-view="team">L’équipe</button><button class="nav" data-view="capabilities">Les capacités</button></nav><span id="connection" role="status">Connexion…</span></header>
+<main id="main"><div id="notice" role="status" class="notice hidden"></div><span id="breadcrumb" class="hidden"></span>
+<section id="missions-view" class="view bureau-layout">
+<div class="bureau-main"><div class="bureau-heading"><div><p class="eyebrow">VOTRE ESPACE DE TRAVAIL</p><h1>Bienvenue au bureau.</h1><p id="office-summary">L’équipe et ses missions se préparent à apparaître.</p></div><button id="new-request" class="primary">Nouvelle mission ↗</button></div>
+<section class="pixel-room" aria-label="Bureau Pixel Agents relié à Paperclip"><div class="room-toolbar"><span id="office-live">Connexion au bureau…</span><div><button id="motion-toggle" type="button" aria-pressed="false">Suspendre les mouvements</button><button id="room-fullscreen" type="button">Agrandir ↗</button></div></div><div id="office-stage"><canvas id="office-canvas" aria-hidden="true"></canvas><div id="office-pins" aria-label="Agents dans le bureau"></div><div id="office-loading" role="status">Installation des bureaux…</div><div id="replay-banner" class="hidden" role="status"><span id="replay-label"></span><button id="replay-stop">Revenir au direct</button></div></div><div class="room-caption"><span>Déplacements illustratifs · activité réelle vérifiée toutes les 5 s</span><a href="/atelier/pixel/NOTICE.txt" target="_blank" rel="noopener">Moteur Pixel Agents ↗</a></div></section>
+<div id="office-agent-detail" class="agent-focus hidden" aria-live="polite"></div>
+<section class="bureau-missions"><div class="list-heading"><h2>Vos missions</h2><span id="mission-count" class="count">—</span></div><div class="filters" role="group" aria-label="Filtrer les missions"><button class="filter active" data-filter="all">Toutes</button><button class="filter" data-filter="attention">À vous de jouer <span id="attention-count"></span></button><button class="filter" data-filter="active">En cours</button><button class="filter" data-filter="done">Terminées</button></div><label class="test-toggle"><input type="checkbox" id="include-tests"> Inclure les essais techniques</label><div id="mission-list" class="mission-list"><p class="empty">Chargement des missions…</p></div></section>
+<section class="bureau-activity"><div class="list-heading"><h2>Les derniers passages de relais</h2></div><div id="office-events"></div></section><div id="team-preview" class="hidden"></div></div>
+<aside class="bureau-assistant" aria-label="Votre assistant de mission"><div class="assistant-heading"><span class="assistant-symbol">✳</span><div><h2>Votre assistant de mission</h2><small>Demandes, précisions et décisions</small></div><button id="assistant-expand" title="Agrandir les résultats" aria-label="Agrandir les résultats">⤢</button></div><div class="assistant-scroll"><section class="detail-panel" id="mission-detail" aria-live="polite"><div class="assistant-welcome"><p class="eyebrow">ON FAIT AVANCER QUOI ?</p><h2>Confiez un objectif à l’équipe.</h2><p>Décrivez le résultat souhaité ci-dessous. L’équipe vous posera ses questions ici, puis vous proposera un cadrage à valider.</p><p>Pour reprendre un travail, sélectionnez une mission ou cliquez sur un agent.</p><div id="assistant-overview"></div></div></section></div><section class="composer"><form id="mission-form"><label for="brief">Une nouvelle demande</label><textarea id="brief" name="description" minlength="15" maxlength="5000" rows="3" required placeholder="J’aimerais préparer… comparer… rédiger…"></textarea><div class="composer-context"><label for="context">Contexte</label><select id="context"><option value="">À préciser avec l’équipe</option></select></div><button class="primary" id="submit-mission" type="submit">Confier à l’équipe ↗</button><button type="reset" class="text-button">Effacer</button><p id="form-feedback" class="feedback" aria-live="polite"></p><p class="composer-note">L’envoi crée une mission et lance son cadrage. La production attend ensuite votre validation.</p></form></section></aside>
+</section>
+<section id="team-view" class="view hidden"><p class="eyebrow">LES SPÉCIALISTES</p><h1>Votre équipe réelle.</h1><p class="intro">Les identités, les disponibilités et les exécutions proviennent de Paperclip.</p><div id="team-full" class="full-grid"></div></section><section id="capabilities-view" class="view hidden"><p class="eyebrow">LES PARCOURS DISPONIBLES</p><h1>Ce que l’équipe sait faire.</h1><div id="capability-list" class="full-grid"></div></section><footer><span id="last-update">État non encore reçu</span><a href="http://127.0.0.1:3100/LAB/inbox/mine" target="_blank" rel="noopener">Ouvrir Paperclip ↗</a></footer></main>
 </body></html>

@@ -128,6 +128,14 @@ class PortalTests(unittest.TestCase):
             data=self.client.get('/atelier/api/missions/'+IID,headers=self.headers).json()
         self.assertIsNone(data['usage']);self.assertEqual(data['steps'],[])
 
+    def test_pending_card_outage_does_not_duplicate_mission(self):
+        def api(method,path,data=None):
+            if path.endswith('/agents') or path.endswith('/live-runs'):return []
+            return [self.issue()]
+        with patch.object(m,'api',side_effect=api),patch.object(p,'job_for',return_value=self.job()),patch.object(m,'interaction',side_effect=OSError('unavailable')):
+            data=self.client.get('/atelier/api/snapshot',headers=self.headers).json()
+        self.assertEqual(len(data['missions']),1);self.assertEqual(data['office']['events'],[])
+
     def test_upstream_outage_is_explicit(self):
         with patch.object(m,'api',side_effect=OSError('offline')):
             self.assertEqual(self.client.get('/atelier/api/snapshot',headers=self.headers).status_code,503)

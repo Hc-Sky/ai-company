@@ -2,6 +2,10 @@
 
 Accès local : [ouvrir L’Atelier](http://127.0.0.1:8012/atelier). Le double-clic sur `Lancer le laboratoire.command` démarre les services puis ouvre cette adresse. Paperclip reste accessible depuis l’interface pour les opérations avancées.
 
+## Bureau connecté — mise à jour du 26 octobre
+
+Le portail accueille désormais le [bureau Pixel Agents](BUREAU_PIXEL_AGENTS.md) : personnages animés liés aux agents natifs, missions et décisions dans le panneau latéral, passages de relais et relecture des étapes réelles. « Nouvelle mission » ouvre le compositeur ; les questions et validations restent celles du parcours existant.
+
 ## Utilisation
 
 1. Décrire le résultat attendu dans « Nouvelle mission », avec les liens publics utiles. Le contexte est facultatif ; l’équipe le demande si nécessaire.
@@ -33,7 +37,7 @@ Cette session protège le parcours navigateur contre les actions provenant d’a
 
 Une réception incertaine n’est pas automatiquement repostée. Une perte de connexion ou une session expirée affiche le dernier état connu et arrête l’animation d’activité. Après redémarrage du service, recharger la page renouvelle la session. Le texte non envoyé reste en mémoire dans la page, sans copie de brouillon dans un stockage navigateur persistant.
 
-Le dialogue actuel utilise des demandes et questions ciblées, avec les bornes du moteur existant. Messagerie libre, fichiers joints, intégrations privées, bureau animé et reprise opérateur des incidents restent des travaux ultérieurs. Les demandes de recrutement restent dans les approbations natives Paperclip. La modification d’une mission active est refusée ; les états interrompus nécessitant une revue ne sont pas relancés depuis ce portail.
+Le dialogue actuel utilise des demandes et questions ciblées, avec les bornes du moteur existant. Le bureau animé est désormais livré dans le périmètre décrit ci-dessus. Messagerie libre, fichiers joints, intégrations privées et reprise opérateur des incidents restent des travaux ultérieurs. Les demandes de recrutement restent dans les approbations natives Paperclip. La modification d’une mission active est refusée ; les états interrompus nécessitant une revue ne sont pas relancés depuis ce portail.
 
 ## Vérifications
 

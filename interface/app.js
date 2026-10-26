@@ -73,8 +73,9 @@ async function refresh(){
     const context=$('#context');if(context.dataset.loaded!=='yes'){for(const c of snapshot.contexts){const o=el('option','',c.name);o.value=c.id;context.append(o);}context.dataset.loaded='yes';}
     $('#submit-mission').disabled=state.busy||snapshot.maintenance;
     renderMissions();renderAgents();renderCapabilities();
+    window.dispatchEvent(new CustomEvent('atelier:snapshot',{detail:{snapshot,online:true}}));
     if(state.selected&&!state.dirty&&!state.busy)await loadDetail(state.selected);
-  }catch(error){state.online=false;document.body.classList.add('offline');$('#connection').textContent='Connexion interrompue';$('#notice').classList.remove('hidden');$('#notice').textContent=error.message+' Les informations affichées sont le dernier état connu.';$('#submit-mission').disabled=true;renderAgents();}finally{state.refreshing=false;}
+  }catch(error){state.online=false;document.body.classList.add('offline');$('#connection').textContent='Connexion interrompue';$('#notice').classList.remove('hidden');$('#notice').textContent=error.message+' Les informations affichées sont le dernier état connu.';$('#submit-mission').disabled=true;renderAgents();window.dispatchEvent(new CustomEvent('atelier:snapshot',{detail:{snapshot:state.snapshot,online:false}}));}finally{state.refreshing=false;}
 }
 async function selectMission(id){state.selected=id;state.dirty=false;state.doc=null;state.detailKey=null;renderMissions();await loadDetail(id,true);if(window.innerWidth<820)$('#mission-detail').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});}
 async function loadDetail(id,force=false){
@@ -88,6 +89,11 @@ function renderDetail(d){
   const actions=el('div','detail-actions'),native=el('a','','Détails dans Paperclip ↗');native.href=d.paperclip_url;native.target='_blank';native.rel='noopener';
   const reload=el('button','text-button','Actualiser');reload.type='button';reload.addEventListener('click',()=>{state.dirty=false;loadDetail(d.id,true);});actions.append(native,reload);head.append(actions);n.append(head);
   const content=el('div','detail-content');n.append(content);
+  const conversation=el('details','mission-conversation');conversation.append(el('summary','','Votre demande et les précisions échangées'),el('p','',d.description));
+  if(d.clarifications)conversation.append(el('p','',d.clarifications));content.append(conversation);
+  if((state.snapshot?.office?.events||[]).some(e=>e.id.split(':')[0]===d.id)){
+    const replay=el('button','replay-link','↺ Revoir le parcours enregistré');replay.type='button';replay.addEventListener('click',()=>window.atelierOffice?.replay(d.id));content.append(replay);
+  }
   if(d.team.length){content.append(el('div','section-label','ÉQUIPE DE LA MISSION'),chain(d.team));}
   if(d.brief_matches===false)content.append(el('p','notice','La demande a changé. Un nouveau cadrage est nécessaire ; les anciennes validations ne s’appliquent plus.'));
   if(d.card)content.append(decisionCard(d));
@@ -153,4 +159,8 @@ $('#mission-form').addEventListener('reset',()=>{state.requestId=crypto.randomUU
 document.querySelectorAll('[data-view]').forEach(button=>button.addEventListener('click',()=>{document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b===button));document.querySelectorAll('.view').forEach(v=>v.classList.toggle('hidden',v.id!==button.dataset.view+'-view'));$('#breadcrumb').textContent='ESPACE DE TRAVAIL / '+button.textContent.trim().replace(/^[^A-Za-zÀ-ÿ]+/,'').toUpperCase();window.scrollTo({top:0,behavior:'auto'});}));
 document.querySelectorAll('[data-filter]').forEach(button=>button.addEventListener('click',()=>{state.filter=button.dataset.filter;document.querySelectorAll('[data-filter]').forEach(b=>b.classList.toggle('active',b===button));renderMissions();}));
 $('#include-tests').addEventListener('change',renderMissions);
+window.atelier={selectMission};
+$('#new-request').addEventListener('click',()=>{state.selected=null;state.detail=null;state.detailKey=null;state.dirty=false;renderMissions();$('#mission-detail').replaceChildren(el('div','assistant-welcome','Décrivez votre objectif ci-dessous. L’équipe préparera son cadrage et posera les questions utiles dans cette conversation.'));$('#brief').focus();if(innerWidth<761)document.querySelector('.bureau-assistant').scrollIntoView({behavior:'smooth',block:'start'});});
+$('#assistant-expand').addEventListener('click',()=>{const box=document.querySelector('.bureau-assistant');box.classList.toggle('expanded');$('#assistant-expand').setAttribute('aria-label',box.classList.contains('expanded')?'Réduire les résultats':'Agrandir les résultats');});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelector('.bureau-assistant').classList.remove('expanded');});
 refresh();setInterval(refresh,5000);
