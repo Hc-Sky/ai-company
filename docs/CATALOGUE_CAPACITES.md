@@ -12,7 +12,7 @@ Déposer une demande dans la boîte de réception Paperclip, indiquer le context
 | Benchmark et comparaison | Comparaison sur une grille commune | Critères comparables, dates, sources et limites |
 | Rédaction et préparation de présentation | Note, brouillon, trame documentaire | Objectif, destinataire, contenu utilisable et affirmations vérifiées |
 
-Les trois parcours utilisent encore la même équipe qualifiée : **CMO → WRITER → QA**. Les consignes de production et de contrôle changent selon le parcours. Les profils adaptés de Agency Agents sont ceux de `agents/missions/` : Trend Researcher, Research Synthesist et Reality Checker, révision amont `4e3ac3ca6604c75113f52c695dbddcc7af928b46`. Aucune installation globale ni activation libre de spécialistes.
+Depuis le 26 octobre, le benchmark utilise **CMO → RESEARCH → QA** ; analyse et contenu utilisent **CMO → WRITER → QA**. Les consignes de production et de contrôle changent selon le parcours. Les profils adaptés de Agency Agents sont ceux de `agents/missions/` : Trend Researcher, Research Synthesist et Reality Checker, révision amont `4e3ac3ca6604c75113f52c695dbddcc7af928b46`. Aucune installation globale ni activation libre de spécialistes.
 
 ## Prestations prévues
 
@@ -36,6 +36,6 @@ La production et le contrôle adaptés au parcours ont été vérifiés par test
 
 ## Suite du lot
 
-Qualifier un premier spécialiste avec une mission concrète, son adaptateur, ses entrées, ses fichiers de sortie et son contrôle. La sélection d’équipes différentes, la fabrication de supports et l’interface quotidienne restent à construire. LAB-44 reste en cours après ce premier lot ; le catalogue ne signifie pas que toute la bibliothèque Agency Agents est opérationnelle.
+Le premier spécialiste RESEARCH est qualifié pour le benchmark. D’autres spécialistes, la fabrication de supports et l’interface quotidienne restent à construire. LAB-44 reste en cours après ce premier lot ; le catalogue ne signifie pas que toute la bibliothèque Agency Agents est opérationnelle.
 
-LAB-69 prépare le rôle RESEARCH pour remplacer WRITER dans les benchmarks. L’intégration et les refus sont testés ; recrutement à approuver, qualification réelle à effectuer. L’équipe active n’a pas encore changé. [État et procédure](SPECIALISTE_RECHERCHE.md).
+LAB-69 a qualifié RESEARCH dans LAB-70 : trois runs réels, QA PASS et activation du catalogue version 2 après réussite. Le spécialiste remplace WRITER sur les nouveaux benchmarks, sans run supplémentaire. [État et procédure](SPECIALISTE_RECHERCHE.md).

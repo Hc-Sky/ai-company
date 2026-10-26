@@ -1,0 +1,274 @@
+{
+  "status": "PASS_CONTROLLED_SPECIALIST_PIPELINE",
+  "scope": "technical recipe only",
+  "business_approval": false,
+  "operator_launch_confirmation": true,
+  "active_catalogue_changed": false,
+  "hire_approval_id": "86260c5a-adc4-4c0b-8e9f-b14090ed1bff",
+  "hire_approved_at": "2026-10-26T08:45:40.970Z",
+  "issue_id": "e7581d62-2ffd-40dd-b4fa-44f37dc2250a",
+  "identifier": "LAB-70",
+  "steps": {
+    "CMO": {
+      "issue_id": "c1ae2a9c-61bb-429c-be90-5ad0dde6975a",
+      "identifier": "LAB-71",
+      "agent_id": "88c6687d-11af-41d6-9c6b-5f8fc96d5f9b",
+      "status": "succeeded",
+      "injected_instructions_sha256": "26d1c18bacfa12e0a0b539d6d6deeb9dd58ee09cdaad144067cffe8e0237ae7f",
+      "configured_adapter": {
+        "cwd": "/Users/webmarketing/Documents/ai-company/projects/missions/e7581d62-2ffd-40dd-b4fa-44f37dc2250a-v1",
+        "engine": "cli",
+        "command": "/Users/webmarketing/Documents/ai-company/ops/codex-mission-isole",
+        "graceSec": 10,
+        "extraArgs": [
+          "--sandbox",
+          "workspace-write",
+          "-c",
+          "approval_policy=\"never\"",
+          "-c",
+          "sandbox_workspace_write.network_access=false"
+        ],
+        "timeoutSec": 180,
+        "instructionsFilePath": "/Users/webmarketing/Documents/ai-company/.runtime/paperclip-data/instances/default/companies/82309ef1-d0f8-4d02-9082-ee43d1aa8cda/agents/88c6687d-11af-41d6-9c6b-5f8fc96d5f9b/instructions/AGENTS.md",
+        "instructionsRootPath": "/Users/webmarketing/Documents/ai-company/.runtime/paperclip-data/instances/default/companies/82309ef1-d0f8-4d02-9082-ee43d1aa8cda/agents/88c6687d-11af-41d6-9c6b-5f8fc96d5f9b/instructions",
+        "instructionsEntryFile": "AGENTS.md",
+        "instructionsBundleMode": "managed",
+        "dangerouslyBypassApprovalsAndSandbox": false
+      },
+      "configured_runtime": {
+        "heartbeat": {
+          "enabled": false,
+          "intervalSec": 0,
+          "wakeOnDemand": true,
+          "maxConcurrentRuns": 20
+        }
+      },
+      "run_id": "2e1a9d63-c619-4171-8c25-8f7b5a42a16e",
+      "error": null,
+      "startedAt": "2026-10-26T08:59:52.323Z",
+      "finishedAt": "2026-10-26T09:00:49.986Z",
+      "usage": {
+        "inputTokens": 165084,
+        "cachedInputTokens": 137984,
+        "outputTokens": 1394,
+        "costStatus": "unpriced",
+        "billingType": "subscription_included"
+      },
+      "restored_and_paused": true,
+      "assigned_role": "CMO"
+    },
+    "WRITER": {
+      "issue_id": "27a8e105-3401-439c-b7f8-f8b80f7bf545",
+      "identifier": "LAB-72",
+      "agent_id": "07319435-aafe-4088-bd96-f66035e1f03a",
+      "status": "succeeded",
+      "injected_instructions_sha256": "e6ca3bf19a2727b72b358f907ae270962313dcbdc32d315392e473cef429fc16",
+      "configured_adapter": {
+        "cwd": "/Users/webmarketing/Documents/ai-company/projects/missions/e7581d62-2ffd-40dd-b4fa-44f37dc2250a-v1",
+        "engine": "cli",
+        "command": "/Users/webmarketing/Documents/ai-company/ops/codex-mission-isole",
+        "graceSec": 10,
+        "extraArgs": [
+          "--sandbox",
+          "workspace-write",
+          "-c",
+          "approval_policy=\"never\"",
+          "-c",
+          "sandbox_workspace_write.network_access=false"
+        ],
+        "timeoutSec": 180,
+        "instructionsFilePath": "/Users/webmarketing/Documents/ai-company/.runtime/paperclip-data/instances/default/companies/82309ef1-d0f8-4d02-9082-ee43d1aa8cda/agents/07319435-aafe-4088-bd96-f66035e1f03a/instructions/AGENTS.md",
+        "instructionsRootPath": "/Users/webmarketing/Documents/ai-company/.runtime/paperclip-data/instances/default/companies/82309ef1-d0f8-4d02-9082-ee43d1aa8cda/agents/07319435-aafe-4088-bd96-f66035e1f03a/instructions",
+        "instructionsEntryFile": "AGENTS.md",
+        "instructionsBundleMode": "managed",
+        "dangerouslyBypassApprovalsAndSandbox": false
+      },
+      "configured_runtime": {
+        "heartbeat": {
+          "enabled": false,
+          "intervalSec": 0,
+          "wakeOnDemand": true,
+          "maxConcurrentRuns": 1
+        }
+      },
+      "run_id": "7123f0a2-65b7-4a16-99d1-c89ef5c64b98",
+      "error": null,
+      "startedAt": "2026-10-26T09:00:52.869Z",
+      "finishedAt": "2026-10-26T09:02:33.329Z",
+      "usage": {
+        "inputTokens": 303358,
+        "cachedInputTokens": 268672,
+        "outputTokens": 2065,
+        "costStatus": "unpriced",
+        "billingType": "subscription_included"
+      },
+      "restored_and_paused": true,
+      "assigned_role": "RESEARCH"
+    },
+    "QA": {
+      "issue_id": "ae9fdfe0-a5d0-4b1e-bfc4-5c047816b80b",
+      "identifier": "LAB-73",
+      "agent_id": "42f5d469-cb76-4cff-a9a3-7818b013d136",
+      "status": "succeeded",
+      "injected_instructions_sha256": "fc23af424e1071d41598ea5a043de160dbb2fb2fc394c516564c9ea82eb2d07f",
+      "configured_adapter": {
+        "cwd": "/Users/webmarketing/Documents/ai-company/projects/missions/e7581d62-2ffd-40dd-b4fa-44f37dc2250a-v1",
+        "engine": "cli",
+        "command": "/Users/webmarketing/Documents/ai-company/ops/codex-mission-isole",
+        "graceSec": 10,
+        "extraArgs": [
+          "--sandbox",
+          "workspace-write",
+          "-c",
+          "approval_policy=\"never\"",
+          "-c",
+          "sandbox_workspace_write.network_access=false"
+        ],
+        "timeoutSec": 180,
+        "instructionsFilePath": "/Users/webmarketing/Documents/ai-company/.runtime/paperclip-data/instances/default/companies/82309ef1-d0f8-4d02-9082-ee43d1aa8cda/agents/42f5d469-cb76-4cff-a9a3-7818b013d136/instructions/AGENTS.md",
+        "instructionsRootPath": "/Users/webmarketing/Documents/ai-company/.runtime/paperclip-data/instances/default/companies/82309ef1-d0f8-4d02-9082-ee43d1aa8cda/agents/42f5d469-cb76-4cff-a9a3-7818b013d136/instructions",
+        "instructionsEntryFile": "AGENTS.md",
+        "instructionsBundleMode": "managed",
+        "dangerouslyBypassApprovalsAndSandbox": false
+      },
+      "configured_runtime": {
+        "heartbeat": {
+          "enabled": false,
+          "intervalSec": 0,
+          "wakeOnDemand": true
+        }
+      },
+      "run_id": "50b890fa-b104-4621-a706-2c3f00c6e78f",
+      "error": null,
+      "startedAt": "2026-10-26T09:02:38.431Z",
+      "finishedAt": "2026-10-26T09:03:38.556Z",
+      "usage": {
+        "inputTokens": 234936,
+        "cachedInputTokens": 206976,
+        "outputTokens": 1924,
+        "costStatus": "unpriced",
+        "billingType": "subscription_included"
+      },
+      "restored_and_paused": true,
+      "assigned_role": "QA"
+    }
+  },
+  "qa_verdict": {
+    "verdict": "PASS",
+    "report_sha256": "07ebb7f8b34a673819d194a06e75ce3bd51525dafc43ea0c07051da602bc73a0",
+    "findings": [],
+    "publication_authorized": false
+  },
+  "capabilities_binding": {
+    "version": 2,
+    "sha256": "2ed2a88929ec7243803c29dafebf21c0ca42fe8d139be06ba5f068aa7573af84"
+  },
+  "specialists_binding": {
+    "sha256": "6d2128c7e61ed2919827dc2608ae66ef8d97fc91d475c9e094551cb09746bfed"
+  },
+  "usage": {
+    "identifier": "LAB-70",
+    "version": 1,
+    "status": "EXECUTING",
+    "agent_runs_or_reservations": 3,
+    "input_tokens_known": 703378,
+    "output_tokens_known": 5383,
+    "reported_tokens_known": 708761,
+    "cached_input_tokens_known": 613632,
+    "unknown_usage_stages": [],
+    "usage_complete": true,
+    "agent_duration_seconds_known": 218.248,
+    "durations_complete": true,
+    "cost_amount": null,
+    "cost_status": "unpriced",
+    "account_quota_remaining": null,
+    "stages": [
+      {
+        "stage": "CMO",
+        "run_id": "2e1a9d63-c619-4171-8c25-8f7b5a42a16e",
+        "status": "succeeded",
+        "input_tokens": 165084,
+        "output_tokens": 1394,
+        "cached_input_tokens": 137984,
+        "duration_seconds": 57.663,
+        "billing_type": "subscription_included",
+        "reported_cost_status": "unpriced"
+      },
+      {
+        "stage": "QA",
+        "run_id": "50b890fa-b104-4621-a706-2c3f00c6e78f",
+        "status": "succeeded",
+        "input_tokens": 234936,
+        "output_tokens": 1924,
+        "cached_input_tokens": 206976,
+        "duration_seconds": 60.125,
+        "billing_type": "subscription_included",
+        "reported_cost_status": "unpriced"
+      },
+      {
+        "stage": "WRITER",
+        "run_id": "7123f0a2-65b7-4a16-99d1-c89ef5c64b98",
+        "status": "succeeded",
+        "input_tokens": 303358,
+        "output_tokens": 2065,
+        "cached_input_tokens": 268672,
+        "duration_seconds": 100.46,
+        "billing_type": "subscription_included",
+        "reported_cost_status": "unpriced"
+      }
+    ]
+  },
+  "final_confirmation_before_closure": "pending",
+  "agents": [
+    {
+      "id": "767585a8-9891-4cbe-9b02-1ef25e7dc3fe",
+      "status": "paused"
+    },
+    {
+      "id": "88c6687d-11af-41d6-9c6b-5f8fc96d5f9b",
+      "status": "paused"
+    },
+    {
+      "id": "64f7c1ab-f89b-4748-a2a5-5d246df58f0a",
+      "status": "paused"
+    },
+    {
+      "id": "07319435-aafe-4088-bd96-f66035e1f03a",
+      "status": "paused"
+    },
+    {
+      "id": "dba55db2-d652-4e3d-970e-d59936e95ff4",
+      "status": "paused"
+    },
+    {
+      "id": "42f5d469-cb76-4cff-a9a3-7818b013d136",
+      "status": "paused"
+    }
+  ],
+  "activated_after_success": true,
+  "active_catalogue_version": 2,
+  "nonfatal_command_incidents": [
+    {
+      "stage": "CMO",
+      "exit_code": 1,
+      "run_finished_successfully": true
+    },
+    {
+      "stage": "CMO",
+      "exit_code": 1,
+      "run_finished_successfully": true
+    },
+    {
+      "stage": "WRITER",
+      "exit_code": 1,
+      "run_finished_successfully": true
+    },
+    {
+      "stage": "QA",
+      "exit_code": 1,
+      "run_finished_successfully": true
+    }
+  ],
+  "targeted_tests_passed": 163,
+  "deployed_bindings_verified": true
+}

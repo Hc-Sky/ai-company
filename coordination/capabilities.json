@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "capabilities": [
     {
       "id": "analyse",
@@ -33,7 +33,7 @@
       "description": "Comparer plusieurs acteurs ou options avec des critères communs et des sources datées.",
       "team": [
         "CMO",
-        "WRITER",
+        "RESEARCH",
         "QA"
       ],
       "writer_focus": "Comparer sur une grille commune, dater les observations, distinguer concurrents directs et références et marquer les données absentes. Justifier la recommandation sans inventer de classement chiffré.",

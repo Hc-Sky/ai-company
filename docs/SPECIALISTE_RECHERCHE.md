@@ -1,14 +1,14 @@
 # Spécialiste de recherche concurrentielle — LAB-69
 
-## État : intégration préparée, recrutement à approuver
+## État actuel : spécialiste qualifié et activé le 26 octobre 2026
 
-Le candidat « Recherche concurrentielle IA » a été créé par le parcours natif `agent-hires`. Son état est `pending_approval`. L’API de création directe a refusé la création : « Direct agent creation requires board approval ». Aucune approbation n’a été appliquée par l’opérateur. La demande est liée à LAB-69.
+Le recrutement de « Recherche concurrentielle IA » a été approuvé par l’utilisateur le 26 octobre, après préparation par le parcours natif `agent-hires`. L’opérateur n’a pas approuvé ce recrutement à sa place. L’agent est maintenant en pause, sans réveil automatique. La demande est liée à LAB-69.
 
 Profil : `agents/missions/RESEARCH.md`, adaptation de Trend Researcher déjà conservé dans `vendor/agency-agents/`, commit `4e3ac3ca6604c75113f52c695dbddcc7af928b46`. Ni outils payants, ni prévisions chiffrées, ni contacts, ni permissions du texte amont ne sont repris. Les réveils automatiques sont désactivés ; création d’agents et de skills interdite au candidat.
 
 ## Parcours prévu
 
-Après approbation et qualification : un benchmark pourra sélectionner **CMO → RESEARCH → QA**. Les autres demandes resteront **CMO → WRITER → QA**. Le spécialiste remplace le rédacteur sur cette mission et produit le même `execution/livrable.md`, avec critères comparables, sources datées, inconnues et recommandations argumentées. Le nombre minimal de runs reste trois. QA demeure indépendant ; les deux validations humaines et les plafonds restent applicables.
+Les nouvelles missions classées benchmark sélectionnent **CMO → RESEARCH → QA**. Les autres demandes utilisent **CMO → WRITER → QA**. Le spécialiste remplace le rédacteur sur cette mission et produit le même `execution/livrable.md`, avec critères comparables, sources datées, inconnues et recommandations argumentées. Le nombre minimal de runs reste trois. QA demeure indépendant ; les deux validations humaines et les plafonds restent applicables.
 
 Le champ interne d’étape `WRITER` désigne encore la production et sa correction. L’identité réelle de l’agent et `assigned_role=RESEARCH` sont enregistrés dans l’état du run ; la sous-tâche porte le titre « Recherche concurrentielle ». Les étapes de correction utilisent le même spécialiste, sans sélection d’un autre agent.
 
@@ -21,14 +21,18 @@ Le champ interne d’étape `WRITER` désigne encore la production et sa correct
 - Les candidats en attente et agents terminés ne bloquent pas la mise au repos des agents exécutables ni l’exploitation des missions existantes. Ils ne sont jamais réveillés pour contourner leur statut.
 - Sauvegarde : conservation des identités et états exacts, y compris le candidat en attente ; compatibilité du contrôle historique pour les anciennes archives.
 
-## Activation encore désactivée
+## Qualification réelle et activation
 
-Le catalogue actif reste dans sa version 1 et le benchmark utilise toujours WRITER. `specialists.RESEARCH.enabled=false` dans la configuration. Les 163 tests ciblés passent, dont neuf nouveaux cas : choix limité au benchmark, refus du candidat, profil et correction, indépendance QA, contrôle d’identité et de mapping, retour au rédacteur et états restaurés.
+[LAB-70](http://127.0.0.1:3100/LAB/issues/LAB-70) a exécuté le cadrage CMO, la production avec l’identité propre de RESEARCH (LAB-72), puis QA indépendant (LAB-73). Le comparatif de Neranzoula et Lenôtre s’appuie sur les observations locales du 21 octobre, sans nouvelle collecte. QA PASS, empreinte du livrable vérifiée, paramètres restaurés et six agents en pause.
 
-Ces tests utilisent des sorties et des réponses d’API simulées : ils ne prouvent pas un benchmark réel effectué par le nouveau spécialiste. Aucune consommation modèle dans cette préparation.
+Le catalogue candidat et la configuration étaient privés au processus de recette, sous verrou de dispatch ; le catalogue actif n’a pas changé pendant les runs. L’opérateur a accepté uniquement le lancement d’une recette explicitement technique. La confirmation finale est restée en attente puis a expiré à la clôture ; aucune approbation métier n’est déduite du test.
 
-Sauvegarde et restauration des données vérifiées : [RESTORE-014](recettes/restauration-014.json), cinq agents en pause et le candidat exactement conservé en attente d’approbation, sept états de mission, cinq collections et quatorze historiques Git. Aucun runtime applicatif ni modèle lancé dans la copie restaurée. Cette capture précède le passage de LAB-69 en revue ; la demande native de recrutement était déjà enregistrée. Cela ne qualifie pas le nouveau spécialiste.
+Trois runs réussis, 708 761 tokens déclarés au total (cache déjà inclus, pas un montant facturé), aucune mesure de quota restant. Quatre commandes ont échoué à l’intérieur des runs ; les agents ont terminé sans modification opérateur des livrables. La conformité finale a été vérifiée par le superviseur et QA. Voir [preuves, empreintes, consommation et incidents](recettes/specialiste-recherche-069-qualification.json).
 
-## Après l’accord de recrutement
+Après PASS seulement, la configuration candidate a été activée à l’identique : catalogue version 2, `specialists.RESEARCH.enabled=true`. Les liaisons de la mission et le verdict QA ont été revérifiés contre les fichiers actifs. Les 163 tests ciblés passent avec cette configuration. Les missions historiques conservent leurs équipes et confirmations d’origine.
 
-Vérifier la décision native, placer l’agent approuvé en pause, puis effectuer une recette explicitement technique avec cadrage, production RESEARCH et QA. Conserver erreurs éventuelles, empreintes, consommation et restauration des paramètres. Activer l’équipe spécialisée dans le catalogue seulement après résultat concluant ; sinon conserver l’équipe actuelle. Ne pas approuver une mission métier à la place de l’utilisateur.
+La préparation précédente et son absence d’appels modèles sont conservées dans [le relevé du 22 octobre](recettes/specialiste-recherche-069.json). Sa sauvegarde RESTORE-014 conserve le candidat en attente ; elle précède son approbation et ne prouve pas l’état actif du 26 octobre.
+
+## Limites
+
+Ce spécialiste reste documentaire, limité aux sources autorisées et au web public pris en charge. Il n’active ni publication, ni messagerie, ni développement, ni compte privé. Une recette réussie ne garantit pas le classement sémantique de toutes les demandes ou une disponibilité continue. La bibliothèque Agency Agents complète n’est pas activée.

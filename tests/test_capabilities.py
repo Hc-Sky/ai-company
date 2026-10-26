@@ -10,6 +10,11 @@ from coordination import capabilities as c,missions as m
 
 class CapabilitiesTests(unittest.TestCase):
     def setUp(self):
+        # Exercise the original documentary team independently of the active release.
+        data=c.load();next(r for r in data['capabilities'] if r['id']=='benchmark')['team']=m.TEAM
+        tmp=TemporaryDirectory();self.addCleanup(tmp.cleanup)
+        catalogue=Path(tmp.name)/'catalogue.json';catalogue.write_text(json.dumps(data))
+        guard=patch.object(c,'CATALOGUE',catalogue);guard.start();self.addCleanup(guard.stop)
         spec=importlib.util.spec_from_file_location('capabilities_worker',Path(__file__).resolve().parents[1]/'ops/executer-mission.py')
         self.worker=importlib.util.module_from_spec(spec);spec.loader.exec_module(self.worker)
 

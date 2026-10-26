@@ -1,5 +1,7 @@
 # Bilan du déploiement — 21 octobre 2026
 
+> **Mise à jour du 26 octobre — LAB-69.** Premier spécialiste RESEARCH approuvé, qualifié dans LAB-70 et activé pour les nouveaux benchmarks. Trois runs réels, QA PASS, 163 tests ciblés. Les autres missions conservent WRITER. [État, preuves et limites](SPECIALISTE_RECHERCHE.md).
+
 > **Suite du système — LAB-44 / LAB-64, 22 octobre.** Catalogue versionné des trois parcours documentaires, consignes et contrôles adaptés au choix du CMO, capacités prévues explicitement indisponibles. Équipe toujours CMO → WRITER → QA ; choix de nouveaux spécialistes à qualifier. [Détails](CATALOGUE_CAPACITES.md). LAB-56 a entre-temps terminé sa production documentaire et reçu la validation de l’utilisateur ; aucun support visuel fabriqué.
 
 > **Retrait documentaire éprouvé : LAB-50, suite LAB-42.** Registre de refus des usages futurs, plans opérateur en deux temps et inventaire des copies connues. Recette réelle sur témoins Qdrant/Ollama ; 98 tests ciblés passent. Aucun document métier retiré ou effacé. L’effacement exhaustif et la remise en service complète des anciennes sauvegardes restent à qualifier. Voir [la procédure](RETRAIT_CONSERVATION.md).
