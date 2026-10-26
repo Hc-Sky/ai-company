@@ -272,5 +272,15 @@
   "targeted_tests_passed": 164,
   "deployed_bindings_verified": true,
   "restore_initial_failure": "docs/recettes/restauration-015.json",
-  "restore_recovery": "docs/recettes/restauration-016.json"
+  "restore_recovery": "docs/recettes/restauration-016.json",
+  "restore_current_state": "docs/recettes/restauration-017.json",
+  "final_repeated_ticks": [
+    {
+      "status": "idle"
+    },
+    {
+      "status": "idle"
+    }
+  ],
+  "final_services_ready": true
 }

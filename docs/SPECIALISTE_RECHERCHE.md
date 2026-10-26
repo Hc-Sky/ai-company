@@ -40,3 +40,5 @@ Ce spécialiste reste documentaire, limité aux sources autorisées et au web pu
 ## Sauvegarde de l’état activé
 
 RESTORE-015 a échoué dans le moteur PostgreSQL jetable : le contrôle avait reconnu le serveur provisoire d’initialisation, arrêté avant le serveur final. Le script officiel de l’image utilisée confirme que ce serveur provisoire écoute seulement sur socket Unix. Le contrôle attend désormais la disponibilité TCP sur la boucle locale, sans port publié. La même archive chiffrée a ensuite passé [RESTORE-016](recettes/restauration-016.json) : six agents en pause, huit états de mission, cinq collections et quinze historiques Git. L’échec initial reste conservé ; aucune donnée du laboratoire actif n’a été modifiée par la restauration.
+
+Une nouvelle capture intégrant le correctif a également passé [RESTORE-017](recettes/restauration-017.json). Les moteurs de test et fichiers temporaires ont été supprimés ; aucun modèle n’a été lancé par les opérations de sauvegarde/restauration.
