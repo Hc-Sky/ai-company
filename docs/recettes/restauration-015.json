@@ -1,0 +1,23 @@
+{
+  "test_id": "RESTORE-015",
+  "run_id": "restore-4b51d3bfd9",
+  "status": "FAILED",
+  "checks": {},
+  "application_runtimes_started": false,
+  "model_calls": 0,
+  "started_at": "2026-10-26T09:05:25.750018+00:00",
+  "capture_seconds": 2.798,
+  "archive_path": "/Users/webmarketing/Documents/ai-company/backups/lab-20261026T090525Z-restore-4b51d3bfd9/snapshot.tar.enc",
+  "archive_sha256": "05133264a9b4724ab10d989f6eb25e8a2340755b936c217baad641475a94ddb6",
+  "encrypted_bytes": 11589378,
+  "restored_files_verified": 789,
+  "encryption": "AES-256-GCM",
+  "encryption_key_separate": true,
+  "component_snapshot_notes": "Instantanés cohérents par moteur ; pas de transaction globale entre services.",
+  "snapshot_manifest_at": "2026-10-26T09:05:28.547683+00:00",
+  "error_type": "RuntimeError",
+  "error": "Commande de sauvegarde/restauration échouée ; diagnostic privé conservé pendant l’exécution.",
+  "test_resources_removed": true,
+  "temporary_plaintext_removed": true,
+  "total_seconds": 4.753
+}

@@ -197,7 +197,9 @@ def container(name,image,pg=None,extra=None):
 
 def wait_pg(name,db):
     for _ in range(60):
-        r=subprocess.run(['docker','exec',name,'pg_isready','-U','postgres','-d',db],capture_output=True)
+        # The image's temporary initialization server listens only on a Unix socket.
+        # TCP readiness waits for the final server after that temporary server stops.
+        r=subprocess.run(['docker','exec',name,'pg_isready','-h','127.0.0.1','-U','postgres','-d',db],capture_output=True)
         if r.returncode==0:return
         time.sleep(.5)
     raise RuntimeError('Moteur de restauration non prêt')

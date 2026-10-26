@@ -269,6 +269,8 @@
       "run_finished_successfully": true
     }
   ],
-  "targeted_tests_passed": 163,
-  "deployed_bindings_verified": true
+  "targeted_tests_passed": 164,
+  "deployed_bindings_verified": true,
+  "restore_initial_failure": "docs/recettes/restauration-015.json",
+  "restore_recovery": "docs/recettes/restauration-016.json"
 }

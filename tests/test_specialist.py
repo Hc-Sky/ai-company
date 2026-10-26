@@ -88,5 +88,14 @@ class SpecialistTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):b.verify_agent_states(actual,expected)
         b.verify_agent_states({str(i):'paused' for i in range(5)})
 
+    def test_restore_waits_for_final_tcp_server_instead_of_initialization_socket(self):
+        spec=importlib.util.spec_from_file_location('specialist_restore_ready',Path(__file__).resolve().parents[1]/'ops/sauvegarder-restaurer-lab.py')
+        b=importlib.util.module_from_spec(spec);spec.loader.exec_module(b)
+        responses=[type('Result',(),{'returncode':1})(),type('Result',(),{'returncode':0})()]
+        with patch.object(b.subprocess,'run',side_effect=responses) as run,patch.object(b.time,'sleep'):
+            b.wait_pg('isolated','paperclip')
+        self.assertEqual(run.call_count,2)
+        for call in run.call_args_list:self.assertIn(['-h','127.0.0.1'],[call.args[0][i:i+2] for i in range(len(call.args[0])-1)])
+
 
 if __name__=='__main__':unittest.main()

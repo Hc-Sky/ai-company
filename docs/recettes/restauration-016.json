@@ -1,0 +1,92 @@
+{
+  "test_id": "RESTORE-016",
+  "run_id": "restore-9bac348b34",
+  "status": "PASS_DATA_RESTORE",
+  "checks": {
+    "paperclip": {
+      "approved_tasks_done": 2,
+      "lab_agents_paused": 6,
+      "agent_states_verified": {
+        "767585a8-9891-4cbe-9b02-1ef25e7dc3fe": "paused",
+        "88c6687d-11af-41d6-9c6b-5f8fc96d5f9b": "paused",
+        "64f7c1ab-f89b-4748-a2a5-5d246df58f0a": "paused",
+        "07319435-aafe-4088-bd96-f66035e1f03a": "paused",
+        "dba55db2-d652-4e3d-970e-d59936e95ff4": "paused",
+        "42f5d469-cb76-4cff-a9a3-7818b013d136": "paused"
+      },
+      "current_tasks_verified": [
+        {
+          "id": "16136464-503a-4ee9-96fb-861dbca845c4",
+          "identifier": "LAB-40",
+          "status": "done"
+        },
+        {
+          "id": "b35cf130-5b36-4f4f-a2b6-b9c57faeeb4e",
+          "identifier": "LAB-34",
+          "status": "done"
+        },
+        {
+          "id": "cc90a8ac-8bed-4383-b28b-44f736dd2307",
+          "identifier": "LAB-41",
+          "status": "done"
+        }
+      ]
+    },
+    "n8n": {
+      "counts": {
+        "workflow_entity": 8,
+        "credentials_entity": 3,
+        "execution_entity": 838
+      },
+      "decrypted_credentials": 3,
+      "restored_local_tokens_matched": 2,
+      "active_workflows": 0,
+      "original_active_workflows": [
+        "ReusableMissions001"
+      ]
+    },
+    "mission_state": {
+      "jobs": 8,
+      "states": [
+        "APPROVED",
+        "TECHNICAL_RECIPE_COMPLETE",
+        "DEFERRED_BY_USER",
+        "APPROVED",
+        "AWAITING_LAUNCH",
+        "TECHNICAL_RECIPE_COMPLETE",
+        "TECHNICAL_RECIPE_COMPLETE",
+        "TECHNICAL_RECIPE_COMPLETE"
+      ],
+      "contexts_configured": true,
+      "git_histories_verified": 15
+    },
+    "qdrant": {
+      "collections": 5,
+      "points": 145,
+      "aliases": 1,
+      "query_match": true
+    },
+    "phoenix": {
+      "integrity": "ok",
+      "spans": 988,
+      "traces": 925
+    }
+  },
+  "application_runtimes_started": false,
+  "model_calls": 0,
+  "started_at": "2026-10-26T09:07:05.704731+00:00",
+  "from_existing_archive": true,
+  "source_applications_contacted": false,
+  "archive_path": "/Users/webmarketing/Documents/ai-company/backups/lab-20261026T090525Z-restore-4b51d3bfd9/snapshot.tar.enc",
+  "archive_sha256": "05133264a9b4724ab10d989f6eb25e8a2340755b936c217baad641475a94ddb6",
+  "encrypted_bytes": 11589378,
+  "restored_files_verified": 789,
+  "encryption": "AES-256-GCM",
+  "encryption_key_separate": true,
+  "component_snapshot_notes": "Instantanés cohérents par moteur ; pas de transaction globale entre services.",
+  "snapshot_manifest_at": "2026-10-26T09:05:28.547683+00:00",
+  "restore_seconds": 4.987,
+  "test_resources_removed": true,
+  "temporary_plaintext_removed": true,
+  "total_seconds": 5.685
+}

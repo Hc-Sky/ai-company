@@ -29,10 +29,14 @@ Le catalogue candidat et la configuration étaient privés au processus de recet
 
 Trois runs réussis, 708 761 tokens déclarés au total (cache déjà inclus, pas un montant facturé), aucune mesure de quota restant. Quatre commandes ont échoué à l’intérieur des runs ; les agents ont terminé sans modification opérateur des livrables. La conformité finale a été vérifiée par le superviseur et QA. Voir [preuves, empreintes, consommation et incidents](recettes/specialiste-recherche-069-qualification.json).
 
-Après PASS seulement, la configuration candidate a été activée à l’identique : catalogue version 2, `specialists.RESEARCH.enabled=true`. Les liaisons de la mission et le verdict QA ont été revérifiés contre les fichiers actifs. Les 163 tests ciblés passent avec cette configuration. Les missions historiques conservent leurs équipes et confirmations d’origine.
+Après PASS seulement, la configuration candidate a été activée à l’identique : catalogue version 2, `specialists.RESEARCH.enabled=true`. Les liaisons de la mission et le verdict QA ont été revérifiés contre les fichiers actifs. Les 164 tests ciblés passent avec cette configuration, y compris le correctif de démarrage des moteurs de restauration. Les missions historiques conservent leurs équipes et confirmations d’origine.
 
 La préparation précédente et son absence d’appels modèles sont conservées dans [le relevé du 22 octobre](recettes/specialiste-recherche-069.json). Sa sauvegarde RESTORE-014 conserve le candidat en attente ; elle précède son approbation et ne prouve pas l’état actif du 26 octobre.
 
 ## Limites
 
 Ce spécialiste reste documentaire, limité aux sources autorisées et au web public pris en charge. Il n’active ni publication, ni messagerie, ni développement, ni compte privé. Une recette réussie ne garantit pas le classement sémantique de toutes les demandes ou une disponibilité continue. La bibliothèque Agency Agents complète n’est pas activée.
+
+## Sauvegarde de l’état activé
+
+RESTORE-015 a échoué dans le moteur PostgreSQL jetable : le contrôle avait reconnu le serveur provisoire d’initialisation, arrêté avant le serveur final. Le script officiel de l’image utilisée confirme que ce serveur provisoire écoute seulement sur socket Unix. Le contrôle attend désormais la disponibilité TCP sur la boucle locale, sans port publié. La même archive chiffrée a ensuite passé [RESTORE-016](recettes/restauration-016.json) : six agents en pause, huit états de mission, cinq collections et quinze historiques Git. L’échec initial reste conservé ; aucune donnée du laboratoire actif n’a été modifiée par la restauration.
