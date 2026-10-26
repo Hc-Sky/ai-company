@@ -44,3 +44,5 @@ LAB-77 a repris le rapport et le QA de LAB-70 pour vérifier l’acceptation fin
 179 tests ciblés passent, dont 15 nouveaux cas navigateur/API et de transmission du contexte. Acceptation de lancement et refus d’empreintes périmées/modifiées testés localement ; le formulaire de révision a été contrôlé visuellement et son endpoint testé sur témoins, sans soumettre une nouvelle version génératrice de coûts dans le navigateur. La variante étroite du navigateur intégré a été inspectée ; les autres moteurs et toutes les tailles d’écran ne sont pas certifiés.
 
 La sauvegarde inclut désormais `interface/` et les reçus de dépôt dans l’état des missions. Les sessions navigateur restent éphémères.
+
+La capture chiffrée et la restauration de données [RESTORE-018](recettes/restauration-018.json) réussissent avec le portail : dix états de mission, six agents en pause, cinq collections et seize historiques Git. Les fichiers d’interface sont inclus dans le manifeste vérifié. Aucun runtime applicatif ni modèle n’a été lancé dans la copie restaurée ; cette capture précède la clôture de LAB-74.

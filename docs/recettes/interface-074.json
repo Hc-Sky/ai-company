@@ -105,5 +105,16 @@
     "Local single-board interface, not a multi-user identity boundary",
     "No private data or general free-chat/upload capability added"
   ],
-  "business_approvals_performed": false
+  "business_approvals_performed": false,
+  "restore_proof": "docs/recettes/restauration-018.json",
+  "restore_status": "PASS_DATA_RESTORE",
+  "final_repeated_ticks": [
+    {
+      "status": "idle"
+    },
+    {
+      "status": "idle"
+    }
+  ],
+  "services_ready": true
 }
