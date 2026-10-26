@@ -133,7 +133,7 @@ def capture(dest):
     copy_tree(ROOT/'.runtime/n8n-chain',dest/'coordination')
     for name in ['missions','benchmark-lbt','coordination']:
         copy_tree(ROOT/'.runtime'/name,dest/'runtime-state'/name)
-    for name in ['agents','docs','infra','knowledge','ops','rag','schemas','observability','coordination','tests','projects','contexts','vendor']:
+    for name in ['agents','docs','infra','knowledge','ops','rag','schemas','observability','coordination','tests','projects','contexts','vendor','interface']:
         copy_tree(ROOT/name,dest/'source'/name)
     for p in ROOT.iterdir():
         if p.is_file() and p.name not in {'.env','.DS_Store'}:copy_file(p,dest/'source'/p.name)

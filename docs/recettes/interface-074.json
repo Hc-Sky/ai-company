@@ -1,0 +1,109 @@
+{
+  "status": "PASS_LOCAL_PORTAL_FIRST_SCOPE",
+  "task": "LAB-74",
+  "url": "http://127.0.0.1:8012/atelier",
+  "targeted_tests_passed": 179,
+  "browser_recipe": {
+    "identifier": "LAB-75",
+    "issue_id": "09a6f60a-a895-4405-8810-a11cab607925",
+    "observations": {
+      "final_status_before_closure": "PLAN_REJECTED",
+      "browser_create": true,
+      "browser_context_answer": true,
+      "browser_text_answer": true,
+      "browser_reject": true,
+      "revision_form_visible": true,
+      "revision_submitted": false
+    },
+    "question_statuses": [
+      "answered",
+      "answered",
+      "rejected"
+    ],
+    "steps": [
+      {
+        "run_id": "4a0bc6ec-6640-45eb-be5e-4b4d384e7361",
+        "status": "succeeded",
+        "assigned_role": "CMO",
+        "restored_and_paused": true
+      },
+      {
+        "run_id": "ebaa92f0-bf79-4c88-b29b-cad17c18e25a",
+        "status": "succeeded",
+        "assigned_role": "CMO",
+        "restored_and_paused": true
+      }
+    ],
+    "usage": {
+      "identifier": "LAB-75",
+      "version": 1,
+      "status": "FRAMING",
+      "agent_runs_or_reservations": 2,
+      "input_tokens_known": 268313,
+      "output_tokens_known": 4128,
+      "reported_tokens_known": 272441,
+      "cached_input_tokens_known": 235776,
+      "unknown_usage_stages": [],
+      "usage_complete": true,
+      "agent_duration_seconds_known": 134.959,
+      "durations_complete": true,
+      "cost_amount": null,
+      "cost_status": "unpriced",
+      "account_quota_remaining": null,
+      "stages": [
+        {
+          "stage": "CMO",
+          "run_id": "4a0bc6ec-6640-45eb-be5e-4b4d384e7361",
+          "status": "succeeded",
+          "input_tokens": 125955,
+          "output_tokens": 2037,
+          "cached_input_tokens": 111360,
+          "duration_seconds": 79.506,
+          "billing_type": "subscription_included",
+          "reported_cost_status": "unpriced"
+        },
+        {
+          "stage": "CMO_CLARIFY_1",
+          "run_id": "ebaa92f0-bf79-4c88-b29b-cad17c18e25a",
+          "status": "succeeded",
+          "input_tokens": 142358,
+          "output_tokens": 2091,
+          "cached_input_tokens": 124416,
+          "duration_seconds": 55.453,
+          "billing_type": "subscription_included",
+          "reported_cost_status": "unpriced"
+        }
+      ]
+    },
+    "context_answer_in_reframing_prompt_verified": true
+  },
+  "result_fixture": {
+    "identifier": "LAB-77",
+    "issue_id": "bcaf7c0c-c749-431f-90ae-bf8ef4b0e786",
+    "source": "LAB-70 archived report and QA copied for UI test",
+    "new_model_runs": 0,
+    "native_confirmation_status": "accepted",
+    "job_status": "APPROVED",
+    "resolver_user": "local-board",
+    "business_approval": false
+  },
+  "browser_other_checks": [
+    "LAB-56 approved result and formatted tables visible",
+    "six real agent cards visible",
+    "actual CMO live state observed during framing",
+    "session expiry displayed as disconnected with non-updated agent states",
+    "revision form visible with prior answers preserved"
+  ],
+  "incidents": [
+    "Missing usage summary initially rendered undefined/NaN; display corrected and regression tested",
+    "Context selection omitted from explicit CMO transcript, causing redundant question; fixed, regression tested, prompt verified on real reframing",
+    "One AX click invalidated by DOM polling; stable render keys added"
+  ],
+  "limits": [
+    "Revision endpoint tested with fixtures; browser form reviewed without submitting another version",
+    "Launch acceptance and stale/tampered-result refusal tested locally; no new production accepted in browser recipe",
+    "Local single-board interface, not a multi-user identity boundary",
+    "No private data or general free-chat/upload capability added"
+  ],
+  "business_approvals_performed": false
+}

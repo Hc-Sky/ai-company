@@ -185,7 +185,7 @@ def main():
         (logs/'dernier-resultat.json').write_text(json.dumps(result,ensure_ascii=False,indent=2)+'\n')
         if FRIENDLY:
             progress(('Services démarrés ; des vérifications restent nécessaires (voir ci-dessus).' if warnings else 'Laboratoire prêt.') if args.action in {'start','restart'} else 'Opération terminée.')
-            progress('Paperclip : http://127.0.0.1:3100/LAB/inbox/mine')
+            progress('Votre espace : http://127.0.0.1:8012/atelier')
             progress('Tu peux fermer cette fenêtre : les services restent en route.')
         else:print(json.dumps(result))
     except Exception as exc:

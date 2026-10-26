@@ -65,7 +65,12 @@ def consume(job,card,cfg):
 def transcript(job):
     parts=[]
     for turn in job.get('dialogue',[]):
-        if not turn.get('answers') or turn['purpose']=='context':continue
+        if not turn.get('answers'):continue
+        if turn['purpose']=='context':
+            selected=turn['answers'][0].get('optionIds',[])
+            labels={o['id']:o['label'] for o in turn['questions'][0]['options']}
+            if len(selected)==1 and selected[0] in labels:parts.append('Contexte de travail choisi par l’utilisateur : '+labels[selected[0]])
+            continue
         by_id={a['questionId']:a for a in turn['answers']}
         for q in turn['questions']:parts.append('Question : '+q['prompt']+'\nRéponse utilisateur : '+by_id[q['id']]['otherText'])
     return '\n\n'.join(parts)

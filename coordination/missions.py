@@ -239,3 +239,6 @@ def advance(body:dict,x_chain_token:str|None=Header(default=None)):
     authenticate(x_chain_token)
     if body!={}:raise HTTPException(422,'Aucun paramètre de commande accepté')
     with traced('n8n.missions.tick',{'openinference.span.kind':'CHAIN'}):return tick()
+
+from coordination.portal import router as portal_router
+app.include_router(portal_router)

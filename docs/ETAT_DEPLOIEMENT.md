@@ -1,5 +1,7 @@
 # Bilan du déploiement — 21 octobre 2026
 
+> **Interface quotidienne — LAB-74, 26 octobre.** L’Atelier est disponible sur http://127.0.0.1:8012/atelier et ouvert par le lanceur existant. Dépôt, questions, validations natives, résultats et états réels des agents. 179 tests ciblés ; recette navigateur et clôture d’un témoin sans nouvelle production. [Mode d’emploi et limites](INTERFACE_QUOTIDIENNE.md).
+
 > **Mise à jour du 26 octobre — LAB-69.** Premier spécialiste RESEARCH approuvé, qualifié dans LAB-70 et activé pour les nouveaux benchmarks. Trois runs réels, QA PASS, 163 tests ciblés. Les autres missions conservent WRITER. [État, preuves et limites](SPECIALISTE_RECHERCHE.md).
 
 > **Suite du système — LAB-44 / LAB-64, 22 octobre.** Catalogue versionné des trois parcours documentaires, consignes et contrôles adaptés au choix du CMO, capacités prévues explicitement indisponibles. Équipe toujours CMO → WRITER → QA ; choix de nouveaux spécialistes à qualifier. [Détails](CATALOGUE_CAPACITES.md). LAB-56 a entre-temps terminé sa production documentaire et reçu la validation de l’utilisateur ; aucun support visuel fabriqué.

@@ -1,0 +1,287 @@
+"""Interface locale : données réelles, décisions du navigateur humain uniquement."""
+from datetime import datetime,timezone
+import fcntl
+import hashlib
+import json
+from pathlib import Path
+import secrets
+import time
+from typing import Literal
+import urllib.error
+
+from fastapi import APIRouter,Depends,HTTPException,Request
+from fastapi.responses import HTMLResponse,RedirectResponse,FileResponse
+from pydantic import BaseModel,ConfigDict,Field
+
+ROOT=Path(__file__).resolve().parents[1]
+ASSETS=ROOT/'interface'
+router=APIRouter()
+SESSIONS={}
+COOKIE='atelier_session'
+ORIGINS={'http://127.0.0.1:8012','http://localhost:8012'}
+LABELS={'FRAMING':'Cadrage en cours','EXECUTING':'Production en cours','AWAITING_INFORMATION':'Une précision attendue','AWAITING_LAUNCH':'Cadrage à valider','AWAITING_RESULT':'Résultat à valider','APPROVED':'Validée','TECHNICAL_RECIPE_COMPLETE':'Essai terminé','CAPABILITY_UNAVAILABLE':'Capacité indisponible','PLAN_REJECTED':'Cadrage à revoir','RESULT_REJECTED':'Résultat à retravailler','SOURCE_UNAVAILABLE':'Source inaccessible','DEFERRED_BY_USER':'Reportée'}
+
+
+def manager():
+    from coordination import missions
+    return missions
+
+
+def guard(request:Request):
+    origin='http://'+request.headers.get('host','')
+    token=request.cookies.get(COOKIE,'')
+    if origin not in ORIGINS or (request.headers.get('origin') is not None and request.headers['origin']!=origin):raise HTTPException(403,'Origine du navigateur refusée.')
+    if request.method!='GET' and request.headers.get('origin')!=origin:raise HTTPException(403,'Action attendue depuis cette interface.')
+    if SESSIONS.get(token,0)<time.time() or not secrets.compare_digest(request.headers.get('x-atelier-token',''),token) or not token:raise HTTPException(403,'Rechargez la page pour reprendre votre session locale.')
+
+
+def job_for(iid):
+    p=manager().path_for(iid)
+    return json.loads(p.read_text()) if p.is_file() else None
+
+
+def native_issue(iid):
+    m=manager();m.uuid(iid);issue=m.api('GET','/issues/'+iid);cfg=m.config()
+    if issue.get('companyId')!=cfg['company_id'] or issue.get('projectId')!=cfg['inbox_project_id'] or issue.get('parentId'):raise HTTPException(404,'Mission absente de cette boîte de réception.')
+    return issue
+
+
+def public_job(issue,job):
+    status=(job or {}).get('status','QUEUED')
+    if issue['status'] in {'cancelled','canceled'}:status='CANCELLED'
+    elif issue['status']=='done' and status not in {'APPROVED','TECHNICAL_RECIPE_COMPLETE'}:status='CLOSED'
+    label=LABELS.get(status,{'QUEUED':'Demande reçue','CANCELLED':'Annulée','CLOSED':'Clôturée'}.get(status,'À vérifier'))
+    team=(job or {}).get('capability_selection',{}).get('team',[])
+    if not team:
+        team=list(dict.fromkeys(s.get('assigned_role') or ('CMO' if k.startswith('CMO') else 'QA' if k.startswith('QA') else 'WRITER') for k,s in (job or {}).get('steps',{}).items()))
+    return {'id':issue['id'],'identifier':issue['identifier'],'title':issue['title'],'status':status,'label':label,'version':(job or {}).get('version'),
+            'context':(job or {}).get('context'),'team':team,
+            'updated_at':issue.get('updatedAt'),'paperclip_url':'http://127.0.0.1:3100/LAB/issues/'+issue['identifier'],
+            'technical':bool((job or {}).get('technical_recipe')) or issue['title'].casefold().startswith('recette') or status=='TECHNICAL_RECIPE_COMPLETE'}
+
+
+def artifact(job,name):
+    m=manager();folder=m.work(job);p=m.within(folder/'execution'/name,folder)
+    if not p.is_file():return None
+    if p.stat().st_size>50000:raise ValueError('Document trop volumineux')
+    return {'text':p.read_text(),'sha256':m.sha(p)}
+
+
+@router.get('/')
+def home():return RedirectResponse('/atelier')
+
+
+@router.get('/atelier',response_class=HTMLResponse)
+def index(request:Request):
+    if 'http://'+request.headers.get('host','') not in ORIGINS:raise HTTPException(403,'Interface réservée à ce Mac.')
+    now=time.time()
+    for key in list(SESSIONS):
+        if SESSIONS[key]<now:SESSIONS.pop(key,None)
+    token=request.cookies.get(COOKIE)
+    if token not in SESSIONS:
+        if len(SESSIONS)>=128:SESSIONS.pop(next(iter(SESSIONS)))
+        token=secrets.token_hex(32)
+    SESSIONS[token]=now+28800
+    response=HTMLResponse((ASSETS/'index.html').read_text().replace('__TOKEN__',token))
+    response.set_cookie(COOKIE,token,max_age=28800,httponly=True,samesite='strict',path='/atelier')
+    response.headers.update({'Cache-Control':'no-store','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",'X-Frame-Options':'DENY','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'})
+    return response
+
+
+@router.get('/atelier/assets/{name}')
+def assets(name:str):
+    if name not in {'app.js','app.css'}:raise HTTPException(404)
+    return FileResponse(ASSETS/name,headers={'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff'})
+
+
+@router.get('/atelier/api/snapshot',dependencies=[Depends(guard)])
+def snapshot():
+    m=manager();cfg=m.config()
+    try:
+        issues=m.api('GET','/companies/'+cfg['company_id']+'/issues?projectId='+cfg['inbox_project_id'])
+        agents=m.api('GET','/companies/'+cfg['company_id']+'/agents')
+        runs=m.api('GET','/companies/'+cfg['company_id']+'/live-runs')
+    except (OSError,ValueError):raise HTTPException(503,'Paperclip ne répond pas. Le dernier état affiché peut être ancien.')
+    rows=[]
+    for issue in issues:
+        if issue.get('companyId')==cfg['company_id'] and issue.get('projectId')==cfg['inbox_project_id'] and not issue.get('parentId'):
+            try:rows.append(public_job(issue,job_for(issue['id'])))
+            except (OSError,ValueError):rows.append(public_job(issue,{'status':'UNREADABLE'}))
+    return {'updated_at':datetime.now(timezone.utc).isoformat(),'maintenance':m.maintenance(),
+            'missions':sorted(rows,key=lambda r:r.get('updated_at') or '',reverse=True),
+            'contexts':[{'id':k,'name':v['name']} for k,v in cfg['contexts'].items() if v.get('enabled',True)],
+            'capabilities':m.capabilities.overview(),
+            'agents':[{'id':a['id'],'name':a['name'],'role':a.get('role'),'title':a.get('title'),'status':a['status'],
+                       'live_runs':[{'id':r['id'],'status':r.get('status')} for r in runs if r.get('agentId')==a['id']]} for a in sorted(agents,key=lambda row:row['name'].casefold())]}
+
+
+@router.get('/atelier/api/missions/{iid}',dependencies=[Depends(guard)])
+def detail(iid:str):
+    m=manager()
+    try:
+        issue=native_issue(iid);job=job_for(iid);out=public_job(issue,job)
+        out.update(description=issue.get('description',''),brief_sha256=m.fingerprint(issue),card=None,documents={},steps=[],usage=None)
+        if not job:return out
+        out['clarifications']=m.dialogue.transcript(job)
+        out['can_revise']=job['status'] in {'PLAN_REJECTED','RESULT_REJECTED','CAPABILITY_UNAVAILABLE','NEEDS_INFORMATION'}
+        if job['status'] in {'PLAN_REJECTED','RESULT_REJECTED'}:
+            declined=m.interaction(job,'launch_interaction_id' if job['status']=='PLAN_REJECTED' else 'result_interaction_id')
+            out['revision_reason']=(declined or {}).get('result',{}).get('reason','')
+        out['brief_matches']=job['brief_sha256']==m.fingerprint(issue)
+        out['usage']= {k:v for k,v in job['usage_summary'].items() if k in {'reported_tokens_known','agent_runs_or_reservations','cost_status','usage_complete'}} if job.get('usage_summary') else None
+        out['steps']=[{'stage':s.get('assigned_role') or name,'status':s.get('status'),'run_id':s.get('run_id'),'started_at':s.get('startedAt'),'finished_at':s.get('finishedAt'),'identifier':s.get('identifier')} for name,s in job.get('steps',{}).items()]
+        for name in ['cadrage.md','livrable.md','controle-qualite.md']:
+            value=artifact(job,name)
+            if value:out['documents'][name]=value
+        out['result_matches_review']=bool(out['documents'].get('livrable.md') and out['documents']['livrable.md']['sha256']==job.get('reviewed_report_sha256'))
+        key={'AWAITING_INFORMATION':'question_interaction_id','AWAITING_LAUNCH':'launch_interaction_id','AWAITING_RESULT':'result_interaction_id'}.get(job['status'])
+        if key:
+            card=m.interaction(job,key)
+            if card and card['status']=='pending' and out['brief_matches']:
+                out['card']={k:card.get(k) for k in ['id','kind','title','payload']}
+            elif card and card['status'] in {'accepted','answered'}:
+                out['label']='Réponse enregistrée';out['decision_recorded']=True
+        return out
+    except HTTPException:raise
+    except urllib.error.HTTPError as exc:raise HTTPException(404 if exc.code==404 else 503,'Lecture de la mission indisponible.')
+    except (ValueError,OSError):raise HTTPException(409,'Les données de cette mission sont à vérifier dans Paperclip.')
+
+
+class Submission(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    request_id:str=Field(pattern=r'^[0-9a-f-]{36}$')
+    description:str=Field(min_length=15,max_length=5000)
+    context:str|None=None
+
+
+@router.post('/atelier/api/missions',dependencies=[Depends(guard)])
+def create(body:Submission):
+    m=manager()
+    try:m.uuid(body.request_id)
+    except ValueError:raise HTTPException(422,'Identifiant du dépôt invalide.')
+    cfg=m.config()
+    if m.maintenance():raise HTTPException(503,'Le laboratoire est en maintenance. Votre texte est conservé dans cette page.')
+    text=body.description.strip()
+    if len(text)<15:raise HTTPException(422,'Précisez le résultat attendu en quelques mots.')
+    if body.context:
+        context=cfg['contexts'].get(body.context)
+        if not context or not context.get('enabled',True):raise HTTPException(422,'Ce contexte n’est pas disponible.')
+        text='Contexte : '+context['name']+'\n\n'+text
+    title=body.description.strip().splitlines()[0][:120]
+    digest=hashlib.sha256(json.dumps(body.model_dump(),sort_keys=True).encode()).hexdigest()
+    folder=m.PRIVATE/'ui-submissions';folder.mkdir(mode=0o700,parents=True,exist_ok=True)
+    receipt=folder/(body.request_id+'.json')
+    with (folder/'create.lock').open('a') as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX)
+        if receipt.exists():
+            old=json.loads(receipt.read_text())
+            if old['sha256']!=digest:raise HTTPException(409,'Cette demande a changé. Commencez un nouveau dépôt.')
+            if old.get('result'):return old['result']
+            raise HTTPException(409,'Réception incertaine : vérifiez Paperclip avant de déposer à nouveau cette demande.')
+        receipt.write_text(json.dumps({'sha256':digest,'status':'SENDING'}));receipt.chmod(0o600)
+        try:
+            issue=m.api('POST','/companies/'+cfg['company_id']+'/issues',{'projectId':cfg['inbox_project_id'],'title':title,'description':text,'status':'backlog','assigneeUserId':'local-board'})
+            result={'id':issue['id'],'identifier':issue['identifier'],'message':'Demande reçue. Le cadrage démarrera automatiquement.'}
+            receipt.write_text(json.dumps({'sha256':digest,'status':'RECEIVED','result':result}));return result
+        except (OSError,ValueError):raise HTTPException(503,'Réception incertaine. Gardez cette page ouverte et vérifiez la liste avant tout nouveau dépôt.')
+
+
+class Answer(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    questionId:str
+    optionIds:list[str]=Field(default_factory=list,max_length=1)
+    otherText:str|None=Field(default=None,max_length=2000)
+
+
+class Decision(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    card_id:str=Field(pattern=r'^[0-9a-f-]{36}$')
+    version:int=Field(ge=1)
+    brief_sha256:str=Field(pattern=r'^[0-9a-f]{64}$')
+    action:Literal['answer','accept','reject']
+    answers:list[Answer]=Field(default_factory=list,max_length=3)
+    reason:str=Field(default='',max_length=1000)
+
+
+class Revision(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    description:str=Field(min_length=15,max_length=5000)
+    context:str|None=None
+    version:int=Field(ge=1)
+    brief_sha256:str=Field(pattern=r'^[0-9a-f]{64}$')
+
+
+@router.patch('/atelier/api/missions/{iid}',dependencies=[Depends(guard)])
+def revise(iid:str,body:Revision):
+    m=manager()
+    if m.maintenance():raise HTTPException(503,'Le laboratoire est en maintenance.')
+    try:
+        with (m.PRIVATE/'dispatch.lock').open('a') as lock:
+            try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            except BlockingIOError:raise HTTPException(409,'Une transition est en cours. Actualisez dans quelques secondes.')
+            issue=native_issue(iid);job=job_for(iid)
+            if not job or job['status'] not in {'PLAN_REJECTED','RESULT_REJECTED','CAPABILITY_UNAVAILABLE','NEEDS_INFORMATION'}:raise ValueError('Cette mission n’attend pas une nouvelle demande.')
+            if job['version']!=body.version or m.fingerprint(issue)!=body.brief_sha256:raise ValueError('La demande a déjà changé. Actualisez avant de la modifier.')
+            text=body.description.strip();cfg=m.config()
+            if len(text)<15:raise ValueError('Précisez le résultat attendu.')
+            if body.context:
+                row=cfg['contexts'].get(body.context)
+                if not row or not row.get('enabled',True):raise ValueError('Contexte non disponible.')
+                text='Contexte : '+row['name']+'\n\n'+text
+            title=body.description.strip().splitlines()[0][:120]
+            if m.fingerprint({**issue,'title':title,'description':text})==m.fingerprint(issue):raise ValueError('Modifiez la demande avant de préparer une nouvelle version.')
+            m.api('PATCH','/issues/'+iid,{'title':title,'description':text,'status':'backlog','assigneeUserId':'local-board'})
+            confirmed=m.api('GET','/issues/'+iid)
+            if confirmed.get('title')!=title or confirmed.get('description')!=text:raise ValueError('La modification n’est pas confirmée. Actualisez la mission.')
+        return {'message':'Demande modifiée. Une nouvelle version sera cadrée automatiquement.'}
+    except HTTPException:raise
+    except ValueError as exc:raise HTTPException(409,str(exc))
+    except OSError:raise HTTPException(503,'La modification n’est pas confirmée. Actualisez avant de réessayer.')
+
+
+@router.post('/atelier/api/missions/{iid}/decision',dependencies=[Depends(guard)])
+def decision(iid:str,body:Decision):
+    m=manager()
+    if m.maintenance():raise HTTPException(503,'Le laboratoire est en maintenance ; réessayez après sa remise en route.')
+    try:
+        with (m.PRIVATE/'dispatch.lock').open('a') as lock:
+            try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            except BlockingIOError:raise HTTPException(409,'Une transition est en cours. Actualisez dans quelques secondes.')
+            native_issue(iid);job=job_for(iid)
+            if not job or job['version']!=body.version or job['brief_sha256']!=body.brief_sha256:raise ValueError('Version périmée : actualisez la mission avant de décider.')
+            m.current_issue(job)
+            key={'AWAITING_INFORMATION':'question_interaction_id','AWAITING_LAUNCH':'launch_interaction_id','AWAITING_RESULT':'result_interaction_id'}.get(job['status'])
+            if not key or job.get(key)!=body.card_id:raise ValueError('Cette décision n’est plus attendue.')
+            card=m.interaction(job,key)
+            if not card or card['status']!='pending' or card.get('issueId')!=iid:raise ValueError('Cette demande a déjà été traitée ou remplacée.')
+            if card.get('resolverPolicy')!='human_only':raise ValueError('Décision réservée au parcours natif Paperclip.')
+            if body.action=='answer':
+                if key!='question_interaction_id' or card['kind']!='ask_user_questions':raise ValueError('Cette carte ne demande pas une réponse écrite.')
+                questions=job['dialogue'][-1]['questions'];answers={a.questionId:a for a in body.answers}
+                if len(answers)!=len(body.answers) or set(answers)!={q['id'] for q in questions}:raise ValueError('Répondez à chaque question.')
+                for q in questions:
+                    a=answers[q['id']]
+                    if q['answerMode']=='text':
+                        if a.optionIds or not a.otherText or not a.otherText.strip():raise ValueError('Une réponse écrite est nécessaire.')
+                    elif q['answerMode']=='single_select':
+                        if a.otherText or len(a.optionIds)!=1 or a.optionIds[0] not in {o['id'] for o in q['options']} or not m.config()['contexts'].get(a.optionIds[0],{}).get('enabled',True):raise ValueError('Sélectionnez un contexte disponible.')
+                    else:raise ValueError('Utilisez Paperclip pour cette question.')
+                m.api('POST','/issues/'+iid+'/interactions/'+body.card_id+'/respond',{'answers':[a.model_dump(exclude_none=True) for a in body.answers]})
+            else:
+                if key=='question_interaction_id' or card['kind']!='request_confirmation' or body.answers:raise ValueError('Cette carte n’attend pas une confirmation.')
+                if body.action=='accept':
+                    m.current_knowledge(job);folder=m.work(job)
+                    if key=='launch_interaction_id':
+                        if m.sha(folder/'execution/cadrage.json')!=job['plan_sha256'] or m.sha(folder/'execution/cadrage.md')!=job['plan_markdown_sha256'] or m.sha(folder/'inputs.json')!=job['inputs_sha256'] or not m.plan(job)['ready']:raise ValueError('Le cadrage a changé : nouvelle revue nécessaire.')
+                    elif m.validate_result(job)['verdict']!='PASS' or m.sha(folder/'execution/livrable.md')!=job['reviewed_report_sha256']:raise ValueError('Le résultat ne correspond plus au contrôle.')
+                    m.api('POST','/issues/'+iid+'/interactions/'+body.card_id+'/accept',{})
+                else:
+                    m.api('POST','/issues/'+iid+'/interactions/'+body.card_id+'/reject',{'reason':body.reason} if body.reason else {})
+            observed=m.interaction(job,key)
+            expected={'answer':'answered','accept':'accepted','reject':'rejected'}[body.action]
+            if not observed or observed['status']!=expected or not observed.get('resolvedByUserId') or observed.get('resolvedByAgentId'):raise ValueError('La réponse n’est pas confirmée par Paperclip. Actualisez avant de réessayer.')
+            if body.action=='reject':m.reconcile(job)
+        return {'message':'Réponse enregistrée. La suite sera prise en charge automatiquement.' if body.action!='reject' else 'Demande de révision enregistrée. Adaptez la demande ci-dessous pour préparer une nouvelle version.'}
+    except HTTPException:raise
+    except ValueError as exc:raise HTTPException(409,str(exc))
+    except (OSError,KeyError):raise HTTPException(503,'La décision n’est pas confirmée. Actualisez la mission avant de réessayer.')
