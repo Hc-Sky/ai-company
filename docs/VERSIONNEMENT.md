@@ -5,9 +5,9 @@
 ## Dépôt de référence
 
 Le dépôt Git local est `/Users/webmarketing/Documents/ai-company`.
-Le compte GitHub connecté à Codex est `Hc-Sky`. Le dépôt privé `https://github.com/Hc-Sky/ai-company` est créé et configuré comme distant `origin`. Sa visibilité privée a été vérifiée via le connecteur GitHub. Le premier envoi reste en attente de l’authentification Git du Mac ; la connexion du connecteur ne fournit pas les identifiants au client Git local.
+Le compte GitHub connecté à Codex est `Hc-Sky`. Le dépôt privé `https://github.com/Hc-Sky/ai-company` est créé et configuré comme distant `origin`. Sa visibilité privée a été vérifiée via le connecteur GitHub. L’authentification Git du Mac est établie avec GitHub CLI sous le compte `Hc-Sky`. Le premier envoi de la branche `main` et de son historique a réussi le 27 octobre 2026. La branche locale suit désormais `origin/main`.
 
-GitHub CLI est installé. Après authentification : `gh auth setup-git`, puis `git push -u origin main`. Vérifier ensuite que la branche distante possède exactement le même commit que la branche locale. Ne jamais forcer l’envoi pour contourner une divergence.
+GitHub CLI est installé. Pour les prochains envois : `git push`. Vérifier ensuite que la branche distante possède exactement le même commit que la branche locale. Ne jamais forcer l’envoi pour contourner une divergence.
 
 Avant publication, une recherche de formats usuels de clés privées et jetons a examiné 808 objets de l’historique sans correspondance. Ce contrôle ciblé ne garantit pas l’absence de toute donnée sensible.
 
