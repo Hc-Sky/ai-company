@@ -33,3 +33,8 @@ Les PDF/CSV conservent les limites de vérification du lot précédent. Le parco
 ## Prochaines capacités
 
 Conversation libre avec un spécialiste dans la mission et connecteur Notion restent à construire. Le studio ne les simule pas. La validation de cette direction ergonomique et une utilisation réelle permettront d’ajuster la densité, le vocabulaire et la place du bureau avant d’élargir les fonctionnalités.
+
+
+## Réorientation après retour utilisateur
+
+Le 27 octobre, l’utilisateur précise que la 3D est une inspiration et souhaite conserver le bureau Pixel animé au premier plan. Le mode Pixel est rétabli par défaut ; la vue volume reste secondaire. La suite relève d’une conception de parcours, avec espace de pilotage pour quelques responsables, autonomie mixte et cas SEO/arborescence. Voir [la recherche UX et la vision produit](VISION_PRODUIT_ET_RECHERCHE_UX.md). Les défauts de conversation et d’objets de travail n’ont pas été résolus par la refonte visuelle.
