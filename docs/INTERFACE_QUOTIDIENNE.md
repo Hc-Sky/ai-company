@@ -59,3 +59,6 @@ Premier lot ergonomique : vue de lecture agrandie, sommaire navigable issu des t
 Vérification : syntaxe JavaScript et 16 tests du portail réussis ; LAB-78 ouverte dans le navigateur, vue agrandie et sommaire contrôlés visuellement. L’export PDF final et l’ouverture du CSV dans un tableur restent à vérifier. Aucun run modèle ou décision métier.
 
 Suite choisie : résultats d’analyse structurés dès le cadrage, prénoms et fiches des agents, assistant principal permettant d’interpeller un spécialiste dans la même mission. Premier connecteur prévu : Notion, recherche dans un espace choisi et préparation de pages. Ces fonctions ne sont pas livrées par ce premier lot de lecture.
+
+
+27 octobre — refonte du [studio interactif](STUDIO_INTERACTIF.md) : vue CSS en volume avec accès aux agents et dossiers, Pixel Agents conservé, recherche rapide, panneau de mission à la demande, prénoms de présentation et résultat prioritaire. 26 tests portail/bureau passent ; navigation sur missions réelles vérifiée sans soumission. Échanges libres et Notion restent ouverts.

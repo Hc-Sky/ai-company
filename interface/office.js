@@ -3577,10 +3577,7 @@
     return { version: 1, cols, rows, tiles, tileColors, furniture };
   }
   function shortName(a, m) {
-    if (m?.role && labels[m.role]) return labels[m.role];
-    if (a.name.includes("Ollama")) return "Ollama";
-    if (a.name.includes("CEO")) return "Pilotage";
-    return a.name.replace(/ IA$/, "");
+    return window.atelier?.displayName(a) || a.name;
   }
   function visibleRequest(m) {
     return m?.requests?.filter((r) => document.querySelector("#include-tests").checked || !r.technical) || [];
@@ -3726,7 +3723,7 @@
       focus = null;
       box.classList.add("hidden");
     };
-    box.append(close, element("h3", a.name), element("p", a.title || a.role || ""));
+    box.append(close, element("h3", shortName(a, m)), element("p", a.title || a.name || a.role || ""));
     box.append(element("p", !online ? "\xC9tat non actualis\xE9." : m?.running ? "Ex\xE9cution r\xE9elle en cours." : m?.queued ? "Une ex\xE9cution est en file." : visibleRequest(m).length ? "Une d\xE9cision ou une pr\xE9cision vous attend." : "Au repos. Ses d\xE9placements dans le bureau sont une illustration de sa disponibilit\xE9."));
     for (const entry of [...m?.missions || [], ...visibleRequest(m)]) {
       const b = element("button", entry.identifier + " \xB7 " + entry.title);
@@ -3846,6 +3843,7 @@
     const stage = $("#office-stage");
     const rect = stage.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
     const width = Math.round(rect.width * dpr), height = Math.round(rect.height * dpr);
+    if (width < 1 || height < 1) return;
     if (canvas.width !== width || canvas.height !== height) {
       canvas.width = width;
       canvas.height = height;
@@ -3917,6 +3915,9 @@
     }
   };
   $("#replay-stop").onclick = () => stopReplay();
-  window.atelierOffice = { replay: replayMission };
+  window.atelierOffice = { replay: replayMission, showAgent: (id) => {
+    focus = id;
+    showAgent(id);
+  } };
   init();
 })();
