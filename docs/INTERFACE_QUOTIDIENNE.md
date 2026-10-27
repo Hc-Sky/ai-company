@@ -50,3 +50,12 @@ LAB-77 a repris le rapport et le QA de LAB-70 pour vérifier l’acceptation fin
 La sauvegarde inclut désormais `interface/` et les reçus de dépôt dans l’état des missions. Les sessions navigateur restent éphémères.
 
 La capture chiffrée et la restauration de données [RESTORE-018](recettes/restauration-018.json) réussissent avec le portail : dix états de mission, six agents en pause, cinq collections et seize historiques Git. Les fichiers d’interface sont inclus dans le manifeste vérifié. Aucun runtime applicatif ni modèle n’a été lancé dans la copie restaurée ; cette capture précède la clôture de LAB-74.
+
+
+## 27 octobre — lecture des analyses et benchmarks
+
+Premier lot ergonomique : vue de lecture agrandie, sommaire navigable issu des titres réels, liens HTTP/HTTPS cliquables, tableaux contrastés et export CSV par tableau. Les champs CSV susceptibles d’être interprétés comme une formule sont préfixés comme texte. Téléchargement du document Markdown et impression via le navigateur (enregistrement PDF selon le navigateur). La feuille d’impression masque le bureau et les commandes. Aucun contenu du livrable n’est réécrit ni présenté comme une nouvelle synthèse.
+
+Vérification : syntaxe JavaScript et 16 tests du portail réussis ; LAB-78 ouverte dans le navigateur, vue agrandie et sommaire contrôlés visuellement. L’export PDF final et l’ouverture du CSV dans un tableur restent à vérifier. Aucun run modèle ou décision métier.
+
+Suite choisie : résultats d’analyse structurés dès le cadrage, prénoms et fiches des agents, assistant principal permettant d’interpeller un spécialiste dans la même mission. Premier connecteur prévu : Notion, recherche dans un espace choisi et préparation de pages. Ces fonctions ne sont pas livrées par ce premier lot de lecture.
