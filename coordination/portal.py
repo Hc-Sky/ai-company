@@ -73,6 +73,10 @@ def home():return RedirectResponse('/atelier')
 
 @router.get('/atelier',response_class=HTMLResponse)
 def index(request:Request):
+    return browser_page(request,'index.html')
+
+
+def browser_page(request:Request,filename:str):
     if 'http://'+request.headers.get('host','') not in ORIGINS:raise HTTPException(403,'Interface réservée à ce Mac.')
     now=time.time()
     for key in list(SESSIONS):
@@ -82,7 +86,7 @@ def index(request:Request):
         if len(SESSIONS)>=128:SESSIONS.pop(next(iter(SESSIONS)))
         token=secrets.token_hex(32)
     SESSIONS[token]=now+28800
-    response=HTMLResponse((ASSETS/'index.html').read_text().replace('__TOKEN__',token))
+    response=HTMLResponse((ASSETS/filename).read_text().replace('__TOKEN__',token))
     response.set_cookie(COOKIE,token,max_age=28800,httponly=True,samesite='strict',path='/atelier')
     response.headers.update({'Cache-Control':'no-store','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",'X-Frame-Options':'DENY','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'})
     return response
@@ -90,8 +94,29 @@ def index(request:Request):
 
 @router.get('/atelier/assets/{name}')
 def assets(name:str):
-    if name not in {'app.js','app.css','office.js','office.css'}:raise HTTPException(404)
+    if name not in {'app.js','app.css','office.js','office.css','assistant.js','assistant.css'}:raise HTTPException(404)
     return FileResponse(ASSETS/name,headers={'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff'})
+
+
+def conception_file(name:str):
+    root=(ASSETS/'conception').resolve();path=(root/name).resolve()
+    if path.parent!=root or not path.is_file():raise HTTPException(404)
+    return path
+
+
+@router.get('/atelier/conception',response_class=HTMLResponse)
+def conception(request:Request):
+    # A static design preview: no session, mission lookup or agent execution.
+    if 'http://'+request.headers.get('host','') not in ORIGINS:raise HTTPException(403,'Interface réservée à ce Mac.')
+    response=HTMLResponse(conception_file('index.html').read_text())
+    response.headers.update({'Cache-Control':'no-store','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",'X-Frame-Options':'DENY','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'})
+    return response
+
+
+@router.get('/atelier/conception/{name}')
+def conception_asset(name:str):
+    if name not in {'app.js','style.css','office.js','model.js'}:raise HTTPException(404)
+    return FileResponse(conception_file(name),headers={'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff'})
 
 
 @router.get('/atelier/pixel/{name:path}')
@@ -301,3 +326,51 @@ def decision(iid:str,body:Decision):
     except HTTPException:raise
     except ValueError as exc:raise HTTPException(409,str(exc))
     except (OSError,KeyError):raise HTTPException(503,'La décision n’est pas confirmée. Actualisez la mission avant de réessayer.')
+
+
+@router.get('/atelier/assistant',response_class=HTMLResponse)
+def assistant_page(request:Request):
+    return browser_page(request,'assistant.html')
+
+
+class AssistantConversation(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    context:str=Field(min_length=1,max_length=100)
+
+
+class AssistantMessage(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    request_id:str=Field(min_length=36,max_length=36)
+    text:str=Field(min_length=2,max_length=2000)
+
+
+@router.get('/atelier/api/assistant',dependencies=[Depends(guard)])
+def assistant_list():
+    from coordination import assistant as a
+    cfg=manager().config()
+    return {'contexts':a.contexts(cfg),'conversations':a.listing(cfg)}
+
+
+@router.post('/atelier/api/assistant',dependencies=[Depends(guard)])
+def assistant_create(body:AssistantConversation):
+    from coordination import assistant as a
+    if manager().maintenance():raise HTTPException(503,'Le laboratoire est en maintenance.')
+    try:return a.create(body.context,manager().config())
+    except ValueError as exc:raise HTTPException(422,str(exc))
+
+
+@router.get('/atelier/api/assistant/{cid}',dependencies=[Depends(guard)])
+def assistant_detail(cid:str):
+    from coordination import assistant as a
+    try:return a.detail(cid,manager().config())
+    except ValueError as exc:raise HTTPException(404,str(exc))
+
+
+@router.post('/atelier/api/assistant/{cid}',dependencies=[Depends(guard)])
+def assistant_send(cid:str,body:AssistantMessage):
+    from coordination import assistant as a
+    m=manager()
+    if m.maintenance():raise HTTPException(503,'Le laboratoire est en maintenance.')
+    try:return a.send(cid,body.request_id,body.text,m.config(),m.config)
+    except a.Busy as exc:raise HTTPException(409,str(exc))
+    except ValueError as exc:raise HTTPException(422,str(exc))

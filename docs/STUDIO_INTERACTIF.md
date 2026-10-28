@@ -38,3 +38,5 @@ Conversation libre avec un spécialiste dans la mission et connecteur Notion res
 ## Réorientation après retour utilisateur
 
 Le 27 octobre, l’utilisateur précise que la 3D est une inspiration et souhaite conserver le bureau Pixel animé au premier plan. Le mode Pixel est rétabli par défaut ; la vue volume reste secondaire. La suite relève d’une conception de parcours, avec espace de pilotage pour quelques responsables, autonomie mixte et cas SEO/arborescence. Voir [la recherche UX et la vision produit](VISION_PRODUIT_ET_RECHERCHE_UX.md). Les défauts de conversation et d’objets de travail n’ont pas été résolus par la refonte visuelle.
+
+Le 28 octobre, un [prototype du parcours SEO](CONCEPTION_PARCOURS_SEO.md) est disponible à `/atelier/conception`, accessible depuis l’interface actuelle. Il permet de tester les objets de travail, la conversation scénarisée, les versions et les exports avec un bureau Pixel conservé. Son état local reste distinct des missions réelles ; le branchement opérationnel reste à construire.

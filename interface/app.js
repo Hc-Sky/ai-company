@@ -199,4 +199,11 @@ $('#dimension-toggle').onclick=()=>{const pixel=document.body.classList.toggle('
 $('#quick-open').onclick=showCommands;$('#command-search').oninput=renderCommands;$('#command-close').onclick=()=>$('#command-menu').close();$('#workspace-close').onclick=closeWorkspace;$('#workspace-scrim').onclick=closeWorkspace;
 $('#dock-new').onclick=()=>{document.querySelector('[data-view=missions]').click();$('#new-request').click();};$('#dock-attention').onclick=()=>{document.querySelector('[data-view=missions]').click();$('#board-view').click();document.querySelector('[data-filter=attention]').click();};
 for(const [id,board] of [['space-view',false],['board-view',true]])$('#'+id).onclick=()=>{document.body.classList.toggle('board-mode',board);$('#space-view').classList.toggle('active',!board);$('#board-view').classList.toggle('active',board);};
-refresh();setInterval(refresh,5000);
+refresh().then(()=>{
+  if(location.hash!=='#nouvelle-mission')return;
+  try{const raw=sessionStorage.getItem('atelier-assistant-draft');if(!raw)return;const draft=JSON.parse(raw);
+    if(typeof draft.description!=='string'||draft.description.length>5000||!state.snapshot?.contexts.some(c=>c.id===draft.context))return;
+    $('#new-request').click();$('#brief').value=draft.description;$('#context').value=draft.context;state.dirty=true;
+    feedback($('#form-feedback'),'Brouillon issu de votre conversation. Relisez et adaptez avant de confier la mission à l’équipe.');
+  }catch{feedback($('#form-feedback'),'Le brouillon n’a pas pu être repris. Retournez à la conversation.');}
+});setInterval(refresh,5000);
