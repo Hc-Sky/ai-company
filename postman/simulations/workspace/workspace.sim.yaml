@@ -1,0 +1,6 @@
+simulation: atelier-workspace
+routing: path
+mocks:
+  - name: paperclip-workspace
+    routeKey: paperclip
+    path: postman/mocks/paperclip-workspace

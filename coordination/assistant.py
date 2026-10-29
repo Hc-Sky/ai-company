@@ -64,6 +64,10 @@ def database():
             question TEXT NOT NULL, answer TEXT, sources TEXT NOT NULL DEFAULT '[]',
             status TEXT NOT NULL, error TEXT, created REAL NOT NULL, boot TEXT NOT NULL,
             input_tokens INTEGER, output_tokens INTEGER, seconds REAL);
+          CREATE TABLE IF NOT EXISTS mission_drafts(
+            conversation TEXT PRIMARY KEY, revision INTEGER NOT NULL DEFAULT 0,
+            brief TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'draft',
+            request_id TEXT, submission TEXT, mission TEXT);
         ''')
         path.chmod(0o600)
         yield db
@@ -74,12 +78,15 @@ def contexts(cfg):
             if entry.get('enabled',True)]
 
 
-def create(context, cfg):
+def create(context, cfg, purpose='conversation'):
     catalogues.load(ROOT,cfg,context)
     cid = str(uuid4())
     with database() as db:
         db.execute('INSERT INTO conversations VALUES(?,?,?,?)',
                    (cid,context,'Nouvelle conversation',time.time()))
+        if purpose=='mission':
+            from coordination import workspaces
+            workspaces.initialize(db,cid)
     return {'id':cid}
 
 
@@ -114,7 +121,9 @@ def detail(cid,cfg):
         db.execute("UPDATE turns SET status='unknown',error=? WHERE conversation=? AND status='running' AND boot!=?",
                    ('Réponse interrompue par un redémarrage ; aucun nouvel appel automatique.',cid,BOOT))
         rows=db.execute('SELECT * FROM turns WHERE conversation=? ORDER BY created,id',(cid,)).fetchall()
-    return {**conversation,'turns':[public_turn(r) for r in rows],
+        from coordination import workspaces
+        workspace=workspaces.read(db,cid)
+    return {**conversation,'workspace':workspace,'turns':[public_turn(r) for r in rows],
             'policy':{'model':MODEL,'max_daily':MAX_DAILY,'max_output_tokens':600,
                       'history_messages':8,'cloud_enabled':False}}
 
@@ -147,9 +156,10 @@ def retrieve(cfg,context,question):
     return binding,sources
 
 
-def generate(messages):
+def generate(messages, schema=None):
     body={'model':MODEL,'stream':False,'think':False,'keep_alive':'1m','messages':messages,
           'options':{'num_ctx':8192,'num_predict':600,'temperature':0.2}}
+    if schema is not None:body['format']=schema
     req=urllib.request.Request('http://127.0.0.1:11434/api/chat',data=json.dumps(body).encode(),
                                headers={'Content-Type':'application/json'})
     # Endpoint is fixed loopback. No fallback, proxy credentials or redirect forwarding.
@@ -182,6 +192,10 @@ def send(cid,request_id,question,cfg,config_reader):
         try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         except BlockingIOError:raise Busy('L’assistant répond déjà à une demande. Réessayez ensuite.')
         with database() as db:
+            from coordination import workspaces
+            workspace=workspaces.read(db,cid)
+            if workspace and workspace['status']!='draft':
+                raise ValueError('Le cadrage a été confié à l’équipe. Répondez aux demandes dans ce dossier.')
             previous=db.execute('SELECT * FROM turns WHERE id=?',(request_id,)).fetchone()
             if previous:
                 if previous['fingerprint']!=fingerprint:raise ValueError('Identifiant déjà utilisé pour une autre demande.')
@@ -196,7 +210,10 @@ def send(cid,request_id,question,cfg,config_reader):
         start=time.monotonic()
         counts=[None,None]
         try:
-            binding,sources=retrieve(cfg,conversation['context'],question)
+            # Preparing the user's intent is not researching the company. Keep
+            # documentary facts out of this extraction so they cannot expand scope.
+            if workspace:binding,sources=catalogues.binding(cfg,conversation['context']),[]
+            else:binding,sources=retrieve(cfg,conversation['context'],question)
             # A past answer is context too: do not feed answers grounded in revoked
             # or replaced documents into a new generation.
             _,documents=catalogues.load(ROOT,cfg,conversation['context'])
@@ -209,10 +226,16 @@ def send(cid,request_id,question,cfg,config_reader):
                 elif all((r.get('doc_id'),r.get('version'),r.get('sha256')) in allowed for r in refs):
                     history.extend([{'role':'user','content':turn['question']},{'role':'assistant','content':turn['answer']}])
             if conversation_question(question):history=[m for m in history if m['role']=='user']
+            if workspace:history=[m for m in history if m['role']=='user']
             if sum(len(m['content']) for m in history)>12000:
                 raise ValueError('Le contexte récent est trop long. Ouvrez une nouvelle conversation avec un résumé choisi.')
-            prompt=json.dumps({'historique_restitue':history,'question':question,'type_de_demande':'rappel de l’historique utilisateur' if conversation_question(question) else 'échange avec documents','sources_autorisees':sources},ensure_ascii=False)
-            answer,counts=generate([{'role':'system','content':SYSTEM},{'role':'user','content':prompt}])
+            prompt=json.dumps({'historique_restitue':history,'question':question,'type_de_demande':'rappel de l’historique utilisateur' if conversation_question(question) else 'échange avec documents','sources_autorisees':sources,
+                               'besoin_en_preparation':workspace['brief'] if workspace else None},ensure_ascii=False)
+            messages=[{'role':'system','content':SYSTEM+(workspaces.INSTRUCTIONS if workspace else '')},{'role':'user','content':prompt}]
+            if workspace:
+                raw,counts=generate(messages,schema=workspaces.SCHEMA)
+                answer,brief=workspaces.proposal(raw,workspace['brief'],[question,*[m['content'] for m in history]])
+            else:answer,counts=generate(messages)
             cited=set(re.findall(r'\[S(\d+)\]',answer))
             if any('S'+n not in {s['label'] for s in sources} for n in cited):
                 raise ValueError('La réponse cite une référence inconnue. Aucun résultat accepté.')
@@ -222,6 +245,8 @@ def send(cid,request_id,question,cfg,config_reader):
                 raise ValueError('Le catalogue a changé pendant la réponse. Nouvelle vérification nécessaire.')
             catalogues.load(ROOT,fresh,conversation['context'])
             with database() as db:
+                if workspace:
+                    workspaces.apply(db,cid,workspace['revision'],brief)
                 db.execute("UPDATE turns SET answer=?,sources=?,status='complete',input_tokens=?,output_tokens=?,seconds=? WHERE id=?",
                     (answer,json.dumps(sources,ensure_ascii=False),*counts,round(time.monotonic()-start,3),request_id))
         except Exception as exc:

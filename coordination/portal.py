@@ -94,7 +94,7 @@ def browser_page(request:Request,filename:str):
 
 @router.get('/atelier/assets/{name}')
 def assets(name:str):
-    if name not in {'app.js','app.css','office.js','office.css','assistant.js','assistant.css'}:raise HTTPException(404)
+    if name not in {'app.js','app.css','office.js','office.css','assistant.js','assistant.css','documents.js'}:raise HTTPException(404)
     return FileResponse(ASSETS/name,headers={'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff'})
 
 
@@ -161,6 +161,8 @@ def detail(iid:str):
     m=manager()
     try:
         issue=native_issue(iid);job=job_for(iid);out=public_job(issue,job)
+        from coordination import workspaces
+        out['conversation_id']=workspaces.linked_conversation(iid,m.config())
         out.update(description=issue.get('description',''),brief_sha256=m.fingerprint(issue),card=None,documents={},steps=[],usage=None)
         if not job:return out
         out['clarifications']=m.dialogue.transcript(job)
@@ -336,6 +338,7 @@ def assistant_page(request:Request):
 class AssistantConversation(BaseModel):
     model_config=ConfigDict(extra='forbid')
     context:str=Field(min_length=1,max_length=100)
+    purpose:Literal['conversation','mission']='conversation'
 
 
 class AssistantMessage(BaseModel):
@@ -355,14 +358,14 @@ def assistant_list():
 def assistant_create(body:AssistantConversation):
     from coordination import assistant as a
     if manager().maintenance():raise HTTPException(503,'Le laboratoire est en maintenance.')
-    try:return a.create(body.context,manager().config())
+    try:return a.create(body.context,manager().config(),body.purpose)
     except ValueError as exc:raise HTTPException(422,str(exc))
 
 
 @router.get('/atelier/api/assistant/{cid}',dependencies=[Depends(guard)])
 def assistant_detail(cid:str):
-    from coordination import assistant as a
-    try:return a.detail(cid,manager().config())
+    from coordination import workspaces
+    try:return workspaces.recover(cid,manager().config(),manager().PRIVATE/'ui-submissions')
     except ValueError as exc:raise HTTPException(404,str(exc))
 
 
@@ -374,3 +377,54 @@ def assistant_send(cid:str,body:AssistantMessage):
     try:return a.send(cid,body.request_id,body.text,m.config(),m.config)
     except a.Busy as exc:raise HTTPException(409,str(exc))
     except ValueError as exc:raise HTTPException(422,str(exc))
+
+
+class MissionBrief(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    objective:str=Field(max_length=1200)
+    deliverable:str=Field(max_length=600)
+    scope:str=Field(max_length=1000)
+    constraints:str=Field(max_length=1000)
+
+
+class BriefEdit(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    revision:int=Field(ge=0)
+    brief:MissionBrief
+
+
+class WorkspaceLaunch(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    revision:int=Field(ge=0)
+
+
+@router.patch('/atelier/api/assistant/{cid}/brief',dependencies=[Depends(guard)])
+def assistant_brief(cid:str,body:BriefEdit):
+    from coordination import workspaces
+    if manager().maintenance():raise HTTPException(503,'Le laboratoire est en maintenance.')
+    try:return workspaces.edit(cid,body.revision,body.brief.model_dump(),manager().config())
+    except ValueError as exc:raise HTTPException(409,str(exc))
+
+
+@router.post('/atelier/api/assistant/{cid}/launch',dependencies=[Depends(guard)])
+def assistant_launch(cid:str,body:WorkspaceLaunch):
+    from coordination import workspaces
+    m=manager()
+    if m.maintenance():raise HTTPException(503,'Le laboratoire est en maintenance.')
+    try:return workspaces.launch(cid,body.revision,m.config(),lambda values:create(Submission(**values)),m.PRIVATE/'ui-submissions')
+    except ValueError as exc:raise HTTPException(409,str(exc))
+    except OSError:raise HTTPException(503,'Réception à vérifier. Actualisez le dossier ; aucun second dépôt automatique.')
+
+
+@router.get('/atelier/api/assistant/{cid}/mission',dependencies=[Depends(guard)])
+def assistant_mission(cid:str):
+    from coordination import assistant as a
+    try:
+        conversation=a.detail(cid,manager().config())
+        mission=(conversation.get('workspace') or {}).get('mission')
+        if not mission:raise HTTPException(404,'Ce dossier n’a pas encore de mission liée.')
+        result=detail(mission['id'])
+        context=result.get('context') or manager().select_context({'title':result['title'],'description':result['description']},manager().config())
+        if context!=conversation['context']:raise HTTPException(409,'Le contexte de la mission a changé. Vérifiez son périmètre dans Paperclip.')
+        return result
+    except ValueError as exc:raise HTTPException(404,str(exc))

@@ -1,5 +1,7 @@
 # Assistant écrit local — premier parcours fonctionnel, 28 octobre 2026
 
+Ce document décrit le premier essai. Depuis le 29 octobre, les nouvelles demandes utilisent le [parcours continu](PARCOURS_CONTINU_PREMIER_LOT.md) : préparation sans recherche documentaire, fiche relue, lien persistant vers la mission et suivi dans le même espace. Le transfert par brouillon navigateur décrit ci-dessous appartient au parcours antérieur ; les anciens fils restent lisibles.
+
 ## Essayer
 
 Ouvrir http://127.0.0.1:8012/atelier/assistant ou « Parler à Alex » depuis l’Atelier. Choisir un contexte et créer une conversation. Poser une question ; la réponse, ses références et compteurs sont enregistrés sur ce Mac. Recharger ou revenir au fil permet de le retrouver.

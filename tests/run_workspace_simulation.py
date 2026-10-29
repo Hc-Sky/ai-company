@@ -1,0 +1,62 @@
+"""Run the native submission path over HTTP against the local Postman simulation.
+
+Start the simulation documented in postman/simulations/workspace/ first.
+Uses temporary SQLite/receipts and never the real Paperclip URL or any model.
+"""
+import json
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import TestCase,main
+from unittest.mock import patch
+import urllib.request
+
+from fastapi.testclient import TestClient
+from coordination import assistant as a,missions as m,portal as p
+from tests.test_assistant import CFG
+from tests.test_workspaces import BRIEF
+
+BASE=os.environ.get('WORKSPACE_SIMULATION_URL','http://127.0.0.1:4491/paperclip')
+if not BASE.startswith('http://127.0.0.1:4491/'):
+    raise RuntimeError('This recipe only targets the documented local simulation.')
+
+def request(path,body=None):
+    req=urllib.request.Request(BASE+path,data=json.dumps(body).encode() if body is not None else None,headers={'Content-Type':'application/json'})
+    with urllib.request.urlopen(req,timeout=5) as response:return json.load(response)
+
+class SimulationTests(TestCase):
+    def setUp(self):
+        temp=TemporaryDirectory();self.addCleanup(temp.cleanup);root=Path(temp.name)
+        for context in [patch.object(a,'PRIVATE',root/'assistant'),patch.object(m,'PRIVATE',root/'missions'),
+                        patch.object(m,'JOBS',root/'jobs'),patch.object(m,'BASE',BASE+'/api'),
+                        patch.object(m,'config',return_value={**CFG,'company_id':'company','inbox_project_id':'inbox'}),
+                        patch.object(m,'maintenance',return_value=False),patch.object(a.catalogues,'load',return_value=(root,[]))]:
+            context.start();self.addCleanup(context.stop)
+        self.client=TestClient(m.app,base_url='http://127.0.0.1:8012');self.client.get('/atelier/assistant')
+        self.headers={'Origin':'http://127.0.0.1:8012','X-Atelier-Token':self.client.cookies[p.COOKIE]}
+        created=self.client.post('/atelier/api/assistant',json={'context':'lab','purpose':'mission'},headers=self.headers).json()
+        self.route='/atelier/api/assistant/'+created['id']
+        self.assertEqual(self.client.patch(self.route+'/brief',json={'revision':0,'brief':BRIEF},headers=self.headers).status_code,200)
+    def test_confirmed_deposit_then_reload_and_repeat(self):
+        request('/_reset',{})
+        first=self.client.post(self.route+'/launch',json={'revision':1},headers=self.headers)
+        self.assertEqual(first.status_code,200,first.text)
+        repeated=self.client.post(self.route+'/launch',json={'revision':1},headers=self.headers)
+        self.assertEqual(repeated.json(),first.json())
+        loaded=self.client.get(self.route,headers=self.headers).json()
+        self.assertEqual(loaded['workspace']['status'],'linked')
+        native=self.client.get(self.route+'/mission',headers=self.headers)
+        self.assertEqual(native.status_code,200,native.text)
+        self.assertEqual(native.json()['identifier'],'LAB-SIMULATION')
+        self.assertEqual(request('/_stats')['posts'],1)
+    def test_lost_response_does_not_create_twice(self):
+        request('/_reset',{'fail':True})
+        first=self.client.post(self.route+'/launch',json={'revision':1},headers=self.headers)
+        self.assertEqual(first.status_code,503,first.text)
+        self.assertEqual(self.client.get(self.route,headers=self.headers).json()['workspace']['status'],'uncertain')
+        second=self.client.post(self.route+'/launch',json={'revision':1},headers=self.headers)
+        self.assertEqual(second.status_code,409,second.text)
+        self.assertEqual(request('/_stats')['posts'],1)
+        self.assertIsNotNone(request('/_stats')['issue'])
+
+if __name__=='__main__':main()

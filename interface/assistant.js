@@ -1,21 +1,157 @@
 'use strict';
 const $=s=>document.querySelector(s),token=$('meta[name="atelier-token"]').content;
-let current=null,data=null,busy=false,pending=null,list=[];
+const fields=['objective','deliverable','scope','constraints'];
+const {markdown,resultView}=window.atelierDocuments;
+let current=null,data=null,list=[],contexts=[],busy=false,briefDirty=false,missionDirty=false,missionKey='',selectedDoc=null,openGeneration=0;
+const roleNames={CMO:'Léa · cadrage',RESEARCH:'Noé · recherche',WRITER:'Iris · rédaction',QA:'Sam · qualité'};
 function el(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;}
-function notice(text){$('#notice').textContent=text;}
-async function api(path='',options={}){const r=await fetch('/atelier/api/assistant'+path,{...options,credentials:'same-origin',headers:{'Content-Type':'application/json','X-Atelier-Token':token}});const d=await r.json();if(!r.ok)throw Error(typeof d.detail==='string'?d.detail:'La demande n’a pas pu aboutir.');return d;}
-function store(key,value){try{localStorage.setItem(key,value);}catch{notice('La sauvegarde du brouillon dans le navigateur est indisponible.');}}
+function note(text){$('#notice').textContent=text;}
+function stored(key){try{return localStorage.getItem(key);}catch{return null;}}
+function store(key,value){try{if(value===null)localStorage.removeItem(key);else localStorage.setItem(key,value);}catch{note('La conservation du brouillon dans le navigateur est indisponible.');}}
 function draftKey(){return 'atelier.assistant.draft.'+(current||'new');}
-function setBusy(value){busy=value;$('#send').disabled=value||!current;$('#new-chat').disabled=value;$('#prepare').disabled=value||!data?.turns.some(t=>t.status==='complete');$('#message').disabled=value;}
-function sidebar(){const host=$('#conversations');host.replaceChildren();for(const c of list){const b=el('button',c.title,c.id===current?'active':'');b.append(el('small',c.context));b.onclick=()=>{if(!busy)open(c.id);};host.append(b);}}
-async function listing(){const d=await api();list=d.conversations;const select=$('#new-context');if(!select.options.length){for(const c of d.contexts)select.append(new Option(c.name,c.id));if(d.contexts.some(c=>c.id==='la-belle-table'))select.value='la-belle-table';}sidebar();}
-async function open(id){current=id;store('atelier.assistant.current',id);data=await api('/'+id);sidebar();render();$('#message').value=localStorage.getItem(draftKey())||'';$('#empty').hidden=true;$('#context-label').textContent=(list.find(c=>c.id===id)?.context||data.context)+' · historique enregistré sur ce Mac';setBusy(data.turns.some(t=>t.status==='running'));if(data.turns.some(t=>t.status==='running')){notice('Une réponse est en cours. Actualisez le fil pour la retrouver ; aucun appel n’est relancé.');}}
-function render(){const host=$('#messages');host.replaceChildren();let input=0,output=0,unknown=0;for(const t of data.turns){const user=el('article',undefined,'user');user.append(el('strong','Vous'),el('div',t.question,'body'));host.append(user);const answer=el('article',undefined,t.status==='complete'?'':'error');answer.append(el('strong','Alex · '+t.model));if(t.status==='complete'){answer.append(el('div',t.answer,'body'),el('div',`${t.seconds} s · ${t.input_tokens??'?'} tokens d’entrée · ${t.output_tokens??'?'} de sortie`,'usage'));const details=el('details');details.append(el('summary','Sources consultées pour cette réponse ('+t.sources.length+')'));for(const s of t.sources){const source=el('div',undefined,'source');source.append(el('strong','['+s.label+'] '+s.doc_id),el('small','Observation : '+(s.observed_at||'date absente')+' · fragment '+s.chunk),el('p',s.text));try{const u=new URL(s.url);if(['http:','https:'].includes(u.protocol)){const a=el('a','Ouvrir la source ↗');a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';source.append(a);}}catch{}details.append(source);}if(t.sources.length)answer.append(el('div','Documents observés : '+[...new Set(t.sources.map(s=>(s.observed_at||'date absente').slice(0,10)))].join(', '),'usage'),details);else answer.append(el('div','Réponse sur le fil de conversation · aucune recherche documentaire.','usage'));}else answer.append(el('p',t.error||(t.status==='running'?'Réponse en cours…':'Réponse indisponible.')));host.append(answer);if(t.input_tokens===null||t.output_tokens===null)unknown++;else{input+=t.input_tokens;output+=t.output_tokens;}}
-$('#metrics').textContent=input+' tokens d’entrée\n'+output+' tokens de sortie'+(unknown?'\n'+unknown+' échange(s) sans mesure complète':'');$('#metrics').style.whiteSpace='pre-line';$('#prepare').disabled=!data.turns.some(t=>t.status==='complete');}
-$('#new-chat').onclick=async()=>{try{if(busy)return;const c=await api('',{method:'POST',body:JSON.stringify({context:$('#new-context').value})});await listing();await open(c.id);notice('Conversation créée. Posez votre première question.');$('#message').focus();}catch(e){notice(e.message);}};
-$('#refresh').onclick=async()=>{try{await listing();if(current)await open(current);notice('Fil actualisé.');}catch(e){notice(e.message);}};
+async function api(path,options={}){
+  const response=await fetch('/atelier/api'+path,{...options,credentials:'same-origin',headers:{'Content-Type':'application/json','X-Atelier-Token':token}});
+  let value;try{value=await response.json();}catch{throw Error('Le serveur n’a pas confirmé la réception. Actualisez le dossier avant de poursuivre.');}
+  if(!response.ok)throw Error(typeof value.detail==='string'?value.detail:'Vérifiez les informations saisies.');return value;
+}
+function toggleHistory(show){$('#history-panel').hidden=!show;$('#history-toggle').setAttribute('aria-expanded',String(show));if(show)$('#history-close').focus();else $('#history-toggle').focus();}
+function setBusy(value){busy=value;controls();}
+function controls(){
+  const workspace=data?.workspace,linked=workspace&&workspace.status!=='draft';
+  const running=data?.turns.some(t=>t.status==='running');
+  $('#message').disabled=busy||!!linked||running;$('#send').disabled=busy||!!linked||briefDirty||running;
+  $('#new-context').disabled=!!current||busy;$('#new-chat').disabled=busy;
+  $('#save-brief').disabled=busy||!!linked||!current;$('#edit-brief').disabled=busy||!!linked||!current;
+  for(const field of fields)$('#'+field).disabled=busy||!!linked;
+  $('#launch').disabled=busy||briefDirty||!workspace?.ready||workspace.status!=='draft';
+  $('#composer-status').textContent=busy?'Alex prépare sa réponse…':linked?'Préparation conservée':briefDirty?'Enregistrez la fiche avant d’écrire':'Écrire à Alex';
+}
+function sidebar(){
+  const host=$('#conversations');host.replaceChildren();
+  if(!list.length)host.append(el('p','Votre premier dossier apparaîtra ici.','note'));
+  for(const row of list){const b=el('button',row.title==='Nouvelle conversation'?'Un besoin à préciser':row.title,row.id===current?'active':'');b.append(el('small',contexts.find(c=>c.id===row.context)?.name||row.context));b.onclick=async()=>{if(busy||briefDirty||missionDirty){note('Enregistrez les précisions en cours avant de changer de dossier.');return;}try{await open(row.id);toggleHistory(false);}catch(e){note(e.message);}};host.append(b);}
+}
+async function listing(){const value=await api('/assistant');list=value.conversations;contexts=value.contexts;const select=$('#new-context');if(!select.options.length){for(const c of contexts)select.append(new Option(c.name,c.id));if(contexts.some(c=>c.id==='la-belle-table'))select.value='la-belle-table';}sidebar();}
+function selectUrl(id){const url=new URL(location.href);url.search='';if(id)url.searchParams.set('dossier',id);historyReplace(url);}
+function historyReplace(url){window.history.replaceState(null,'',url);}
+function resetMission(){missionKey='';selectedDoc=null;$('#mission-title').textContent='L’équipe prend le relais.';$('#mission-status').textContent='Chargement du suivi…';$('#native-link').removeAttribute('href');for(const id of ['mission-actions','mission-documents','mission-activity'])$('#'+id).replaceChildren();}
+async function open(id,updateUrl=true){
+  const generation=++openGeneration;const value=await api('/assistant/'+encodeURIComponent(id));if(generation!==openGeneration)return;resetMission();current=id;data=value;$('#brief-form').hidden=true;$('#edit-brief').setAttribute('aria-expanded','false');missionKey='';selectedDoc=null;briefDirty=false;missionDirty=false;
+  store('atelier.assistant.current',id);if(updateUrl)selectUrl(id);$('#message').value=stored(draftKey())||'';
+  $('#new-context').value=data.context;sidebar();render();if(data.workspace?.status==='linked')await loadMission();
+}
+function welcome(){
+  $('#messages').replaceChildren();const intro=el('div',undefined,'intro-message');intro.append(el('strong','Bonjour, je suis Alex.'),el('p','Décrivez votre situation avec vos mots. Nous allons préciser ensemble ce qui vous serait vraiment utile.'));$('#messages').append(intro);
+}
+function render(){
+  const workspace=data?.workspace,linked=workspace&&workspace.status!=='draft';
+  const hasBrief=workspace&&(data.turns.length||fields.some(k=>workspace.brief[k]));
+  $('#welcome').hidden=!!hasBrief||!!linked;$('#brief-panel').hidden=!current||!!linked||(!hasBrief&&workspace!==null);$('#mission-panel').hidden=!linked;
+  $('#context-locked').hidden=!current;$('#page-title').textContent=linked?'Votre mission, au même endroit.':hasBrief?'Donnons forme à votre besoin.':'Qu’aimeriez-vous faire avancer ?';
+  $('#context-label').textContent=current?(contexts.find(c=>c.id===data.context)?.name||data.context):'On commence par votre besoin.';
+  for(const id of ['prepare','work','review'])$('#stage-'+id).removeAttribute('aria-current');$('#stage-'+(linked?'work':'prepare')).setAttribute('aria-current','step');
+  if(workspace&&!briefDirty){for(const field of fields)$('#'+field).value=workspace.brief[field];}
+  const summary=$('#brief-summary');summary.replaceChildren();const labels={objective:'L’objectif',deliverable:'Le résultat attendu',scope:'Le périmètre',constraints:'À prendre en compte'};for(const key of fields){const item=el('div');item.append(el('dt',labels[key]),el('dd',workspace?.brief[key]||(key==='constraints'?'Pas de contrainte précisée.':'À préciser ensemble.')));summary.append(item);}
+  if(workspace){$('#brief-state').textContent=workspace.ready?'Prêt à relire':'À préciser';$('#brief-question').textContent=workspace.question||'Relisez cette synthèse. Vous pouvez la corriger directement avant de confier le cadrage.';}
+  else if(current){$('#brief-question').textContent='Vous pouvez organiser cet échange en complétant la fiche ou continuer la discussion.';}
+  if(!data?.turns.length)welcome();else renderTurns();
+  const guide=$('#chat-guidance');guide.hidden=!workspace;guide.textContent=linked?(workspace.status==='linked'?'Votre préparation reste ci-dessus. Les questions et validations de l’équipe apparaissent dans la mission.':'La réception du cadrage doit être vérifiée. Actualisez le suivi ; aucun second dépôt ne sera effectué.'):workspace?.question||'La fiche est prête à être relue. Le cadrage attend votre décision.';
+  $('#chat-form').hidden=!!linked;$('#chat-phase-note').textContent=linked?'Les échanges de préparation sont conservés. Utilisez les demandes de l’équipe dans la mission pour poursuivre.':'Votre demande et la fiche sont conservées dans ce dossier. La préparation ne lance aucun spécialiste.';
+  if(linked&&workspace.status!=='linked'){$('#mission-status').textContent='Réception à vérifier';$('#next-action').textContent='Actualisez pour rechercher la confirmation. Le système bloque un second dépôt de ce dossier.';}
+  controls();
+}
+function renderTurns(){
+  const host=$('#messages');host.replaceChildren();let input=0,output=0,unknown=0;
+  for(const t of data.turns){const user=el('article',undefined,'user');user.append(el('strong','Vous'),el('div',t.question,'body'));host.append(user);
+    const answer=el('article');answer.append(el('strong','Alex'));
+    if(t.status==='complete'){
+      answer.append(el('div',t.answer,'body'));
+      if(t.sources.length){const details=el('details');details.append(el('summary',t.sources.length+' sources consultées'));for(const s of t.sources){const box=el('div',undefined,'source');box.append(el('strong','['+s.label+'] '+s.doc_id),el('small','Observation : '+(s.observed_at||'date absente')),el('p',s.text));try{const url=new URL(s.url);if(['http:','https:'].includes(url.protocol)){const link=el('a','Ouvrir la source ↗');link.href=url.href;link.target='_blank';link.rel='noopener noreferrer';box.append(link);}}catch{}details.append(box);}answer.append(details);}
+    }else answer.append(el('div',t.error||(t.status==='running'?'Une réponse est en préparation.':'Réponse indisponible.'),'body'));
+    host.append(answer);if(t.input_tokens==null||t.output_tokens==null)unknown++;else{input+=t.input_tokens;output+=t.output_tokens;}
+  }
+  $('#metrics').textContent=input.toLocaleString('fr-FR')+' tokens d’entrée\n'+output.toLocaleString('fr-FR')+' tokens de sortie'+(unknown?'\n'+unknown+' mesure(s) incomplète(s)':'')+'\nCalcul local ; ce n’est pas une facture.';
+}
+async function start(){const c=await api('/assistant',{method:'POST',body:JSON.stringify({context:$('#new-context').value,purpose:'mission'})});const text=$('#message').value;await listing();await open(c.id,false);$('#message').value=text;store(draftKey(),text);store('atelier.assistant.draft.new','');}
+$('#chat-form').onsubmit=async event=>{
+  event.preventDefault();if(busy||briefDirty)return;const text=$('#message').value.trim();if(text.length<2)return;setBusy(true);note('Alex précise votre besoin à partir de vos propos…');
+  try{if(!current)await start();setBusy(true);let pending;try{pending=JSON.parse(stored('atelier.pending.'+current)||'null');}catch{}
+    if(!pending||pending.text!==text)pending={request_id:crypto.randomUUID(),text};store('atelier.pending.'+current,JSON.stringify(pending));
+    const value=await api('/assistant/'+current,{method:'POST',body:JSON.stringify(pending)});
+    if(value.status!=='running')store('atelier.pending.'+current,null);
+    if(value.status==='complete'){store(draftKey(),'');$('#message').value='';note('Le besoin a été précisé. Relisez la fiche ou répondez à la prochaine question.');}else note(value.error||'La réponse est en cours.');
+    data=await api('/assistant/'+current);await listing();render();$('#messages').scrollTop=$('#messages').scrollHeight;selectUrl(current);
+  }catch(error){note(error.message+' Vous pouvez actualiser sans relancer de travail.');}
+  finally{setBusy(false);}
+};
 $('#message').oninput=()=>store(draftKey(),$('#message').value);
-$('#chat-form').onsubmit=async e=>{e.preventDefault();if(busy||!current)return;const text=$('#message').value.trim();if(text.length<2)return;setBusy(true);notice('Recherche des sources et réponse locale…');pending={id:crypto.randomUUID(),conversation:current};try{const result=await api('/'+current,{method:'POST',body:JSON.stringify({request_id:pending.id,text})});if(result.status==='complete'){store(draftKey(),'');notice('Réponse enregistrée. Les sources sont disponibles sous le message.');}else notice(result.error||'La réponse est encore en cours.');await listing();await open(current);}catch(error){notice(error.message+' Actualisez le fil avant de renvoyer une demande : elle a peut-être été reçue.');}finally{pending=null;setBusy(false);}};
-$('#example').onclick=async()=>{if(!current)await $('#new-chat').onclick();if(current){$('#message').value='Aide-moi à préparer l’architecture SEO de La Belle Table. Quelles informations te manquent avant de proposer une mission ?';store(draftKey(),$('#message').value);$('#message').focus();}};
-$('#prepare').onclick=()=>{if(!data)return;const complete=data.turns.filter(t=>t.status==='complete').slice(-2);const text=complete.map(t=>'Demande : '+t.question+'\nProposition de l’assistant local, à vérifier :\n'+t.answer+'\nRéférences de cet échange : '+t.sources.map(s=>s.doc_id+' · '+(s.url||'source locale')+' · '+(s.observed_at||'date absente')).join(' ; ')).join('\n\n');try{sessionStorage.setItem('atelier-assistant-draft',JSON.stringify({context:data.context,description:('Préparer une mission à partir de cet échange. Vérifier les besoins, les sources et le résultat attendu avant toute production.\n\n'+text).slice(0,5000)}));location.href='/atelier#nouvelle-mission';}catch{notice('Le transfert du brouillon est indisponible. Votre échange reste conservé ici.');}};
-(async()=>{try{await listing();const previous=localStorage.getItem('atelier.assistant.current');if(previous&&list.some(c=>c.id===previous))await open(previous);else if(list.length)await open(list[0].id);else setBusy(false);}catch(error){notice(error.message);setBusy(false);}})();
+$('#edit-brief').onclick=()=>{const form=$('#brief-form');if(briefDirty){note('Enregistrez les changements avant de fermer la fiche.');return;}form.hidden=!form.hidden;$('#edit-brief').setAttribute('aria-expanded',String(!form.hidden));if(!form.hidden)$('#objective').focus();};
+$('#brief-form').oninput=()=>{briefDirty=true;$('#save-state').textContent='Modifications à enregistrer';controls();};
+$('#brief-form').onsubmit=async event=>{
+  event.preventDefault();if(busy||!current)return;setBusy(true);
+  try{const brief=Object.fromEntries(fields.map(k=>[k,$('#'+k).value]));data=await api('/assistant/'+current+'/brief',{method:'PATCH',body:JSON.stringify({revision:data.workspace?.revision||0,brief})});briefDirty=false;$('#brief-form').hidden=true;$('#edit-brief').setAttribute('aria-expanded','false');render();$('#save-state').textContent='Précisions enregistrées';note('La fiche est conservée dans ce dossier. Aucun appel IA pour cette modification.');}
+  catch(error){note(error.message);}finally{setBusy(false);}
+};
+$('#launch').onclick=async()=>{
+  if(busy||briefDirty||!data?.workspace?.ready)return;setBusy(true);note('Transmission du cadrage à l’équipe…');
+  try{data=await api('/assistant/'+current+'/launch',{method:'POST',body:JSON.stringify({revision:data.workspace.revision})});render();await loadMission();note('Le cadrage a été confié. Vous retrouverez les étapes et les validations dans ce dossier.');}
+  catch(error){note(error.message);try{data=await api('/assistant/'+current);render();}catch{}}
+  finally{setBusy(false);}
+};
+const nextMessages={QUEUED:'Votre cadrage a été reçu. L’équipe le prendra en charge automatiquement.',FRAMING:'Léa prépare le cadrage. Les questions et le plan apparaîtront ici.',AWAITING_INFORMATION:'Une précision est nécessaire. Répondez ci-dessous pour poursuivre.',AWAITING_LAUNCH:'Le cadrage est prêt. Relisez-le avant de décider de lancer la production.',EXECUTING:'L’équipe produit le résultat. Vous pouvez retrouver les étapes enregistrées ci-dessous.',AWAITING_RESULT:'Le résultat est prêt à être relu. Consultez-le avant de donner votre avis.',APPROVED:'Cette version a été validée. Le résultat et ses exports restent disponibles.',PLAN_REJECTED:'Le cadrage est à adapter. Précisez les changements souhaités.',RESULT_REJECTED:'Le résultat est à reprendre. Précisez la prochaine version.',SOURCE_UNAVAILABLE:'Une source n’est pas accessible. Consultez le détail avant de reprendre.'};
+async function loadMission(force=false){
+  if(!current||data?.workspace?.status!=='linked'||missionDirty&&!force)return;
+  try{const cid=current;const mission=await api('/assistant/'+cid+'/mission');if(current!==cid||data?.workspace?.mission?.id!==mission.id||missionDirty&&!force)return;const key=JSON.stringify(mission);if(key!==missionKey||force){missionKey=key;renderMission(mission);}}
+  catch(error){note('Le suivi ne peut pas être actualisé : '+error.message+' Les éléments visibles sont le dernier état connu.');}
+}
+function renderMission(d){
+  $('#mission-reference').textContent=d.identifier+(d.version?' · version '+d.version:'');$('#mission-title').textContent=d.title;$('#mission-status').textContent=d.label;
+  $('#next-action').textContent=nextMessages[d.status]||'Consultez le dernier état enregistré et les éventuelles demandes de l’équipe.';
+  if(d.brief_matches===false)$('#next-action').textContent='La demande a changé. Les validations de la version précédente ne s’appliquent plus.';
+  for(const id of ['prepare','work','review'])$('#stage-'+id).removeAttribute('aria-current');$('#stage-'+(['AWAITING_RESULT','APPROVED','RESULT_REJECTED','CLOSED'].includes(d.status)?'review':'work')).setAttribute('aria-current','step');
+  $('#native-link').href=d.paperclip_url;const actions=$('#mission-actions');actions.replaceChildren();
+  if(d.card)actions.append(decisionForm(d));else if(d.decision_recorded)actions.append(el('p','Votre réponse est enregistrée. La suite sera prise en charge automatiquement.','guidance'));
+  if(d.can_revise)actions.append(revisionForm(d));
+  const activity=$('#mission-activity');activity.replaceChildren();if(!d.steps.length)activity.append(el('p','Aucune étape exécutée n’est encore enregistrée.'));
+  for(const step of d.steps){const row=el('p');const status=({succeeded:'Terminé',running:'En cours',RUNNING:'En cours',PREPARED:'Préparé',failed:'Échec',cancelled:'Annulé'})[step.status]||step.status;row.append(el('strong',roleNames[step.stage]||step.stage),el('small',' · '+status+(step.finished_at?' · '+new Date(step.finished_at).toLocaleString('fr-FR'):'')));activity.append(row);}
+  if(d.team?.length)activity.append(el('p','Équipe affectée : '+d.team.map(r=>roleNames[r]||r).join(' → ')));
+  if(d.usage)activity.append(el('p',Number(d.usage.reported_tokens_known||0).toLocaleString('fr-FR')+' tokens déclarés'+(d.usage.usage_complete?'':' · mesure partielle')+'. Coût et quota de compte inconnus.','note'));
+  const host=$('#mission-documents');host.replaceChildren();const names=Object.keys(d.documents);if(!names.length){host.append(el('p','Les premiers documents apparaîtront ici dès qu’ils seront disponibles.','note'));return;}
+  selectedDoc=names.includes(selectedDoc)?selectedDoc:names.includes('livrable.md')?'livrable.md':names[0];const tabs=el('div',undefined,'document-tabs'),body=el('div');
+  const labels={'cadrage.md':'Le cadrage','livrable.md':d.result_matches_review?'Résultat contrôlé':'Brouillon','controle-qualite.md':'Contrôle qualité'};
+  for(const name of names){const b=el('button',labels[name],name===selectedDoc?'active':'');b.onclick=()=>{selectedDoc=name;tabs.querySelectorAll('button').forEach(n=>n.classList.toggle('active',n===b));body.replaceChildren(resultView(d,name));};tabs.append(b);}host.append(tabs,body);body.append(resultView(d,selectedDoc));
+}
+function decisionForm(d){
+  const form=el('form',undefined,'decision'),feedback=el('p',undefined,'feedback');const draft='atelier.card.'+d.id+'.'+d.version+'.'+d.card.id;form.append(el('h3',d.card.title||'Votre avis est demandé'));form.oninput=()=>{missionDirty=true;store(draft,JSON.stringify(Object.fromEntries([...form.elements].filter(n=>n.name).map(n=>[n.name,n.value]))));};form.onchange=form.oninput;
+  if(d.card.kind==='ask_user_questions'){
+    const questions=d.card.payload.questionSet?.questions||[];
+    for(const q of questions){const label=el('label',q.prompt);label.htmlFor='answer-'+q.id;let field;if(q.answerMode==='single_select'){field=el('select');field.append(new Option('Choisir…',''));for(const o of q.options)field.append(new Option(o.label,o.id));}else{field=el('textarea');field.rows=3;field.maxLength=2000;}field.id=label.htmlFor;field.name=q.id;field.required=true;form.append(label,field);}
+    const submit=el('button','Transmettre mes précisions','primary');submit.type='submit';form.append(submit,feedback);
+    form.onsubmit=e=>{e.preventDefault();const answers=questions.map(q=>({questionId:q.id,optionIds:q.answerMode==='single_select'?[form.elements[q.id].value]:[],...(q.answerMode==='single_select'?{}:{otherText:form.elements[q.id].value})}));decide(d,{action:'answer',answers},form,feedback);};
+  }else{
+    form.append(markdown(d.card.payload.detailsMarkdown||''));const label=el('label','Un point à revoir ?');label.htmlFor='decision-reason';const reason=el('textarea');reason.id=label.htmlFor;reason.name='reason';reason.rows=2;reason.maxLength=1000;reason.placeholder='Précisez ce qui devrait changer…';form.append(label,reason);
+    const accept=el('button',d.card.payload.acceptLabel||'Valider','primary'),reject=el('button',d.card.payload.rejectLabel||'À revoir');accept.type='submit';reject.type='button';
+    if(d.status==='AWAITING_RESULT'&&!d.result_matches_review){accept.disabled=true;form.append(el('p','Le résultat ne correspond plus au contrôle. Une vérification est nécessaire.','feedback error'));}
+    reject.onclick=()=>decide(d,{action:'reject',reason:reason.value},form,feedback);form.onsubmit=e=>{e.preventDefault();if(!accept.disabled)decide(d,{action:'accept'},form,feedback);};form.append(accept,reject,feedback);
+  }try{const saved=JSON.parse(stored(draft)||'{}');for(const [name,value] of Object.entries(saved)){const field=form.elements.namedItem(name);if(field&&typeof value==='string'){field.value=value;if(value)missionDirty=true;}}}catch{}return form;
+}
+async function decide(d,payload,form,feedback){
+  if(busy)return;setBusy(true);const buttons=[...form.querySelectorAll('button')],disabled=buttons.map(b=>b.disabled);buttons.forEach(b=>b.disabled=true);
+  try{const result=await api('/missions/'+d.id+'/decision',{method:'POST',body:JSON.stringify({...payload,card_id:d.card.id,version:d.version,brief_sha256:d.brief_sha256})});missionDirty=false;store('atelier.card.'+d.id+'.'+d.version+'.'+d.card.id,null);note(result.message);await loadMission(true);}
+  catch(error){feedback.textContent=error.message;feedback.classList.add('error');buttons.forEach((b,i)=>b.disabled=disabled[i]);}finally{setBusy(false);}
+}
+function revisionForm(d){
+  const form=el('form',undefined,'decision');form.append(el('h3','Préparer la prochaine version'));const text=el('textarea');text.rows=7;text.minLength=15;text.maxLength=5000;text.required=true;text.id='revision-brief';const label=el('label','Résultat attendu et changements');label.htmlFor=text.id;
+  text.value=d.description.replace(/^\s*(?:Contexte|Entreprise)\s*:[^\n]+\n*/i,'')+(d.clarifications?'\n\nPrécisions fournies :\n'+d.clarifications:'')+(d.revision_reason?'\n\nChangements demandés : '+d.revision_reason:'');const submit=el('button','Proposer une nouvelle version','primary');submit.type='submit';const feedback=el('p',undefined,'feedback');form.append(label,text,submit,feedback);form.oninput=()=>{missionDirty=true;};
+  form.onsubmit=async e=>{e.preventDefault();if(busy)return;setBusy(true);submit.disabled=true;try{const result=await api('/missions/'+d.id,{method:'PATCH',body:JSON.stringify({description:text.value,context:data.context,version:d.version,brief_sha256:d.brief_sha256})});missionDirty=false;note(result.message);await loadMission(true);}catch(error){feedback.textContent=error.message;}finally{setBusy(false);submit.disabled=false;}};return form;
+}
+async function poll(){if(busy||briefDirty||missionDirty||!current||document.hidden)return;try{const cid=current;const fresh=await api('/assistant/'+cid);if(current!==cid||busy||briefDirty||missionDirty)return;if(JSON.stringify(fresh)!==JSON.stringify(data)){data=fresh;render();}if(data.workspace?.status==='linked')await loadMission();}catch(error){note(error.message+' Le dernier état visible peut être ancien.');}}
+async function refreshNow(){if(busy)return;if(briefDirty){note('Enregistrez vos précisions avant d’actualiser la fiche.');return;}if(missionDirty){note('Vos réponses sont conservées pour cette carte. Vérification de la version actuelle…');missionDirty=false;await loadMission(true);}else await poll();}
+$('#refresh').onclick=refreshNow;$('#refresh-all').onclick=refreshNow;
+$('#history-toggle').onclick=()=>toggleHistory($('#history-panel').hidden);$('#history-close').onclick=()=>toggleHistory(false);
+$('#new-chat').onclick=()=>{if(busy||briefDirty||missionDirty){note('Enregistrez les précisions en cours avant de changer de dossier.');return;}openGeneration++;current=null;data=null;resetMission();store('atelier.assistant.current',null);selectUrl(null);$('#new-context').disabled=false;$('#message').value=stored(draftKey())||'';for(const f of fields)$('#'+f).value='';sidebar();render();toggleHistory(false);note('Décrivez le prochain sujet. Le dossier sera créé à votre premier message.');$('#message').focus();};
+for(const b of document.querySelectorAll('[data-example]'))b.onclick=()=>{if(busy)return;$('#message').value=b.dataset.example;store(draftKey(),$('#message').value);$('#message').focus();};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#history-panel').hidden)toggleHistory(false);});
+window.addEventListener('beforeunload',e=>{if(briefDirty||missionDirty){e.preventDefault();e.returnValue='';}});
+(async()=>{try{await listing();const params=new URLSearchParams(location.search);const id=params.has('nouveau')?null:params.get('dossier')||stored('atelier.assistant.current');if(id&&list.some(c=>c.id===id))await open(id);else{$('#message').value=stored(draftKey())||'';render();if(id)note('Ce dossier n’est plus accessible. Vous pouvez commencer une nouvelle demande.');}}catch(error){note(error.message);}})();
+setInterval(poll,5000);

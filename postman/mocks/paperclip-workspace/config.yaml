@@ -1,0 +1,10 @@
+version: 1
+name: paperclip-workspace
+slug: paperclip-workspace
+protocol: http
+port: 4490
+interceptRequests: true
+scenarios:
+  - name: default
+    path: ./default.js
+    default: true
