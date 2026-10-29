@@ -2,4 +2,5 @@ fastapi>=0.112,<1
 uvicorn>=0.30,<1
 qdrant-client>=1.12,<3
 ollama>=0.4,<1
+pypdf==6.21.4
 -r ../requirements-observability.txt

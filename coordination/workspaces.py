@@ -126,15 +126,25 @@ def launch(cid,revision,cfg,create,receipt_folder):
         raise ValueError('La réception doit être vérifiée. Actualiser le suivi ne relance pas de mission.')
     if workspace['revision']!=revision or not workspace['ready']:
         raise ValueError('Relisez la fiche actuelle et précisez objectif, résultat et périmètre avant de confier le cadrage.')
-    from coordination import professions
+    from coordination import professions,context_inputs
     preparation=professions.check(cid,cfg)
+    context_snapshot=context_inputs.snapshot(cid,cfg)
     request_id=str(uuid4())
     body={'request_id':request_id,'description':submission(workspace['brief']),'context':recovered['context']}
     if preparation:
-        body['description']+='\n\nParcours demandé : architecture SEO documentaire.\nDocuments désignés pour le cadrage : '+preparation['selection']['site_doc_id']+' et '+preparation['selection']['offer_doc_id']+'.\nDossier Atelier : '+cid
+        body['description']+='\n\nParcours demandé : architecture SEO documentaire.\nDocuments désignés pour le cadrage : '+preparation['selection']['site_doc_id']+' et '+preparation['selection']['offer_doc_id']+'.'
+    if context_snapshot['documents']:
+        body['description']+='\n\nApports de contexte rattachés au dossier : '+str(len(context_snapshot['documents']))+' pièce(s). Lire apports-contexte.json et leurs limites de lecture.'
+        for doc in context_snapshot['documents']:
+            if doc['status']=='link_pending':body['description']+='\nRéférence à acquérir : '+doc['url']
+    if preparation or context_snapshot['documents']:body['description']+='\nDossier Atelier : '+cid
+    if context_snapshot['documents']:
+        from coordination import web_sources
+        if len(web_sources.urls_in(body['description']))>web_sources.MAX_PAGES:raise ValueError('Quatre liens au plus dans la demande et ses références ; réduisez le périmètre avant de confier le cadrage.')
+    if len(body['description'])>5000:raise ValueError('La fiche et ses références dépassent la longueur transmissible. Raccourcissez les précisions ou les liens avant de confier le cadrage.')
     with a.database() as db:
         changed=db.execute("UPDATE mission_drafts SET status='sending',request_id=?,submission=? WHERE conversation=? AND revision=? AND status='draft' AND NOT EXISTS(SELECT 1 FROM turns WHERE conversation=mission_drafts.conversation AND status='running')",
-                           (request_id,json.dumps(body,ensure_ascii=False),cid,revision)).rowcount
+                           (request_id,json.dumps({**body,'context_snapshot':context_snapshot},ensure_ascii=False),cid,revision)).rowcount
         if changed!=1:raise ValueError('Ce dossier a changé ou une réponse est encore en cours. Actualisez avant de poursuivre.')
     try:
         result=create(body)

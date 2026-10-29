@@ -66,3 +66,8 @@ LAB-74 — premier espace quotidien livré : [L’Atelier](INTERFACE_QUOTIDIENNE
 27 octobre — clarification de la cible produit : bureau Pixel maintenu en entrée principale ; premier public = quelques responsables ; autonomie mixte (routines connues et validation des nouvelles actions). [Recherche UX et parcours de référence](VISION_PRODUIT_ET_RECHERCHE_UX.md) : analyse sémantique → arborescence SEO, conversation durable et objets de travail interactifs, puis Notion et futur CRM/ERP. Cette orientation ne clôture aucun lot technique et n’active aucune intégration métier.
 
 28 octobre — [Premier assistant écrit local](ASSISTANT_ECRIT_LOCAL.md) : conversation persistée par contexte dans SQLite, recherche documentaire autorisée, sources datées et compteurs de génération ; transfert explicite vers un brouillon de mission, sans lancement à ce stade. Appel direct Ollama retenu pour ce lot ; Hermès reste en évaluation. 58 tests ciblés passent. Les essais réels ont montré des limites de clarification et un défaut de rappel corrigé sur le scénario témoin. Mémoire longue/partagée, recette qualitative générale, sauvegarde de la nouvelle base, multiutilisateur et voix restent ouverts.
+
+
+### 29 octobre 2026 — contexte manquant dans le dossier
+
+Ajout livré : textes, fichiers et références publiques, avec reçu de lecture, aperçu, exclusion et choix des sources SEO. Les entrées lisibles sont liées et figées dans la mission native. Aucun ajout à la mémoire partagée, au graphe ou à Notion. Mode d’emploi : [APPORTER_DU_CONTEXTE.md](APPORTER_DU_CONTEXTE.md). L’exécution réelle d’une mission utilisant ces nouvelles pièces reste à qualifier après validation du besoin ; les recettes de ce lot ne lancent pas de spécialiste.

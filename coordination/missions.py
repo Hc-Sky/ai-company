@@ -22,6 +22,7 @@ from coordination import dialogue
 from coordination import web_sources
 from coordination import capabilities
 from coordination import professions
+from coordination import context_inputs
 
 ROOT=Path(__file__).resolve().parents[1]
 PRIVATE=ROOT/'.runtime/missions'
@@ -115,6 +116,7 @@ def current_knowledge(job):
     capabilities.bound(job,work(job))
     capabilities.bound_specialists(job,work(job),cfg)
     professions.validate_bound(job,work(job))
+    context_inputs.validate_bound(job,work(job))
 
 def check_launch(job):
     current_issue(job);current_knowledge(job)

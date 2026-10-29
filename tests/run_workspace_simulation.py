@@ -80,4 +80,35 @@ class SimulationTests(TestCase):
             self.assertEqual(self.client.post(self.route+'/launch',json={'revision':2},headers=self.headers).status_code,409)
             self.assertEqual(request('/_stats')['posts'],0)
 
+    def test_context_file_reaches_native_submission_once_and_frozen_worker_sources(self):
+        from coordination import context_inputs as ctx
+        from uuid import uuid4
+        request('/_reset',{})
+        received=self.client.post(self.route+'/context/file',params={'revision':1,'request_id':str(uuid4()),'filename':'offres.txt','non_confidential':'true'},content='Des offres documentées pour la recette.'.encode(),headers={**self.headers,'Content-Type':'application/octet-stream'})
+        self.assertEqual(received.status_code,200,received.text)
+        did=received.json()['entries'][0]['id']
+        launched=self.client.post(self.route+'/launch',json={'revision':2},headers=self.headers)
+        self.assertEqual(launched.status_code,200,launched.text)
+        self.assertEqual(self.client.post(self.route+'/launch',json={'revision':2},headers=self.headers).json(),launched.json())
+        native=request('/_stats');self.assertEqual(native['posts'],1)
+        self.assertIn('Apports de contexte rattachés',native['issue']['description'])
+        folder=a.PRIVATE/'frozen-recipe';(folder/'sources').mkdir(parents=True)
+        job={'context':'lab','issue_id':launched.json()['workspace']['mission']['id']}
+        sources=ctx.capture(job,folder,native['issue']['description'],m.config())
+        self.assertEqual(sources[0]['doc_id'],did)
+        (folder/'sources-manifest.json').write_text(json.dumps({'documents':sources}))
+        ctx.validate_bound(job,folder)
+        self.assertIn('documentées',(folder/sources[0]['path']).read_text())
+
+    def test_context_kept_when_native_response_is_lost_without_redeposit(self):
+        from uuid import uuid4
+        request('/_reset',{'fail':True})
+        received=self.client.post(self.route+'/context/text',json={'revision':1,'request_id':str(uuid4()),'title':'Recette','text':'Contexte non confidentiel de recette.','non_confidential':True},headers=self.headers)
+        self.assertEqual(received.status_code,200,received.text)
+        self.assertEqual(self.client.post(self.route+'/launch',json={'revision':2},headers=self.headers).status_code,503)
+        self.assertEqual(self.client.post(self.route+'/launch',json={'revision':2},headers=self.headers).status_code,409)
+        context=self.client.get(self.route+'/context',headers=self.headers).json()
+        self.assertFalse(context['editable']);self.assertEqual(len(context['documents']),1)
+        self.assertEqual(request('/_stats')['posts'],1)
+
 if __name__=='__main__':main()

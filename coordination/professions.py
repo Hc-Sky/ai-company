@@ -34,8 +34,10 @@ def view(cid,cfg):
         from coordination import workspaces
         workspace=workspaces.read(db,cid)
     if not workspace:raise ValueError('Organisez d’abord cet échange en fiche de mission.')
+    from coordination import context_inputs
     _,rows=catalogues.load(ROOT,cfg,conversation['context'])
-    sources=[{'id':r['doc_id'],'url':r.get('url'),'date':r.get('retrieved_at') or r.get('observed_date'),'version':r['version']} for r in rows]
+    rows=[*rows,*context_inputs.available_rows(cid,cfg)]
+    sources=[{'id':r['doc_id'],'url':r.get('url'),'title':r.get('title'),'status':r.get('reading_status'),'date':r.get('retrieved_at') or r.get('observed_date'),'version':r['version']} for r in rows]
     ids={r['doc_id'] for r in rows};kind=selection['kind'];profile=registry() if kind!='general' else None
     checks=[]
     if kind!='general':
@@ -53,7 +55,7 @@ def view(cid,cfg):
     ready=kind=='general' or (kind=='seo-architecture' and unchanged and all(c['status']=='available' for c in checks))
     return {'kind':kind,'selection':selection,'revision':workspace['revision'],'sources':sources,'checks':checks,'ready':ready,
             'binding_current':unchanged,'profession':({'id':profile['id'],'name':profile['name'],'role':'WRITER','qualification':profile['qualification'],'profile_sha256':profile['profile_sha256']} if profile else None),
-            'limit':'L’audit technique complet nécessite une qualification et des données supplémentaires ; il n’est pas lançable dans ce pilote.' if kind=='seo-audit' else 'Le spécialiste vérifiera le contenu et l’adéquation des documents désignés au cadrage. Aucun dépôt ZIP ni accès à un compte n’est ajouté dans ce lot.'}
+            'limit':'L’audit technique complet nécessite une qualification et des données supplémentaires ; il n’est pas lançable dans ce pilote.' if kind=='seo-audit' else 'Le spécialiste vérifiera le contenu et les limites de lecture des documents désignés. Les images non analysées et les liens non consultés ne remplacent pas une source documentaire.'}
 
 def edit(cid,revision,selection,cfg):
     from coordination import assistant as a
@@ -62,7 +64,9 @@ def edit(cid,revision,selection,cfg):
     if set(selection)!={'kind','site_doc_id','offer_doc_id'} or selection['kind'] not in KINDS or any(not isinstance(v,str) or len(v)>80 for v in selection.values()):
         raise ValueError('Choix de métier ou de sources invalide.')
     with a.database() as db:conversation=dict(a.require_conversation(db,cid,cfg))
-    _,rows=catalogues.load(ROOT,cfg,conversation['context']);profile=registry() if selection['kind']!='general' else None;ids={r['doc_id'] for r in rows}
+    from coordination import context_inputs
+    _,rows=catalogues.load(ROOT,cfg,conversation['context']);rows=[*rows,*context_inputs.available_rows(cid,cfg)]
+    profile=registry() if selection['kind']!='general' else None;ids={r['doc_id'] for r in rows}
     for key in ['site_doc_id','offer_doc_id']:
         if selection[key] and selection[key] not in ids:raise ValueError('Source absente du contexte autorisé.')
     data={**selection,'binding':catalogues.binding(cfg,conversation['context']),'profile_sha256':profile['profile_sha256'] if profile else None,
@@ -85,9 +89,10 @@ def check(cid,cfg):
 
 def capture(job,folder,description,cfg):
     from coordination import assistant as a
+    from coordination import workspaces
     match=re.search(MARKER,description)
-    if not match:return
-    cid=a.identifier(match.group(1))
+    cid=a.identifier(match.group(1)) if match else workspaces.linked_conversation(job['issue_id'],cfg)
+    if not cid:return
     with a.database() as db:
         conversation=a.require_conversation(db,cid,cfg)
         from coordination import workspaces
@@ -95,7 +100,7 @@ def capture(job,folder,description,cfg):
     if conversation['context']!=job['context'] or not workspace or workspace['status']!='linked' or workspace['mission']['id']!=job['issue_id']:
         raise ValueError('Le rattachement du métier à cette mission n’est pas confirmé. Aucun profil implicite.')
     report=check(cid,cfg)
-    if not report:raise ValueError('Le dossier ne porte pas de spécialisation SEO confirmée.')
+    if not report:return
     profile=registry();snapshot={'conversation':cid,'revision':workspace['revision'],'selection':report['selection'],'profile':profile}
     path=folder/'preparation-metier.json';path.write_text(json.dumps(snapshot,ensure_ascii=False,indent=2)+'\n')
     target=folder/'profils/SEO_ARCHITECT.md';target.write_bytes((ROOT/profile['profile']).read_bytes())

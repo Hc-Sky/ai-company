@@ -10,36 +10,37 @@ function stored(key){try{return localStorage.getItem(key);}catch{return null;}}
 function store(key,value){try{if(value===null)localStorage.removeItem(key);else localStorage.setItem(key,value);}catch{note('La conservation du brouillon dans le navigateur est indisponible.');}}
 function draftKey(){return 'atelier.assistant.draft.'+(current||'new');}
 async function api(path,options={}){
-  const response=await fetch('/atelier/api'+path,{...options,credentials:'same-origin',headers:{'Content-Type':'application/json','X-Atelier-Token':token}});
+  const response=await fetch('/atelier/api'+path,{...options,credentials:'same-origin',headers:{'Content-Type':'application/json',...options.headers,'X-Atelier-Token':token}});
   let value;try{value=await response.json();}catch{throw Error('Le serveur n’a pas confirmé la réception. Actualisez le dossier avant de poursuivre.');}
   if(!response.ok)throw Error(typeof value.detail==='string'?value.detail:'Vérifiez les informations saisies.');return value;
 }
 function toggleHistory(show){$('#history-panel').hidden=!show;$('#history-toggle').setAttribute('aria-expanded',String(show));if(show)$('#history-close').focus();else $('#history-toggle').focus();}
 function setBusy(value){busy=value;controls();}
 function controls(){
+  window.atelierContext?.controls();
   const workspace=data?.workspace,linked=workspace&&workspace.status!=='draft';
   const running=data?.turns.some(t=>t.status==='running');
-  $('#message').disabled=busy||!!linked||running;$('#send').disabled=busy||!!linked||briefDirty||requirementsDirty||running;
+  $('#message').disabled=busy||!!linked||running;$('#send').disabled=busy||!!linked||briefDirty||requirementsDirty||window.atelierContext.dirty||running;
   $('#new-context').disabled=!!current||busy;$('#new-chat').disabled=busy;
   $('#save-brief').disabled=busy||!!linked||!current;$('#edit-brief').disabled=busy||!!linked||!current;
   for(const field of fields)$('#'+field).disabled=busy||!!linked;
-  $('#launch').disabled=busy||briefDirty||requirementsDirty||requirementsLoading||requirementsError||!workspace?.ready||workspace.status!=='draft'||!!(requirements&&!requirements.ready);
+  $('#launch').disabled=busy||briefDirty||requirementsDirty||window.atelierContext.dirty||requirementsLoading||requirementsError||!workspace?.ready||workspace.status!=='draft'||!!(requirements&&!requirements.ready);
   for(const id of ['mission-kind','site-source','offer-source','save-requirements','seo-suggest'])$('#'+id).disabled=busy||requirementsLoading||!!linked||briefDirty;
-  $('#composer-status').textContent=busy?'Alex prépare sa réponse…':linked?'Préparation conservée':briefDirty?'Enregistrez la fiche avant d’écrire':'Écrire à Alex';
+  $('#composer-status').textContent=busy?'Opération en cours…':linked?'Préparation conservée':briefDirty?'Enregistrez la fiche avant d’écrire':'Écrire à Alex';
 }
 function sidebar(){
   const host=$('#conversations');host.replaceChildren();
   if(!list.length)host.append(el('p','Votre premier dossier apparaîtra ici.','note'));
-  for(const row of list){const b=el('button',row.title==='Nouvelle conversation'?'Un besoin à préciser':row.title,row.id===current?'active':'');b.append(el('small',contexts.find(c=>c.id===row.context)?.name||row.context));b.onclick=async()=>{if(busy||briefDirty||requirementsDirty||missionDirty){note('Enregistrez les précisions en cours avant de changer de dossier.');return;}try{await open(row.id);toggleHistory(false);}catch(e){note(e.message);}};host.append(b);}
+  for(const row of list){const b=el('button',row.title==='Nouvelle conversation'?'Un besoin à préciser':row.title,row.id===current?'active':'');b.append(el('small',contexts.find(c=>c.id===row.context)?.name||row.context));b.onclick=async()=>{if(busy||briefDirty||requirementsDirty||missionDirty||window.atelierContext.dirty){note('Enregistrez les précisions en cours avant de changer de dossier.');return;}try{await open(row.id);toggleHistory(false);}catch(e){note(e.message);}};host.append(b);}
 }
 async function listing(){const value=await api('/assistant');list=value.conversations;contexts=value.contexts;const select=$('#new-context');if(!select.options.length){for(const c of contexts)select.append(new Option(c.name,c.id));if(contexts.some(c=>c.id==='la-belle-table'))select.value='la-belle-table';}sidebar();}
 function selectUrl(id){const url=new URL(location.href);url.search='';if(id)url.searchParams.set('dossier',id);historyReplace(url);}
 function historyReplace(url){window.history.replaceState(null,'',url);}
-function resetMission(){requirements=null;requirementsDirty=false;requirementsError=false;requirementsLoading=false;missionKey='';selectedDoc=null;$('#mission-title').textContent='L’équipe prend le relais.';$('#mission-status').textContent='Chargement du suivi…';$('#native-link').removeAttribute('href');for(const id of ['mission-actions','mission-documents','mission-activity'])$('#'+id).replaceChildren();}
+function resetMission(){window.atelierContext.reset();requirements=null;requirementsDirty=false;requirementsError=false;requirementsLoading=false;missionKey='';selectedDoc=null;$('#mission-title').textContent='L’équipe prend le relais.';$('#mission-status').textContent='Chargement du suivi…';$('#native-link').removeAttribute('href');for(const id of ['mission-actions','mission-documents','mission-activity'])$('#'+id).replaceChildren();}
 async function open(id,updateUrl=true){
   const generation=++openGeneration;const value=await api('/assistant/'+encodeURIComponent(id));if(generation!==openGeneration)return;resetMission();current=id;data=value;$('#brief-form').hidden=true;$('#edit-brief').setAttribute('aria-expanded','false');missionKey='';selectedDoc=null;briefDirty=false;missionDirty=false;
   store('atelier.assistant.current',id);if(updateUrl)selectUrl(id);$('#message').value=stored(draftKey())||'';
-  $('#new-context').value=data.context;sidebar();render();if(data.workspace?.status==='linked')await loadMission();else if(data.workspace)await loadRequirements();
+  $('#new-context').value=data.context;sidebar();render();if(data.workspace?.status==='linked')await loadMission();else if(data.workspace)await loadRequirements();if(data.workspace?.status==='linked')await window.atelierContext.load();
 }
 function welcome(){
   $('#messages').replaceChildren();const intro=el('div',undefined,'intro-message');intro.append(el('strong','Bonjour, je suis Alex.'),el('p','Décrivez votre situation avec vos mots. Nous allons préciser ensemble ce qui vous serait vraiment utile.'));$('#messages').append(intro);
@@ -59,6 +60,7 @@ function render(){
   const guide=$('#chat-guidance');guide.hidden=!workspace;guide.textContent=linked?(workspace.status==='linked'?'Votre préparation reste ci-dessus. Les questions et validations de l’équipe apparaissent dans la mission.':'La réception du cadrage doit être vérifiée. Actualisez le suivi ; aucun second dépôt ne sera effectué.'):workspace?.question||'La fiche est prête à être relue. Le cadrage attend votre décision.';
   $('#chat-form').hidden=!!linked;$('#chat-phase-note').textContent=linked?'Les échanges de préparation sont conservés. Utilisez les demandes de l’équipe dans la mission pour poursuivre.':'Votre demande et la fiche sont conservées dans ce dossier. La préparation ne lance aucun spécialiste.';
   if(linked&&workspace.status!=='linked'){$('#mission-status').textContent='Réception à vérifier';$('#next-action').textContent='Actualisez pour rechercher la confirmation. Le système bloque un second dépôt de ce dossier.';}
+  const contextPanel=$('#context-panel');if(linked)$('#mission-panel').append(contextPanel);else $('#brief-panel').insertBefore(contextPanel,$('#requirements-panel'));
   renderRequirements();controls();
 }
 function renderTurns(){
@@ -77,14 +79,14 @@ function renderTurns(){
 async function loadRequirements(){
   if(!current||!data?.workspace||data.workspace.status!=='draft')return;
   const cid=current;requirementsLoading=true;controls();
-  try{const value=await api('/assistant/'+cid+'/requirements');if(current!==cid)return;requirements=value;requirementsError=false;renderRequirements();}
+  try{const value=await api('/assistant/'+cid+'/requirements');if(current!==cid)return;requirements=value;requirementsError=false;renderRequirements();await window.atelierContext.load();}
   catch(error){if(current===cid){requirementsError=true;$('#requirements-panel').hidden=false;$('#requirements-feedback').textContent=error.message;}}
   finally{if(current===cid){requirementsLoading=false;controls();}}
 }
 function renderRequirements(){
   const panel=$('#requirements-panel');panel.hidden=!current||!data?.workspace||data.workspace.status!=='draft';
   if(!requirements)return;
-  if(!requirementsDirty){$('#mission-kind').value=requirements.kind;for(const [id,key] of [['site-source','site_doc_id'],['offer-source','offer_doc_id']]){const select=$('#'+id);select.replaceChildren(new Option('Choisir un document disponible…',''));for(const source of requirements.sources){select.append(new Option(source.id+' · '+(source.url||'Document local')+' · '+(source.date||'date inconnue').slice(0,10),source.id));}select.value=requirements.selection[key]||'';}}
+  if(!requirementsDirty){$('#mission-kind').value=requirements.kind;for(const [id,key] of [['site-source','site_doc_id'],['offer-source','offer_doc_id']]){const select=$('#'+id);select.replaceChildren(new Option('Choisir un document disponible…',''));for(const source of requirements.sources){select.append(new Option(source.id+' · '+(source.title||source.url||'Document local')+' · '+(source.date||'date inconnue').slice(0,10)+(source.status==='partial'?' · lecture partielle':''),source.id));}select.value=requirements.selection[key]||'';}}
   const seo=requirements.kind!=='general';$('#seo-source-fields').hidden=!seo;$('#profession-label').hidden=!seo;$('#profession-label').textContent='Expertise SEO · portée par Iris, avec cadrage et contrôle qualité · pilote documentaire';
   $('#seo-suggest').hidden=seo||!/(seo|arborescence|sémantique|semantique)/i.test(Object.values(data.workspace.brief).join(' '));
   const checks=$('#requirements-checks');checks.replaceChildren();for(const check of requirements.checks){const row=el('div',undefined,'requirement-row');row.append(el('span',check.status==='available'?(check.key==='scope'?'Décrit dans votre besoin':'Disponible'):check.status==='unassigned'?'À désigner':'À fournir',check.status==='available'?'available':'missing'),el('strong',check.label),el('p',check.why));if(check.source_id)row.append(el('small',check.source_id+' · contenu à vérifier au cadrage'));checks.append(row);}
@@ -124,8 +126,8 @@ $('#brief-form').onsubmit=async event=>{
   catch(error){note(error.message);}finally{setBusy(false);}
 };
 $('#launch').onclick=async()=>{
-  if(busy||briefDirty||requirementsDirty||requirementsLoading||requirementsError||!data?.workspace?.ready)return;setBusy(true);note('Transmission du cadrage à l’équipe…');
-  try{data=await api('/assistant/'+current+'/launch',{method:'POST',body:JSON.stringify({revision:data.workspace.revision})});render();await loadMission();note('Le cadrage a été confié. Vous retrouverez les étapes et les validations dans ce dossier.');}
+  if(busy||briefDirty||requirementsDirty||window.atelierContext.dirty||requirementsLoading||requirementsError||!data?.workspace?.ready)return;setBusy(true);note('Transmission du cadrage à l’équipe…');
+  try{data=await api('/assistant/'+current+'/launch',{method:'POST',body:JSON.stringify({revision:data.workspace.revision})});render();await loadMission();await window.atelierContext.load();note('Le cadrage a été confié. Vous retrouverez les étapes et les validations dans ce dossier.');}
   catch(error){note(error.message);try{data=await api('/assistant/'+current);render();}catch{}}
   finally{setBusy(false);}
 };
@@ -189,11 +191,13 @@ async function refreshNow(){
   if(missionDirty){note('Vos réponses sont conservées pour cette carte. Vérification de la version actuelle…');missionDirty=false;await loadMission(true);}
   else{await poll();if(data?.workspace?.status==='draft')await loadRequirements();}
 }
+const contextRefresh=refreshNow;refreshNow=async()=>{await contextRefresh();await window.atelierContext.load();};
+window.atelierContext.init({api,controls,state:()=>({cid:current,workspace:data?.workspace,busy,dirty:briefDirty||requirementsDirty||missionDirty}),busy:setBusy,changed:async()=>{data=await api('/assistant/'+current);render();await loadRequirements();}});
 $('#refresh').onclick=refreshNow;$('#refresh-all').onclick=refreshNow;
 $('#history-toggle').onclick=()=>toggleHistory($('#history-panel').hidden);$('#history-close').onclick=()=>toggleHistory(false);
-$('#new-chat').onclick=()=>{if(busy||briefDirty||requirementsDirty||missionDirty){note('Enregistrez les précisions en cours avant de changer de dossier.');return;}openGeneration++;current=null;data=null;resetMission();store('atelier.assistant.current',null);selectUrl(null);$('#new-context').disabled=false;$('#message').value=stored(draftKey())||'';for(const f of fields)$('#'+f).value='';sidebar();render();toggleHistory(false);note('Décrivez le prochain sujet. Le dossier sera créé à votre premier message.');$('#message').focus();};
+$('#new-chat').onclick=()=>{if(busy||briefDirty||requirementsDirty||missionDirty||window.atelierContext.dirty){note('Enregistrez les précisions en cours avant de changer de dossier.');return;}openGeneration++;current=null;data=null;resetMission();store('atelier.assistant.current',null);selectUrl(null);$('#new-context').disabled=false;$('#message').value=stored(draftKey())||'';for(const f of fields)$('#'+f).value='';sidebar();render();toggleHistory(false);note('Décrivez le prochain sujet. Le dossier sera créé à votre premier message.');$('#message').focus();};
 for(const b of document.querySelectorAll('[data-example]'))b.onclick=()=>{if(busy)return;$('#message').value=b.dataset.example;store(draftKey(),$('#message').value);$('#message').focus();};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#history-panel').hidden)toggleHistory(false);});
-window.addEventListener('beforeunload',e=>{if(briefDirty||requirementsDirty||missionDirty){e.preventDefault();e.returnValue='';}});
+window.addEventListener('beforeunload',e=>{if(briefDirty||requirementsDirty||missionDirty||window.atelierContext.dirty){e.preventDefault();e.returnValue='';}});
 (async()=>{try{await listing();const params=new URLSearchParams(location.search);const id=params.has('nouveau')?null:params.get('dossier')||stored('atelier.assistant.current');if(id&&list.some(c=>c.id===id))await open(id);else{$('#message').value=stored(draftKey())||'';render();if(id)note('Ce dossier n’est plus accessible. Vous pouvez commencer une nouvelle demande.');}}catch(error){note(error.message);}})();
 setInterval(poll,5000);

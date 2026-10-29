@@ -3,7 +3,7 @@
   "info": {
     "title": "Missions documentaires",
     "version": "0.1.0",
-    "description": "Local session cookie plus X-Atelier-Token; matching local Origin on writes. Contract: docs/CONTRAT_DOSSIERS_ASSISTANT.md."
+    "description": "Local session cookie plus X-Atelier-Token; matching local Origin on writes. Contracts: docs/CONTRAT_DOSSIERS_ASSISTANT.md and docs/CONTRAT_APPORTS_CONTEXTE.md."
   },
   "paths": {
     "/atelier/api/assistant": {
@@ -19,13 +19,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "localSession": [],
-            "localToken": []
-          }
-        ]
+        }
       },
       "post": {
         "summary": "Assistant Create",
@@ -59,13 +53,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "localSession": [],
-            "localToken": []
-          }
-        ]
+        }
       }
     },
     "/atelier/api/assistant/{cid}": {
@@ -102,13 +90,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "localSession": [],
-            "localToken": []
-          }
-        ]
+        }
       },
       "post": {
         "summary": "Assistant Send",
@@ -153,13 +135,337 @@
               }
             }
           }
-        },
-        "security": [
+        }
+      }
+    },
+    "/atelier/api/assistant/{cid}/context": {
+      "get": {
+        "summary": "Assistant Context",
+        "operationId": "assistant_context_atelier_api_assistant__cid__context_get",
+        "parameters": [
           {
-            "localSession": [],
-            "localToken": []
+            "name": "cid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Cid"
+            }
           }
-        ]
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/atelier/api/assistant/{cid}/context/text": {
+      "post": {
+        "summary": "Assistant Context Text",
+        "operationId": "assistant_context_text_atelier_api_assistant__cid__context_text_post",
+        "parameters": [
+          {
+            "name": "cid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Cid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContextText"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/atelier/api/assistant/{cid}/context/link": {
+      "post": {
+        "summary": "Assistant Context Link",
+        "operationId": "assistant_context_link_atelier_api_assistant__cid__context_link_post",
+        "parameters": [
+          {
+            "name": "cid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Cid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContextLink"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/atelier/api/assistant/{cid}/context/file": {
+      "post": {
+        "summary": "Assistant Context File",
+        "operationId": "assistant_context_file_atelier_api_assistant__cid__context_file_post",
+        "parameters": [
+          {
+            "name": "cid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Cid"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "title": "Revision"
+            }
+          },
+          {
+            "name": "request_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 36,
+              "maxLength": 36,
+              "title": "Request Id"
+            }
+          },
+          {
+            "name": "filename",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 180,
+              "title": "Filename"
+            }
+          },
+          {
+            "name": "non_confidential",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Non Confidential"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Fichier supérieur à 8 Mio ou limite cumulée atteinte."
+          },
+          "415": {
+            "description": "Type du corps différent de application/octet-stream."
+          },
+          "409": {
+            "description": "Révision périmée, lecture occupée ou dossier déjà confié."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/atelier/api/assistant/{cid}/context/{did}": {
+      "get": {
+        "summary": "Assistant Context Preview",
+        "operationId": "assistant_context_preview_atelier_api_assistant__cid__context__did__get",
+        "parameters": [
+          {
+            "name": "cid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Cid"
+            }
+          },
+          {
+            "name": "did",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Did"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Assistant Context Toggle",
+        "operationId": "assistant_context_toggle_atelier_api_assistant__cid__context__did__patch",
+        "parameters": [
+          {
+            "name": "cid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Cid"
+            }
+          },
+          {
+            "name": "did",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Did"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContextToggle"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/atelier/api/assistant/{cid}/requirements": {
@@ -196,13 +502,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "localSession": [],
-            "localToken": []
-          }
-        ]
+        }
       },
       "patch": {
         "summary": "Assistant Requirements Edit",
@@ -247,13 +547,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "localSession": [],
-            "localToken": []
-          }
-        ]
+        }
       }
     },
     "/atelier/api/assistant/{cid}/brief": {
@@ -300,13 +594,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "localSession": [],
-            "localToken": []
-          }
-        ]
+        }
       }
     },
     "/atelier/api/assistant/{cid}/launch": {
@@ -353,13 +641,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "localSession": [],
-            "localToken": []
-          }
-        ]
+        }
       }
     },
     "/atelier/api/assistant/{cid}/mission": {
@@ -396,52 +678,12 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "localSession": [],
-            "localToken": []
-          }
-        ]
+        }
       }
     }
   },
   "components": {
     "schemas": {
-      "Answer": {
-        "properties": {
-          "questionId": {
-            "type": "string",
-            "title": "Questionid"
-          },
-          "optionIds": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "maxItems": 1,
-            "title": "Optionids"
-          },
-          "otherText": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 2000
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Othertext"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "questionId"
-        ],
-        "title": "Answer"
-      },
       "AssistantConversation": {
         "properties": {
           "context": {
@@ -509,56 +751,107 @@
         ],
         "title": "BriefEdit"
       },
-      "Decision": {
+      "ContextLink": {
         "properties": {
-          "card_id": {
-            "type": "string",
-            "pattern": "^[0-9a-f-]{36}$",
-            "title": "Card Id"
-          },
-          "version": {
+          "revision": {
             "type": "integer",
-            "minimum": 1.0,
-            "title": "Version"
+            "minimum": 0.0,
+            "title": "Revision"
           },
-          "brief_sha256": {
+          "request_id": {
             "type": "string",
-            "pattern": "^[0-9a-f]{64}$",
-            "title": "Brief Sha256"
+            "maxLength": 36,
+            "minLength": 36,
+            "title": "Request Id"
           },
-          "action": {
+          "title": {
             "type": "string",
-            "enum": [
-              "answer",
-              "accept",
-              "reject"
-            ],
-            "title": "Action"
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Title"
           },
-          "answers": {
-            "items": {
-              "$ref": "#/components/schemas/Answer"
-            },
-            "type": "array",
-            "maxItems": 3,
-            "title": "Answers"
-          },
-          "reason": {
+          "url": {
             "type": "string",
-            "maxLength": 1000,
-            "title": "Reason",
-            "default": ""
+            "maxLength": 1500,
+            "minLength": 1,
+            "title": "Url"
+          },
+          "non_confidential": {
+            "type": "boolean",
+            "title": "Non Confidential",
+            "default": false
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "card_id",
-          "version",
-          "brief_sha256",
-          "action"
+          "revision",
+          "request_id",
+          "title",
+          "url"
         ],
-        "title": "Decision"
+        "title": "ContextLink"
+      },
+      "ContextText": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Revision"
+          },
+          "request_id": {
+            "type": "string",
+            "maxLength": 36,
+            "minLength": 36,
+            "title": "Request Id"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 80000,
+            "minLength": 1,
+            "title": "Text"
+          },
+          "non_confidential": {
+            "type": "boolean",
+            "title": "Non Confidential",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "revision",
+          "request_id",
+          "title",
+          "text"
+        ],
+        "title": "ContextText"
+      },
+      "ContextToggle": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Revision"
+          },
+          "active": {
+            "type": "boolean",
+            "title": "Active"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "revision",
+          "active"
+        ],
+        "title": "ContextToggle"
       },
       "HTTPValidationError": {
         "properties": {
@@ -656,78 +949,6 @@
         ],
         "title": "ProfessionEdit"
       },
-      "Revision": {
-        "properties": {
-          "description": {
-            "type": "string",
-            "maxLength": 5000,
-            "minLength": 15,
-            "title": "Description"
-          },
-          "context": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Context"
-          },
-          "version": {
-            "type": "integer",
-            "minimum": 1.0,
-            "title": "Version"
-          },
-          "brief_sha256": {
-            "type": "string",
-            "pattern": "^[0-9a-f]{64}$",
-            "title": "Brief Sha256"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "description",
-          "version",
-          "brief_sha256"
-        ],
-        "title": "Revision"
-      },
-      "Submission": {
-        "properties": {
-          "request_id": {
-            "type": "string",
-            "pattern": "^[0-9a-f-]{36}$",
-            "title": "Request Id"
-          },
-          "description": {
-            "type": "string",
-            "maxLength": 5000,
-            "minLength": 15,
-            "title": "Description"
-          },
-          "context": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Context"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "request_id",
-          "description"
-        ],
-        "title": "Submission"
-      },
       "ValidationError": {
         "properties": {
           "loc": {
@@ -783,23 +1004,6 @@
         ],
         "title": "WorkspaceLaunch"
       }
-    },
-    "securitySchemes": {
-      "localSession": {
-        "type": "apiKey",
-        "in": "cookie",
-        "name": "atelier_session"
-      },
-      "localToken": {
-        "type": "apiKey",
-        "in": "header",
-        "name": "X-Atelier-Token"
-      }
     }
-  },
-  "servers": [
-    {
-      "url": "http://127.0.0.1:8012"
-    }
-  ]
+  }
 }

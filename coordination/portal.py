@@ -9,7 +9,7 @@ import time
 from typing import Literal
 import urllib.error
 
-from fastapi import APIRouter,Depends,HTTPException,Request
+from fastapi import APIRouter,Depends,HTTPException,Request,Query
 from fastapi.responses import HTMLResponse,RedirectResponse,FileResponse
 from pydantic import BaseModel,ConfigDict,Field
 
@@ -94,7 +94,7 @@ def browser_page(request:Request,filename:str):
 
 @router.get('/atelier/assets/{name}')
 def assets(name:str):
-    if name not in {'app.js','app.css','office.js','office.css','assistant.js','assistant.css','documents.js'}:raise HTTPException(404)
+    if name not in {'app.js','app.css','office.js','office.css','assistant.js','assistant.css','documents.js','context-inputs.js'}:raise HTTPException(404)
     return FileResponse(ASSETS/name,headers={'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff'})
 
 
@@ -414,6 +414,79 @@ class ProfessionEdit(BaseModel):
     model_config=ConfigDict(extra='forbid')
     revision:int=Field(ge=0)
     selection:ProfessionChoice
+
+
+class ContextText(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    revision:int=Field(ge=0)
+    request_id:str=Field(min_length=36,max_length=36)
+    title:str=Field(min_length=1,max_length=160)
+    text:str=Field(min_length=1,max_length=80000)
+    non_confidential:bool=False
+
+
+class ContextLink(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    revision:int=Field(ge=0)
+    request_id:str=Field(min_length=36,max_length=36)
+    title:str=Field(min_length=1,max_length=160)
+    url:str=Field(min_length=1,max_length=1500)
+    non_confidential:bool=False
+
+
+class ContextToggle(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    revision:int=Field(ge=0)
+    active:bool
+
+
+def context_action(action,write=False):
+    from coordination import context_inputs as ctx
+    if write and manager().maintenance():raise HTTPException(503,'Le laboratoire est en maintenance.')
+    try:return action(ctx)
+    except ctx.InputError as exc:raise HTTPException(exc.code,str(exc))
+    except ValueError as exc:raise HTTPException(409,str(exc))
+
+
+@router.get('/atelier/api/assistant/{cid}/context',dependencies=[Depends(guard)])
+def assistant_context(cid:str):
+    return context_action(lambda ctx:ctx.view(cid,manager().config()))
+
+
+@router.post('/atelier/api/assistant/{cid}/context/text',dependencies=[Depends(guard)])
+def assistant_context_text(cid:str,body:ContextText):
+    return context_action(lambda ctx:ctx.add(cid,body.revision,body.request_id,body.title+'.txt',body.text.encode(),manager().config(),body.non_confidential,'text'),True)
+
+
+@router.post('/atelier/api/assistant/{cid}/context/link',dependencies=[Depends(guard)])
+def assistant_context_link(cid:str,body:ContextLink):
+    return context_action(lambda ctx:ctx.add(cid,body.revision,body.request_id,body.title,body.url.encode(),manager().config(),body.non_confidential,'link'),True)
+
+
+@router.post('/atelier/api/assistant/{cid}/context/file',dependencies=[Depends(guard)],openapi_extra={
+    'requestBody':{'required':True,'content':{'application/octet-stream':{'schema':{'type':'string','format':'binary'}}}},
+    'responses':{'413':{'description':'Fichier supérieur à 8 Mio ou limite cumulée atteinte.'},'415':{'description':'Type du corps différent de application/octet-stream.'},'409':{'description':'Révision périmée, lecture occupée ou dossier déjà confié.'}}})
+async def assistant_context_file(cid:str,request:Request,revision:int=Query(ge=0),request_id:str=Query(min_length=36,max_length=36),filename:str=Query(min_length=1,max_length=180),non_confidential:bool=False):
+    from coordination import context_inputs as ctx
+    from starlette.concurrency import run_in_threadpool
+    context_action(lambda module:module.view(cid,manager().config()),True)
+    if not non_confidential:raise HTTPException(422,'Confirmez que cet apport est non confidentiel et autorisé.')
+    if request.headers.get('content-type','').split(';')[0]!='application/octet-stream':raise HTTPException(415,'Envoyez un fichier binaire.')
+    raw=bytearray()
+    async for chunk in request.stream():
+        if len(raw)+len(chunk)>ctx.MAX_FILE:raise HTTPException(413,'Un fichier ne peut pas dépasser 8 Mio.')
+        raw.extend(chunk)
+    return await run_in_threadpool(context_action,lambda module:module.add(cid,revision,request_id,filename,bytes(raw),manager().config(),non_confidential),True)
+
+
+@router.get('/atelier/api/assistant/{cid}/context/{did}',dependencies=[Depends(guard)])
+def assistant_context_preview(cid:str,did:str):
+    return context_action(lambda ctx:ctx.preview(cid,did,manager().config()))
+
+
+@router.patch('/atelier/api/assistant/{cid}/context/{did}',dependencies=[Depends(guard)])
+def assistant_context_toggle(cid:str,did:str,body:ContextToggle):
+    return context_action(lambda ctx:ctx.toggle(cid,did,body.revision,body.active,manager().config()),True)
 
 
 @router.get('/atelier/api/assistant/{cid}/requirements',dependencies=[Depends(guard)])
