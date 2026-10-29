@@ -3,7 +3,7 @@
   "info": {
     "title": "Missions documentaires",
     "version": "0.1.0",
-    "description": "Local operator session cookie plus X-Atelier-Token, and matching local Origin on writes. Semantics and examples: docs/CONTRAT_DOSSIERS_ASSISTANT.md."
+    "description": "Local session cookie plus X-Atelier-Token; matching local Origin on writes. Contract: docs/CONTRAT_DOSSIERS_ASSISTANT.md."
   },
   "paths": {
     "/atelier/api/assistant": {
@@ -130,6 +130,100 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/AssistantMessage"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "localSession": [],
+            "localToken": []
+          }
+        ]
+      }
+    },
+    "/atelier/api/assistant/{cid}/requirements": {
+      "get": {
+        "summary": "Assistant Requirements",
+        "operationId": "assistant_requirements_atelier_api_assistant__cid__requirements_get",
+        "parameters": [
+          {
+            "name": "cid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Cid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "localSession": [],
+            "localToken": []
+          }
+        ]
+      },
+      "patch": {
+        "summary": "Assistant Requirements Edit",
+        "operationId": "assistant_requirements_edit_atelier_api_assistant__cid__requirements_patch",
+        "parameters": [
+          {
+            "name": "cid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Cid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfessionEdit"
               }
             }
           }
@@ -511,6 +605,56 @@
           "constraints"
         ],
         "title": "MissionBrief"
+      },
+      "ProfessionChoice": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "general",
+              "seo-architecture",
+              "seo-audit"
+            ],
+            "title": "Kind"
+          },
+          "site_doc_id": {
+            "type": "string",
+            "maxLength": 80,
+            "title": "Site Doc Id"
+          },
+          "offer_doc_id": {
+            "type": "string",
+            "maxLength": 80,
+            "title": "Offer Doc Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "site_doc_id",
+          "offer_doc_id"
+        ],
+        "title": "ProfessionChoice"
+      },
+      "ProfessionEdit": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Revision"
+          },
+          "selection": {
+            "$ref": "#/components/schemas/ProfessionChoice"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "revision",
+          "selection"
+        ],
+        "title": "ProfessionEdit"
       },
       "Revision": {
         "properties": {

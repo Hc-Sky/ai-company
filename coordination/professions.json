@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "id": "seo-architecture",
+  "name": "Expertise SEO — architecture documentaire",
+  "role": "WRITER",
+  "profile": "agents/missions/SEO_ARCHITECT.md",
+  "profile_sha256": "7f2575a611c4d299ca85d00b468c7029169ebf26a750e1092825d6d3e26a6c0c",
+  "upstream": "vendor/agency-agents/marketing/marketing-seo-specialist.md",
+  "upstream_sha256": "cfa35eb3626230e1bc96ab3d434b42005b092fd4de8f517efe4a4b3f8fca60d0",
+  "qualification": "pilote documentaire ; ne constitue pas un audit technique complet"
+}

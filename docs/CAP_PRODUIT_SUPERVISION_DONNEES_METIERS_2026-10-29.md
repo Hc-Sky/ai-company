@@ -2,6 +2,8 @@
 
 Cadrage du 29 octobre 2026, issu des dernières précisions utilisateur. Il complète la [vision UX](VISION_PRODUIT_ET_RECHERCHE_UX.md) et le [premier parcours continu livré](PARCOURS_CONTINU_PREMIER_LOT.md). Les éléments cibles ci-dessous ne sont pas des fonctionnalités déjà activées.
 
+Avancée du même jour : [préparation SEO livrée](PILOTE_PREPARATION_SEO.md), avec désignation des documents, blocage des entrées manquantes et profil Agency Agents versionné porté par le rôle de production existant. La recette est technique ; une production réelle reste à éprouver. Le dépôt ZIP et le recrutement d’autres métiers restent à construire. Le tableau ci-dessous décrit l’état de départ de ce cadrage.
+
 ## Produit attendu
 
 L’entrée principale devient un **espace de pilotage de l’activité** : projets, missions et automatisations, agents responsables, exceptions, résultats et décisions. La conversation permet d’interroger cette activité et de lancer un nouveau travail sans apprendre l’architecture technique.

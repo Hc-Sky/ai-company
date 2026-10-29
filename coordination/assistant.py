@@ -68,6 +68,8 @@ def database():
             conversation TEXT PRIMARY KEY, revision INTEGER NOT NULL DEFAULT 0,
             brief TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'draft',
             request_id TEXT, submission TEXT, mission TEXT);
+          CREATE TABLE IF NOT EXISTS mission_inputs(
+            conversation TEXT PRIMARY KEY, data TEXT NOT NULL);
         ''')
         path.chmod(0o600)
         yield db

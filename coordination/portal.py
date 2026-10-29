@@ -163,6 +163,11 @@ def detail(iid:str):
         issue=native_issue(iid);job=job_for(iid);out=public_job(issue,job)
         from coordination import workspaces
         out['conversation_id']=workspaces.linked_conversation(iid,m.config())
+        out['profession']=None
+        if job and job.get('profession_binding'):
+            from coordination import professions
+            bound=professions.validate_bound(job,m.work(job))
+            out['profession']={'name':bound['profile']['name'],'role':bound['profile']['role'],'qualification':bound['profile']['qualification']}
         out.update(description=issue.get('description',''),brief_sha256=m.fingerprint(issue),card=None,documents={},steps=[],usage=None)
         if not job:return out
         out['clarifications']=m.dialogue.transcript(job)
@@ -396,6 +401,34 @@ class BriefEdit(BaseModel):
 class WorkspaceLaunch(BaseModel):
     model_config=ConfigDict(extra='forbid')
     revision:int=Field(ge=0)
+
+
+class ProfessionChoice(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    kind:Literal['general','seo-architecture','seo-audit']
+    site_doc_id:str=Field(max_length=80)
+    offer_doc_id:str=Field(max_length=80)
+
+
+class ProfessionEdit(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    revision:int=Field(ge=0)
+    selection:ProfessionChoice
+
+
+@router.get('/atelier/api/assistant/{cid}/requirements',dependencies=[Depends(guard)])
+def assistant_requirements(cid:str):
+    from coordination import professions
+    try:return professions.view(cid,manager().config())
+    except ValueError as exc:raise HTTPException(409,str(exc))
+
+
+@router.patch('/atelier/api/assistant/{cid}/requirements',dependencies=[Depends(guard)])
+def assistant_requirements_edit(cid:str,body:ProfessionEdit):
+    from coordination import professions
+    if manager().maintenance():raise HTTPException(503,'Le laboratoire est en maintenance.')
+    try:return professions.edit(cid,body.revision,body.selection.model_dump(),manager().config())
+    except ValueError as exc:raise HTTPException(409,str(exc))
 
 
 @router.patch('/atelier/api/assistant/{cid}/brief',dependencies=[Depends(guard)])

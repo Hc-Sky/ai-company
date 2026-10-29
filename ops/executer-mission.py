@@ -21,6 +21,7 @@ from coordination import usage
 from coordination import dialogue
 from coordination import web_sources
 from coordination import capabilities
+from coordination import professions
 
 spec=importlib.util.spec_from_file_location('chain',ROOT/'ops/tester-chaine-complete.py')
 c=importlib.util.module_from_spec(spec);spec.loader.exec_module(c)
@@ -48,6 +49,7 @@ def check_inputs(job):
     web_sources.validate(job,folder,m.config())
     capabilities.bound(job,folder)
     capabilities.bound_specialists(job,folder,m.config())
+    professions.validate_bound(job,folder)
 
 def acquire_web(job):
     issue=m.current_issue(job)
@@ -74,6 +76,7 @@ def prepare(job):
         dest=folder/'sources'/(row['doc_id']+'.md');shutil.copyfile(manifest.parent/row['path'],dest)
         copied.append({**row,'path':str(dest.relative_to(folder))})
     write(folder/'sources-manifest.json',{'documents':copied,'catalogue_manifest_sha256':m.sha(manifest)})
+    professions.capture(job,folder,issue['description'],cfg)
     with traced('missions.rag',{'brief.id':job['issue_id'],'openinference.span.kind':'CHAIN'}):
         q,ollama=clients()
         results=catalogues.retrieve(ROOT,cfg,job,(issue['title']+' '+issue['description'])[:1000],q,ollama)
@@ -81,7 +84,9 @@ def prepare(job):
     files={str(p.relative_to(folder)):m.sha(p) for p in folder.rglob('*') if p.is_file()}
     write(folder/'inputs.json',{'files':files});job['inputs_sha256']=m.sha(folder/'inputs.json')
     subprocess.run(['git','init','-q'],cwd=folder,check=True)
-    subprocess.run(['git','add','--','brief.md','CONTEXTE.md','sources','profils','sources-manifest.json','contexte-rag.json','inputs.json','capacites.json','specialistes.json'],cwd=folder,check=True)
+    tracked=['brief.md','CONTEXTE.md','sources','profils','sources-manifest.json','contexte-rag.json','inputs.json','capacites.json','specialistes.json']
+    if job.get('profession_binding'):tracked.append('preparation-metier.json')
+    subprocess.run(['git','add','--',*tracked],cwd=folder,check=True)
     subprocess.run(['git','-c','user.name=Local Missions','-c','user.email=missions@localhost','commit','-qm','Figer les entrées de la mission'],cwd=folder,check=True)
     workspace=m.api('POST','/projects/'+cfg['inbox_project_id']+'/workspaces',{'name':job['identifier']+' v'+str(job['version']),'cwd':str(folder),'isPrimary':False})
     job['workspace_id']=workspace['id']
@@ -92,6 +97,7 @@ def child(job,role):
     existing=job.setdefault('tasks',{}).get(role)
     if existing:return m.api('GET','/issues/'+existing['id'])
     label='Recherche concurrentielle' if role=='WRITER' and production_role(job)=='RESEARCH' else {'CMO':'Cadrage','WRITER':'Production','QA':'Contrôle'}[role]
+    if role=='WRITER' and job.get('profession_binding'):label='Architecture SEO'
     task=m.api('POST','/companies/'+m.config()['company_id']+'/issues',{'projectId':m.config()['inbox_project_id'],'projectWorkspaceId':job['workspace_id'],'parentId':job['issue_id'],'assigneeAgentId':c.AGENTS[role],'status':'backlog','title':job['identifier']+' — '+label+' v'+str(job['version']),'description':'Lire brief.md, CONTEXTE.md et les instructions de mission. Sources autorisées dans sources/. Aucun envoi ni publication. Transmission par superviseur.'})
     job['tasks'][role]={'id':task['id'],'identifier':task['identifier']};m.save(job);return task
 
@@ -112,6 +118,7 @@ Les liens de l’utilisateur sont acquis automatiquement dans sources-web/ et we
 Pour chaque source trouvée par une recherche native et utilisée dans le cadrage ou le résultat, citer son URL et enregistrer les liens dans execution/web-references-STAGE.json sous la forme {"urls":["https://..."]}, quatre URL maximum. Le superviseur récupérera les pages pour preuve. Rechercher au plus trois requêtes ciblées et consulter au plus quatre pages : cette limite de recherche est une consigne, le délai du run et les plafonds de consommation sont les limites techniques. Ne pas présenter un extrait de recherche comme une page intégralement lue. Si l’utilisateur demande des pistes et part d’une page blanche, proposer des options et une recommandation avec hypothèses ; ne pas exiger le format ou les critères qu’il demande à l’équipe de proposer.
 '''.replace('STAGE',stage.lower())
     text+=capabilities.guidance(job,folder,selected_role,None if role=='CMO' else m.plan(job)['type'])
+    text+=professions.guidance(job,folder,selected_role)
     if role=='CMO':return text+'''
 Consulter d’abord le contexte et les réponses déjà données. Si un élément indispensable manque, ready=false et missing_information contient une à trois questions ciblées, claires et distinctes. Ne pas redemander une précision déjà fournie ; demander seulement ce qui change réellement le résultat. Ne pas supposer le destinataire, l’objectif ou le format s’ils sont essentiels et inconnus. Une demande suffisamment précise peut être cadrée directement. Une capacité indisponible ne se résout pas en demandant des accès secrets : expliquer la limite.
 Préparer uniquement execution/cadrage.md (maximum 400 mots, français accessible) et execution/cadrage.json. Proposer un objectif précis, les livrables, les limites, les sources nécessaires et l’équipe du parcours dans capacites.json, ou CMO → WRITER → QA pour une mission historique. La demande utilisateur doit être traitée dans le périmètre documentaire pris en charge : analyse, benchmark ou contenu ; pour une demande hors périmètre ou privée sans source autorisée, ready=false et expliquer les informations/capacités manquantes. Ne pas produire le résultat final.

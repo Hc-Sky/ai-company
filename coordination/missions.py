@@ -21,6 +21,7 @@ from rag import catalogues
 from coordination import dialogue
 from coordination import web_sources
 from coordination import capabilities
+from coordination import professions
 
 ROOT=Path(__file__).resolve().parents[1]
 PRIVATE=ROOT/'.runtime/missions'
@@ -95,6 +96,9 @@ def plan(job):
         if not isinstance(data[key],list) or not low<=len(data[key])<=high or any(not isinstance(x,str) or not x.strip() or len(x)>600 for x in data[key]):raise ValueError('Liste de cadrage invalide')
     if not set(data['source_ids'])<=ids or (data['ready'] and data['missing_information']):raise ValueError('Sources ou informations manquantes incompatibles avec le lancement')
     if not isinstance(data['summary'],str) or not 1<=len(data['summary'])<=1500:raise ValueError('Résumé invalide')
+    specialty=professions.validate_bound(job,folder)
+    if specialty and (data['type']!='analyse' or (data['ready'] and not set(specialty['selection']['sources'])<=set(data['source_ids']))):
+        raise ValueError('Le cadrage SEO ne respecte pas le périmètre et les sources désignées.')
     return data
 
 def interaction(job,key):
@@ -110,6 +114,7 @@ def current_knowledge(job):
     if job.get('web_sources'):web_sources.validate(job,work(job),cfg)
     capabilities.bound(job,work(job))
     capabilities.bound_specialists(job,work(job),cfg)
+    professions.validate_bound(job,work(job))
 
 def check_launch(job):
     current_issue(job);current_knowledge(job)
@@ -207,6 +212,7 @@ def tick(spawn=subprocess.Popen):
                 issue=api('GET','/issues/'+uuid(issue['id']))
                 if issue.get('companyId')!=cfg['company_id'] or issue.get('parentId') or issue.get('projectId')!=cfg['inbox_project_id'] or issue.get('assigneeAgentId') or issue['status'] not in {'backlog','todo','in_review','blocked'}:continue
             prior=by_id.get(issue['id']);digest=fingerprint(issue)
+            if not professions.intake_ready(issue,cfg,PRIVATE/'ui-submissions'):continue
             if prior and prior['brief_sha256']==digest:continue
             version=prior['version']+1 if prior else 1
             if prior:

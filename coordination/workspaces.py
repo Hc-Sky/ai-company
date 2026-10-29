@@ -126,8 +126,12 @@ def launch(cid,revision,cfg,create,receipt_folder):
         raise ValueError('La réception doit être vérifiée. Actualiser le suivi ne relance pas de mission.')
     if workspace['revision']!=revision or not workspace['ready']:
         raise ValueError('Relisez la fiche actuelle et précisez objectif, résultat et périmètre avant de confier le cadrage.')
+    from coordination import professions
+    preparation=professions.check(cid,cfg)
     request_id=str(uuid4())
     body={'request_id':request_id,'description':submission(workspace['brief']),'context':recovered['context']}
+    if preparation:
+        body['description']+='\n\nParcours demandé : architecture SEO documentaire.\nDocuments désignés pour le cadrage : '+preparation['selection']['site_doc_id']+' et '+preparation['selection']['offer_doc_id']+'.\nDossier Atelier : '+cid
     with a.database() as db:
         changed=db.execute("UPDATE mission_drafts SET status='sending',request_id=?,submission=? WHERE conversation=? AND revision=? AND status='draft' AND NOT EXISTS(SELECT 1 FROM turns WHERE conversation=mission_drafts.conversation AND status='running')",
                            (request_id,json.dumps(body,ensure_ascii=False),cid,revision)).rowcount

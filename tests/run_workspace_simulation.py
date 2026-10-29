@@ -59,4 +59,25 @@ class SimulationTests(TestCase):
         self.assertEqual(request('/_stats')['posts'],1)
         self.assertIsNotNone(request('/_stats')['issue'])
 
+    def test_seo_selection_survives_real_http_submission(self):
+        from tests.test_professions import ROWS,CHOICE
+        request('/_reset',{})
+        with patch.object(a.catalogues,'load',return_value=(Path('.'),ROWS)):
+            selected=self.client.patch(self.route+'/requirements',json={'revision':1,'selection':CHOICE},headers=self.headers)
+            self.assertEqual(selected.status_code,200,selected.text)
+            result=self.client.post(self.route+'/launch',json={'revision':2},headers=self.headers)
+            self.assertEqual(result.status_code,200,result.text)
+            again=self.client.post(self.route+'/launch',json={'revision':2},headers=self.headers)
+            self.assertEqual(result.json(),again.json())
+            self.assertIn('Dossier Atelier :',request('/_stats')['issue']['description'])
+            self.assertEqual(request('/_stats')['posts'],1)
+
+    def test_incomplete_seo_never_calls_native_create(self):
+        from tests.test_professions import ROWS,CHOICE
+        request('/_reset',{})
+        with patch.object(a.catalogues,'load',return_value=(Path('.'),ROWS)):
+            self.client.patch(self.route+'/requirements',json={'revision':1,'selection':{**CHOICE,'offer_doc_id':''}},headers=self.headers)
+            self.assertEqual(self.client.post(self.route+'/launch',json={'revision':2},headers=self.headers).status_code,409)
+            self.assertEqual(request('/_stats')['posts'],0)
+
 if __name__=='__main__':main()

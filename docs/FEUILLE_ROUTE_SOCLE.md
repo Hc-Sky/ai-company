@@ -1,5 +1,7 @@
 # Feuille de route — compléter le socle avant contextualisation entreprise
 
+Avancée produit du 29 octobre : [pilote de préparation SEO](PILOTE_PREPARATION_SEO.md). Données désignées, profil métier versionné et contrôles de transmission intégrés au dossier existant ; recette technique réussie, sans exécution réelle d’un spécialiste. Prochain incrément : dépôt de fichiers/ZIP et traçabilité, selon le [cap de supervision](CAP_PRODUIT_SUPERVISION_DONNEES_METIERS_2026-10-29.md). Cette avancée ne clôture pas les limites d’isolation, de restauration ou de mise en production recensées ci-dessous.
+
 Priorité confirmée par l'utilisateur le 21 octobre 2026 : compléter le projet générique ; l'adaptation à Prestigious Yachting et aux autres activités viendra dans un second temps. Les besoins PY sont conservés en réserve et son contexte est désactivé. Une installation complète ne signifie pas l'activation de tous les outils optionnels : chaque capacité doit avoir un usage et une recette.
 
 ## État de départ

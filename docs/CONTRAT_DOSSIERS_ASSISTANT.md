@@ -13,3 +13,13 @@ Contrat additif du premier parcours continu, 28 octobre 2026. Les routes FastAPI
 Erreurs : 403 session/origine, 404 conversation inaccessible ou mission absente, 409 conflit de révision/dépôt incertain, 422 données incorrectes, 503 maintenance ou service amont indisponible. Une erreur n’est jamais une confirmation de création. Les champs supplémentaires sont refusés. Un contexte désactivé coupe aussi l’accès au dossier et à sa fiche.
 
 La fiche est un brouillon à relire, pas une compréhension parfaite du modèle. La complétude est contrôlée indépendamment du texte de sa réponse. Les sources restent associées aux échanges ; la mission reçoit la synthèse relue et utilise son acquisition documentaire existante. Les anciens messages ne sont pas présentés comme des consignes autorisées pour l’équipe.
+
+## Préparation SEO — ajout du 29 octobre
+
+- `GET /atelier/api/assistant/{cid}/requirements` expose le type choisi, les identifiants et dates des sources autorisées, les entrées disponibles/manquantes, la limite et le profil métier versionné. « Disponible » signifie qu’un document existe dans le catalogue contrôlé ; son contenu reste à vérifier au cadrage. Aucun appel modèle ni requête externe.
+- `PATCH` sur la même route accepte `revision` et `selection` contenant exactement `kind` (`general`, `seo-architecture`, `seo-audit`), `site_doc_id` et `offer_doc_id`. Le choix peut être incomplet pour préparer une demande ; une source étrangère est refusée. La révision est celle du même dossier, contrôlée comme la fiche. Après dépôt, aucune modification de sélection. La réponse porte la nouvelle révision.
+- Le dépôt existant vérifie à nouveau catalogue, empreintes des documents, profil et données nécessaires. Le parcours général garde son comportement. L’architecture documentaire exige deux désignations de documents (un même document peut couvrir les deux usages) et un périmètre décrit. Un audit complet reste non lançable dans ce pilote.
+- Le serveur ajoute une référence de dossier en fin de description pour les missions spécialisées. Le superviseur attend le reçu confirmé avant de les prendre en charge. Le worker vérifie l’association exacte dossier/mission/contexte et fige préparation et profil dans les entrées de cette version. Une référence textuelle seule ne donne aucun profil ni droit.
+- Cadrage, lancement et relecture vérifient les empreintes figées. Le cadrage spécialisé doit rester de type analyse documentaire et inclure les sources désignées s’il est prêt. Les anciennes missions sans spécialisation ne reçoivent aucun nouveau profil rétroactivement.
+
+Ce lot n’accepte pas de ZIP et ne crée aucun connecteur. Les entrées d’audit qui le nécessitent sont signalées comme manquantes, sans simuler une réception ou une analyse.

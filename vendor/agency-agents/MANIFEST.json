@@ -17,6 +17,10 @@
     {
       "path": "LICENSE",
       "sha256": "9a45258434d5cedf0af73c9ad4771373701225038d246c49219026c33677f66f"
+    },
+    {
+      "path": "marketing/marketing-seo-specialist.md",
+      "sha256": "cfa35eb3626230e1bc96ab3d434b42005b092fd4de8f517efe4a4b3f8fca60d0"
     }
   ],
   "installation": "Selected reference files only; no upstream scripts executed; adapted per-mission instructions loaded by Paperclip"
