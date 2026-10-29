@@ -1,5 +1,7 @@
 # L’Atelier — bureau vivant, travail concret et futur ERP
 
+Précisions utilisateur du 29 octobre : [cap produit de supervision, données et métiers](CAP_PRODUIT_SUPERVISION_DONNEES_METIERS_2026-10-29.md). L’accueil cible devient le pilotage global de l’activité, avec l’équipe Pixel intégrée, une conversation de supervision, la collecte des données manquantes et des spécialistes qualifiés. Le [premier parcours continu](PARCOURS_CONTINU_PREMIER_LOT.md) constitue une brique de cet ensemble.
+
 Recherche et cadrage du 27 octobre 2026. Les fonctionnalités décrites comme cibles sont des propositions de conception, pas des capacités livrées. Aucun nouvel accès métier, automatisme, email, recrutement ou développement autonome n’est activé par ce document.
 
 Complément du 28 octobre : [recherche de refonte du parcours complet](RECHERCHE_REFONTE_PARCOURS_ATELIER_2026-10-28.md), avec audit de l’interface actuelle, références techniques et ordre de réalisation recommandé. Cette proposition intègre la demande d’onboarding, de conversation écrite/vocale et de suivi interactif ; elle ne constitue pas une refonte déjà livrée.
