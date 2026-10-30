@@ -1,4 +1,10 @@
 flowchart LR
+%% Legende laterale FigJam : node 19:285.
+%% Gris continu : flux fonctionnel actuel.
+%% Bleu continu : dependance technique existante, sans ordre chronologique implicite.
+%% Pointilles violets : architecture cible a developper ou qualifier.
+%% Losange or : decision humaine. Cadre colore : regroupement fonctionnel.
+%% Lien sans fleche : association. Fleche : emetteur vers recepteur ou service sollicite.
 subgraph experience["01  INTERFACE ET OPERATEUR"]
   human["Opérateur humain"]
   atelier["L’Atelier / HTML CSS JavaScript"]
@@ -44,7 +50,7 @@ subgraph runtime["07  SERVICES, PERSISTANCE ET OBSERVABILITE"]
   qdrantRuntime["Qdrant 6333 : base vectorielle"]
   codexRuntime["Codex local : adaptateur Paperclip"]
   localStorage["SQLite et fichiers privés : conversations, dossiers, pièces et artefacts"]
-  postgresRuntime["PostgreSQL : base de données n8n"]
+  postgresRuntime["PostgreSQL : n8n (conteneur) et Paperclip (intégré, port 54329)"]
   tracingRuntime["OpenTelemetry OTLP HTTP vers Phoenix 6006"]
 end
 subgraph operations["DEPLOIEMENT ET VERSIONNEMENT"]
@@ -90,6 +96,7 @@ paperclip -->|"Adaptateur local"|codexRuntime
 portalApi -->|"Échanges et dossiers"|localStorage
 privateStore -->|"Pièces et artefacts"|localStorage
 coordinator -->|"n8n : SQL"|postgresRuntime
+paperclip -->|"Paperclip : SQL"|postgresRuntime
 rag -->|"Traces OTLP"|tracingRuntime
 docker --- qdrantRuntime
 docker --- postgresRuntime

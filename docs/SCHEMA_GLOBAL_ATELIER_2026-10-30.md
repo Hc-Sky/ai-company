@@ -6,15 +6,21 @@
 
 ![Architecture technique de L’Atelier](assets/schema-global-atelier-2026-10-30.png)
 
-La source du diagramme est conservée dans [SCHEMA_GLOBAL_ATELIER_2026-10-30.mmd](SCHEMA_GLOBAL_ATELIER_2026-10-30.mmd). Les annotations techniques et la légende sont éditables dans FigJam. Le tableau de référence utilisateur n’a pas été modifié.
+La source du diagramme est conservée dans [SCHEMA_GLOBAL_ATELIER_2026-10-30.mmd](SCHEMA_GLOBAL_ATELIER_2026-10-30.mmd). Correction du 30 octobre : la source et le tableau ci-dessous mentionnent désormais le PostgreSQL de Paperclip ; l’aperçu et FigJam ne sont pas encore alignés. Les annotations techniques et la légende sont éditables dans FigJam. Le tableau de référence utilisateur n’a pas été modifié.
 
 ## Lecture
+
+Une légende éditable a été ajoutée à droite du schéma depuis l’interface Chrome, après blocage du connecteur par son quota. [Ouvrir le panneau de légende](https://www.figma.com/board/Cn1wBP2bptPstsfqkULTec?node-id=19-285).
+
+![Schéma et légende latérale dans FigJam](assets/schema-legende-figma-2026-10-30.jpg)
 
 - Traits pleins : fonctions et parcours actuellement implémentés.
 - Pointillés violets : architecture cible, sans activation implicite de capacités.
 - Losanges or : approbation de production et validation du livrable.
 - Liaisons bleues : dépendances techniques existantes entre les fonctions et leurs services locaux.
 - Noms des agents : rôles techniques CMO, WRITER, RESEARCH et QA ; les personnages de l’interface sont volontairement omis.
+
+Précisions du panneau : le trait gris représente un flux fonctionnel actuel ; le trait bleu une dépendance à un modèle, une base ou un service, sans ordre chronologique implicite. Les pointillés violets représentent la cible à développer ou qualifier. Un cadre coloré regroupe les fonctions sans mesurer leur avancement. Un lien sans flèche indique une association, notamment entre profil et agent. La flèche va de celui qui transmet ou sollicite vers celui qui reçoit ou intervient.
 
 ## Distinctions techniques
 
@@ -31,7 +37,8 @@ La source du diagramme est conservée dans [SCHEMA_GLOBAL_ATELIER_2026-10-30.mmd
 | Exécution des missions | Adaptateur Codex local | Rôles CMO, WRITER, RESEARCH et QA |
 | Modèles locaux | Ollama ; port 11434 | `qwen3:4b-instruct` pour le chat, `nomic-embed-text` pour les embeddings |
 | Recherche vectorielle | Pipeline Python et Qdrant ; port 6333 | Recherche sur le corpus autorisé |
-| Persistance | SQLite, PostgreSQL et fichiers locaux | Conversations/dossiers ; base n8n ; originaux/reçus/artefacts |
+| Persistance | SQLite, PostgreSQL et fichiers locaux | Conversations/dossiers ; base n8n (conteneur) et données de référence de Paperclip (PostgreSQL intégré, port 54329) ; originaux/reçus/artefacts |
+| Services hérités | Python, FastAPI ; ports 8008, 8010, 8011 | RAG, campagne et benchmark : démarrés par défaut, utilisés seulement par des workflows désactivés, des recettes et des contrôles. Le portail appelle `rag.catalogues` directement |
 | Observabilité | OpenTelemetry, export OTLP HTTP, Phoenix ; port 6006 | Traces RAG et Ollama |
 | Exploitation | Docker Desktop, Docker Compose, scripts macOS | Conteneurs, volumes, démarrage et reprise |
 | Versionnement | Git et GitHub | Code, profils, contrats, règles, tests et documentation |
