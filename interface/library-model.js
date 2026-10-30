@@ -1,12 +1,14 @@
 /* Pure presentation model, shared by the library and its small node tests. */
 ((root)=>{
   'use strict';
-  const statuses={ready:'Prêt à lire',partial:'Lecture partielle',reference:'Image à décrire',needs_transcription:'Texte manquant',rejected:'Non lisible',link_pending:'Lien à consulter',unavailable:'Lecture à vérifier'};
-  const pending=d=>d.active&&!['ready','partial'].includes(d.status);
+  const statuses={ready:'Prêt à lire',partial:'Lecture partielle',reference:'Image à décrire',needs_transcription:'Texte manquant',rejected:'Non lisible',link_pending:'Lien à consulter',unavailable:'Lecture à vérifier',approved:'Validé',reviewed:'Contrôlé, à valider',unreviewed:'Non contrôlé'};
+  // Trois rayons : ce que vous donnez, ce que les agents rendent, ce que l'équipe sait déjà.
+  const shelves=[{id:'dossier',name:'Reçu de vous',icon:'clip',color:'t-blue',hint:'Ce que vous avez donné : fichiers, notes et liens, rangés par dossier.'},{id:'mission',name:'Rendu par les agents',icon:'doc',color:'t-green',hint:'Ce que les agents vous rendent : cadrages, livrables et contrôles qualité, avec leur état de contrôle.'},{id:'catalogue',name:'Mémoire',icon:'idea',color:'t-purple',hint:'Ce que l’équipe sait déjà sur cette activité : des sources datées et autorisées. Elle ne se remplit pas toute seule, ni à partir de vos apports ni à partir des missions.'}];
+  const pending=d=>d.origin!=='mission'&&d.active&&!['ready','partial'].includes(d.status);
   function visible(documents,{query='',filter='all',sort='name'}={}){
     const q=query.trim().toLocaleLowerCase('fr');
     return documents.filter(d=>(!q||[d.name,d.id,d.batch_name,d.dossier_title,d.url].filter(Boolean).join(' ').toLocaleLowerCase('fr').includes(q))&&
-      (filter==='all'||filter==='catalogue'&&d.origin==='catalogue'||filter==='dossier'&&d.origin==='dossier'||filter==='pending'&&pending(d)||filter==='excluded'&&!d.active))
+      (filter==='all'||filter===d.origin||filter==='pending'&&pending(d)||filter==='excluded'&&!d.active))
       .sort((a,b)=>sort==='date'?String(b.created).localeCompare(String(a.created)):a.name.localeCompare(b.name,'fr',{numeric:true}));
   }
   // Dossiers d'essai : conservés sur le disque, mais hors de la vue quotidienne.
@@ -23,7 +25,7 @@
     for(const d of shown)byId.set(d.key,{id:d.key,name:d.name,type:'document',doc:d});
     const groups=new Map([
       ['context:'+data.context,{id:'context:'+data.context,name:data.context_name,type:'context'}],
-      ['catalogue:'+data.context,{id:'catalogue:'+data.context,name:'Sources de l’activité',type:'catalogue'}],
+      ['catalogue:'+data.context,{id:'catalogue:'+data.context,name:'Mémoire de l’activité',type:'catalogue'}],
       ...data.dossiers.map(d=>['dossier:'+d.id,{id:'dossier:'+d.id,name:d.title,type:'dossier',dossier:d.id}]),
       ...data.archives.map(d=>[d.key,{id:d.key,name:d.name,type:'archive'}])
     ]);
@@ -84,6 +86,6 @@
     const k=Math.max(.25,Math.min(6,camera.k*factor));
     return {k,tx:point.x-(point.x-camera.tx)/camera.k*k,ty:point.y-(point.y-camera.ty)/camera.k*k};
   }
-  const api={statuses,pending,visible,withoutTestDossiers,graph,csv,motion,zoomAt};root.atelierLibraryModel=api;
+  const api={statuses,shelves,pending,visible,withoutTestDossiers,graph,csv,motion,zoomAt};root.atelierLibraryModel=api;
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

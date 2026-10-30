@@ -18,5 +18,43 @@ window.atelierContext=(()=>{
       for(const doc of active.slice(-3)){const link=document.createElement('a');link.textContent=doc.name;link.href=href+'&doc='+encodeURIComponent(doc.id);link.title='Lire '+doc.name;host.append(link);}
     }catch(e){if(id===request){$('#context-panel').hidden=false;$('#context-feedback').textContent=e.message;}}
   }
-  return {init:options=>{hooks=options;},load,reset,controls,get dirty(){return false;}};
+  // Joindre sur place : la mission reste affichée, l'accord et les contrôles serveur sont les mêmes que dans la Bibliothèque.
+  let picked=[],sending=false;const ids=new Map();
+  function showPicked(){
+    const host=$('#attach-list');host.replaceChildren();
+    for(const f of picked){const row=document.createElement('p');row.textContent=f.name;host.append(row);}
+    $('#attach-send').disabled=sending||!picked.length||!$('#attach-consent').checked;
+  }
+  function open(){
+    const current=hooks.state();
+    if(current.workspace&&current.workspace.status!=='draft'){hooks.notice('Cette mission est déjà confiée à l’équipe : ses documents sont figés. Pour ajouter un fichier, faites une nouvelle demande.');return;}
+    picked=[];$('#attach-files').value='';$('#attach-consent').checked=false;$('#attach-feedback').textContent='';showPicked();$('#attach-dialog').showModal();
+  }
+  async function send(){
+    if(sending||!picked.length||!$('#attach-consent').checked)return;
+    if(picked.some(f=>f.size>8*1024*1024)){$('#attach-feedback').textContent='Un fichier dépasse 8 Mio. Retirez-le avant l’ajout.';return;}
+    sending=true;showPicked();let done=0;
+    try{
+      if(!hooks.state().cid)await hooks.ensure();
+      const cid=hooks.state().cid;
+      for(const file of picked){
+        if(!ids.has(file))ids.set(file,crypto.randomUUID());
+        $('#attach-feedback').textContent='Lecture de '+file.name+'…';
+        const {workspace}=await hooks.api('/assistant/'+cid);
+        const query=new URLSearchParams({revision:workspace.revision,request_id:ids.get(file),filename:file.name,non_confidential:'true'});
+        await hooks.api('/assistant/'+cid+'/context/file?'+query,{method:'POST',body:file,headers:{'Content-Type':'application/octet-stream'}});done++;
+      }
+      await hooks.changed();$('#attach-dialog').close();
+      hooks.notice(done>1?done+' fichiers ajoutés au dossier.':'Fichier ajouté au dossier.');
+    }catch(e){$('#attach-feedback').textContent=e.message;if(done){picked=picked.slice(done);await hooks.changed().catch(()=>{});}}
+    finally{sending=false;showPicked();}
+  }
+  function bind(){
+    $('#attach-files').onchange=e=>{picked=[...e.target.files];showPicked();};
+    $('#attach-consent').onchange=showPicked;$('#attach-send').onclick=send;
+    $('#attach-cancel').onclick=()=>{if(!sending)$('#attach-dialog').close();};
+    $('#attach-dialog').addEventListener('cancel',e=>{if(sending)e.preventDefault();});
+    $('#context-add-library').onclick=e=>{e.preventDefault();open();};
+  }
+  return {init:options=>{hooks=options;bind();},load,reset,controls,open,get dirty(){return false;}};
 })();

@@ -26,42 +26,44 @@ async function assets(){
  setFloorSprites(await Promise.all(Array.from({length:9},async(_,i)=>{const img=await imageData('floors/floor_'+i+'.png');return sprite(img,0,0,16,16)})));
  const wall=await imageData('walls/wall_0.png');setWallSprites([Array.from({length:16},(_,i)=>sprite(wall,(i%4)*16,Math.floor(i/4)*32,16,32))]);
 }
-// Plan du bureau : une pièce par fonction, reliées par des portes. Les pièces sans agent restent vides.
+// Plan du bureau en pyramide : la Direction, le Cadrage, puis les équipes à la base. Les pièces sans agent restent vides.
 const rooms=[
- {name:'Direction',col:1,row:1,w:14,h:11,tile:5,color:{h:18,s:34,b:-22,c:-6,colorize:true}},
- {name:'Cadrage',col:16,row:1,w:14,h:11,tile:1,color:{h:34,s:30,b:2,c:-10,colorize:true}},
- {name:'Recherche',col:31,row:1,w:14,h:11,tile:3,color:{h:205,s:26,b:-4,c:-8,colorize:true}},
- {name:'Rédaction',col:1,row:13,w:14,h:12,tile:2,color:{h:135,s:16,b:-6,c:-8,colorize:true}},
- {name:'Qualité',col:16,row:13,w:14,h:12,tile:4,color:{h:45,s:10,b:6,c:-12,colorize:true}},
- {name:'Studio UX',note:'à recruter',col:31,row:13,w:7,h:12,tile:6,color:{h:285,s:18,b:-6,c:-8,colorize:true}},
- {name:'Développement',note:'à recruter',col:39,row:13,w:6,h:12,tile:7,color:{h:222,s:22,b:-24,c:-4,colorize:true}},
+ {name:'Direction',col:17,row:1,w:14,h:8,tile:5,color:{h:18,s:34,b:-22,c:-6,colorize:true}},
+ {name:'Cadrage',col:9,row:10,w:30,h:8,tile:1,color:{h:34,s:30,b:2,c:-10,colorize:true}},
+ {name:'Recherche',col:1,row:19,w:11,h:9,tile:3,color:{h:205,s:26,b:-4,c:-8,colorize:true}},
+ {name:'Rédaction',col:13,row:19,w:11,h:9,tile:2,color:{h:135,s:16,b:-6,c:-8,colorize:true}},
+ {name:'Qualité',col:25,row:19,w:9,h:9,tile:4,color:{h:45,s:10,b:6,c:-12,colorize:true}},
+ {name:'Studio UX',note:'à recruter',col:35,row:19,w:5,h:9,tile:6,color:{h:285,s:18,b:-6,c:-8,colorize:true}},
+ {name:'Développement',note:'à recruter',col:41,row:19,w:5,h:9,tile:7,color:{h:222,s:22,b:-24,c:-4,colorize:true}},
 ];
 const seatsByAgent:Record<string,string>={'CEO IA':'seat-ceo','CMO IA':'seat-cmo','Content Writer IA':'seat-writer','QA et Brand Reviewer':'seat-qa','Recherche concurrentielle IA':'seat-research'};
 function layout(){
- const cols=46,rows=26,tiles:number[]=[],tileColors:any[]=[],furniture:any[]=[];
+ const cols=47,rows=29,tiles:number[]=[],tileColors:any[]=[],furniture:any[]=[];
  const wallColor={h:215,s:10,b:-14,c:0,colorize:true};
- const doors=new Set(['7,12','8,12','22,12','23,12','37,12','42,12','43,12','15,6','15,7','30,6','30,7','15,19','15,20','30,19','30,20','38,19','38,20']);
+ const doors=new Set(['23,9','24,9','9,18','10,18','17,18','18,18','28,18','29,18','36,18','37,18','12,25','12,26','24,25','24,26','34,25','34,26','40,25','40,26']);
+ const inside=(c:number,r:number)=>doors.has(c+','+r)||rooms.some(z=>c>=z.col&&c<z.col+z.w&&r>=z.row&&r<z.row+z.h);
  for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
   const room=rooms.find(z=>c>=z.col&&c<z.col+z.w&&r>=z.row&&r<z.row+z.h);
   if(room){tiles.push(room.tile);tileColors.push(room.color);}
   else if(doors.has(c+','+r)){tiles.push(1);tileColors.push({h:30,s:8,b:-12,c:-8,colorize:true});}
-  else{tiles.push(0);tileColors.push(wallColor);}
+  else if([-1,0,1].some(y=>[-1,0,1].some(x=>inside(c+x,r+y)))){tiles.push(0);tileColors.push(wallColor);}
+  else{tiles.push(255);tileColors.push(null);}
  }
  const put=(type:string,col:number,row:number,uid=type+'-'+furniture.length)=>furniture.push({uid,type,col,row});
- const desk=(col:number,row:number,seat:string,chair='WOODEN_CHAIR_BACK',pc='PC_BACK')=>{put('DESK_FRONT',col,row);put(pc,col+1,row-1);put(chair,col+1,row+1,seat);};
- // Direction : bureau central, coin salon.
- put('DOUBLE_BOOKSHELF',2,1);put('LARGE_PAINTING',7,1);put('CLOCK',12,1);desk(7,5,'seat-ceo');put('SOFA_FRONT',2,9);put('COFFEE_TABLE',2,6);put('LARGE_PLANT',12,8);put('PLANT',1,4);
- // Cadrage : tableau et table de réunion.
- put('WHITEBOARD',18,1);put('SMALL_PAINTING',24,1);desk(24,5,'seat-cmo');put('TABLE_FRONT',18,5);put('WOODEN_CHAIR_SIDE',17,6);put('WOODEN_CHAIR_SIDE',21,6);put('PLANT_2',28,9);put('BIN',16,10);
+ const desk=(col:number,row:number,seat:string)=>{put('DESK_FRONT',col,row);put('PC_BACK',col+1,row-1);put('WOODEN_CHAIR_BACK',col+1,row+1,seat);};
+ // Direction : le sommet, bibliothèque et coin salon.
+ put('DOUBLE_BOOKSHELF',18,1);put('LARGE_PAINTING',23,1);put('CLOCK',27,1);put('BOOKSHELF',28,1);desk(23,4,'seat-ceo');put('COFFEE_TABLE',18,5);put('SOFA_FRONT',18,7);put('LARGE_PLANT',28,5);put('PLANT',17,3);
+ // Cadrage : tableau, table de réunion et poste.
+ put('WHITEBOARD',13,10);put('SMALL_PAINTING',18,10);put('BOOKSHELF',27,10);put('HANGING_PLANT',34,10);put('TABLE_FRONT',13,12);put('WOODEN_CHAIR_SIDE',12,13);put('WOODEN_CHAIR_SIDE',16,13);desk(30,13,'seat-cmo');put('PLANT_2',37,11);put('BIN',9,11);
  // Recherche : les rayonnages.
- put('DOUBLE_BOOKSHELF',32,1);put('BOOKSHELF',35,1);put('DOUBLE_BOOKSHELF',38,1);put('BOOKSHELF',41,1);desk(37,5,'seat-research');put('WHITEBOARD',32,4);put('SMALL_TABLE_FRONT',41,7);put('COFFEE',41,7);put('CACTUS',43,4);put('PLANT',31,9);
- // Rédaction : bibliothèque et plantes.
- put('BOOKSHELF',2,13);put('SMALL_PAINTING_2',6,13);put('HANGING_PLANT',9,13);put('DOUBLE_BOOKSHELF',11,13);desk(6,18,'seat-writer');put('SOFA_SIDE',1,18);put('LARGE_PLANT',12,19);put('PLANT_2',1,22);
+ put('DOUBLE_BOOKSHELF',1,19);put('BOOKSHELF',3,19);put('DOUBLE_BOOKSHELF',5,19);put('PLANT',7,20);desk(5,23,'seat-research');put('SMALL_TABLE_FRONT',8,23);put('COFFEE',8,23);put('CACTUS',1,25);
+ // Rédaction : lecture et plantes.
+ put('BOOKSHELF',13,19);put('SMALL_PAINTING_2',15,19);put('HANGING_PLANT',20,19);put('BOOKSHELF',21,19);desk(17,22,'seat-writer');put('SOFA_SIDE',13,22);put('LARGE_PLANT',21,23);put('PLANT_2',14,25);
  // Qualité : poste de contrôle.
- put('WHITEBOARD',18,13);put('CLOCK',24,13);desk(21,18,'seat-qa');put('SMALL_TABLE_FRONT',17,21);put('BIN',28,23);put('PLANT',28,15);
- // Pièces à pourvoir : postes éteints, aucun agent.
- put('LARGE_PAINTING',33,13);desk(33,18,'seat-ux','WOODEN_CHAIR_BACK','PC_BACK');put('PLANT_2',31,22);put('CACTUS',36,15);
- put('BOOKSHELF',40,13);desk(40,18,'seat-dev','WOODEN_CHAIR_BACK','PC_BACK');put('POT',43,22);
+ put('WHITEBOARD',25,19);put('CLOCK',31,19);desk(28,22,'seat-qa');put('SMALL_TABLE_FRONT',25,22);put('PLANT',33,21);put('BIN',32,26);
+ // Pièces à pourvoir : un poste, aucun agent.
+ put('LARGE_PAINTING',38,19);desk(36,22,'seat-ux');put('CACTUS',39,22);put('PLANT_2',36,25);
+ put('BOOKSHELF',42,19);desk(41,22,'seat-dev');put('PLANT',45,20);put('POT',45,26);
  return {version:1,cols,rows,tiles,tileColors,furniture} as any;
 }
 function shortName(a:any,m:any){return (window as any).atelier?.displayName(a)||a.name;}

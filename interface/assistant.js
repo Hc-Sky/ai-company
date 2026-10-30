@@ -193,8 +193,8 @@ async function refreshNow(){
   else{await poll();if(data?.workspace?.status==='draft')await loadRequirements();}
 }
 const contextRefresh=refreshNow;refreshNow=async()=>{await contextRefresh();await window.atelierContext.load();};
-window.atelierContext.init({api,controls,state:()=>({cid:current,context:data?.context,workspace:data?.workspace,busy,dirty:briefDirty||requirementsDirty||missionDirty}),busy:setBusy,changed:async()=>{data=await api('/assistant/'+current);render();await loadRequirements();}});
-$('#attach-doc').onclick=async()=>{if(busy)return;setBusy(true);try{if(!current)await start();location.href='/atelier/bibliotheque?context='+encodeURIComponent(data.context)+'&dossier='+encodeURIComponent(current)+'&ajouter=1';}catch(error){note(error.message);setBusy(false);}};
+window.atelierContext.init({api,controls,state:()=>({cid:current,context:data?.context,workspace:data?.workspace,busy,dirty:briefDirty||requirementsDirty||missionDirty}),busy:setBusy,notice:note,ensure:start,changed:async()=>{data=await api('/assistant/'+current);render();await loadRequirements();}});
+$('#attach-doc').onclick=()=>{if(!busy)window.atelierContext.open();};
 const starterTexts={analyse:'Je veux analyser ',benchmark:'Je veux comparer ',contenu:'Je veux rédiger '};
 $('#close-mission').onclick=async()=>{
   if(busy)return;const missionId=standalone||data?.workspace?.mission?.id;const dossier=!missionId;

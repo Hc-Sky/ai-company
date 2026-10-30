@@ -428,7 +428,7 @@ def library_data(context:str,dossier:str|None=None):
 
 
 @router.get('/atelier/api/library/document',dependencies=[Depends(guard)])
-def library_document(context:str,origin:Literal['catalogue','dossier'],id:str,dossier:str|None=None):
+def library_document(context:str,origin:Literal['catalogue','dossier','mission'],id:str,dossier:str|None=None):
     from coordination import library
     return context_action(lambda _:library.document(context,origin,id,manager().config(),dossier))
 

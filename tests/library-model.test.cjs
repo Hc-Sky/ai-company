@@ -65,3 +65,8 @@ test('une conversation vide sans document est masquée, pas celle qui a des piè
   const data={dossiers:[{id:'a',title:'Nouvelle conversation'},{id:'b',title:'Nouvelle conversation'}],documents:[{key:'1',dossier:'b'}],archives:[],relations:[]};
   assert.deepEqual(model.withoutTestDossiers(data).dossiers.map(d=>d.id),['b']);
 });
+test('each shelf only holds its own origin and agent documents are never pending inputs',()=>{
+  const docs=[{name:'A',origin:'dossier',active:true,status:'ready'},{name:'B',origin:'mission',active:true,status:'unreviewed'},{name:'C',origin:'catalogue',active:true,status:'ready'}];
+  for(const [filter,name] of [['dossier','A'],['mission','B'],['catalogue','C']])assert.deepEqual(model.visible(docs,{filter}).map(d=>d.name),[name]);
+  assert.equal(model.visible(docs,{filter:'pending'}).length,0);assert.equal(model.shelves.length,3);
+});
