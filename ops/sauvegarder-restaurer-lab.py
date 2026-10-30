@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import secrets
 import shutil
+import sqlite3
 import subprocess
 import sys
 import tarfile
@@ -67,6 +68,43 @@ def copy_tree(src,dst):
         if p.name=='.env' or p.name.startswith('.env.') and p.name!='.env.example':continue
         if p.is_symlink():raise ValueError('Lien symbolique à examiner avant sauvegarde')
         if p.is_file():copy_file(p,dst/p.relative_to(src))
+
+
+def sqlite_counts(db):
+    tables=[r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name")]
+    return {t:db.execute('SELECT count(*) FROM "'+t.replace('"','""')+'"').fetchone()[0] for t in tables}
+
+
+def capture_assistant(src,target):
+    # Dossiers et apports : copie en ligne des bases, sans les fichiers WAL d'un moteur actif.
+    summary={'databases':{},'files':0}
+    if src.is_symlink():raise ValueError('Lien symbolique interdit dans les fichiers sensibles')
+    if not src.is_dir():return summary
+    for p in sorted(src.rglob('*')):
+        if p.is_symlink():raise ValueError('Lien symbolique à examiner avant sauvegarde')
+        if not p.is_file() or p.parent==src and p.name.endswith(('.sqlite-wal','.sqlite-shm')):continue
+        out=target/p.relative_to(src);out.parent.mkdir(parents=True,exist_ok=True)
+        if p.parent==src and p.suffix=='.sqlite':
+            source=sqlite3.connect(p.as_uri()+'?mode=ro',uri=True);copy=sqlite3.connect(out)
+            try:source.backup(copy);summary['databases'][p.name]=sqlite_counts(copy)
+            finally:copy.close();source.close()
+            out.chmod(0o600)
+        else:copy_file(p,out)
+        summary['files']+=1
+    return summary
+
+
+def verify_assistant(target,expected):
+    if expected is None:return None  # Archive antérieure à la couverture de l'assistant.
+    found=sum(p.is_file() for p in target.rglob('*')) if target.is_dir() else 0
+    if found!=expected['files']:raise RuntimeError('Pièces de l’assistant non restaurées')
+    for name,counts in expected['databases'].items():
+        db=sqlite3.connect((target/name).as_uri()+'?mode=ro&immutable=1',uri=True)
+        try:
+            if db.execute('PRAGMA integrity_check').fetchone()[0]!='ok':raise RuntimeError('Base de l’assistant altérée')
+            if sqlite_counts(db)!=counts:raise RuntimeError('Comptages de l’assistant différents')
+        finally:db.close()
+    return {'files':found,'databases':expected['databases']}
 
 
 def sql_n8n(query,container='ai-company-lab-db-1',restored=False):
@@ -133,6 +171,7 @@ def capture(dest):
     copy_tree(ROOT/'.runtime/n8n-chain',dest/'coordination')
     for name in ['missions','benchmark-lbt','coordination']:
         copy_tree(ROOT/'.runtime'/name,dest/'runtime-state'/name)
+    assistant=capture_assistant(ROOT/'.runtime/assistant',dest/'runtime-state/assistant')
     for name in ['agents','docs','infra','knowledge','ops','rag','schemas','observability','coordination','tests','projects','contexts','vendor','interface']:
         copy_tree(ROOT/name,dest/'source'/name)
     for p in ROOT.iterdir():
@@ -159,7 +198,7 @@ def capture(dest):
               'lab_agents':{a['id']:a['status'] for a in agents},
               'critical_tasks':[{k:task[k] for k in ['id','identifier','status']} for task in [http('http://127.0.0.1:3100/api/issues/'+iid) for iid in ['16136464-503a-4ee9-96fb-861dbca845c4','b35cf130-5b36-4f4f-a2b6-b9c57faeeb4e','cc90a8ac-8bed-4383-b28b-44f736dd2307']]],
               'paperclip_backup':{k:backup[k] for k in ['startedAt','finishedAt','durationMs']},
-              'n8n_counts':n8n_counts,
+              'n8n_counts':n8n_counts,'assistant':assistant,
               'qdrant':[],'aliases':http('http://127.0.0.1:6333/aliases')['result']['aliases'],
               'ollama_models':[{k:x[k] for k in ['name','digest','size']} for x in http('http://127.0.0.1:11434/api/tags')['models']],
               'codex_claude_login_sessions_included':False,'notes':'Instantanés cohérents par moteur ; pas de transaction globale entre services.'}
@@ -261,7 +300,8 @@ for(const r of JSON.parse(fs.readFileSync('/backup/restored-credentials.json','u
         command(['git','-C',str(target),'fsck','--full'])
     jobs=list((data/'runtime-state/missions/jobs').glob('*.json'))
     report['checks']['mission_state']={'jobs':len(jobs),'states':[json.loads(p.read_text())['status'] for p in jobs],
-        'contexts_configured':(data/'source/contexts').is_dir(),'git_histories_verified':len(metadata.get('git_repos',[]))};save()
+        'contexts_configured':(data/'source/contexts').is_dir(),'git_histories_verified':len(metadata.get('git_repos',[]))}
+    report['checks']['assistant_state']=verify_assistant(data/'runtime-state/assistant',metadata.get('assistant'));save()
     q=container('qdrant',IMAGES['qdrant'])
     qcode=r'''const fs=require('fs'),assert=require('assert');(async()=>{
  const base='http://'+process.argv[1]+':6333';for(let i=0;i<80;i++){try{if((await fetch(base+'/readyz')).ok)break;}catch{}await new Promise(r=>setTimeout(r,500));}
