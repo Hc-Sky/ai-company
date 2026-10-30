@@ -95,7 +95,7 @@ def browser_page(request:Request,filename:str):
 
 @router.get('/atelier/assets/{name}')
 def assets(name:str):
-    if name not in {'app.js','app.css','shell.css','office.js','office.css','assistant.js','assistant.css','documents.js','context-inputs.js','library.css','library.js','library-model.js'}:raise HTTPException(404)
+    if name not in {'shell.js','app.js','app.css','shell.css','office.js','office.css','assistant.js','assistant.css','documents.js','context-inputs.js','library.css','library.js','library-model.js'}:raise HTTPException(404)
     return FileResponse(ASSETS/name,headers={'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff'})
 
 

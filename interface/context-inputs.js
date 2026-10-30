@@ -15,7 +15,7 @@ window.atelierContext=(()=>{
       $('#context-scope').textContent=value.editable?'Sources et apports, réunis au même endroit.':'Les entrées confiées à l’équipe restent consultables.';
       $('#context-counts').textContent=value.available.length+' sources de l’activité · '+active.length+' apport'+(active.length>1?'s':'')+(pending.length?' · '+pending.length+' à compléter':'');
       const host=$('#context-quick-docs');host.replaceChildren();
-      for(const doc of active.slice(-3)){const link=document.createElement('a');link.textContent=(doc.status==='ready'?'▤ ':'◷ ')+doc.name;link.href=href+'&doc='+encodeURIComponent(doc.id);link.title='Lire '+doc.name;host.append(link);}
+      for(const doc of active.slice(-3)){const link=document.createElement('a');link.textContent=doc.name;link.href=href+'&doc='+encodeURIComponent(doc.id);link.title='Lire '+doc.name;host.append(link);}
     }catch(e){if(id===request){$('#context-panel').hidden=false;$('#context-feedback').textContent=e.message;}}
   }
   return {init:options=>{hooks=options;},load,reset,controls,get dirty(){return false;}};

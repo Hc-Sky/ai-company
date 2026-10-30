@@ -3844,7 +3844,7 @@
   function draw(time) {
     const canvas = $("#office-canvas");
     const stage = $("#office-stage");
-    const rect = stage.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
+    const rect = stage.getBoundingClientRect(), dpr = 2;
     const width = Math.round(rect.width * dpr), height = Math.round(rect.height * dpr);
     if (width < 1 || height < 1) return;
     if (canvas.width !== width || canvas.height !== height) {
@@ -3918,7 +3918,23 @@
     }
   };
   $("#replay-stop").onclick = () => stopReplay();
-  window.atelierOffice = { replay: replayMission, showAgent: (id) => {
+  function setBubble(agentId, text) {
+    const id = identities.get(agentId);
+    const pin = id ? pins.get(id) : null;
+    if (!pin) return;
+    let bubble = pin.querySelector("em");
+    if (!text) {
+      bubble?.remove();
+      return;
+    }
+    if (!bubble) {
+      bubble = document.createElement("em");
+      bubble.className = "office-bubble";
+      pin.prepend(bubble);
+    }
+    bubble.textContent = text;
+  }
+  window.atelierOffice = { setBubble, replay: replayMission, showAgent: (id) => {
     focus = id;
     showAgent(id);
   } };
