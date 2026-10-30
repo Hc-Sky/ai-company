@@ -3550,18 +3550,27 @@
   }
   var rooms = [
     { name: "Direction", col: 17, row: 1, w: 14, h: 8, tile: 5, color: { h: 18, s: 34, b: -22, c: -6, colorize: true } },
-    { name: "Cadrage", col: 9, row: 10, w: 30, h: 8, tile: 1, color: { h: 34, s: 30, b: 2, c: -10, colorize: true } },
+    { name: "Cadrage", col: 9, row: 10, w: 20, h: 8, tile: 1, color: { h: 34, s: 30, b: 2, c: -10, colorize: true } },
+    { name: "Salle de pause", col: 30, row: 10, w: 9, h: 8, tile: 1, color: { h: 172, s: 22, b: -14, c: -8, colorize: true } },
     { name: "Recherche", col: 1, row: 19, w: 11, h: 9, tile: 3, color: { h: 205, s: 26, b: -4, c: -8, colorize: true } },
     { name: "R\xE9daction", col: 13, row: 19, w: 11, h: 9, tile: 2, color: { h: 135, s: 16, b: -6, c: -8, colorize: true } },
     { name: "Qualit\xE9", col: 25, row: 19, w: 9, h: 9, tile: 4, color: { h: 45, s: 10, b: 6, c: -12, colorize: true } },
     { name: "Studio UX", note: "\xE0 recruter", col: 35, row: 19, w: 5, h: 9, tile: 6, color: { h: 285, s: 18, b: -6, c: -8, colorize: true } },
     { name: "D\xE9veloppement", note: "\xE0 recruter", col: 41, row: 19, w: 5, h: 9, tile: 7, color: { h: 222, s: 22, b: -24, c: -4, colorize: true } }
   ];
+  function blockHiddenTiles() {
+    for (const z of rooms) {
+      const r = z.row + z.h - 1;
+      for (let c = z.col; c < z.col + z.w; c++) if (!office.tileMap[r + 1] || office.tileMap[r + 1][c] === 0) office.blockedTiles.add(c + "," + r);
+    }
+    for (const c of [12, 24, 34, 40]) office.blockedTiles.add(c + ",26");
+    office.blockedTiles.add("29,14");
+  }
   var seatsByAgent = { "CEO IA": "seat-ceo", "CMO IA": "seat-cmo", "Content Writer IA": "seat-writer", "QA et Brand Reviewer": "seat-qa", "Recherche concurrentielle IA": "seat-research" };
   function layout() {
     const cols = 47, rows = 29, tiles = [], tileColors = [], furniture = [];
     const wallColor = { h: 215, s: 10, b: -14, c: 0, colorize: true };
-    const doors = /* @__PURE__ */ new Set(["23,9", "24,9", "9,18", "10,18", "17,18", "18,18", "28,18", "29,18", "36,18", "37,18", "12,25", "12,26", "24,25", "24,26", "34,25", "34,26", "40,25", "40,26"]);
+    const doors = /* @__PURE__ */ new Set(["23,9", "24,9", "9,18", "10,18", "17,18", "18,18", "27,18", "28,18", "29,13", "29,14", "36,18", "37,18", "12,25", "12,26", "24,25", "24,26", "34,25", "34,26", "40,25", "40,26"]);
     const inside = (c, r) => doors.has(c + "," + r) || rooms.some((z) => c >= z.col && c < z.col + z.w && r >= z.row && r < z.row + z.h);
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
       const room = rooms.find((z) => c >= z.col && c < z.col + z.w && r >= z.row && r < z.row + z.h);
@@ -3596,14 +3605,24 @@
     put("PLANT", 17, 3);
     put("WHITEBOARD", 13, 10);
     put("SMALL_PAINTING", 18, 10);
-    put("BOOKSHELF", 27, 10);
-    put("HANGING_PLANT", 34, 10);
+    put("BOOKSHELF", 26, 10);
     put("TABLE_FRONT", 13, 12);
     put("WOODEN_CHAIR_SIDE", 12, 13);
     put("WOODEN_CHAIR_SIDE", 16, 13);
-    desk(30, 13, "seat-cmo");
-    put("PLANT_2", 37, 11);
+    desk(22, 13, "seat-cmo");
+    put("PLANT_2", 19, 11);
     put("BIN", 9, 11);
+    put("LARGE_PAINTING", 32, 10);
+    put("HANGING_PLANT", 36, 10);
+    put("SOFA_FRONT", 31, 12, "pause-a");
+    put("COFFEE_TABLE", 31, 13);
+    put("COFFEE", 32, 13);
+    put("SOFA_FRONT", 35, 12, "pause-b");
+    put("COFFEE_TABLE", 35, 13);
+    put("COFFEE", 35, 13);
+    put("CUSHIONED_BENCH", 33, 16, "pause-c");
+    put("PLANT", 38, 14);
+    put("PLANT_2", 30, 15);
     put("DOUBLE_BOOKSHELF", 1, 19);
     put("BOOKSHELF", 3, 19);
     put("DOUBLE_BOOKSHELF", 5, 19);
@@ -3645,31 +3664,104 @@
   function memberFor(id) {
     return latest?.office?.members.find((m) => m.agent_id === id);
   }
-  function atRest(ch) {
-    if (ch.isActive || motions.has(ch.id)) return;
+  var restPlan = /* @__PURE__ */ new Map();
+  var between = (low, high) => low + Math.random() * (high - low);
+  function sit(ch, seat) {
+    ch.state = CharacterState.TYPE;
+    ch.dir = seat.facingDir;
+    ch.frame = 0;
+    ch.seatTimer = 1e6;
+  }
+  function stand(ch) {
     if (ch.state === CharacterState.TYPE) {
-      ch.seatTimer = 1e6;
-      return;
-    }
-    if (ch.state !== CharacterState.IDLE) return;
-    const seat = office.seats.get(ch.seatId);
-    if (!seat) return;
-    if (ch.tileCol === seat.seatCol && ch.tileRow === seat.seatRow) {
-      ch.state = CharacterState.TYPE;
-      ch.dir = seat.facingDir;
+      ch.state = CharacterState.IDLE;
       ch.frame = 0;
-      ch.seatTimer = 1e6;
-      return;
     }
-    const key = seat.seatCol + "," + seat.seatRow, own = office.blockedTiles.delete(key), path = findPath(ch.tileCol, ch.tileRow, seat.seatCol, seat.seatRow, office.tileMap, office.blockedTiles);
+    ch.wanderTimer = 99999;
+  }
+  function walkTo(ch, col, row) {
+    const key = col + "," + row, own = office.blockedTiles.delete(key), path = findPath(ch.tileCol, ch.tileRow, col, row, office.tileMap, office.blockedTiles);
     if (own) office.blockedTiles.add(key);
-    if (path.length) {
-      ch.path = path;
-      ch.moveProgress = 0;
-      ch.state = CharacterState.WALK;
-      ch.frame = 0;
-      ch.frameTimer = 0;
-    } else ch.wanderTimer = 99999;
+    if (!path.length) return false;
+    stand(ch);
+    ch.path = path;
+    ch.moveProgress = 0;
+    ch.state = CharacterState.WALK;
+    ch.frame = 0;
+    ch.frameTimer = 0;
+    return true;
+  }
+  var at = (ch, seat) => ch.tileCol === seat.seatCol && ch.tileRow === seat.seatRow;
+  function freePauseSeat() {
+    const taken = new Set([...restPlan.values()].map((p) => p.target));
+    return [...office.seats.keys()].filter((id) => id.startsWith("pause") && !taken.has(id)).sort(() => Math.random() - 0.5)[0];
+  }
+  function atRest(ch) {
+    const own = office.seats.get(ch.seatId);
+    if (!own) return;
+    if (ch.isActive) {
+      restPlan.delete(ch.id);
+      if (ch.state === CharacterState.TYPE && !at(ch, own)) ch.state = CharacterState.IDLE;
+      return;
+    }
+    if (motions.has(ch.id) || !online || motionPaused) return;
+    if (ch.state === CharacterState.TYPE) ch.seatTimer = 1e6;
+    if (ch.state === CharacterState.WALK) return;
+    ch.wanderTimer = 99999;
+    const now = performance.now(), aid = [...identities].find(([, v]) => v === ch.id)?.[0], stay = !!replay || visibleRequest(memberFor(aid || "")).length > 0;
+    let plan = restPlan.get(ch.id);
+    if (!plan) {
+      plan = { stage: "seat", until: now + between(3e4, 9e4), moves: 0 };
+      restPlan.set(ch.id, plan);
+    }
+    if (stay && plan.stage !== "seat") plan = { stage: "seat", until: now + between(3e4, 9e4), moves: 0 }, restPlan.set(ch.id, plan);
+    if (plan.stage === "seat") {
+      if (!at(ch, own)) {
+        if (!walkTo(ch, own.seatCol, own.seatRow)) sit(ch, own);
+        return;
+      }
+      if (ch.state !== CharacterState.TYPE) sit(ch, own);
+      if (!stay && now > plan.until) {
+        plan.stage = "room";
+        plan.moves = 2 + Math.floor(Math.random() * 2);
+        plan.until = 0;
+      }
+      return;
+    }
+    if (plan.stage === "room") {
+      if (now < plan.until) return;
+      if (plan.moves > 0) {
+        const room = rooms.find((z) => own.seatCol >= z.col && own.seatCol < z.col + z.w && own.seatRow >= z.row && own.seatRow < z.row + z.h);
+        for (let tries = 0; tries < 12; tries++) {
+          const c = room.col + Math.floor(Math.random() * room.w), r = room.row + Math.floor(Math.random() * room.h);
+          if (!office.blockedTiles.has(c + "," + r) && walkTo(ch, c, r)) break;
+        }
+        plan.moves--;
+        plan.until = now + between(3e3, 8e3);
+        return;
+      }
+      plan.target = freePauseSeat();
+      plan.stage = plan.target ? "pause" : "seat";
+      plan.until = now + between(3e4, 9e4);
+      return;
+    }
+    const seat = office.seats.get(plan.target);
+    if (!seat) {
+      restPlan.delete(ch.id);
+      return;
+    }
+    if (!at(ch, seat)) {
+      if (!walkTo(ch, seat.seatCol, seat.seatRow)) restPlan.delete(ch.id);
+      else plan.until = 0;
+      return;
+    }
+    if (ch.state !== CharacterState.TYPE) {
+      sit(ch, seat);
+      plan.until = now + between(6e4, 12e4);
+    }
+    if (now > plan.until) {
+      restPlan.set(ch.id, { stage: "seat", until: now + between(3e4, 9e4), moves: 0 });
+    }
   }
   function moveTo(id, col, row, label, duration = 14e3) {
     const ch = office.characters.get(id);
@@ -3840,6 +3932,7 @@
   }
   function replayMission(id) {
     if (!online) return;
+    restPlan.clear();
     const events = (latest?.office?.events || []).filter((e) => e.id.split(":")[0] === id);
     if (!events.length) return;
     motions.clear();
@@ -3940,6 +4033,7 @@
     for (const [aid, n] of identities) {
       const ch = office.characters.get(n), pin = pins.get(n);
       if (!ch || !pin) continue;
+      pin.classList.toggle("is-asleep", restPlan.get(n)?.stage === "pause" && ch.state === CharacterState.TYPE && !ch.isActive);
       pin.style.left = (offsetX + ch.x * zoom) / dpr + "px";
       pin.style.top = (offsetY + (ch.y - 15) * zoom) / dpr + "px";
       pin.style.height = Math.max(28, 30 * zoom / dpr) + "px";
@@ -3967,6 +4061,7 @@
     try {
       await assets();
       office = new OfficeState(layout());
+      blockHiddenTiles();
       initialized = true;
       $("#office-loading").classList.add("hidden");
       if (latest) reconcile(latest, online);

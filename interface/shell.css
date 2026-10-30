@@ -525,3 +525,10 @@ body.studio #office-stage{aspect-ratio:47/29;height:auto;min-height:0;background
 .atelier-shell nav .nav.active .tile,.atelier-shell nav .nav[aria-current=page] .tile{color:var(--ink)}
 .atelier-shell .icon{stroke-width:1.5}
 .shell-search .icon,.shell-new .icon{font-size:15px}
+
+/* Bureau : un agent en pause */
+body.studio .office-pin.is-asleep span{opacity:0}
+body.studio .office-pin.is-asleep:hover span,body.studio .office-pin.is-asleep:focus-visible span,body.studio .office-pin.is-asleep.selected span{opacity:1}
+body.studio .office-pin.is-asleep::after{content:"z z";position:absolute;left:58%;top:-12px;font-size:11px;font-weight:700;letter-spacing:1px;color:#fff;text-shadow:0 0 2px rgba(29,29,31,.9);white-space:nowrap;animation:doze 2.8s ease-in-out infinite}
+@keyframes doze{0%,100%{opacity:.35;transform:translateY(2px)}50%{opacity:1;transform:translateY(-2px)}}
+@media (prefers-reduced-motion:reduce){body.studio .office-pin.is-asleep::after{animation:none}}
