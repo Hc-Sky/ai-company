@@ -277,3 +277,5 @@ body.studio .office-pin span{background:rgba(29,29,31,.78);color:#fff;border:0;b
 body.studio .office-pin:hover span,body.studio .office-pin.selected span{background:var(--action)}
 body.studio .office-pin.running span::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:#34c759;margin-right:4px}
 @media (max-width:1100px){.team-layout{grid-template-columns:minmax(0,1fr)}}
+#team-full[hidden]{display:none}
+#team-view .team-layout .view-link{margin:0}
