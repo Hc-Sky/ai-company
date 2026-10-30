@@ -30,6 +30,21 @@ Les relations sont celles dont le système dispose : activité → source / doss
 
 ## Vérification
 
-146 tests serveur et 4 tests du modèle de présentation : sources / dossiers autorisés, lecture de pièces, provenance des archives, création sans modèle, pièces altérées, filtres, CSV avec guillemets et limite d’aperçu, sous-graphe sans relations inventées.
+146 tests serveur pour le lot bibliothèque et 7 tests du modèle de présentation / mouvement : sources / dossiers autorisés, lecture de pièces, provenance des archives, création sans modèle, pièces altérées, filtres, CSV avec guillemets et limite d’aperçu, sous-graphe sans relations inventées, réaction des voisins à un déplacement, stabilité des points fixés et zoom ancré au pointeur. Le complément d’interactions n’a pas modifié les routes serveur.
 
 Recette réelle dans le navigateur local : trois vues, tableau central, document ouvert depuis le graphe, graphe local, création d’un dossier et dépôt d’un CSV de démonstration. Aucun appel à Graphify, modèle, agent natif ou nouveau fournisseur pour ces opérations. Les données de recette ne sont pas des informations commerciales validées.
+
+## Complément : manipuler le réseau
+
+À la demande de l’utilisateur, le graphe devient un espace manipulable, avec les interactions de navigation et de forces comme référence dans la [documentation Obsidian](https://obsidian.md/help/plugins/graph).
+
+- Survol ou focus clavier : le point grandit, ses voisins et connexions ressortent, une carte montre le nom complet et l’état.
+- Glisser un point : le point suit le pointeur, les voisins réagissent par des ressorts amortis, puis le réseau se stabilise. Le relâchement d’un déplacement n’ouvre pas de document.
+- Cliquer un point documentaire ou appuyer sur Entrée : ouvrir la lecture centrale.
+- Glisser le fond : déplacer la caméra. La molette zoome autour du pointeur ; les boutons et touches `+` / `-` permettent aussi le zoom.
+- Clic droit ou Maj+F10 : épingler / libérer le point, isoler ses connexions, ouvrir le document. L’épinglage concerne cette session visuelle et n’écrit pas dans les données de la mission.
+- Barre du graphe : pause / reprise, taille des points, espacement, recentrage et grande vue. Échap ferme d’abord le menu ou les réglages, puis la grande vue.
+
+Le mouvement se coupe lorsque le graphe s’est stabilisé, lors de sa fermeture, en arrière-plan et pendant la lecture. La préférence système d’animations réduites désactive son démarrage automatique ; les réglages temporaires du navigateur de recette ont été restaurés. Les positions et épingles sont conservées dans la page entre les filtres et vues, jusqu’au rechargement. Aucun lien ni contenu de source n’est créé par la simulation.
+
+Recette du complément : grossissement réel au survol, déplacement avec réaction des voisins, absence de lecture accidentelle au relâchement, épinglage, pause sans dérive, taille des points, zoom sous pointeur (écart observé inférieur à un pixel), ouverture par clic et au clavier, retour aux vignettes, console sans erreur. Les tests portent sur le mouvement et la navigation ; ils ne qualifient pas un moteur de graphe sémantique.

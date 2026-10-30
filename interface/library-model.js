@@ -40,6 +40,39 @@
     if(!truncated&&(cell||row.length)){row.push(cell);rows.push(row);}
     return {rows,truncated,unclosedQuote:quoted};
   }
-  const api={statuses,pending,visible,graph,csv};root.atelierLibraryModel=api;
+  function motion(nodes,edges){
+    const byId=new Map(nodes.map(n=>[n.id,n]));
+    for(const n of nodes){n.vx=0;n.vy=0;}
+    const links=edges.map(e=>({a:byId.get(e.source),b:byId.get(e.target)})).filter(e=>e.a&&e.b);
+    for(const link of links)link.length=Math.max(80,Math.hypot(link.a.x-link.b.x,link.a.y-link.b.y));
+    const center={x:nodes.reduce((s,n)=>s+n.x,0)/Math.max(1,nodes.length),y:nodes.reduce((s,n)=>s+n.y,0)/Math.max(1,nodes.length)};
+    const engine={spacing:1,step(alpha=1){
+      alpha=Math.max(0,Math.min(1,Number.isFinite(alpha)?alpha:0));
+      for(let i=0;i<nodes.length;i++)for(let j=i+1;j<nodes.length;j++){
+        const a=nodes[i],b=nodes[j];let dx=b.x-a.x,dy=b.y-a.y;
+        if(Math.abs(dx)+Math.abs(dy)<.01){dx=(i%2?1:-1)*.1;dy=(j%2?1:-1)*.1;}
+        const sq=dx*dx+dy*dy,distance=Math.sqrt(sq),force=Math.min(2.2,1800*engine.spacing/sq)*alpha;
+        a.vx-=dx/distance*force;a.vy-=dy/distance*force;b.vx+=dx/distance*force;b.vy+=dy/distance*force;
+      }
+      for(const {a,b,length} of links){
+        const dx=b.x-a.x,dy=b.y-a.y,distance=Math.hypot(dx,dy)||1;
+        const force=(distance-length*engine.spacing)*.022*alpha;
+        a.vx+=dx/distance*force;a.vy+=dy/distance*force;b.vx-=dx/distance*force;b.vy-=dy/distance*force;
+      }
+      const cx=nodes.reduce((s,n)=>s+n.x,0)/Math.max(1,nodes.length)-center.x,cy=nodes.reduce((s,n)=>s+n.y,0)/Math.max(1,nodes.length)-center.y;
+      let speed=0;
+      for(const n of nodes){
+        if(Number.isFinite(n.fx)&&Number.isFinite(n.fy)){n.x=n.fx;n.y=n.fy;n.vx=n.vy=0;continue;}
+        n.vx=Math.max(-9,Math.min(9,(n.vx-cx*.001*alpha)*.78));n.vy=Math.max(-9,Math.min(9,(n.vy-cy*.001*alpha)*.78));
+        n.x+=n.vx;n.y+=n.vy;speed=Math.max(speed,Math.hypot(n.vx,n.vy));
+      }
+      return speed;
+    }};return engine;
+  }
+  function zoomAt(camera,point,factor){
+    const k=Math.max(.25,Math.min(6,camera.k*factor));
+    return {k,tx:point.x-(point.x-camera.tx)/camera.k*k,ty:point.y-(point.y-camera.ty)/camera.k*k};
+  }
+  const api={statuses,pending,visible,graph,csv,motion,zoomAt};root.atelierLibraryModel=api;
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

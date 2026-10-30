@@ -15,3 +15,25 @@ test('graph retains known provenance, never invents relations between notes',()=
   const graph=model.graph(data,[source]);assert.equal(graph.nodes.length,3);assert.equal(graph.edges.length,2);assert.equal(graph.nodes.some(n=>n.id==='doc:b'),false);
   const local=model.graph(data,[source,target],'doc:a');assert.equal(local.nodes.length,2);assert.equal(local.edges.length,1);
 });
+test('a dragged anchor stays under the pointer while a connected neighbour follows',()=>{
+  const a={id:'a',x:0,y:0},b={id:'b',x:120,y:0};
+  const physics=model.motion([a,b],[{source:'a',target:'b'}]);
+  a.fx=250;a.fy=50;a.x=250;a.y=50;
+  for(let i=0;i<40;i++)physics.step(.8);
+  assert.equal(a.x,250);assert.equal(a.y,50);assert.ok(b.x>120);assert.ok(b.y>0);
+});
+test('release settles finitely and pinned nodes do not drift',()=>{
+  const nodes=[{id:'a',x:0,y:0,fx:0,fy:0},{id:'b',x:300,y:0},{id:'c',x:0,y:0}];
+  const physics=model.motion(nodes,[{source:'a',target:'b'},{source:'b',target:'c'}]);
+  physics.spacing=1.4;
+  for(let i=0;i<600;i++)physics.step(Math.pow(.964,i));
+  assert.equal(nodes[0].x,0);assert.equal(nodes[0].y,0);
+  assert.ok(nodes.every(n=>Number.isFinite(n.x)&&Number.isFinite(n.y)&&Math.abs(n.x)<2000&&Math.abs(n.y)<2000));
+  assert.ok(nodes.every(n=>Math.hypot(n.vx,n.vy)<.001));
+});
+test('zoom is anchored at the pointer and remains bounded',()=>{
+  const camera={k:1.3,tx:80,ty:-20},point={x:320,y:190};const after=model.zoomAt(camera,point,1.4);
+  assert.ok(Math.abs((point.x-camera.tx)/camera.k-(point.x-after.tx)/after.k)<1e-9);
+  assert.ok(Math.abs((point.y-camera.ty)/camera.k-(point.y-after.ty)/after.k)<1e-9);
+  assert.equal(model.zoomAt(camera,point,100).k,6);assert.equal(model.zoomAt(camera,point,.0001).k,.25);
+});
