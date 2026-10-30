@@ -60,7 +60,7 @@ function render(){
   const guide=$('#chat-guidance');guide.hidden=!workspace;guide.textContent=linked?(workspace.status==='linked'?'Votre préparation reste ci-dessus. Les questions et validations de l’équipe apparaissent dans la mission.':'La réception du cadrage doit être vérifiée. Actualisez le suivi ; aucun second dépôt ne sera effectué.'):workspace?.question||'La fiche est prête à être relue. Le cadrage attend votre décision.';
   $('#chat-form').hidden=!!linked;$('#chat-phase-note').textContent=linked?'Les échanges de préparation sont conservés. Utilisez les demandes de l’équipe dans la mission pour poursuivre.':'Votre demande et la fiche sont conservées dans ce dossier. La préparation ne lance aucun spécialiste.';
   if(linked&&workspace.status!=='linked'){$('#mission-status').textContent='Réception à vérifier';$('#next-action').textContent='Actualisez pour rechercher la confirmation. Le système bloque un second dépôt de ce dossier.';}
-  const contextPanel=$('#context-panel');if(linked)$('#mission-panel').append(contextPanel);else $('#brief-panel').insertBefore(contextPanel,$('#requirements-panel'));
+  const contextPanel=$('#context-panel');if(linked)$('#mission-panel').append(contextPanel);else if(current&&workspace&&!hasBrief)$('#welcome').append(contextPanel);else $('#brief-panel').insertBefore(contextPanel,$('#requirements-panel'));
   renderRequirements();controls();
 }
 function renderTurns(){
@@ -192,7 +192,7 @@ async function refreshNow(){
   else{await poll();if(data?.workspace?.status==='draft')await loadRequirements();}
 }
 const contextRefresh=refreshNow;refreshNow=async()=>{await contextRefresh();await window.atelierContext.load();};
-window.atelierContext.init({api,controls,state:()=>({cid:current,workspace:data?.workspace,busy,dirty:briefDirty||requirementsDirty||missionDirty}),busy:setBusy,changed:async()=>{data=await api('/assistant/'+current);render();await loadRequirements();}});
+window.atelierContext.init({api,controls,state:()=>({cid:current,context:data?.context,workspace:data?.workspace,busy,dirty:briefDirty||requirementsDirty||missionDirty}),busy:setBusy,changed:async()=>{data=await api('/assistant/'+current);render();await loadRequirements();}});
 $('#refresh').onclick=refreshNow;$('#refresh-all').onclick=refreshNow;
 $('#history-toggle').onclick=()=>toggleHistory($('#history-panel').hidden);$('#history-close').onclick=()=>toggleHistory(false);
 $('#new-chat').onclick=()=>{if(busy||briefDirty||requirementsDirty||missionDirty||window.atelierContext.dirty){note('Enregistrez les précisions en cours avant de changer de dossier.');return;}openGeneration++;current=null;data=null;resetMission();store('atelier.assistant.current',null);selectUrl(null);$('#new-context').disabled=false;$('#message').value=stored(draftKey())||'';for(const f of fields)$('#'+f).value='';sidebar();render();toggleHistory(false);note('Décrivez le prochain sujet. Le dossier sera créé à votre premier message.');$('#message').focus();};

@@ -71,3 +71,8 @@ LAB-74 — premier espace quotidien livré : [L’Atelier](INTERFACE_QUOTIDIENNE
 ### 29 octobre 2026 — contexte manquant dans le dossier
 
 Ajout livré : textes, fichiers et références publiques, avec reçu de lecture, aperçu, exclusion et choix des sources SEO. Les entrées lisibles sont liées et figées dans la mission native. Aucun ajout à la mémoire partagée, au graphe ou à Notion. Mode d’emploi : [APPORTER_DU_CONTEXTE.md](APPORTER_DU_CONTEXTE.md). L’exécution réelle d’une mission utilisant ces nouvelles pièces reste à qualifier après validation du besoin ; les recettes de ce lot ne lancent pas de spécialiste.
+
+
+### 30 octobre 2026 — bibliothèque visuelle intégrée
+
+Remplacement du formulaire documentaire empilé par une bibliothèque commune accessible depuis le pilotage et les missions : vignettes, liste, graphe de provenance, grande lecture centrale et ajout dans une fenêtre dédiée. Ce lot donne une interface au graphe des relations déjà connues ; il n’installe pas Graphify ni une extraction sémantique de la mémoire métier. Voir [BIBLIOTHEQUE_VISUELLE_2026-10-30.md](BIBLIOTHEQUE_VISUELLE_2026-10-30.md).

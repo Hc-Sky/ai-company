@@ -1,10 +1,10 @@
 # Ajouter le contexte manquant à une mission
 
-Disponible dans l’assistant de L’Atelier, avant « Confier le cadrage ».
+Disponible dans la Bibliothèque de L’Atelier, depuis le bureau ou depuis un dossier. La [bibliothèque visuelle du 30 octobre](BIBLIOTHEQUE_VISUELLE_2026-10-30.md) remplace le grand formulaire initial.
 
-1. Décrire le besoin et relire sa fiche. Dans « Ce que l’équipe aura en main », ouvrir les documents déjà disponibles pour l’activité.
-2. Ajouter seulement les éléments qui manquent : une précision écrite, des fichiers ou une adresse publique. Confirmer que ces données sont non confidentielles et autorisées.
-3. Lire le reçu. « Texte disponible » permet d’ouvrir le texte réellement extrait. « Lecture partielle » impose de tenir compte des limites indiquées. « Texte à fournir » demande une transcription ou un export textuel. Une image n’est pas analysée ; un lien reçu n’est pas encore une page consultée.
+1. Ouvrir « Bibliothèque » depuis le bureau ou « La bibliothèque de cette mission » depuis le dossier. Choisir une vue : vignettes, liste ou graphe.
+2. Cliquer sur « Ajouter du contexte ». Choisir le dossier de destination, ou en créer un directement, puis déposer des fichiers, écrire une note ou ajouter une adresse publique. Confirmer que ces données sont non confidentielles et autorisées avant l’ajout.
+3. Lire la confirmation et ouvrir les pièces dans la bibliothèque. « Prêt à lire » permet d’ouvrir le texte réellement extrait dans la fenêtre centrale. « Lecture partielle » impose de tenir compte des limites indiquées. « Texte manquant » demande une transcription ou un export textuel. Une image n’est pas analysée ; un lien reçu n’est pas encore une page consultée.
 4. Écarter une pièce si elle ne doit pas entrer dans le cadrage. Cette opération conserve son original et son reçu. Pour une architecture SEO, désigner ensuite les documents décrivant le site et les offres parmi les sources disponibles, puis vérifier ces choix.
 5. Confier le cadrage seulement lorsque la fiche et les sources conviennent. Les entrées sont alors figées et remises à la mission native existante. La production suit toujours le parcours de validation habituel.
 

@@ -1,0 +1,11 @@
+# Bibliothèque visuelle — contrat du 30 octobre 2026
+
+Une bibliothèque commune accessible depuis le pilotage et les dossiers, trois vues synchronisées (vignettes, liste, graphe), lecture dans une grande fenêtre centrale. L’ajout passe par une fenêtre dédiée avec destination explicite ; les sources restent dans leur activité et leur dossier. Aucun modèle, index ou connecteur appelé pour naviguer.
+
+- `GET /atelier/api/library?context=…&dossier=…` : contexte obligatoire, dossier facultatif. Vérifie l’activité, le catalogue et, si fourni, le rattachement du dossier. Renvoie sources du catalogue, apports des dossiers autorisés de cette activité, métadonnées de présentation et relations documentées. L’absence d’accès empêche de lire les données ; aucune fusion inter-activités.
+- `GET /atelier/api/library/document?context=…&origin=catalogue|dossier&id=…&dossier=…` : aperçu textuel borné et contrôlé, sans chemin serveur. Un apport nécessite son dossier exact ; une source catalogue est relue dans le catalogue autorisé et vérifié. Les médias non analysés ne deviennent pas du texte fictif.
+- La création existante de dossier accepte un titre facultatif (120 caractères) pour le dépôt depuis la bibliothèque. L’ajout réutilise les routes, attestations, limites, révisions et reprises d’envoi du [contrat des apports](CONTRAT_APPORTS_CONTEXTE.md). Créer un dossier ou ajouter des données ne lance aucun spécialiste.
+
+Le graphe montre des relations constatables : appartient à cette activité, apporté à ce dossier, extrait de cette archive, désigné comme source SEO. Chaque lien porte sa raison. Il ne représente ni des entités métier inférées ni une indexation Graphify. Aucun lien sémantique n’est fabriqué ; le moteur d’extraction reste une extension à qualifier. Les graphes locaux et la lecture liée s’inspirent d’Obsidian ; le moteur Obsidian et Graphify ne sont pas installés par cette interface.
+
+Le filtre et la recherche affectent les trois vues. Le graphe limite son affichage aux 150 documents visibles les plus récents et signale la limite ; les autres vues conservent leur liste complète autorisée. Les noms, textes et liens sont rendus sans HTML fourni par un document. Les états « écarté », « lecture partielle » et « à compléter » restent visibles et ne constituent jamais une permission d’utiliser un compte ou des données confidentielles.

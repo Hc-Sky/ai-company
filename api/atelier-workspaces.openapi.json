@@ -3,9 +3,137 @@
   "info": {
     "title": "Missions documentaires",
     "version": "0.1.0",
-    "description": "Local session cookie plus X-Atelier-Token; matching local Origin on writes. Contracts: docs/CONTRAT_DOSSIERS_ASSISTANT.md and docs/CONTRAT_APPORTS_CONTEXTE.md."
+    "description": "Local session cookie plus X-Atelier-Token; matching local Origin on writes. Contracts: docs/CONTRAT_DOSSIERS_ASSISTANT.md, docs/CONTRAT_APPORTS_CONTEXTE.md, docs/CONTRAT_BIBLIOTHEQUE_VISUELLE.md."
   },
   "paths": {
+    "/atelier/api/library": {
+      "get": {
+        "summary": "Library Data",
+        "operationId": "library_data_atelier_api_library_get",
+        "parameters": [
+          {
+            "name": "context",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Context"
+            }
+          },
+          {
+            "name": "dossier",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dossier"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/atelier/api/library/document": {
+      "get": {
+        "summary": "Library Document",
+        "operationId": "library_document_atelier_api_library_document_get",
+        "parameters": [
+          {
+            "name": "context",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Context"
+            }
+          },
+          {
+            "name": "origin",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "catalogue",
+                "dossier"
+              ],
+              "type": "string",
+              "title": "Origin"
+            }
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Id"
+            }
+          },
+          {
+            "name": "dossier",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dossier"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/atelier/api/assistant": {
       "get": {
         "summary": "Assistant List",
@@ -700,6 +828,19 @@
             ],
             "title": "Purpose",
             "default": "conversation"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
           }
         },
         "additionalProperties": false,

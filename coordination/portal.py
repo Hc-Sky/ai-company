@@ -94,7 +94,7 @@ def browser_page(request:Request,filename:str):
 
 @router.get('/atelier/assets/{name}')
 def assets(name:str):
-    if name not in {'app.js','app.css','office.js','office.css','assistant.js','assistant.css','documents.js','context-inputs.js'}:raise HTTPException(404)
+    if name not in {'app.js','app.css','office.js','office.css','assistant.js','assistant.css','documents.js','context-inputs.js','library.css','library.js','library-model.js'}:raise HTTPException(404)
     return FileResponse(ASSETS/name,headers={'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff'})
 
 
@@ -340,10 +340,28 @@ def assistant_page(request:Request):
     return browser_page(request,'assistant.html')
 
 
+@router.get('/atelier/bibliotheque',response_class=HTMLResponse)
+def library_page(request:Request):
+    return browser_page(request,'library.html')
+
+
+@router.get('/atelier/api/library',dependencies=[Depends(guard)])
+def library_data(context:str,dossier:str|None=None):
+    from coordination import library
+    return context_action(lambda _:library.data(context,manager().config(),dossier))
+
+
+@router.get('/atelier/api/library/document',dependencies=[Depends(guard)])
+def library_document(context:str,origin:Literal['catalogue','dossier'],id:str,dossier:str|None=None):
+    from coordination import library
+    return context_action(lambda _:library.document(context,origin,id,manager().config(),dossier))
+
+
 class AssistantConversation(BaseModel):
     model_config=ConfigDict(extra='forbid')
     context:str=Field(min_length=1,max_length=100)
     purpose:Literal['conversation','mission']='conversation'
+    title:str|None=Field(default=None,min_length=1,max_length=120)
 
 
 class AssistantMessage(BaseModel):
@@ -363,7 +381,7 @@ def assistant_list():
 def assistant_create(body:AssistantConversation):
     from coordination import assistant as a
     if manager().maintenance():raise HTTPException(503,'Le laboratoire est en maintenance.')
-    try:return a.create(body.context,manager().config(),body.purpose)
+    try:return a.create(body.context,manager().config(),body.purpose,body.title)
     except ValueError as exc:raise HTTPException(422,str(exc))
 
 

@@ -80,12 +80,13 @@ def contexts(cfg):
             if entry.get('enabled',True)]
 
 
-def create(context, cfg, purpose='conversation'):
+def create(context, cfg, purpose='conversation', title=None):
+    if title is not None and (not isinstance(title,str) or not title.strip() or len(title)>120 or any(ord(c)<32 for c in title)):raise ValueError('Nom de dossier invalide.')
     catalogues.load(ROOT,cfg,context)
     cid = str(uuid4())
     with database() as db:
         db.execute('INSERT INTO conversations VALUES(?,?,?,?)',
-                   (cid,context,'Nouvelle conversation',time.time()))
+                   (cid,context,title.strip() if title else 'Nouvelle conversation',time.time()))
         if purpose=='mission':
             from coordination import workspaces
             workspaces.initialize(db,cid)
