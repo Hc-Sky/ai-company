@@ -6,6 +6,7 @@ spec=importlib.util.spec_from_file_location('correction',Path(__file__).resolve(
 c=importlib.util.module_from_spec(spec);spec.loader.exec_module(c)
 
 
+@unittest.skipUnless((c.SOURCE/'plan-cmo.md').exists(),'Données privées du laboratoire absentes')
 class DefectFixtureTests(unittest.TestCase):
     def test_only_one_defect_is_added_and_source_text_is_retained(self):
         text='## Brouillon 1\nTexte sourcé.\n## Brouillon 2\nSuite.\n## Brouillon 3\nFin.\n'

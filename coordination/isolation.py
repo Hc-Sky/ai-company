@@ -9,8 +9,10 @@ import shlex
 import stat
 import tempfile
 
+from coordination import instance
+
 ROOT=Path(__file__).resolve().parents[1]
-CODEX=Path('/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex')
+CODEX=Path(instance.load().get('codex_bin') or '/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex')
 WRAPPER=ROOT/'ops/codex-mission-isole'
 PROFILE='lab-mission'
 

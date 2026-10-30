@@ -1,0 +1,38 @@
+{
+  "project": "L'Atelier",
+  "python": {"version": "3.12", "venv": ".runtime/rag-venv", "lock": "rag/requirements.lock.txt"},
+  "node": {"version": "24.11.1", "minimum_major": 24},
+  "node_packages": [
+    {"dir": ".runtime/paperclip-cli", "package": "paperclipai", "version": "2026.1012.0", "lock": "docs/paperclip/package-lock.reference.json"},
+    {"dir": ".runtime/codex-cli", "package": "@openai/codex", "version": "0.163.0", "only_if_missing": "codex"}
+  ],
+  "compose": {
+    "project": "ai-company-lab",
+    "env_file": "infra/.env",
+    "env_example": "infra/.env.example",
+    "start": "ops/start-infra.command"
+  },
+  "generated_secrets": [
+    {"path": ".runtime/rag-token"},
+    {"path": ".runtime/n8n-chain/token"},
+    {"path": ".runtime/backup-paperclip-client.env", "content": "PGPASSWORD=paperclip\n"}
+  ],
+  "ollama_models": ["qwen3:4b-instruct", "nomic-embed-text"],
+  "manage": {
+    "start": ["ops/gerer-laboratoire.py", "start"],
+    "stop": ["ops/gerer-laboratoire.py", "stop"],
+    "restart": ["ops/gerer-laboratoire.py", "restart"],
+    "status": ["ops/gerer-laboratoire.py", "status"]
+  },
+  "after_start": ["ops/provisionner-instance.py"],
+  "after_models": ["ops/indexer-contexte.py laboratoire"],
+  "checks": [
+    {"name": "Paperclip", "url": "http://127.0.0.1:3100/api/health"},
+    {"name": "Portail", "url": "http://127.0.0.1:8012/health"},
+    {"name": "n8n", "url": "http://127.0.0.1:5678/healthz"},
+    {"name": "Qdrant", "url": "http://127.0.0.1:6333/readyz"},
+    {"name": "Phoenix", "url": "http://127.0.0.1:6006/healthz"},
+    {"name": "Ollama", "url": "http://127.0.0.1:11434/api/tags"}
+  ],
+  "entry_url": "http://127.0.0.1:8012/atelier"
+}

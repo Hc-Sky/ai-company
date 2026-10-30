@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+# Commande unique : installer et piloter le projet décrit par stack.json, sous macOS ou Linux.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")"
+
+conf() { sed -n "s/.*\"$1\": *\"\([^\"]*\)\".*/\1/p" stack.json | head -1; }
+PY_VERSION="$(conf version | head -1)"
+VENV="$(conf venv)"
+LOCK="$(conf lock | head -1)"
+NODE_VERSION="$(sed -n 's/.*"node": *{"version": *"\([^"]*\)".*/\1/p' stack.json)"
+export PATH="$PWD/.runtime/node/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+
+YES=0
+for arg in "$@"; do [[ "$arg" == "--yes" ]] && YES=1; done
+
+ask() {
+  [[ $YES -eq 1 ]] && return 0
+  read -r -p "$1 [o/N] " reply
+  [[ "$reply" =~ ^[oOyY]$ ]]
+}
+
+find_python() {
+  for candidate in "/opt/homebrew/opt/python@$PY_VERSION/bin/python$PY_VERSION" "/usr/local/opt/python@$PY_VERSION/bin/python$PY_VERSION" "python$PY_VERSION"; do
+    if command -v "$candidate" >/dev/null 2>&1 && "$candidate" -c 'import venv, ensurepip' >/dev/null 2>&1; then echo "$candidate"; return 0; fi
+  done
+  return 1
+}
+
+node_ok() {
+  command -v node >/dev/null 2>&1 && [[ "$(node -p 'process.versions.node.split(".")[0]')" -ge "${NODE_VERSION%%.*}" ]]
+}
+
+install_node_linux() {
+  # Node reste dans .runtime : pas de sudo ni de conflit avec une version système.
+  local arch checksum file
+  case "$(uname -m)" in x86_64) arch=x64 ;; aarch64|arm64) arch=arm64 ;; *) echo "Architecture non prise en charge : $(uname -m)" >&2; exit 1 ;; esac
+  file="node-v$NODE_VERSION-linux-$arch.tar.xz"
+  mkdir -p .runtime/node
+  curl -fsSL "https://nodejs.org/dist/v$NODE_VERSION/$file" -o ".runtime/$file"
+  checksum="$(curl -fsSL "https://nodejs.org/dist/v$NODE_VERSION/SHASUMS256.txt" | grep " $file\$" | cut -d' ' -f1)"
+  echo "$checksum  .runtime/$file" | sha256sum -c - >/dev/null
+  tar -xJf ".runtime/$file" -C .runtime/node --strip-components=1
+  rm -f ".runtime/$file"
+}
+
+prerequisites() {
+  local missing=()
+  if [[ "$(uname -s)" == "Darwin" ]]; then
+    command -v brew >/dev/null 2>&1 || { echo 'Homebrew est requis : https://brew.sh, puis relancer.' >&2; exit 1; }
+    find_python >/dev/null || missing+=("python@$PY_VERSION")
+    node_ok || missing+=(node)
+    if ((${#missing[@]})); then ask "Installer avec Homebrew : ${missing[*]} ?" && brew install "${missing[@]}"; fi
+    [[ -d /Applications/Docker.app ]] || command -v docker >/dev/null 2>&1 || { ask 'Installer Docker Desktop ?' && brew install --cask docker; }
+    [[ -d /Applications/Ollama.app ]] || command -v ollama >/dev/null 2>&1 || { ask 'Installer Ollama ?' && brew install --cask ollama; }
+  else
+    command -v apt-get >/dev/null 2>&1 || { echo 'Linux hors Debian/Ubuntu : installer Python 3.12, Node 24+, Docker, curl, lsof et git, puis relancer.' >&2; find_python >/dev/null && node_ok && command -v docker >/dev/null && return 0; exit 1; }
+    find_python >/dev/null || missing+=("python$PY_VERSION" "python$PY_VERSION-venv")
+    for tool in curl lsof git xz; do command -v "$tool" >/dev/null 2>&1 || missing+=("${tool/xz/xz-utils}"); done
+    if ((${#missing[@]})); then ask "Installer avec apt : ${missing[*]} ?" && sudo apt-get update -qq && sudo apt-get install -y -qq "${missing[@]}"; fi
+    node_ok || install_node_linux
+    if ! command -v docker >/dev/null 2>&1; then
+      ask 'Installer Docker avec le script officiel (sudo) ?' && curl -fsSL https://get.docker.com | sudo sh && sudo usermod -aG docker "$USER" && { echo 'Docker installé : ouvrir une nouvelle session, puis relancer ./atelier install.'; exit 0; }
+    fi
+  fi
+}
+
+environment() {
+  local python
+  python="$(find_python)" || { echo "Python $PY_VERSION introuvable." >&2; exit 1; }
+  [[ -x "$VENV/bin/python" ]] || "$python" -m venv "$VENV"
+  "$VENV/bin/python" -m pip install -q --disable-pip-version-check -r "$LOCK"
+}
+
+command="${1:-aide}"
+[[ $# -gt 0 ]] && shift
+case "$command" in
+  install)
+    prerequisites
+    environment
+    exec "$VENV/bin/python" ops/installer.py install "$@"
+    ;;
+  doctor|start|stop|restart|status)
+    [[ -x "$VENV/bin/python" ]] || { echo 'Installation absente : lancer ./atelier install' >&2; exit 1; }
+    exec "$VENV/bin/python" ops/installer.py "$command" "$@"
+    ;;
+  test) exec ops/lancer-tests.sh ;;
+  backup)
+    stamp="$(date +%Y%m%d-%H%M%S)"
+    exec "$VENV/bin/python" ops/sauvegarder-restaurer-lab.py --report "docs/recettes/restauration-$stamp.json" --test-id "RESTORE-$stamp"
+    ;;
+  aide|help|-h|--help)
+    cat <<'AIDE'
+Usage : ./atelier <commande>
+
+  install [--yes] [--sans-modeles]   Installe tout ; relançable sans risque
+  doctor                             Vérifie la machine et les services
+  start | stop | restart | status    Pilote les services
+  test                               Lance la suite de tests locale
+  backup                             Sauvegarde chiffrée et restauration de contrôle
+AIDE
+    ;;
+  *) echo "Commande inconnue : $command (voir ./atelier aide)" >&2; exit 2 ;;
+esac

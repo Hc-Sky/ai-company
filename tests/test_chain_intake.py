@@ -19,6 +19,7 @@ def fixture():
             'publication_authorized':False,'strategy_sha256':c.STRATEGY,'rag_context':{'sources':sources}}
 
 
+@unittest.skipUnless((c.ROOT/'projects/campaign-demo/brief.md').exists(),'Données privées du laboratoire absentes')
 class IntakeTests(unittest.TestCase):
     def test_rejects_widened_scope_and_tampered_source(self):
         good=fixture();c.validate_payload(good)

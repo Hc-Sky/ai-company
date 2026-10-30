@@ -11,17 +11,21 @@ import json
 import os
 from pathlib import Path
 import stat
+import sys
 import time
 import urllib.request
 
-COMPANY='82309ef1-d0f8-4d02-9082-ee43d1aa8cda'
-PROJECT='4c9d3ed5-9175-4921-be40-afe7f84dc883'
-CMO='88c6687d-11af-41d6-9c6b-5f8fc96d5f9b'
-WRITER='64f7c1ab-f89b-4748-a2a5-5d246df58f0a'
-QA='42f5d469-cb76-4cff-a9a3-7818b013d136'
+ROOT=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT))
+from coordination import instance
+INSTANCE=instance.load()
+COMPANY=INSTANCE['company_id']
+PROJECT=INSTANCE['campaign_project_id']
+CMO=INSTANCE['agents']['CMO']
+WRITER=INSTANCE['agents']['WRITER']
+QA=INSTANCE['agents']['QA']
 ROUTES={'create_writer_task':(CMO,WRITER),'create_qa_task':(WRITER,QA)}
 BASE='http://127.0.0.1:3100/api'
-ROOT=Path(__file__).resolve().parents[1]
 WORK=ROOT/'projects/campaign-demo/recette-delegation'
 PRIVATE=ROOT/'.runtime/coordination'
 

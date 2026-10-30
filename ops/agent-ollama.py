@@ -11,8 +11,10 @@ from uuid import UUID
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from observability.tracing import traced, attributes, trace_id, flush
-COMPANY = '82309ef1-d0f8-4d02-9082-ee43d1aa8cda'
-PROJECT = '4c9d3ed5-9175-4921-be40-afe7f84dc883'
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from coordination import instance
+COMPANY = instance.load()['company_id']
+PROJECT = instance.load()['campaign_project_id']
 MODEL = 'qwen3:4b-instruct'
 BASE = 'http://127.0.0.1:3100/api'
 SYSTEM = '''Tu es l'atelier local de test de l'entreprise IA. Réponds en français.

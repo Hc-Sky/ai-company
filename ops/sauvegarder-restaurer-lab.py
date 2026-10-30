@@ -19,12 +19,17 @@ from uuid import uuid4
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
+from coordination import instance
 from coordination.lifecycle import maintenance
 from coordination.restore_policy import safe,digest as config_digest
 IMAGES=json.loads((ROOT/'infra/restore-images.lock.json').read_text())
 INSTANCE=ROOT/'.runtime/paperclip-data/instances/default'
 STATE=ROOT/'docs/recettes/restauration-001.json'
 KEY=ROOT/'.runtime/backup-master.key'
+COMPANY=instance.load()['company_id']
+HISTORIC=COMPANY==instance.HISTORIC['company_id']  # Seul ce laboratoire possède les missions témoins contrôlées.
+HOST_DB=[] if sys.platform=='darwin' else ['--network','host']
+HOST_DB_NAME='host.docker.internal' if sys.platform=='darwin' else '127.0.0.1'
 RUN='restore-'+uuid4().hex[:10]
 WORK=ROOT/'.runtime'/RUN
 NETWORK='ai-company-'+RUN
@@ -123,7 +128,7 @@ def verify_agent_states(actual,expected=None):
 
 def capture(dest):
     print('Capture des données et configurations…',flush=True)
-    agents=http('http://127.0.0.1:3100/api/companies/82309ef1-d0f8-4d02-9082-ee43d1aa8cda/agents')
+    agents=http('http://127.0.0.1:3100/api/companies/'+COMPANY+'/agents')
     if not all(a['status'] in {'paused','pending_approval','terminated'} for a in agents):raise RuntimeError('Agents LAB non arrêtés')
     active=json.loads(sql_n8n("SELECT coalesce(json_agg(id),'[]') FROM workflow_entity WHERE active=true;"))
     if active and (not maintenance() or set(active)!={'ReusableMissions001'}):raise RuntimeError('Workflow actif sans maintenance vérifiée')
@@ -146,8 +151,8 @@ def capture(dest):
     if not pg_env.is_file() or pg_env.is_symlink() or pg_env.stat().st_mode & 0o077:
         raise RuntimeError('Accès de sauvegarde PostgreSQL privé absent ou permissions insuffisantes')
     with (dest/'databases/paperclip.dump').open('wb') as f:
-        command(['docker','run','--rm','--env-file',str(pg_env),IMAGES['paperclip_postgres'],
-                 'pg_dump','-h','host.docker.internal','-p','54329','-U','paperclip','-d','paperclip',
+        command(['docker','run','--rm',*HOST_DB,'--env-file',str(pg_env),IMAGES['paperclip_postgres'],
+                 'pg_dump','-h',HOST_DB_NAME,'-p','54329','-U','paperclip','-d','paperclip',
                  '--no-password','-Fc','--no-owner','--no-acl'],stdout=f)
     target=dest/'databases/n8n.dump';target.parent.mkdir(exist_ok=True,parents=True)
     # Suspend the scheduler while capturing both the database and its reference counts.
@@ -196,7 +201,7 @@ def capture(dest):
     command(['docker','exec','ai-company-lab-phoenix-1','python','-c','import os; os.unlink('+repr(temp)+')'])
     metadata={'images':IMAGES,'primary_paperclip_backup_engine':'pg_dump_18','git_repos':git_repos,'active_workflows_at_capture':active,
               'lab_agents':{a['id']:a['status'] for a in agents},
-              'critical_tasks':[{k:task[k] for k in ['id','identifier','status']} for task in [http('http://127.0.0.1:3100/api/issues/'+iid) for iid in ['16136464-503a-4ee9-96fb-861dbca845c4','b35cf130-5b36-4f4f-a2b6-b9c57faeeb4e','cc90a8ac-8bed-4383-b28b-44f736dd2307']]],
+              'critical_tasks':[{k:task[k] for k in ['id','identifier','status']} for task in [http('http://127.0.0.1:3100/api/issues/'+iid) for iid in (['16136464-503a-4ee9-96fb-861dbca845c4','b35cf130-5b36-4f4f-a2b6-b9c57faeeb4e','cc90a8ac-8bed-4383-b28b-44f736dd2307'] if HISTORIC else [])]],
               'paperclip_backup':{k:backup[k] for k in ['startedAt','finishedAt','durationMs']},
               'n8n_counts':n8n_counts,'assistant':assistant,
               'qdrant':[],'aliases':http('http://127.0.0.1:6333/aliases')['result']['aliases'],
@@ -257,8 +262,8 @@ def restore(data,metadata):
             command(['docker','exec','-i',pg18,'psql','-U','postgres','-d','paperclip','-v','ON_ERROR_STOP=1'],input=f.read())
     query="SELECT count(*) FROM issues WHERE id IN ('1f00a49a-8481-48f7-ba49-659622a8aafb','6d983dbf-7ee7-4a4c-b601-d4ba3afa0e66') AND status='done';"
     count=int(command(['docker','exec',pg18,'psql','-U','postgres','-d','paperclip','-At','-c',query]))
-    if count!=2:raise RuntimeError('Missions approuvées non retrouvées')
-    agent_states=json.loads(command(['docker','exec',pg18,'psql','-U','postgres','-d','paperclip','-At','-c',"SELECT coalesce(json_object_agg(id,status),'{}') FROM agents WHERE company_id='82309ef1-d0f8-4d02-9082-ee43d1aa8cda';"]))
+    if HISTORIC and count!=2:raise RuntimeError('Missions approuvées non retrouvées')
+    agent_states=json.loads(command(['docker','exec',pg18,'psql','-U','postgres','-d','paperclip','-At','-c',"SELECT coalesce(json_object_agg(id,status),'{}') FROM agents WHERE company_id='"+COMPANY+"';"]))
     verify_agent_states(agent_states,metadata.get('lab_agents'))
     lab_paused=sum(status=='paused' for status in agent_states.values())
     for task in metadata.get('critical_tasks',[]):
@@ -319,7 +324,7 @@ for(const r of JSON.parse(fs.readFileSync('/backup/restored-credentials.json','u
     report['checks']['qdrant']=check;save()
     sqlite_code="import sqlite3,json; c=sqlite3.connect('file:/backup/databases/phoenix.sqlite?mode=ro&immutable=1',uri=True); assert c.execute('PRAGMA integrity_check').fetchone()[0]=='ok'; print(json.dumps({'integrity':'ok','spans':c.execute('SELECT count(*) FROM spans').fetchone()[0],'traces':c.execute('SELECT count(*) FROM traces').fetchone()[0]}))"
     check=json.loads(command(['docker','run','--rm','--network','none','--mount',f'type=bind,source={data},target=/backup,readonly','--entrypoint','python',IMAGES['phoenix'],'-c',sqlite_code]))
-    if check['spans']<8:raise RuntimeError('Traces Phoenix absentes')
+    if HISTORIC and check['spans']<8:raise RuntimeError('Traces Phoenix absentes')
     report['checks']['phoenix']=check;save()
 
 
