@@ -31,7 +31,7 @@
       const current=data.dossiers.find(d=>d.id===dossier);$('#library-title').textContent=current?.title||'Bibliothèque';
       $('#library-breadcrumb').textContent=data.context_name+' / Bibliothèque'+(current?' / '+current.title:'');
       $('#library-subtitle').textContent=current?'Les sources de cette mission, réunies dans un même espace.':'Les connaissances de votre activité, à parcourir dans le format qui vous convient.';
-      $('#back-mission').hidden=!dossier;if(dossier)$('#back-mission').href='/atelier/assistant?dossier='+dossier;
+      $('#back-mission').hidden=!dossier;if(dossier)$('#back-mission').href='/atelier/mission?dossier='+dossier;
       $('#folder-count').textContent=data.dossiers.length;$('#all-folders').classList.toggle('selected',!dossier);
       const folders=$('#folder-list');folders.replaceChildren();
       for(const folder of data.dossiers){const b=node('button',undefined,'folder-button'+(folder.id===dossier?' selected':''));b.append(node('span','▱'),node('span',folder.title));b.title=folder.title;b.onclick=()=>changeDossier(folder.id);folders.append(b);}

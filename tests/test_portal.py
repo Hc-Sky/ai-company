@@ -136,6 +136,55 @@ class PortalTests(unittest.TestCase):
             data=self.client.get('/atelier/api/snapshot',headers=self.headers).json()
         self.assertEqual(len(data['missions']),1);self.assertEqual(data['office']['events'],[])
 
+    def test_close_cancels_open_children_and_keeps_the_job(self):
+        calls=[];issue=dict(self.issue(),status='in_review')
+        def api(method,path,body=None):
+            calls.append((method,path,body))
+            if path=='/issues/'+IID and method=='GET':return issue
+            if 'parentId' in path:return [{'id':'k1','status':'blocked'},{'id':'k2','status':'done'}]
+            return {}
+        saved=[]
+        with TemporaryDirectory() as tmp,patch.object(m,'PRIVATE',Path(tmp)),patch.object(m,'api',side_effect=api),patch.object(p,'job_for',return_value=self.job()),patch.object(m,'save',side_effect=saved.append):
+            response=self.client.post('/atelier/api/missions/'+IID+'/close',json={},headers=self.headers)
+        self.assertEqual(response.status_code,200)
+        self.assertIn(('PATCH','/issues/k1',{'status':'cancelled'}),calls)
+        self.assertNotIn(('PATCH','/issues/k2',{'status':'cancelled'}),calls)
+        self.assertIn(('PATCH','/issues/'+IID,{'status':'cancelled'}),calls)
+        self.assertEqual(saved[0]['status'],'DEFERRED_BY_USER')
+
+    def test_close_refuses_running_or_foreign_mission_and_requires_session(self):
+        issue=dict(self.issue(),status='in_review')
+        with TemporaryDirectory() as tmp,patch.object(m,'PRIVATE',Path(tmp)),patch.object(m,'api',return_value=issue) as api,patch.object(p,'job_for',return_value=dict(self.job(),status='EXECUTING')):
+            self.assertEqual(self.client.post('/atelier/api/missions/'+IID+'/close',json={},headers=self.headers).status_code,409)
+            self.assertFalse(any(c.args[0]=='PATCH' for c in api.call_args_list))
+        with TemporaryDirectory() as tmp,patch.object(m,'PRIVATE',Path(tmp)),patch.object(m,'api',return_value=dict(issue,companyId='autre')) as api,patch.object(p,'job_for',return_value=None):
+            self.assertEqual(self.client.post('/atelier/api/missions/'+IID+'/close',json={},headers=self.headers).status_code,404)
+            self.assertFalse(any(c.args[0]=='PATCH' for c in api.call_args_list))
+        self.assertIn(self.client.post('/atelier/api/missions/'+IID+'/close',json={}).status_code,{401,403})
+
+    def test_mission_page_is_served_with_a_session(self):
+        response=self.client.get('/atelier/mission?nouveau=1')
+        self.assertEqual(response.status_code,200);self.assertIn('stage-result',response.text)
+
+    def test_agent_activity_keeps_messages_and_never_exposes_raw_commands(self):
+        lines=[
+            {'item':{'type':'agent_message','text':'Je lis le cadrage.'},'type':'item.completed'},
+            {'item':{'type':'command_execution','command':"/bin/zsh -lc 'cat brief.md sources/CTX-ABC.md'"},'type':'item.started'},
+            {'item':{'type':'command_execution','command':"/bin/zsh -lc \"cat > execution/livrable.md <<'EOF' SECRET DU DOCUMENT EOF\""},'type':'item.started'},
+            {'item':{'type':'command_execution','command':"/bin/zsh -lc 'cat brief.md'",'aggregated_output':'sortie privée'},'type':'item.completed'},
+        ]
+        log='\n'.join(json.dumps({'stream':'stdout','chunk':json.dumps(l)+'\n'}) for l in lines)+'\nnon json\n'+json.dumps({'stream':'stderr','chunk':'erreur'})
+        items=p.run_activity(log)
+        self.assertEqual([i['kind'] for i in items],['message','action','action'])
+        self.assertEqual(items[2]['text'],'Écrit livrable.md')
+        self.assertTrue(items[1]['text'].startswith('Lit brief.md'))
+        self.assertNotIn('SECRET',json.dumps(items));self.assertNotIn('sortie privée',json.dumps(items));self.assertNotIn('CTX-ABC',json.dumps(items))
+
+    def test_agent_activity_refuses_foreign_agent_and_requires_session(self):
+        with patch.object(m,'api',return_value={'companyId':'autre'}):
+            self.assertEqual(self.client.get('/atelier/api/agents/'+IID+'/activity',headers=self.headers).status_code,404)
+        self.assertIn(self.client.get('/atelier/api/agents/'+IID+'/activity').status_code,{401,403})
+
     def test_upstream_outage_is_explicit(self):
         with patch.object(m,'api',side_effect=OSError('offline')):
             self.assertEqual(self.client.get('/atelier/api/snapshot',headers=self.headers).status_code,503)

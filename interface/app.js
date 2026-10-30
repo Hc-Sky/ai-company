@@ -5,6 +5,7 @@ const token=$('meta[name="atelier-token"]').content;
 const attention=new Set(['AWAITING_INFORMATION','AWAITING_LAUNCH','AWAITING_RESULT','PLAN_REJECTED','RESULT_REJECTED','REVIEW_REQUIRED','SOURCE_UNAVAILABLE','CAPABILITY_UNAVAILABLE','STOPPED_REVIEW_REQUIRED','INTERRUPTED_REQUIRES_REVIEW','NEEDS_INFORMATION']);
 const active=new Set(['FRAMING','EXECUTING','QUEUED','PREPARING']);
 const done=new Set(['APPROVED','TECHNICAL_RECIPE_COMPLETE','CLOSED','CANCELLED','DEFERRED_BY_USER']);
+function chain(team){const n=el('div','team-chain');team.forEach((r,i)=>{if(i)n.append(el('span','chain-arrow','→'));n.append(el('span','chain-role',roles[r]||r));});return n;}
 const roles={CMO:'Cadrage',WRITER:'Rédaction',RESEARCH:'Recherche',QA:'Contrôle qualité'};
 const stepLabels={succeeded:'Terminé',RUNNING:'En cours',running:'En cours',PREPARED:'Préparation',failed:'Échec',cancelled:'Annulé'};
 function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;}
@@ -16,35 +17,67 @@ async function api(path,options={}){
   if(!r.ok)throw Error(typeof data.detail==='string'?data.detail:'Vérifiez les champs de votre demande.');
   return data;
 }
-function feedback(node,text,error=false){node.textContent=text;node.className='feedback '+(error?'error':'success');}
-function chain(team){const n=el('div','team-chain');team.forEach((r,i)=>{if(i)n.append(el('span','chain-arrow','→'));n.append(el('span','chain-role',roles[r]||r));});return n;}
-const {markdown,resultView}=window.atelierDocuments;
+function missionHref(m){return '/atelier/mission?'+(m.draft?'dossier=':'mission=')+encodeURIComponent(m.id);}
+function contextName(id){return state.snapshot?.contexts.find(c=>c.id===id)?.name||'';}
+function teamNames(m){return (m.team||[]).map(r=>roles[r]||r).join(' → ');}
+function missionRow(m){const a=el('a','mission-row');a.href=missionHref(m);a.append(el('strong','',m.title),badge(m),el('small','',[m.identifier,contextName(m.context)].filter(Boolean).join(' · ')));return a;}
+const columns=[['Brouillons',m=>m.draft],['Cadrage',m=>!m.draft&&['QUEUED','FRAMING','PREPARING'].includes(m.status)],['À valider',m=>attention.has(m.status)],['Production',m=>m.status==='EXECUTING'],['Terminées',m=>done.has(m.status)||m.status==='CANCELLED']];
+function renderHome(rows){
+  const fill=(id,list,empty)=>{const n=$(id);n.replaceChildren();if(!list.length)n.append(el('p','empty',empty));for(const m of list)n.append(missionRow(m));};
+  const waiting=rows.filter(m=>attention.has(m.status)),working=rows.filter(m=>active.has(m.status)),finished=rows.filter(m=>done.has(m.status)).slice(0,4);
+  fill('#home-attention',waiting,'Rien ne vous attend.');fill('#home-active',working,'Aucune mission en cours.');fill('#home-done',finished,'Aucune mission terminée.');
+  $('#attention-total').textContent=waiting.length||'';$('#active-total').textContent=working.length||'';$('#block-attention').classList.toggle('is-attention',waiting.length>0);
+}
 function renderMissions(){
   const s=state.snapshot;if(!s)return;
-  const rows=s.missions.filter(m=>$('#include-tests').checked||(!m.technical&&m.status!=='CANCELLED'));
-  $('#mission-count').textContent=rows.length+' mission'+(rows.length>1?'s':'');
+  const drafts=(s.drafts||[]).map(d=>({id:d.id,draft:true,identifier:'Brouillon',title:d.title,label:'En préparation',status:'PREPARING',context:d.context,team:[]}));
+  const rows=[...drafts,...s.missions.filter(m=>$('#include-tests').checked||(!m.technical&&m.status!=='CANCELLED'&&m.status!=='DEFERRED_BY_USER'))];
+  $('#mission-count').textContent=rows.length||'';
   const count=rows.filter(m=>attention.has(m.status)).length;$('#attention-count').textContent=count?'('+count+')':'';
   const filtered=rows.filter(m=>state.filter==='all'||(state.filter==='attention'&&attention.has(m.status))||(state.filter==='active'&&active.has(m.status))||(state.filter==='done'&&done.has(m.status)));
-  const key=JSON.stringify([filtered,state.selected]);if(state.listKey===key)return;state.listKey=key;
-  const list=$('#mission-list');list.replaceChildren();
-  if(!filtered.length)list.append(el('p','empty','Aucune mission dans cette vue.'));
-  for(const m of filtered){const button=el('button','mission-row'+(m.id===state.selected?' selected':''));button.type='button';button.dataset.missionId=m.id;
-    const meta=el('span','row-meta');meta.append(el('span','',m.identifier),badge(m));button.append(meta,el('strong','',m.title));
-    button.addEventListener('click',()=>selectMission(m.id));list.append(button);
-  }
+  const key=JSON.stringify([rows,filtered]);if(state.listKey===key)return;state.listKey=key;
+  renderHome(rows);
+  const board=$('#work-board');board.replaceChildren();
+  for(const [title,test] of columns){const list=filtered.filter(test),col=el('section','board-column'+(title==='À valider'?' is-attention':''));const h=el('h2','',title);h.append(el('small','',String(list.length)));col.append(h);
+    for(const m of list){const c=el('a','board-card');c.href=missionHref(m);const meta=el('span');meta.append(el('i','',m.identifier),el('i','',contextName(m.context)));c.append(el('strong','',m.title),meta);col.append(c);}board.append(col);}
+  const table=$('#mission-list');table.replaceChildren();const head=el('div','table-row table-head');for(const t of ['Mission','Activité','Équipe','Statut'])head.append(el('span','',t));table.append(head);
+  if(!filtered.length)table.append(el('p','empty','Aucune mission dans cette vue.'));
+  for(const m of filtered){const r=el('a','table-row');r.href=missionHref(m);const t=el('span');t.append(el('strong','',m.title),el('small','',m.identifier));const b=el('span');b.append(badge(m));r.append(t,el('span','',contextName(m.context)),el('span','',teamNames(m)),b);table.append(r);}
 }
 const crew={'CEO IA':['Alex, CEO','Direction'],'CMO IA':['Léa, CMO','Cadrage des missions'],'Content Writer IA':['Iris, rédactrice','Rédaction'],'QA et Brand Reviewer':['Sam, QA','Contrôle qualité'],'Recherche concurrentielle IA':['Noé, recherche','Recherche et benchmarks'],'Atelier local Ollama':['Milo, essais','Essais locaux, sans quota Codex']};
 function displayName(a){return crew[a.name]?.[0]||a.name;}
 function jobTitle(a){return crew[a.name]?.[1]||a.title||a.role||'';}
+function agentState(a){const live=state.online&&a.live_runs.some(r=>['running','queued'].includes(r.status));return !state.online?'État non actualisé':live?'En mission':a.status==='pending_approval'?'Recrutement à approuver':a.status==='terminated'?'Désactivé':'Disponible';}
 function agentCard(a){
-  const live=state.online&&a.live_runs.some(r=>['running','queued'].includes(r.status));
-  const card=el('article','agent-card'+(live?' live':''));const top=el('div','agent-top');
-  const initials=displayName(a).slice(0,1).toUpperCase();
-  const identity=el('div');identity.append(el('h3','',displayName(a)),el('small','',jobTitle(a)));top.append(el('span','avatar',initials),identity);
-  const label=!state.online?'État non actualisé':live?'En mission':a.status==='paused'?'En attente d’une mission':a.status==='pending_approval'?'Recrutement à approuver':a.status==='idle'?'Au repos':a.status==='terminated'?'Désactivé':'État à vérifier';
-  card.append(top,el('div','agent-state',label));const inspect=el('button','secondary','Voir son activité ↗');inspect.type='button';inspect.addEventListener('click',()=>{document.querySelector('[data-view=missions]').click();window.atelierOffice?.showAgent(a.id);});card.append(inspect);return card;
+  const row=el('button','agent-row');row.type='button';const name=el('span','agent-name');name.append(el('strong','',displayName(a)),el('small','',jobTitle(a)));
+  const live=agentState(a)==='En mission';row.append(el('span','avatar',displayName(a).slice(0,1).toUpperCase()),name,el('span','agent-status'+(live?' live':''),agentState(a)));
+  row.addEventListener('click',()=>window.atelierOffice?.showAgent(a.id));return row;
 }
-function renderAgents(){if(!state.snapshot)return;const key=JSON.stringify([state.snapshot.agents,state.online]);if(state.agentKey===key)return;state.agentKey=key;for(const target of ['#team-preview','#team-full']){const n=$(target);n.replaceChildren();for(const a of state.snapshot.agents)n.append(agentCard(a));}}
+const agentView={id:null,key:null,timer:null};
+async function loadActivity(){
+  if(!agentView.id)return;const id=agentView.id;
+  try{const value=await api('/agents/'+id+'/activity');if(agentView.id!==id)return;const key=JSON.stringify(value);if(key!==agentView.key){agentView.key=key;renderActivity(value);}
+    clearTimeout(agentView.timer);if(['running','queued'].includes(value.run?.status))agentView.timer=setTimeout(loadActivity,3000);}
+  catch(error){if(agentView.id===id)$('#activity-body').replaceChildren(el('p','empty',error.message));}
+}
+function renderActivity(value){
+  const agent=state.snapshot.agents.find(a=>a.id===agentView.id),host=$('#activity-body'),live=['running','queued'].includes(value.run?.status);host.replaceChildren();
+  $('#activity-state').textContent=live?'En direct':value.run?'Dernier travail'+(value.run.finishedAt?', '+date(value.run.finishedAt):''):agentState(agent);$('#activity-state').className='agent-status'+(live?' live':'');
+  if(value.mission){const a=el('a','activity-mission',value.mission.identifier);a.href='/atelier/mission?mission='+encodeURIComponent(value.mission.id);host.append(a);}
+  if(!value.items.length)host.append(el('p','empty',value.run?'Aucun message enregistré pour ce travail.':'Cet agent n’a encore rien fait.'));
+  for(const item of value.items)host.append(el(item.kind==='action'?'p':'blockquote','activity-'+item.kind,item.text));
+  if(live)host.scrollTop=host.scrollHeight;
+}
+function showActivity(id){
+  const a=state.snapshot?.agents.find(x=>x.id===id);if(!a)return;
+  if(agentView.id===id){loadActivity();return;}
+  agentView.id=id;agentView.key=null;const box=$('#agent-activity');box.replaceChildren();box.hidden=false;$('#team-full').hidden=true;
+  const back=el('button','view-link','Toute l’équipe');back.type='button';back.onclick=()=>{agentView.id=null;clearTimeout(agentView.timer);box.hidden=true;$('#team-full').hidden=false;document.querySelectorAll('.office-pin.selected').forEach(p=>p.classList.remove('selected'));};
+  const head=el('div','activity-head'),who=el('div');who.append(el('h2','',displayName(a)),el('small','',jobTitle(a)));const stateNode=el('span','agent-status',agentState(a));stateNode.id='activity-state';head.append(who,stateNode);
+  const body=el('div','activity-body');body.id='activity-body';body.append(el('p','empty','Chargement…'));box.append(back,head,body);loadActivity();
+}
+addEventListener('atelier:agent',e=>showActivity(e.detail.id));
+function renderAgents(){if(!state.snapshot)return;const key=JSON.stringify([state.snapshot.agents,state.online]);if(state.agentKey===key)return;state.agentKey=key;const n=$('#team-full');n.replaceChildren();for(const a of state.snapshot.agents)n.append(agentCard(a));}
 function renderCapabilities(){const key=JSON.stringify(state.snapshot.capabilities);if(state.capKey===key)return;state.capKey=key;const n=$('#capability-list');n.replaceChildren();for(const c of state.snapshot.capabilities.capabilities){const card=el('article','capability-card');card.append(el('span','badge '+(c.status==='active'?'done':''),c.status==='active'?'Disponible':'À préparer'),el('h2','',c.name),el('p','',c.description));if(c.team.length)card.append(chain(c.team));const list=el('ul');for(const t of c.limitations)list.append(el('li','',t));card.append(list);n.append(card);}}
 async function refresh(){
   if(state.refreshing)return;state.refreshing=true;
@@ -53,107 +86,23 @@ async function refresh(){
     $('#connection').textContent=snapshot.maintenance?'Maintenance':'Système connecté';
     $('#last-update').textContent='Dernière actualisation · '+date(snapshot.updated_at);
     $('#notice').classList.toggle('hidden',!snapshot.maintenance);$('#notice').textContent=snapshot.maintenance?'Maintenance en cours. Vous pouvez consulter les missions ; les nouvelles actions sont suspendues.':'';
-    const context=$('#context');if(context.dataset.loaded!=='yes'){for(const c of snapshot.contexts){const o=el('option','',c.name);o.value=c.id;context.append(o);}context.dataset.loaded='yes';}
-    $('#submit-mission').disabled=state.busy||snapshot.maintenance;
     renderMissions();renderAgents();renderCapabilities();renderStudio();
     window.dispatchEvent(new CustomEvent('atelier:snapshot',{detail:{snapshot,online:true}}));
-    if(state.selected&&!state.dirty&&!state.busy)await loadDetail(state.selected);
-  }catch(error){state.online=false;document.body.classList.add('offline');$('#connection').textContent='Connexion interrompue';$('#notice').classList.remove('hidden');$('#notice').textContent=error.message+' Les informations affichées sont le dernier état connu.';$('#submit-mission').disabled=true;renderAgents();renderStudio();window.dispatchEvent(new CustomEvent('atelier:snapshot',{detail:{snapshot:state.snapshot,online:false}}));}finally{state.refreshing=false;}
+  }catch(error){state.online=false;document.body.classList.add('offline');$('#connection').textContent='Connexion interrompue';$('#notice').classList.remove('hidden');$('#notice').textContent=error.message+' Les informations affichées sont le dernier état connu.';renderAgents();renderStudio();window.dispatchEvent(new CustomEvent('atelier:snapshot',{detail:{snapshot:state.snapshot,online:false}}));}finally{state.refreshing=false;}
 }
-async function selectMission(id){openWorkspace(false);state.selected=id;state.dirty=false;state.doc=null;state.detailKey=null;renderMissions();await loadDetail(id,true);if(window.innerWidth<820)$('#mission-detail').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});}
-async function loadDetail(id,force=false){
-  if(state.detailBusy)return;state.detailBusy=true;
-  try{const d=await api('/missions/'+id);if(state.selected!==id)return;const key=JSON.stringify(d);state.detail=d;if(force||key!==state.detailKey){state.detailKey=key;renderDetail(d);}}
-  catch(error){$('#mission-detail').replaceChildren(el('p','empty',error.message));}finally{state.detailBusy=false;}
-}
-function renderDetail(d){
-  const n=$('#mission-detail');n.replaceChildren();const head=el('div','detail-head'),meta=el('div','detail-meta');
-  if(d.conversation_id){const follow=el('a','primary','Reprendre ce dossier');follow.href='/atelier/assistant?dossier='+encodeURIComponent(d.conversation_id);head.append(follow);}
-  meta.append(el('span','',d.identifier+(d.version?' · version '+d.version:'')),badge(d));head.append(meta,el('h2','',d.title));
-  const actions=el('div','detail-actions'),native=el('a','','Détails dans Paperclip ↗');native.href=d.paperclip_url;native.target='_blank';native.rel='noopener';
-  const reload=el('button','text-button','Actualiser');reload.type='button';reload.addEventListener('click',()=>{state.dirty=false;loadDetail(d.id,true);});actions.append(native,reload);head.append(actions);n.append(head);
-  const content=el('div','detail-content');n.append(content);
-  const conversation=el('details','mission-conversation');conversation.append(el('summary','','Votre demande et les précisions échangées'),el('p','',d.description));
-  if(d.clarifications)conversation.append(el('p','',d.clarifications));content.append(conversation);
-  if((state.snapshot?.office?.events||[]).some(e=>e.id.split(':')[0]===d.id)){
-    const replay=el('button','replay-link','↺ Revoir le parcours enregistré');replay.type='button';replay.addEventListener('click',()=>window.atelierOffice?.replay(d.id));content.append(replay);
-  }
-  if(d.team.length){content.append(el('div','section-label','ÉQUIPE DE LA MISSION'),chain(d.team));}
-  if(d.brief_matches===false)content.append(el('p','notice','La demande a changé. Un nouveau cadrage est nécessaire ; les anciennes validations ne s’appliquent plus.'));
-  if(d.card)content.append(decisionCard(d));
-  else if(d.decision_recorded)content.append(el('p','notice','Votre réponse est enregistrée. La suite démarrera automatiquement.'));
-  if(d.can_revise)content.append(revisionForm(d));
-  if(d.steps.length){content.append(el('div','section-label','ACTIVITÉ ENREGISTRÉE'));const list=el('ul','timeline');for(const s of d.steps){const row=el('li');row.append(el('span','',roles[s.stage]||s.stage),el('small','',(stepLabels[s.status]||s.status)+(s.finished_at?' · '+date(s.finished_at):'')));list.append(row);}content.append(list);}
-  const names=Object.keys(d.documents);if(names.length){
-    const labels={'cadrage.md':'Cadrage','livrable.md':d.result_matches_review?'Résultat contrôlé':'Brouillon','controle-qualite.md':'Contrôle qualité'};
-    state.doc=names.includes(state.doc)?state.doc:(names.includes('livrable.md')?'livrable.md':names[0]);
-    const tabs=el('div','document-tabs'),body=el('div');
-    for(const name of names){const button=el('button','document-tab'+(state.doc===name?' active':''),labels[name]);button.type='button';button.addEventListener('click',()=>{state.doc=name;tabs.querySelectorAll('button').forEach(b=>b.classList.toggle('active',b===button));body.replaceChildren(resultView(d,name));});tabs.append(button);}
-    content.append(tabs,body);body.append(resultView(d,state.doc));
-  }else if(!d.decision_recorded)content.append(el('p','empty',d.status==='AWAITING_INFORMATION'?'L’équipe attend votre réponse pour cadrer la mission.':'Le cadrage apparaîtra ici dès sa préparation.'));
-  const history=el('details','mission-history');history.append(el('summary','','Le contexte et le parcours de l’équipe'));for(const item of [...content.children])if(item.matches('.mission-conversation,.replay-link,.section-label,.team-chain,.timeline'))history.append(item);if(history.children.length>1)content.append(history);
-  if(d.usage&&Number.isFinite(d.usage.reported_tokens_known)){const u=d.usage;content.append(el('p','usage',u.agent_runs_or_reservations+' lancement(s) ou réservation(s) · '+Number(u.reported_tokens_known).toLocaleString('fr-FR')+' tokens déclarés'+(u.usage_complete?'':' · mesure partielle')+'. Coût monétaire et quota restant non disponibles.'));}
-}
-function decisionCard(d){
-  const card=el('form','card');card.append(el('h3','',d.card.title||'Votre décision'));const feedbackNode=el('p','feedback');
-  card.addEventListener('input',()=>state.dirty=true);card.addEventListener('change',()=>state.dirty=true);
-  if(d.card.kind==='ask_user_questions'){
-    const questions=d.card.payload.questionSet?.questions||[];
-    for(const q of questions){const id='answer-'+q.id,label=el('label','',q.prompt);label.htmlFor=id;let field;
-      if(q.answerMode==='single_select'){field=el('select');field.append(el('option','','Choisir…'));field.firstChild.value='';for(const o of q.options){const op=el('option','',o.label);op.value=o.id;field.append(op);}}
-      else {field=el('textarea');field.rows=3;field.maxLength=2000;}field.id=id;field.name=q.id;field.required=true;card.append(label,field);
-    }
-    const button=el('button','primary','Envoyer mes réponses');button.type='submit';card.append(button,feedbackNode);
-    card.addEventListener('submit',async e=>{e.preventDefault();const answers=questions.map(q=>({questionId:q.id,optionIds:q.answerMode==='single_select'?[card.elements[q.id].value]:[],...(q.answerMode==='single_select'?{}:{otherText:card.elements[q.id].value})}));await decide(d,{action:'answer',answers},card,feedbackNode);});
-  }else{
-    card.append(markdown(d.card.payload.detailsMarkdown||''));
-    const label=el('label','','Si une modification est nécessaire');label.htmlFor='revision-reason';const reason=el('textarea');reason.id='revision-reason';reason.rows=2;reason.maxLength=1000;reason.placeholder='Décrivez ce qu’il faut revoir (facultatif).';card.append(label,reason);
-    const buttons=el('div','card-buttons'),accept=el('button','primary',d.card.payload.acceptLabel||'Valider'),reject=el('button','secondary',d.card.payload.rejectLabel||'À revoir');accept.type='submit';reject.type='button';
-    if(d.status==='AWAITING_RESULT'&&!d.result_matches_review){accept.disabled=true;card.append(el('p','feedback error','Le résultat ne correspond plus au contrôle. Ouvrez Paperclip pour le vérifier.'));}
-    reject.addEventListener('click',()=>decide(d,{action:'reject',reason:reason.value},card,feedbackNode));buttons.append(accept,reject);card.append(buttons,feedbackNode);
-    card.addEventListener('submit',async e=>{e.preventDefault();await decide(d,{action:'accept'},card,feedbackNode);});
-  }return card;
-}
-async function decide(d,payload,form,feedbackNode){
-  if(state.busy)return;state.busy=true;form.querySelectorAll('button').forEach(b=>b.disabled=true);
-  try{const result=await api('/missions/'+d.id+'/decision',{method:'POST',body:JSON.stringify({...payload,card_id:d.card.id,version:d.version,brief_sha256:d.brief_sha256})});state.dirty=false;feedback(feedbackNode,result.message);$('#notice').textContent=result.message;$('#notice').classList.remove('hidden');await loadDetail(d.id,true);}
-  catch(error){feedback(feedbackNode,error.message,true);form.querySelectorAll('button').forEach(b=>b.disabled=false);}
-  finally{state.busy=false;}
-}
-function revisionForm(d){
-  const form=el('form','card');form.append(el('h3','','Adapter la demande'),el('p','','Le cadrage et les validations précédents seront conservés dans l’historique. Une nouvelle version sera préparée.'));
-  const label=el('label','','Résultat attendu et modifications');label.htmlFor='revised-brief';const text=el('textarea');text.id='revised-brief';text.rows=7;text.minLength=15;text.maxLength=5000;text.required=true;
-  text.value=d.description.replace(/^\s*(?:Contexte|Entreprise)\s*:[^\n]+\n*/i,'')+(d.clarifications?'\n\nPrécisions déjà fournies :\n'+d.clarifications:'')+(d.revision_reason?'\n\nModifications demandées : '+d.revision_reason:'');
-  const select=el('select');select.id='revised-context';select.append(el('option','','Contexte à préciser'));select.firstChild.value='';
-  for(const c of state.snapshot.contexts){const o=el('option','',c.name);o.value=c.id;select.append(o);}select.value=d.context||'';
-  const contextLabel=el('label','','Activité');contextLabel.htmlFor=select.id;
-  const button=el('button','primary','Préparer une nouvelle version');button.type='submit';const message=el('p','feedback');form.append(label,text,contextLabel,select,button,message);
-  form.addEventListener('input',()=>state.dirty=true);form.addEventListener('change',()=>state.dirty=true);
-  form.addEventListener('submit',async e=>{e.preventDefault();if(state.busy)return;state.busy=true;button.disabled=true;
-    try{const result=await api('/missions/'+d.id,{method:'PATCH',body:JSON.stringify({description:text.value,context:select.value||null,version:d.version,brief_sha256:d.brief_sha256})});state.dirty=false;feedback(message,result.message);await loadDetail(d.id,true);}
-    catch(error){feedback(message,error.message,true);}finally{state.busy=false;button.disabled=false;}
-  });return form;
-}
-$('#mission-form').addEventListener('submit',async e=>{
-  e.preventDefault();if(state.busy)return;state.busy=true;$('#submit-mission').disabled=true;feedback($('#form-feedback'),'Enregistrement…');
-  try{const result=await api('/missions',{method:'POST',body:JSON.stringify({request_id:state.requestId,description:$('#brief').value,context:$('#context').value||null})});feedback($('#form-feedback'),result.identifier+' · '+result.message);state.requestId=crypto.randomUUID();$('#brief').value='';await refresh();await selectMission(result.id);}
-  catch(error){feedback($('#form-feedback'),error.message,true);}
-  finally{state.busy=false;$('#submit-mission').disabled=!!state.snapshot?.maintenance;}
-});
-$('#mission-form').addEventListener('reset',()=>{state.requestId=crypto.randomUUID();feedback($('#form-feedback'),'');});
-document.querySelectorAll('[data-view]').forEach(button=>button.addEventListener('click',()=>{document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b===button));document.querySelectorAll('.view').forEach(v=>v.classList.toggle('hidden',v.id!==button.dataset.view+'-view'));$('#breadcrumb').textContent='ESPACE DE TRAVAIL / '+button.textContent.trim().replace(/^[^A-Za-zÀ-ÿ]+/,'').toUpperCase();window.scrollTo({top:0,behavior:'auto'});}));
+function selectMission(id){location.href='/atelier/mission?mission='+encodeURIComponent(id);}
+document.querySelectorAll('[data-view]').forEach(button=>button.addEventListener('click',()=>{document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b===button));document.querySelectorAll('.view').forEach(v=>v.classList.toggle('hidden',v.id!==button.dataset.view+'-view'));window.scrollTo({top:0,behavior:'auto'});}));
 document.querySelectorAll('[data-filter]').forEach(button=>button.addEventListener('click',()=>{state.filter=button.dataset.filter;document.querySelectorAll('[data-filter]').forEach(b=>b.classList.toggle('active',b===button));renderMissions();}));
 $('#include-tests').addEventListener('change',renderMissions);
 window.atelier={selectMission,displayName};
-$('#new-request').addEventListener('click',()=>{location.href='/atelier/assistant?nouveau=1';});
-$('#assistant-expand').addEventListener('click',()=>{const box=document.querySelector('.bureau-assistant');box.classList.toggle('expanded');$('#assistant-expand').setAttribute('aria-label',box.classList.contains('expanded')?'Réduire les résultats':'Agrandir les résultats');});
-document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();showCommands();}if(e.key==='Escape'&&!$('#command-menu').open&&document.body.classList.contains('workspace-open'))closeWorkspace();if(e.key==='Tab'&&document.body.classList.contains('workspace-open')&&!$('#command-menu').open){const nodes=[...document.querySelector('.bureau-assistant').querySelectorAll('button:not(:disabled),a[href],input,textarea,select,summary')].filter(n=>n.getClientRects().length);const first=nodes[0],last=nodes[nodes.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}});
-function openWorkspace(compose=false){document.body.classList.add('workspace-open');const panel=document.querySelector('.bureau-assistant');panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');$('#workspace-close').focus();document.querySelector('.bureau-assistant').classList.toggle('compose-mode',compose);$('#workspace-scrim').classList.remove('hidden');}
-function closeWorkspace(){document.body.classList.remove('workspace-open');document.querySelector('.bureau-assistant').removeAttribute('aria-modal');document.querySelector('.bureau-assistant').removeAttribute('role');document.querySelector('.bureau-assistant').classList.remove('expanded');$('#workspace-scrim').classList.add('hidden');$('#new-request').focus();}
-function renderStudio(){if(!state.snapshot)return;const missions=state.snapshot.missions.filter(m=>!m.technical);const waiting=missions.filter(m=>attention.has(m.status)).length;const working=missions.filter(m=>active.has(m.status)).length;$('#bureau-title').textContent=!state.online?'Connexion interrompue.':waiting?(waiting>1?waiting+' décisions vous attendent.':'Une décision vous attend.'):working?(working>1?working+' missions sont en cours.':'Une mission est en cours.'):'Rien à décider pour l’instant.';$('#studio-pulse').textContent=!state.online?'Connexion interrompue · dernier état connu':waiting?waiting+' mission(s) attendent votre avis':working?working+' mission(s) en mouvement':'Tout est à jour';}
+$('#new-request').addEventListener('click',()=>{location.href='/atelier/mission?nouveau=1';});
+document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();showCommands();}});
+function renderStudio(){if(!state.snapshot)return;const missions=state.snapshot.missions.filter(m=>!m.technical);const waiting=missions.filter(m=>attention.has(m.status)).length;const working=missions.filter(m=>active.has(m.status)).length;$('#bureau-title').textContent=!state.online?'Connexion interrompue.':waiting?(waiting>1?waiting+' décisions vous attendent.':'Une décision vous attend.'):working?(working>1?working+' missions sont en cours.':'Une mission est en cours.'):'Rien à décider pour l’instant.';}
 function showCommands(){const dialog=$('#command-menu');if(!dialog.open)dialog.showModal();$('#command-search').value='';renderCommands();$('#command-search').focus();}
-function renderCommands(){const q=$('#command-search').value.toLocaleLowerCase('fr');const host=$('#command-results');host.replaceChildren();const add=(title,subtitle,action)=>{if(q&&!(title+' '+subtitle).toLocaleLowerCase('fr').includes(q))return;const b=el('button','command-item');b.type='button';b.append(el('strong','',title),el('small','',subtitle));b.onclick=()=>{$('#command-menu').close();action();};host.append(b);};add('Nouvelle demande','Créer une mission avec l’équipe',()=>$('#new-request').click());add('Retrouver l’équipe','Personnes et activité',()=>document.querySelector('[data-view=team]').click());for(const m of state.snapshot?.missions||[])if(!m.technical)add(m.title,m.identifier+' · '+m.label,()=>{document.querySelector('[data-view=missions]').click();selectMission(m.id);});if(!host.children.length)host.append(el('p','empty','Aucun dossier trouvé. Essayez un autre mot.'));}
-$('#quick-open').onclick=showCommands;$('#command-search').oninput=renderCommands;$('#command-close').onclick=()=>$('#command-menu').close();$('#workspace-close').onclick=closeWorkspace;$('#workspace-scrim').onclick=closeWorkspace;
-for(const [id,board] of [['space-view',false],['board-view',true]])$('#'+id).onclick=()=>{document.body.classList.toggle('board-mode',board);$('#space-view').classList.toggle('active',!board);$('#board-view').classList.toggle('active',board);};
-if(location.hash==='#equipe')document.querySelector('[data-view=team]').click();
+function renderCommands(){const q=$('#command-search').value.toLocaleLowerCase('fr');const host=$('#command-results');host.replaceChildren();const add=(title,subtitle,action)=>{if(q&&!(title+' '+subtitle).toLocaleLowerCase('fr').includes(q))return;const b=el('button','command-item');b.type='button';b.append(el('strong','',title),el('small','',subtitle));b.onclick=()=>{$('#command-menu').close();action();};host.append(b);};add('Nouvelle demande','Préparer une mission avec l’assistant',()=>$('#new-request').click());add('Toutes les missions','Tableau et liste',()=>document.querySelector('[data-view=work]').click());add('Équipe','Personnes et activité',()=>document.querySelector('[data-view=team]').click());for(const m of state.snapshot?.missions||[])if(!m.technical)add(m.title,m.identifier+' · '+m.label,()=>selectMission(m.id));if(!host.children.length)host.append(el('p','empty','Aucun dossier trouvé. Essayez un autre mot.'));}
+$('#quick-open').onclick=showCommands;$('#command-search').oninput=renderCommands;$('#command-close').onclick=()=>$('#command-menu').close();
+for(const [id,list] of [['show-board',false],['show-list',true]])$('#'+id).onclick=()=>{document.body.classList.toggle('work-list',list);$('#show-board').classList.toggle('active',!list);$('#show-list').classList.toggle('active',list);};
+function openFromHash(){const target={'#equipe':'team','#missions':'work'}[location.hash];if(target)document.querySelector('[data-view='+target+']').click();}
+openFromHash();addEventListener('hashchange',openFromHash);
+const replayId=new URLSearchParams(location.search).get('revoir');if(replayId){document.querySelector('[data-view=team]').click();addEventListener('atelier:snapshot',()=>window.atelierOffice?.replay(replayId),{once:true});}
 refresh();setInterval(refresh,5000);

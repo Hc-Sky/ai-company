@@ -33,7 +33,7 @@ def data(context,cfg,dossier=None):
     manifest,original=scope(context,cfg,dossier)
     documents=[catalog_document(row,manifest,context)[0] for row in original]
     with a.database() as db:
-        convs=[dict(r) for r in db.execute('SELECT c.* FROM conversations c JOIN mission_drafts d ON c.id=d.conversation WHERE c.context=? ORDER BY c.created DESC LIMIT 101',(context,))]
+        convs=[dict(r) for r in db.execute('SELECT c.* FROM conversations c JOIN mission_drafts d ON c.id=d.conversation WHERE c.id NOT IN (SELECT conversation FROM conversation_archive) AND c.context=? ORDER BY c.created DESC LIMIT 101',(context,))]
         truncated=len(convs)>100;convs=convs[:100]
         if dossier and not any(c['id']==dossier for c in convs):convs.append(dict(a.require_conversation(db,dossier,cfg)))
         dossiers=[];relations=[];batches=[]

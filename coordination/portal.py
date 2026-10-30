@@ -3,6 +3,7 @@ from datetime import datetime,timezone
 import fcntl
 import hashlib
 import json
+import re
 from pathlib import Path
 import secrets
 import time
@@ -127,8 +128,11 @@ def snapshot():
             except (OSError,ValueError):
                 jobs.pop(issue['id'],None);rows.append(public_job(issue,{'status':'UNREADABLE'}))
     from coordination.office import project
+    # L'agent d'essai local reste dans Paperclip, hors de l'équipe affichée.
+    agents=[a for a in agents if a.get('adapterType')!='process']
     return {'office':project(rows,jobs,agents,runs,pending),'updated_at':datetime.now(timezone.utc).isoformat(),'maintenance':m.maintenance(),
             'missions':sorted(rows,key=lambda r:r.get('updated_at') or '',reverse=True),
+            'drafts':preparing_dossiers(cfg),
             'contexts':[{'id':k,'name':v['name']} for k,v in cfg['contexts'].items() if v.get('enabled',True)],
             'capabilities':m.capabilities.overview(),
             'agents':[{'id':a['id'],'name':a['name'],'role':a.get('role'),'title':a.get('title'),'status':a['status'],
@@ -150,6 +154,7 @@ def detail(iid:str):
         out.update(description=issue.get('description',''),brief_sha256=m.fingerprint(issue),card=None,documents={},steps=[],usage=None)
         if not job:return out
         out['clarifications']=m.dialogue.transcript(job)
+        if job['status'] in {'STOPPED_REVIEW_REQUIRED','INTERRUPTED_REQUIRES_REVIEW'}:out['stop_reason']=str(job.get('error') or '')[:300]
         out['can_revise']=job['status'] in {'PLAN_REJECTED','RESULT_REJECTED','CAPABILITY_UNAVAILABLE','NEEDS_INFORMATION'}
         if job['status'] in {'PLAN_REJECTED','RESULT_REJECTED'}:
             declined=m.interaction(job,'launch_interaction_id' if job['status']=='PLAN_REJECTED' else 'result_interaction_id')
@@ -314,9 +319,101 @@ def decision(iid:str,body:Decision):
     except (OSError,KeyError):raise HTTPException(503,'La décision n’est pas confirmée. Actualisez la mission avant de réessayer.')
 
 
+def describe_command(command):
+    """Une commande peut contenir un document entier : seule une description courte quitte le serveur."""
+    text=re.sub(r"^\S*sh\s+-\w+\s+","",command.strip()).strip('\'"')
+    written=re.search(r"(?:cat\s*>|>\s*|tee\s+)\s*([\w./-]+\.\w+)",text)
+    if written:return 'Écrit '+Path(written.group(1)).name
+    if re.search(r"\b(sed\s+-i|perl\s+-i|python3?\b|node\b)",text):return 'Modifie ou analyse un document'
+    if re.match(r"(rg|grep)\b",text) or re.search(r"\brg\s+-",text):return 'Cherche dans les documents'
+    read=re.match(r"(?:cat|sed\s+-n\s+\S+|head|tail|wc|nl)\s+(.*)",text)
+    if read:
+        names=[Path(n).name for n in re.findall(r"[\w./-]+\.\w+",read.group(1))]
+        named=[n for n in names if not n.startswith('CTX-')]
+        return 'Lit '+', '.join(named[:3])+(' et '+str(len(names)-len(named[:3]))+' autre(s)' if len(names)>len(named[:3]) else '') if named else 'Lit '+str(len(names) or 1)+' apport(s)'
+    if re.match(r"(pwd|ls|find|tree)\b",text):return 'Explore le dossier de la mission'
+    return 'Exécute une commande dans le dossier de la mission'
+
+
+def run_activity(content,limit=40):
+    """Messages et actions d'un run Codex, depuis son journal Paperclip. Aucune sortie de commande n'est reprise."""
+    stdout=''
+    for line in content.splitlines():
+        try:
+            record=json.loads(line)
+            if record.get('stream')=='stdout':stdout+=record.get('chunk','')
+        except (ValueError,AttributeError):continue
+    items=[]
+    for line in stdout.splitlines():
+        try:event=json.loads(line)
+        except ValueError:continue
+        if not isinstance(event,dict):continue
+        item=event.get('item') or {}
+        kind,phase=item.get('type'),event.get('type')
+        if phase=='item.completed' and kind=='agent_message' and item.get('text'):items.append({'kind':'message','text':item['text'][:1500]})
+        elif phase=='item.completed' and kind=='reasoning' and item.get('text'):items.append({'kind':'reflexion','text':item['text'][:1500]})
+        elif phase=='item.started' and kind=='command_execution':items.append({'kind':'action','text':describe_command(item.get('command',''))})
+        elif phase=='item.started' and kind=='web_search':items.append({'kind':'action','text':'Recherche sur le web'})
+    return items[-limit:]
+
+
+@router.get('/atelier/api/agents/{aid}/activity',dependencies=[Depends(guard)])
+def agent_activity(aid:str):
+    m=manager()
+    try:
+        m.uuid(aid);cfg=m.config();agent=m.api('GET','/agents/'+aid)
+        if agent.get('companyId')!=cfg['company_id']:raise HTTPException(404,'Agent introuvable.')
+        runs=m.api('GET','/companies/'+cfg['company_id']+'/heartbeat-runs?agentId='+aid+'&limit=1&summary=true')
+        if not runs:return {'run':None,'mission':None,'items':[]}
+        run=runs[0];mission=None
+        for path in sorted(m.JOBS.glob('*.json')):
+            job=json.loads(path.read_text())
+            if any(step.get('run_id')==run['id'] for step in job.get('steps',{}).values()):
+                mission={'id':job['issue_id'],'identifier':job['identifier']};break
+        log=m.api('GET','/heartbeat-runs/'+run['id']+'/log?limitBytes=400000')
+        return {'run':{k:run.get(k) for k in ['id','status','startedAt','finishedAt']},'mission':mission,'items':run_activity(log.get('content',''))}
+    except HTTPException:raise
+    except (ValueError,OSError,urllib.error.HTTPError):raise HTTPException(503,'L’activité de cet agent n’est pas disponible pour le moment.')
+
+
+@router.post('/atelier/api/missions/{iid}/close',dependencies=[Depends(guard)])
+def close_mission(iid:str):
+    m=manager()
+    if m.maintenance():raise HTTPException(503,'Le laboratoire est en maintenance ; réessayez après sa remise en route.')
+    try:
+        with (m.PRIVATE/'dispatch.lock').open('a') as lock:
+            try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            except BlockingIOError:raise HTTPException(409,'Une transition est en cours. Réessayez dans quelques secondes.')
+            issue=native_issue(iid);job=job_for(iid)
+            if job and job['status'] in m.ACTIVE:raise ValueError('Une étape est en cours : attendez sa fin avant de fermer cette mission.')
+            if issue['status'] in {'done','cancelled','canceled'}:raise ValueError('Cette mission est déjà close.')
+            for child in m.api('GET','/companies/'+m.config()['company_id']+'/issues?parentId='+iid):
+                if child['status'] not in {'done','cancelled','canceled'}:m.api('PATCH','/issues/'+child['id'],{'status':'cancelled'})
+            m.api('PATCH','/issues/'+iid,{'status':'cancelled'})
+            if job:
+                job.update(status='DEFERRED_BY_USER',deferred_reason='Fermée depuis L’Atelier ; données conservées.');m.save(job)
+        return {'message':'Mission fermée. Ses données restent conservées.'}
+    except HTTPException:raise
+    except ValueError as exc:raise HTTPException(409,str(exc))
+    except (OSError,KeyError,urllib.error.HTTPError):raise HTTPException(503,'La fermeture n’est pas confirmée. Vérifiez la mission avant de réessayer.')
+
+
+def preparing_dossiers(cfg):
+    from coordination import assistant as a
+    return a.preparing(cfg)
+
+
 @router.get('/atelier/assistant',response_class=HTMLResponse)
+@router.get('/atelier/mission',response_class=HTMLResponse)
 def assistant_page(request:Request):
     return browser_page(request,'assistant.html')
+
+
+@router.post('/atelier/api/assistant/{cid}/archive',dependencies=[Depends(guard)])
+def archive_dossier(cid:str):
+    from coordination import assistant as a
+    try:a.archive(cid,manager().config());return {'message':'Brouillon retiré. Il reste conservé.'}
+    except ValueError as exc:raise HTTPException(409,str(exc))
 
 
 @router.get('/atelier/bibliotheque',response_class=HTMLResponse)

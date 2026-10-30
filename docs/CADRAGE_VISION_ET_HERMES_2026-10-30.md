@@ -99,6 +99,10 @@ Une maquette navigable et autonome, sur des données fictives clairement signal�
 
 La mission d’architecture SEO n’est plus la priorité : elle était un cas de test, pas votre besoin principal. Les [critères déjà écrits](CRITERES_MISSION_SEO_LBT_2026-10-30.md) restent valables si elle redevient utile.
 
+## Idée à garder : apprendre des retours
+
+Demande de l’utilisateur : qu’un retour négatif serve aux travaux suivants (mails, façon de travailler). Aujourd’hui, le motif d’un refus ne sert qu’à la version suivante de la même mission. Principe proposé : un retour devient une règle proposée, validée par un humain, datée, limitée à un périmètre (activité, type de travail, agent) et révocable. Rien n’est appris automatiquement sans relecture. À construire après la preuve du cocon sémantique, en mesurant si l’erreur revient.
+
 ## À recueillir avec PY
 
 - **Temps perdu :** les trois à cinq tâches qui coûtent le plus, par activité et par personne.

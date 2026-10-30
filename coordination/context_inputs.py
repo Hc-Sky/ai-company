@@ -81,6 +81,10 @@ def usable(cid,documents):
         result.append({'doc_id':doc['id'],'version':1,'sha256':doc['sha256'],'path':str(source),'url':None,'observed_date':doc['created'],'retrieved_at':doc['created'],'classification':'user_provided','origin':'dossier','title':doc['name'],'reading_status':doc['status'],'reading_limit':doc['reason'],'original_sha256':doc['original_sha256']})
     return result
 
+def readable_texts(cid,cfg):
+    """Textes actifs du dossier, empreintes contrôlées : ce sont des données, jamais des instructions."""
+    return [{'doc_id':row['doc_id'],'sha256':row['sha256'],'observed_at':row['observed_date'],'text':Path(row['path']).read_text()} for row in available_rows(cid,cfg)]
+
 def available_rows(cid,cfg):
     with a.database() as db:authorize(db,cid,cfg);documents=rows(db,cid)
     return usable(cid,documents)

@@ -4,7 +4,7 @@
   var __defNormalProp = (obj, key, value) => key in obj ? __defProp(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
   var __publicField = (obj, key, value) => __defNormalProp(obj, typeof key !== "symbol" ? key + "" : key, value);
 
-  // vendor/pixel-agents/core/src/paletteUtils.ts
+  // ../../vendor/pixel-agents/core/src/paletteUtils.ts
   var HUE_SHIFT_MIN_DEG = 45;
   var HUE_SHIFT_RANGE_DEG = 271;
   function pickDiversePalette(paletteCount, paletteCounts) {
@@ -26,7 +26,7 @@
     return { palette, hueShift };
   }
 
-  // vendor/pixel-agents/webview-ui/src/constants.ts
+  // ../../vendor/pixel-agents/webview-ui/src/constants.ts
   var TILE_SIZE = 16;
   var DEFAULT_COLS = 20;
   var DEFAULT_ROWS = 11;
@@ -135,7 +135,7 @@
   var MUGSHOT_RENDER_ZOOM = 2;
   var MUGSHOT_DISPLAY_PX = MUGSHOT_CROP_SIDE_PX * MUGSHOT_RENDER_ZOOM;
 
-  // vendor/pixel-agents/webview-ui/src/office/layout/furnitureCatalog.ts
+  // ../../vendor/pixel-agents/webview-ui/src/office/layout/furnitureCatalog.ts
   var rotationGroups = /* @__PURE__ */ new Map();
   var stateGroups = /* @__PURE__ */ new Map();
   var offToOn = /* @__PURE__ */ new Map();
@@ -351,7 +351,7 @@
     return void 0;
   }
 
-  // vendor/pixel-agents/webview-ui/src/office/colorize.ts
+  // ../../vendor/pixel-agents/webview-ui/src/office/colorize.ts
   var colorizeCache = /* @__PURE__ */ new Map();
   function getColorizedSprite(cacheKey, sprite2, color) {
     const cached = colorizeCache.get(cacheKey);
@@ -508,7 +508,7 @@
     return result;
   }
 
-  // vendor/pixel-agents/webview-ui/src/office/types.ts
+  // ../../vendor/pixel-agents/webview-ui/src/office/types.ts
   var TileType = {
     WALL: 0,
     FLOOR_1: 1,
@@ -535,7 +535,7 @@
   };
   var PetState = { IDLE: "idle", WALK: "walk", FOLLOW: "follow" };
 
-  // vendor/pixel-agents/webview-ui/src/office/layout/layoutSerializer.ts
+  // ../../vendor/pixel-agents/webview-ui/src/office/layout/layoutSerializer.ts
   function layoutToTileMap(layout2) {
     const map = [];
     for (let r = 0; r < layout2.rows; r++) {
@@ -717,7 +717,7 @@
     return { version: 1, cols: DEFAULT_COLS, rows: DEFAULT_ROWS, tiles, tileColors, furniture: [] };
   }
 
-  // vendor/pixel-agents/webview-ui/src/office/layout/tileMap.ts
+  // ../../vendor/pixel-agents/webview-ui/src/office/layout/tileMap.ts
   function isWalkable(col, row, tileMap, blockedTiles) {
     const rows = tileMap.length;
     const cols = rows > 0 ? tileMap[0].length : 0;
@@ -790,7 +790,7 @@
     return [];
   }
 
-  // vendor/pixel-agents/webview-ui/src/office/sprites/petSpriteData.ts
+  // ../../vendor/pixel-agents/webview-ui/src/office/sprites/petSpriteData.ts
   var loadedPets = null;
   var loadedPetNames = [];
   function getPetSprites(petIndex) {
@@ -805,7 +805,7 @@
     return loadedPetNames[petIndex] ?? `Pet ${petIndex + 1}`;
   }
 
-  // vendor/pixel-agents/webview-ui/src/office/sprites/bubble-permission.json
+  // ../../vendor/pixel-agents/webview-ui/src/office/sprites/bubble-permission.json
   var bubble_permission_default = {
     name: "bubble-permission",
     description: "Permission bubble: white square with '...' in amber, and a tail pointer (11x13)",
@@ -834,7 +834,7 @@
     ]
   };
 
-  // vendor/pixel-agents/webview-ui/src/office/sprites/bubble-pet.json
+  // ../../vendor/pixel-agents/webview-ui/src/office/sprites/bubble-pet.json
   var bubble_pet_default = {
     name: "bubble-pet",
     description: "Heart bubble: shown when a pet is petted (11x13)",
@@ -863,7 +863,7 @@
     ]
   };
 
-  // vendor/pixel-agents/webview-ui/src/office/sprites/bubble-waiting.json
+  // ../../vendor/pixel-agents/webview-ui/src/office/sprites/bubble-waiting.json
   var bubble_waiting_default = {
     name: "bubble-waiting",
     description: "Waiting bubble: white square with green checkmark, and a tail pointer (11x13)",
@@ -892,7 +892,7 @@
     ]
   };
 
-  // vendor/pixel-agents/webview-ui/src/office/sprites/spriteData.ts
+  // ../../vendor/pixel-agents/webview-ui/src/office/sprites/spriteData.ts
   function resolveBubbleSprite(data) {
     return data.pixels.map((row) => row.map((key) => data.palette[key] ?? key));
   }
@@ -1015,7 +1015,7 @@
     return sprites;
   }
 
-  // vendor/pixel-agents/webview-ui/src/office/toolUtils.ts
+  // ../../vendor/pixel-agents/webview-ui/src/office/toolUtils.ts
   var providerCaps = {
     readingTools: /* @__PURE__ */ new Set(),
     subagentToolNames: /* @__PURE__ */ new Set()
@@ -1024,7 +1024,7 @@
     return typeof name === "string" && providerCaps.readingTools.has(name);
   }
 
-  // vendor/pixel-agents/webview-ui/src/office/engine/characters.ts
+  // ../../vendor/pixel-agents/webview-ui/src/office/engine/characters.ts
   function isReadingTool(tool) {
     if (!tool) return false;
     return isReadingToolName(tool);
@@ -1294,7 +1294,7 @@
     return min + Math.floor(Math.random() * (max - min + 1));
   }
 
-  // vendor/pixel-agents/webview-ui/src/office/engine/matrixEffectState.ts
+  // ../../vendor/pixel-agents/webview-ui/src/office/engine/matrixEffectState.ts
   function matrixEffectSeeds() {
     const seeds = [];
     for (let i = 0; i < MATRIX_SPRITE_COLS; i++) {
@@ -1318,7 +1318,7 @@
     return "spawned";
   }
 
-  // vendor/pixel-agents/webview-ui/src/office/engine/petEntity.ts
+  // ../../vendor/pixel-agents/webview-ui/src/office/engine/petEntity.ts
   function randomRange2(min, max) {
     return min + Math.random() * (max - min);
   }
@@ -1566,7 +1566,7 @@
     }
   }
 
-  // vendor/pixel-agents/webview-ui/src/office/engine/seatPlacement.ts
+  // ../../vendor/pixel-agents/webview-ui/src/office/engine/seatPlacement.ts
   function anchorTile(anchor, seats) {
     if (!anchor) return void 0;
     const seat = anchor.seatId ? seats.get(anchor.seatId) : void 0;
@@ -1586,7 +1586,7 @@
     return best;
   }
 
-  // vendor/pixel-agents/webview-ui/src/office/engine/officeState.ts
+  // ../../vendor/pixel-agents/webview-ui/src/office/engine/officeState.ts
   function seatFacingOffset(direction) {
     if (direction === Direction.RIGHT) return { dCol: 1, dRow: 0 };
     if (direction === Direction.LEFT) return { dCol: -1, dRow: 0 };
@@ -2562,7 +2562,7 @@
     }
   };
 
-  // vendor/pixel-agents/webview-ui/src/office/floorTiles.ts
+  // ../../vendor/pixel-agents/webview-ui/src/office/floorTiles.ts
   var DEFAULT_FLOOR_SPRITE = Array.from(
     { length: TILE_SIZE },
     () => Array(TILE_SIZE).fill(FALLBACK_FLOOR_COLOR)
@@ -2595,7 +2595,7 @@
     return getColorizedSprite(key, base2, { ...color, colorize: true });
   }
 
-  // vendor/pixel-agents/webview-ui/src/office/projection.ts
+  // ../../vendor/pixel-agents/webview-ui/src/office/projection.ts
   function mapOffset(canvasWidth, canvasHeight, cols, rows, zoom, panX, panY) {
     const mapW = cols * TILE_SIZE * zoom;
     const mapH = rows * TILE_SIZE * zoom;
@@ -2605,7 +2605,7 @@
     };
   }
 
-  // vendor/pixel-agents/webview-ui/src/office/sprites/carpetTiles.ts
+  // ../../vendor/pixel-agents/webview-ui/src/office/sprites/carpetTiles.ts
   var carpetSets = [];
   var carpetVariantPalettes = [];
   var carpetCache = /* @__PURE__ */ new Map();
@@ -2688,7 +2688,7 @@
     return result;
   }
 
-  // vendor/pixel-agents/webview-ui/src/office/sprites/spriteCache.ts
+  // ../../vendor/pixel-agents/webview-ui/src/office/sprites/spriteCache.ts
   var zoomCaches = /* @__PURE__ */ new Map();
   var outlineCache = /* @__PURE__ */ new WeakMap();
   function getOutlineSprite(sprite2) {
@@ -2748,7 +2748,7 @@
     return canvas;
   }
 
-  // vendor/pixel-agents/webview-ui/src/office/wallTiles.ts
+  // ../../vendor/pixel-agents/webview-ui/src/office/wallTiles.ts
   var wallSets = [];
   function setWallSprites(sets) {
     wallSets = sets;
@@ -2855,7 +2855,7 @@
     return `#${clamp(r1).toString(16).padStart(2, "0")}${clamp(g1).toString(16).padStart(2, "0")}${clamp(b1).toString(16).padStart(2, "0")}`;
   }
 
-  // vendor/pixel-agents/webview-ui/src/office/engine/matrixEffect.ts
+  // ../../vendor/pixel-agents/webview-ui/src/office/engine/matrixEffect.ts
   function flickerVisible(col, row, time) {
     const t = Math.floor(time * MATRIX_FLICKER_FPS);
     const hash = col * 7 + row * 13 + t * 31 & 255;
@@ -2930,7 +2930,7 @@
     }
   }
 
-  // vendor/pixel-agents/webview-ui/src/office/engine/renderer.ts
+  // ../../vendor/pixel-agents/webview-ui/src/office/engine/renderer.ts
   var ghostHeadlessAgents = false;
   function renderCarpetLayer(ctx, carpetTiles, cols, rows, offsetX, offsetY, zoom) {
     if (!hasCarpetSprites()) return;
@@ -3472,7 +3472,7 @@
     return { offsetX, offsetY };
   }
 
-  // interface/src/office.ts
+  // ../src/office.ts
   var $ = (s) => document.querySelector(s);
   var base = "/atelier/pixel/";
   var office;
@@ -3553,7 +3553,7 @@
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
       const wall = r === 0 || c === 0 || c === cols - 1;
       tiles.push(wall ? 0 : 1);
-      tileColors.push(wall ? { h: 85, s: 18, b: 12, c: 0, colorize: true } : { h: 38, s: 29, b: 12, c: -12, colorize: true });
+      tileColors.push(wall ? { h: 215, s: 12, b: -18, c: 0, colorize: true } : { h: 32, s: 20, b: -6, c: -8, colorize: true });
     }
     const put = (type, col, row, uid = type + "-" + furniture.length) => furniture.push({ uid, type, col, row });
     for (let i = 0; i < 6; i++) {
@@ -3714,6 +3714,9 @@
     if (!latest) return;
     const a = latest.agents.find((a2) => a2.id === id);
     if (!a) return;
+    window.dispatchEvent(new CustomEvent("atelier:agent", { detail: { id, scroll } }));
+    for (const [aid, n] of identities) pins.get(n)?.classList.toggle("selected", aid === id);
+    return;
     const m = memberFor(id), box = $("#office-agent-detail");
     box.classList.remove("hidden");
     box.replaceChildren();
@@ -3848,7 +3851,7 @@
       canvas.width = width;
       canvas.height = height;
     }
-    const zoom = Math.min(width / (office.layout.cols * 16), height / (office.layout.rows * 16));
+    const zoom = Math.max(1, Math.floor(Math.min(width / (office.layout.cols * 16), height / (office.layout.rows * 16))));
     const chars = office.getCharacters().map((ch) => !online || motionPaused ? { ...ch, state: CharacterState.IDLE, frame: 0 } : ch);
     const { offsetX, offsetY } = renderFrame(canvas.getContext("2d"), width, height, office.tileMap, office.furniture, chars, zoom, 0, 0, void 0, void 0, office.layout.tileColors, office.layout.cols, office.layout.rows);
     for (const [aid, n] of identities) {
