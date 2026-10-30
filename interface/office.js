@@ -3646,11 +3646,30 @@
     return latest?.office?.members.find((m) => m.agent_id === id);
   }
   function atRest(ch) {
-    if (!ch.isActive && ch.state === CharacterState.TYPE) {
-      ch.state = CharacterState.IDLE;
-      ch.frame = 0;
-      ch.wanderTimer = 5 + Math.random() * 12;
+    if (ch.isActive || motions.has(ch.id)) return;
+    if (ch.state === CharacterState.TYPE) {
+      ch.seatTimer = 1e6;
+      return;
     }
+    if (ch.state !== CharacterState.IDLE) return;
+    const seat = office.seats.get(ch.seatId);
+    if (!seat) return;
+    if (ch.tileCol === seat.seatCol && ch.tileRow === seat.seatRow) {
+      ch.state = CharacterState.TYPE;
+      ch.dir = seat.facingDir;
+      ch.frame = 0;
+      ch.seatTimer = 1e6;
+      return;
+    }
+    const key = seat.seatCol + "," + seat.seatRow, own = office.blockedTiles.delete(key), path = findPath(ch.tileCol, ch.tileRow, seat.seatCol, seat.seatRow, office.tileMap, office.blockedTiles);
+    if (own) office.blockedTiles.add(key);
+    if (path.length) {
+      ch.path = path;
+      ch.moveProgress = 0;
+      ch.state = CharacterState.WALK;
+      ch.frame = 0;
+      ch.frameTimer = 0;
+    } else ch.wanderTimer = 99999;
   }
   function moveTo(id, col, row, label, duration = 14e3) {
     const ch = office.characters.get(id);
@@ -3888,11 +3907,7 @@
           ch.wanderTimer = 99999;
         }
       }
-      for (const [aid, n] of identities) {
-        const ch = office.characters.get(n);
-        atRest(ch);
-        if (visibleRequest(memberFor(aid)).length && !ch.isActive && !motions.has(n)) ch.wanderTimer = 99999;
-      }
+      for (const n of identities.values()) atRest(office.characters.get(n));
       office.update(dt);
       for (const ch of office.characters.values()) atRest(ch);
     }
@@ -3909,7 +3924,7 @@
       canvas.height = height;
     }
     const zoom = Math.max(1, Math.floor(Math.min(width / (office.layout.cols * 16), height / (office.layout.rows * 16))));
-    const chars = office.getCharacters().map((ch) => !online || motionPaused ? { ...ch, state: CharacterState.IDLE, frame: 0 } : ch);
+    const chars = office.getCharacters().map((ch) => ch.state === CharacterState.TYPE ? ch.isActive && online && !motionPaused ? ch : { ...ch, frame: 0 } : !online || motionPaused ? { ...ch, state: CharacterState.IDLE, frame: 0 } : ch);
     const { offsetX, offsetY } = renderFrame(canvas.getContext("2d"), width, height, office.tileMap, office.furniture, chars, zoom, 0, 0, void 0, void 0, office.layout.tileColors, office.layout.cols, office.layout.rows);
     for (const [i, z] of rooms.entries()) {
       let tag = document.querySelector('[data-room="' + i + '"]');

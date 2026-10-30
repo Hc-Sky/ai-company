@@ -69,7 +69,17 @@ function layout(){
 function shortName(a:any,m:any){return (window as any).atelier?.displayName(a)||a.name;}
 function visibleRequest(m:any){return m?.requests?.filter((r:any)=>(document.querySelector('#include-tests') as HTMLInputElement).checked||!r.technical)||[];}
 function memberFor(id:string){return latest?.office?.members.find((m:any)=>m.agent_id===id);}
-function atRest(ch:any){if(!ch.isActive&&ch.state===CharacterState.TYPE){ch.state=CharacterState.IDLE;ch.frame=0;ch.wanderTimer=5+Math.random()*12;}}
+// Au repos, un agent reste assis à son poste ; il ne se lève que pour un relais réel, puis y revient.
+function atRest(ch:any){
+ if(ch.isActive||motions.has(ch.id))return;
+ if(ch.state===CharacterState.TYPE){ch.seatTimer=1e6;return;}
+ if(ch.state!==CharacterState.IDLE)return;
+ const seat=office.seats.get(ch.seatId);if(!seat)return;
+ if(ch.tileCol===seat.seatCol&&ch.tileRow===seat.seatRow){ch.state=CharacterState.TYPE;ch.dir=seat.facingDir;ch.frame=0;ch.seatTimer=1e6;return;}
+ const key=seat.seatCol+','+seat.seatRow,own=office.blockedTiles.delete(key),path=findPath(ch.tileCol,ch.tileRow,seat.seatCol,seat.seatRow,office.tileMap,office.blockedTiles);
+ if(own)office.blockedTiles.add(key);
+ if(path.length){ch.path=path;ch.moveProgress=0;ch.state=CharacterState.WALK;ch.frame=0;ch.frameTimer=0;}else ch.wanderTimer=99999;
+}
 function moveTo(id:number,col:number,row:number,label:string,duration=14000){
  const ch=office.characters.get(id);if(!ch)return;const path=findPath(ch.tileCol,ch.tileRow,col,row,office.tileMap,office.blockedTiles);if(!path.length)return;
  office.setAgentActive(id,false);ch.path=path;ch.moveProgress=0;ch.state=CharacterState.WALK;ch.frame=0;ch.frameTimer=0;motions.set(id,{until:performance.now()+duration,label});
@@ -113,15 +123,15 @@ function frame(time:number){raf=requestAnimationFrame(frame);if(document.hidden)
  if(online)tickReplay(time);
  if(online&&!motionPaused){if(pendingRelays.length)relay(pendingRelays.shift());
  for(const [n,motion] of motions){const ch=office.characters.get(n)!;if(time>motion.until){motions.delete(n);if(!replay){const aid=[...identities].find(([,v])=>v===n)?.[0];office.setAgentActive(n,!!memberFor(aid||'')?.running)}}else if(ch.state!==CharacterState.WALK){ch.state=CharacterState.IDLE;ch.wanderTimer=99999;}}
- // Stop the stock idle-seat typing animation: only running agents may type.
- for(const [aid,n] of identities){const ch=office.characters.get(n)!;atRest(ch);if(visibleRequest(memberFor(aid)).length&&!ch.isActive&&!motions.has(n))ch.wanderTimer=99999;}
+ // Only running agents may type or leave their seat.
+ for(const n of identities.values())atRest(office.characters.get(n)!);
  office.update(dt);
  for(const ch of office.characters.values())atRest(ch);
  }
  draw(time);
 }
 function draw(time:number){const canvas=$('#office-canvas') as HTMLCanvasElement;const stage=$('#office-stage');const rect=stage.getBoundingClientRect(),dpr=2;const width=Math.round(rect.width*dpr),height=Math.round(rect.height*dpr);if(width<1||height<1)return;if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}
- const zoom=Math.max(1,Math.floor(Math.min(width/(office.layout.cols*16),height/(office.layout.rows*16))));const chars=office.getCharacters().map(ch=>!online||motionPaused?{...ch,state:CharacterState.IDLE,frame:0}:ch);const {offsetX,offsetY}=renderFrame(canvas.getContext('2d')!,width,height,office.tileMap,office.furniture,chars,zoom,0,0,undefined,undefined,office.layout.tileColors,office.layout.cols,office.layout.rows);
+ const zoom=Math.max(1,Math.floor(Math.min(width/(office.layout.cols*16),height/(office.layout.rows*16))));const chars=office.getCharacters().map(ch=>ch.state===CharacterState.TYPE?(ch.isActive&&online&&!motionPaused?ch:{...ch,frame:0}):!online||motionPaused?{...ch,state:CharacterState.IDLE,frame:0}:ch);const {offsetX,offsetY}=renderFrame(canvas.getContext('2d')!,width,height,office.tileMap,office.furniture,chars,zoom,0,0,undefined,undefined,office.layout.tileColors,office.layout.cols,office.layout.rows);
  for(const [i,z] of rooms.entries()){let tag=document.querySelector('[data-room="'+i+'"]') as HTMLElement;if(!tag){tag=element('span',z.name,'room-tag'+(z.note?' is-empty':''));tag.dataset.room=String(i);if(z.note)tag.append(element('small',z.note));$('#office-pins').append(tag);}tag.style.left=((offsetX+(z.col+.25)*16*zoom)/dpr)+'px';tag.style.top=((offsetY+(z.row-.85)*16*zoom)/dpr)+'px';}
  for(const [aid,n] of identities){const ch=office.characters.get(n),pin=pins.get(n);if(!ch||!pin)continue;pin.style.left=((offsetX+ch.x*zoom)/dpr)+'px';pin.style.top=((offsetY+(ch.y-15)*zoom)/dpr)+'px';pin.style.height=Math.max(28,30*zoom/dpr)+'px';pin.style.width=Math.max(26,20*zoom/dpr)+'px';const m=memberFor(aid),requests=visibleRequest(m);if(replay){pin.classList.toggle('running',ch.isActive);pin.classList.remove('waiting');const agent=latest.agents.find((a:any)=>a.id===aid);pin.setAttribute('aria-label',agent.name+' · Relecture du parcours');}let text='';if(online&&!replay)text=motions.get(n)?.label||(m?.running?'En mission':m?.queued?'En file':requests.length?(requests[0].kind==='question'?'Une précision ?':'Votre avis ?'):'');let bubble=pin.querySelector('i');if(text){if(!bubble){bubble=element('i');pin.append(bubble)}bubble.textContent=text}else bubble?.remove();}
 }
