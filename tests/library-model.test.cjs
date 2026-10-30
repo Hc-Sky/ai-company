@@ -37,3 +37,26 @@ test('zoom is anchored at the pointer and remains bounded',()=>{
   assert.ok(Math.abs((point.y-camera.ty)/camera.k-(point.y-after.ty)/after.k)<1e-9);
   assert.equal(model.zoomAt(camera,point,100).k,6);assert.equal(model.zoomAt(camera,point,.0001).k,.25);
 });
+
+test('les dossiers d’essai et leurs pièces sortent de la vue quotidienne, sans perdre le reste',()=>{
+  const data={context:'x',dossiers:[{id:'a',title:'Recette — apports'},{id:'b',title:'Vrai dossier'}],documents:[{key:'1',dossier:'a'},{key:'2',dossier:'b'},{key:'3',dossier:null}]};
+  const shown=model.withoutTestDossiers(data);
+  assert.deepEqual(shown.dossiers.map(d=>d.id),['b']);
+  assert.deepEqual(shown.documents.map(d=>d.key),['2','3']);
+  assert.equal(data.dossiers.length,2);
+});
+
+test('le graphe ne garde aucun lien vers un dossier d’essai masqué',()=>{
+  const data={context:'x',context_name:'X',dossiers:[{id:'a',title:'Recette — essai'}],archives:[],documents:[{key:'doc',name:'Source',dossier:null,active:true,status:'ready'}],
+    relations:[{source:'dossier:a',target:'doc'},{source:'catalogue:x',target:'doc'}]};
+  const shown=model.withoutTestDossiers(data);
+  assert.deepEqual(shown.relations,[{source:'catalogue:x',target:'doc'}]);
+  const drawn=model.graph(shown,shown.documents);
+  const ids=new Set(drawn.nodes.map(n=>n.id));
+  for(const e of drawn.edges)assert.ok(ids.has(e.source)&&ids.has(e.target));
+});
+
+test('un lien sans extrémité connue n’est jamais dessiné',()=>{
+  const drawn=model.graph({context:'x',context_name:'X',dossiers:[],archives:[],relations:[{source:'inconnu',target:'doc'}]},[{key:'doc',name:'Source'}]);
+  assert.equal(drawn.edges.length,0);
+});

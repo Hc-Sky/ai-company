@@ -44,6 +44,8 @@ Fusionné dans `main` (PR n° 1) : sauvegarde couvrant `.runtime/assistant`, Pyt
 
 **Question ouverte de l’utilisateur (30 octobre) :** Paperclip est employé comme registre : agents en pause, enchaînement par le superviseur, hiérarchie sans effet, aucun recrutement ni délégation entre agents. Le réseau coupé des commandes semble incompatible avec la délégation native. Proposition en attente d’accord et de plafond : essai comparatif dans une entreprise Paperclip séparée, sur la veille technique, sans données privées ni connecteur.
 
+**Priorité décidée par l’utilisateur (30 octobre) : un portail propre et compréhensible avant toute mission.** Première passe faite, restes et décisions : [AUDIT_INTERFACE_2026-10-30.md](AUDIT_INTERFACE_2026-10-30.md).
+
 **Ordre en vigueur :** (1) FileVault et copie hors machine, à la main de l’utilisateur ; (2) maquette navigable avec essai vocal ; (3) essai Hermès ; (4) veille et audit récurrents ; (5) cadrage PY et ERP, puis premier connecteur en lecture ; (6) hébergement, comptes et droits.
 
 **En attente de l’utilisateur :** accord et plafond pour l’essai Paperclip, entretiens sur les journées types, état réel de l’ERP (un collaborateur y travaille peut-être), moyens à chiffrer.

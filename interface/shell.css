@@ -1,0 +1,40 @@
+/* Socle commun du portail : chargé en dernier sur chaque page pour une seule charte et une seule barre. */
+:root,body,body.studio{
+  --ink:#292734;--muted:#74717f;--line:#e4e3e9;--paper:#f7f7f4;--white:#fff;
+  --accent:#6650b5;--green:#6650b5;--soft:#f0edf7;--pale:#f0edf7;--purple:#f0edf7;
+  --shell-height:64px;
+}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink);background:var(--paper)}
+.atelier-shell{position:sticky;top:0;z-index:30;height:var(--shell-height);box-sizing:border-box;display:flex;align-items:center;gap:32px;padding:0 28px;background:var(--white);border-bottom:1px solid var(--line)}
+.shell-brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px;color:var(--ink);text-decoration:none;white-space:nowrap}
+.shell-mark{display:grid;place-items:center;width:32px;height:32px;border-radius:9px;background:var(--ink);color:#fff;font-weight:800;font-size:14px}
+.atelier-shell nav{display:flex;align-items:center;gap:4px;flex:1;min-width:0}
+.atelier-shell nav .nav{appearance:none;border:0;background:none;font:inherit;font-size:14px;color:var(--muted);padding:8px 13px;border-radius:9px;cursor:pointer;text-decoration:none;white-space:nowrap}
+.atelier-shell nav .nav:hover{color:var(--ink);background:var(--soft)}
+.atelier-shell nav .nav.active,.atelier-shell nav .nav[aria-current=page]{color:var(--accent);background:var(--soft);font-weight:600}
+.shell-actions{display:flex;align-items:center;gap:10px;white-space:nowrap}
+.shell-actions button{appearance:none;border:1px solid var(--line);background:var(--white);font:inherit;font-size:13px;color:var(--ink);padding:7px 11px;border-radius:9px;cursor:pointer}
+.shell-actions button:hover{border-color:var(--accent)}
+.shell-actions kbd{font:inherit;font-size:11px;color:var(--muted);margin-left:6px}
+.shell-actions #connection,.shell-actions .local-state{font-size:12px;color:var(--muted);background:none;padding:0;border:0}
+/* Une seule entrée pour créer : la demande passe par le dossier préparé avec l'assistant. */
+.composer{display:none}
+.view-link{appearance:none;border:0;background:none;font:inherit;font-size:14px;color:var(--accent);padding:0;margin:0 0 18px;cursor:pointer;text-decoration:underline}
+h1,.bureau-heading h1{letter-spacing:-.02em;color:var(--ink)}
+.primary,#open-upload,#send,#launch{background:var(--accent);border-color:var(--accent);color:#fff}
+.test-toggle{font-size:12px;color:var(--muted)}
+/* Bibliothèque : sa colonne se place sous la barre commune. */
+.library-sidebar{top:var(--shell-height)}
+.library-main{min-height:calc(100vh - var(--shell-height))}
+body.graph-expanded .atelier-shell{display:none}
+@media (max-width:760px){
+  .atelier-shell{height:auto;flex-wrap:wrap;gap:8px 12px;padding:10px 14px}
+  .atelier-shell nav{order:3;flex-basis:100%;overflow-x:auto}
+  .shell-actions{margin-left:auto}
+  .shell-actions #connection,.shell-actions .local-state,#quick-open kbd{display:none}
+  .library-sidebar{top:0}
+  #quick-open{display:none}
+  #office-events,.bureau-activity{min-width:0;max-width:100%;grid-template-columns:minmax(0,1fr)}
+  .office-event{min-width:0;max-width:100%;white-space:normal}
+  .office-event small{white-space:normal;overflow-wrap:anywhere}
+}
