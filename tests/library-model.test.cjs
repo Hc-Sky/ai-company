@@ -60,3 +60,8 @@ test('un lien sans extrémité connue n’est jamais dessiné',()=>{
   const drawn=model.graph({context:'x',context_name:'X',dossiers:[],archives:[],relations:[{source:'inconnu',target:'doc'}]},[{key:'doc',name:'Source'}]);
   assert.equal(drawn.edges.length,0);
 });
+
+test('une conversation vide sans document est masquée, pas celle qui a des pièces',()=>{
+  const data={dossiers:[{id:'a',title:'Nouvelle conversation'},{id:'b',title:'Nouvelle conversation'}],documents:[{key:'1',dossier:'b'}],archives:[],relations:[]};
+  assert.deepEqual(model.withoutTestDossiers(data).dossiers.map(d=>d.id),['b']);
+});

@@ -11,7 +11,7 @@
   }
   // Dossiers d'essai : conservés sur le disque, mais hors de la vue quotidienne.
   function withoutTestDossiers(data){
-    const hidden=new Set(data.dossiers.filter(d=>/^recette\b/i.test(d.title||'')).map(d=>d.id));
+    const hidden=new Set(data.dossiers.filter(d=>/^recette\b/i.test(d.title||'')||(d.title==='Nouvelle conversation'&&!data.documents.some(x=>x.dossier===d.id))).map(d=>d.id));
     const removed=new Set([...hidden].map(id=>'dossier:'+id));
     for(const d of data.documents)if(hidden.has(d.dossier))removed.add(d.key);
     for(const a of data.archives||[])if(hidden.has(a.dossier))removed.add(a.key);

@@ -153,6 +153,7 @@ def detail(iid:str):
         out.update(description=issue.get('description',''),brief_sha256=m.fingerprint(issue),card=None,documents={},steps=[],usage=None)
         if not job:return out
         out['clarifications']=m.dialogue.transcript(job)
+        if job['status'] in {'STOPPED_REVIEW_REQUIRED','INTERRUPTED_REQUIRES_REVIEW'}:out['stop_reason']=str(job.get('error') or '')[:300]
         out['can_revise']=job['status'] in {'PLAN_REJECTED','RESULT_REJECTED','CAPABILITY_UNAVAILABLE','NEEDS_INFORMATION'}
         if job['status'] in {'PLAN_REJECTED','RESULT_REJECTED'}:
             declined=m.interaction(job,'launch_interaction_id' if job['status']=='PLAN_REJECTED' else 'result_interaction_id')

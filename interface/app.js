@@ -5,6 +5,7 @@ const token=$('meta[name="atelier-token"]').content;
 const attention=new Set(['AWAITING_INFORMATION','AWAITING_LAUNCH','AWAITING_RESULT','PLAN_REJECTED','RESULT_REJECTED','REVIEW_REQUIRED','SOURCE_UNAVAILABLE','CAPABILITY_UNAVAILABLE','STOPPED_REVIEW_REQUIRED','INTERRUPTED_REQUIRES_REVIEW','NEEDS_INFORMATION']);
 const active=new Set(['FRAMING','EXECUTING','QUEUED','PREPARING']);
 const done=new Set(['APPROVED','TECHNICAL_RECIPE_COMPLETE','CLOSED','CANCELLED','DEFERRED_BY_USER']);
+function chain(team){const n=el('div','team-chain');team.forEach((r,i)=>{if(i)n.append(el('span','chain-arrow','→'));n.append(el('span','chain-role',roles[r]||r));});return n;}
 const roles={CMO:'Cadrage',WRITER:'Rédaction',RESEARCH:'Recherche',QA:'Contrôle qualité'};
 const stepLabels={succeeded:'Terminé',RUNNING:'En cours',running:'En cours',PREPARED:'Préparation',failed:'Échec',cancelled:'Annulé'};
 function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;}
@@ -16,20 +17,32 @@ async function api(path,options={}){
   if(!r.ok)throw Error(typeof data.detail==='string'?data.detail:'Vérifiez les champs de votre demande.');
   return data;
 }
+function missionHref(m){return '/atelier/mission?'+(m.draft?'dossier=':'mission=')+encodeURIComponent(m.id);}
+function contextName(id){return state.snapshot?.contexts.find(c=>c.id===id)?.name||'';}
+function teamNames(m){return (m.team||[]).map(r=>roles[r]||r).join(' → ');}
+function missionRow(m){const a=el('a','mission-row');a.href=missionHref(m);a.append(el('strong','',m.title),badge(m),el('small','',[m.identifier,contextName(m.context)].filter(Boolean).join(' · ')));return a;}
+const columns=[['Brouillons',m=>m.draft],['Cadrage',m=>!m.draft&&['QUEUED','FRAMING','PREPARING'].includes(m.status)],['À valider',m=>attention.has(m.status)],['Production',m=>m.status==='EXECUTING'],['Terminées',m=>done.has(m.status)||m.status==='CANCELLED']];
+function renderHome(rows){
+  const fill=(id,list,empty)=>{const n=$(id);n.replaceChildren();if(!list.length)n.append(el('p','empty',empty));for(const m of list)n.append(missionRow(m));};
+  const waiting=rows.filter(m=>attention.has(m.status)),working=rows.filter(m=>active.has(m.status)),finished=rows.filter(m=>done.has(m.status)).slice(0,4);
+  fill('#home-attention',waiting,'Rien ne vous attend.');fill('#home-active',working,'Aucune mission en cours.');fill('#home-done',finished,'Aucune mission terminée.');
+  $('#attention-total').textContent=waiting.length||'';$('#active-total').textContent=working.length||'';$('#block-attention').classList.toggle('is-attention',waiting.length>0);
+}
 function renderMissions(){
   const s=state.snapshot;if(!s)return;
-  const drafts=(s.drafts||[]).map(d=>({id:d.id,draft:true,identifier:'Brouillon',title:d.title,label:'En préparation',status:'PREPARING'}));
+  const drafts=(s.drafts||[]).map(d=>({id:d.id,draft:true,identifier:'Brouillon',title:d.title,label:'En préparation',status:'PREPARING',context:d.context,team:[]}));
   const rows=[...drafts,...s.missions.filter(m=>$('#include-tests').checked||(!m.technical&&m.status!=='CANCELLED'&&m.status!=='DEFERRED_BY_USER'))];
-  $('#mission-count').textContent=rows.length+' mission'+(rows.length>1?'s':'');
+  $('#mission-count').textContent=rows.length||'';
   const count=rows.filter(m=>attention.has(m.status)).length;$('#attention-count').textContent=count?'('+count+')':'';
   const filtered=rows.filter(m=>state.filter==='all'||(state.filter==='attention'&&attention.has(m.status))||(state.filter==='active'&&active.has(m.status))||(state.filter==='done'&&done.has(m.status)));
-  const key=JSON.stringify([filtered,state.selected]);if(state.listKey===key)return;state.listKey=key;
-  const list=$('#mission-list');list.replaceChildren();
-  if(!filtered.length)list.append(el('p','empty','Aucune mission dans cette vue.'));
-  for(const m of filtered){const button=el('button','mission-row'+(m.id===state.selected?' selected':''));button.type='button';button.dataset.missionId=m.id;
-    const meta=el('span','row-meta');meta.append(el('span','',m.identifier),badge(m));button.append(meta,el('strong','',m.title));
-    button.addEventListener('click',()=>{location.href=m.draft?'/atelier/mission?dossier='+encodeURIComponent(m.id):'/atelier/mission?mission='+encodeURIComponent(m.id);});list.append(button);
-  }
+  const key=JSON.stringify([rows,filtered]);if(state.listKey===key)return;state.listKey=key;
+  renderHome(rows);
+  const board=$('#work-board');board.replaceChildren();
+  for(const [title,test] of columns){const list=filtered.filter(test),col=el('section','board-column'+(title==='À valider'?' is-attention':''));const h=el('h2','',title);h.append(el('small','',String(list.length)));col.append(h);
+    for(const m of list){const c=el('a','board-card');c.href=missionHref(m);const meta=el('span');meta.append(el('i','',m.identifier),el('i','',contextName(m.context)));c.append(el('strong','',m.title),meta);col.append(c);}board.append(col);}
+  const table=$('#mission-list');table.replaceChildren();const head=el('div','table-row table-head');for(const t of ['Mission','Activité','Équipe','Statut'])head.append(el('span','',t));table.append(head);
+  if(!filtered.length)table.append(el('p','empty','Aucune mission dans cette vue.'));
+  for(const m of filtered){const r=el('a','table-row');r.href=missionHref(m);const t=el('span');t.append(el('strong','',m.title),el('small','',m.identifier));const b=el('span');b.append(badge(m));r.append(t,el('span','',contextName(m.context)),el('span','',teamNames(m)),b);table.append(r);}
 }
 const crew={'CEO IA':['Alex, CEO','Direction'],'CMO IA':['Léa, CMO','Cadrage des missions'],'Content Writer IA':['Iris, rédactrice','Rédaction'],'QA et Brand Reviewer':['Sam, QA','Contrôle qualité'],'Recherche concurrentielle IA':['Noé, recherche','Recherche et benchmarks'],'Atelier local Ollama':['Milo, essais','Essais locaux, sans quota Codex']};
 function displayName(a){return crew[a.name]?.[0]||a.name;}
@@ -56,17 +69,18 @@ async function refresh(){
   }catch(error){state.online=false;document.body.classList.add('offline');$('#connection').textContent='Connexion interrompue';$('#notice').classList.remove('hidden');$('#notice').textContent=error.message+' Les informations affichées sont le dernier état connu.';renderAgents();renderStudio();window.dispatchEvent(new CustomEvent('atelier:snapshot',{detail:{snapshot:state.snapshot,online:false}}));}finally{state.refreshing=false;}
 }
 function selectMission(id){location.href='/atelier/mission?mission='+encodeURIComponent(id);}
-document.querySelectorAll('[data-view]').forEach(button=>button.addEventListener('click',()=>{document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b===button));document.querySelectorAll('.view').forEach(v=>v.classList.toggle('hidden',v.id!==button.dataset.view+'-view'));$('#breadcrumb').textContent='ESPACE DE TRAVAIL / '+button.textContent.trim().replace(/^[^A-Za-zÀ-ÿ]+/,'').toUpperCase();window.scrollTo({top:0,behavior:'auto'});}));
+document.querySelectorAll('[data-view]').forEach(button=>button.addEventListener('click',()=>{document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b===button));document.querySelectorAll('.view').forEach(v=>v.classList.toggle('hidden',v.id!==button.dataset.view+'-view'));window.scrollTo({top:0,behavior:'auto'});}));
 document.querySelectorAll('[data-filter]').forEach(button=>button.addEventListener('click',()=>{state.filter=button.dataset.filter;document.querySelectorAll('[data-filter]').forEach(b=>b.classList.toggle('active',b===button));renderMissions();}));
 $('#include-tests').addEventListener('change',renderMissions);
 window.atelier={selectMission,displayName};
 $('#new-request').addEventListener('click',()=>{location.href='/atelier/mission?nouveau=1';});
 document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();showCommands();}});
-function renderStudio(){if(!state.snapshot)return;const missions=state.snapshot.missions.filter(m=>!m.technical);const waiting=missions.filter(m=>attention.has(m.status)).length;const working=missions.filter(m=>active.has(m.status)).length;$('#bureau-title').textContent=!state.online?'Connexion interrompue.':waiting?(waiting>1?waiting+' décisions vous attendent.':'Une décision vous attend.'):working?(working>1?working+' missions sont en cours.':'Une mission est en cours.'):'Rien à décider pour l’instant.';$('#studio-pulse').textContent=!state.online?'Connexion interrompue · dernier état connu':waiting?waiting+' mission(s) attendent votre avis':working?working+' mission(s) en mouvement':'Tout est à jour';}
+function renderStudio(){if(!state.snapshot)return;const missions=state.snapshot.missions.filter(m=>!m.technical);const waiting=missions.filter(m=>attention.has(m.status)).length;const working=missions.filter(m=>active.has(m.status)).length;$('#bureau-title').textContent=!state.online?'Connexion interrompue.':waiting?(waiting>1?waiting+' décisions vous attendent.':'Une décision vous attend.'):working?(working>1?working+' missions sont en cours.':'Une mission est en cours.'):'Rien à décider pour l’instant.';}
 function showCommands(){const dialog=$('#command-menu');if(!dialog.open)dialog.showModal();$('#command-search').value='';renderCommands();$('#command-search').focus();}
-function renderCommands(){const q=$('#command-search').value.toLocaleLowerCase('fr');const host=$('#command-results');host.replaceChildren();const add=(title,subtitle,action)=>{if(q&&!(title+' '+subtitle).toLocaleLowerCase('fr').includes(q))return;const b=el('button','command-item');b.type='button';b.append(el('strong','',title),el('small','',subtitle));b.onclick=()=>{$('#command-menu').close();action();};host.append(b);};add('Nouvelle demande','Préparer une mission avec l’assistant',()=>$('#new-request').click());add('Retrouver l’équipe','Personnes et activité',()=>document.querySelector('[data-view=team]').click());for(const m of state.snapshot?.missions||[])if(!m.technical)add(m.title,m.identifier+' · '+m.label,()=>selectMission(m.id));if(!host.children.length)host.append(el('p','empty','Aucun dossier trouvé. Essayez un autre mot.'));}
+function renderCommands(){const q=$('#command-search').value.toLocaleLowerCase('fr');const host=$('#command-results');host.replaceChildren();const add=(title,subtitle,action)=>{if(q&&!(title+' '+subtitle).toLocaleLowerCase('fr').includes(q))return;const b=el('button','command-item');b.type='button';b.append(el('strong','',title),el('small','',subtitle));b.onclick=()=>{$('#command-menu').close();action();};host.append(b);};add('Nouvelle demande','Préparer une mission avec l’assistant',()=>$('#new-request').click());add('Toutes les missions','Tableau et liste',()=>document.querySelector('[data-view=work]').click());add('Équipe','Personnes et activité',()=>document.querySelector('[data-view=team]').click());for(const m of state.snapshot?.missions||[])if(!m.technical)add(m.title,m.identifier+' · '+m.label,()=>selectMission(m.id));if(!host.children.length)host.append(el('p','empty','Aucun dossier trouvé. Essayez un autre mot.'));}
 $('#quick-open').onclick=showCommands;$('#command-search').oninput=renderCommands;$('#command-close').onclick=()=>$('#command-menu').close();
-for(const [id,board] of [['space-view',false],['board-view',true]])$('#'+id).onclick=()=>{document.body.classList.toggle('board-mode',board);$('#space-view').classList.toggle('active',!board);$('#board-view').classList.toggle('active',board);};
-if(location.hash==='#equipe')document.querySelector('[data-view=team]').click();
-const replayId=new URLSearchParams(location.search).get('revoir');if(replayId)addEventListener('atelier:snapshot',()=>window.atelierOffice?.replay(replayId),{once:true});
+for(const [id,list] of [['show-board',false],['show-list',true]])$('#'+id).onclick=()=>{document.body.classList.toggle('work-list',list);$('#show-board').classList.toggle('active',!list);$('#show-list').classList.toggle('active',list);};
+function openFromHash(){const target={'#equipe':'team','#missions':'work'}[location.hash];if(target)document.querySelector('[data-view='+target+']').click();}
+openFromHash();addEventListener('hashchange',openFromHash);
+const replayId=new URLSearchParams(location.search).get('revoir');if(replayId){document.querySelector('[data-view=team]').click();addEventListener('atelier:snapshot',()=>window.atelierOffice?.replay(replayId),{once:true});}
 refresh();setInterval(refresh,5000);
