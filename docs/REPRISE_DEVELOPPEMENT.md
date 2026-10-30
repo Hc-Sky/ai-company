@@ -44,6 +44,8 @@ Préparation de cette mission sur la branche `preparation-mission-seo` : passati
 
 Assainissement du même jour : Python Homebrew et verrou des versions, `.gitignore`, `ops/lancer-tests.sh`, schéma corrigé. Tout cela reste non commité.
 
+Installation en une commande : `./atelier install` et `stack.json`, voir [INSTALLATION.md](INSTALLATION.md). Validée à neuf dans une machine Ubuntu jetable (`ops/tester-installation-linux.sh`) et sur le laboratoire réel. Non éprouvés : une mission réelle sous Linux, une installation à neuf sous macOS, une vraie restauration sur une autre machine.
+
 **Ordre en vigueur :** (1) FileVault et copie hors machine, à la main de l’utilisateur ; (2) maquette navigable avec essai vocal ; (3) essai Hermès ; (4) veille et audit récurrents ; (5) cadrage PY et ERP, puis premier connecteur en lecture ; (6) hébergement, comptes et droits.
 
 **En attente de l’utilisateur :** entretiens sur les journées types, état réel de l’ERP (un collaborateur y travaille peut-être), moyens à chiffrer.

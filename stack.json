@@ -25,7 +25,7 @@
     "status": ["ops/gerer-laboratoire.py", "status"]
   },
   "after_start": ["ops/provisionner-instance.py"],
-  "after_models": ["ops/indexer-contexte.py laboratoire"],
+  "after_models": ["ops/indexer-contexte.py --context laboratoire"],
   "checks": [
     {"name": "Paperclip", "url": "http://127.0.0.1:3100/api/health"},
     {"name": "Portail", "url": "http://127.0.0.1:8012/health"},

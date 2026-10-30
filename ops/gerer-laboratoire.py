@@ -69,8 +69,9 @@ def knowledge_status():
     from rag import catalogues
     cfg=json.loads((ROOT/'coordination/missions-config.json').read_text())
     with urllib.request.urlopen('http://127.0.0.1:11434/api/tags',timeout=5) as r:models=json.load(r)['models']
-    if not any(x['name'].split(':')[0]=='nomic-embed-text' for x in models):raise RuntimeError('Modèle documentaire nomic-embed-text absent ; installation à reprendre.')
     warnings=[]
+    # Une installation neuve démarre les services avant de télécharger les modèles.
+    if not any(x['name'].split(':')[0]=='nomic-embed-text' for x in models):warnings.append('Le modèle documentaire nomic-embed-text est absent : la recherche ne répondra pas.')
     if not any(x['name']=='qwen3:4b-instruct' for x in models):warnings.append('Le modèle de l’atelier Ollama est absent.')
     q,_=clients()
     for context,entry in cfg['contexts'].items():
@@ -78,7 +79,7 @@ def knowledge_status():
         try:
             manifest,rows=catalogues.load(ROOT,cfg,context)
             catalogues.verify_index(q,catalogues.binding(cfg,context)['collection'],catalogues.expected_points(manifest,rows))
-        except ValueError:warnings.append('Connaissances à réviser : '+entry['name']+' ; les missions de ce contexte seront refusées.')
+        except Exception:warnings.append('Connaissances à réviser : '+entry['name']+' ; les missions de ce contexte seront refusées.')
     return warnings
 
 def healthy(port,path):
@@ -93,9 +94,11 @@ def listener(port):
     return process_identity(int(next(iter(pids)))) if pids else None
 
 def owned(service,identity):
-    return bool(identity and service[2] in identity['command'] and
-        (str(ROOT)+'/' in identity['command'] or
-         identity.get('cwd')==str(ROOT) and identity['command'].startswith('.runtime/rag-venv/bin/python ')))
+    # Au tout premier lancement, Paperclip tourne sous sa commande de configuration initiale.
+    marker=service[2] in identity['command'] or service[0]=='paperclip' and 'paperclipai onboard' in identity['command'] if identity else False
+    return bool(identity and marker and
+        # Sous macOS, un Python Homebrew affiche son chemin réel, hors du projet : le dossier de travail fait foi.
+        (str(ROOT)+'/' in identity['command'] or identity.get('cwd')==str(ROOT)))
 
 def quiescent(require_paperclip=True):
     for p in (ROOT/'.runtime/missions/jobs').glob('*.json'):
@@ -142,7 +145,7 @@ def start():
     dependencies()
     progress('Démarrage des bases, de n8n et de Phoenix…')
     with open(OPERATION_LOG or os.devnull,'ab') as log:
-        subprocess.run(['bash',str(ROOT/'ops/start-infra.command')],check=True,stdout=log,stderr=log,timeout=210)
+        subprocess.run(['bash',str(ROOT/'ops/start-infra.command')],check=True,stdout=log,stderr=log,timeout=1200)  # Une machine neuve télécharge d'abord ses images.
     for label,port,path in [('Ollama',11434,'/api/tags'),('Qdrant',6333,'/readyz'),('n8n',5678,'/healthz'),('Phoenix',6006,'/healthz')]:
         wait_ready(lambda p=port,h=path:healthy(p,h),label,60)
     logs=ROOT/'.runtime/lifecycle';logs.mkdir(mode=0o700,exist_ok=True)

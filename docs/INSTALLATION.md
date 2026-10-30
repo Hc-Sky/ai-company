@@ -1,0 +1,52 @@
+# Installer L’Atelier sur une machine
+
+Une seule commande, relançable sans risque : ce qui existe déjà n’est ni recréé ni écrasé.
+
+```sh
+git clone https://github.com/Hc-Sky/ai-company.git
+cd ai-company
+./atelier install
+```
+
+Ajouter `--yes` pour accepter l’installation des logiciels manquants, et `--sans-modeles` pour ne pas télécharger les modèles Ollama.
+
+## Commandes
+
+| Commande | Effet |
+| --- | --- |
+| `./atelier install` | Installe et démarre tout |
+| `./atelier doctor` | Vérifie les services, Codex et le chiffrement du disque |
+| `./atelier start`, `stop`, `restart`, `status` | Pilote les services |
+| `./atelier test` | Lance la suite de tests locale |
+| `./atelier backup` | Sauvegarde chiffrée et restauration de contrôle |
+
+## Ce que fait l’installation
+
+1. Installe ce qui manque : Python 3.12, Node 24 et Docker, plus Ollama sous macOS. Demande confirmation, sauf avec `--yes`.
+2. Crée l’environnement Python à partir de `rag/requirements.lock.txt`.
+3. Génère les secrets locaux, hors Git : `infra/.env` et les jetons de `.runtime/`.
+4. Installe Paperclip et, si besoin, Codex, aux versions figées.
+5. Démarre les conteneurs (n8n, PostgreSQL, Qdrant, Phoenix ; Ollama aussi sous Linux) et les services Python.
+6. Crée l’entreprise Paperclip et ses agents, en pause, et active la routine n8n. Les identifiants vont dans `.runtime/instance.json`.
+7. Télécharge les modèles Ollama et indexe le corpus de référence du laboratoire.
+
+## Ce qui reste manuel
+
+- **Connexion Codex :** `./atelier doctor` affiche la commande. Elle demande votre compte et ne peut pas être automatisée.
+- **Chiffrement du disque** de la machine.
+- **Accès depuis un autre poste :** tout écoute uniquement sur `127.0.0.1`, et le portail n’a pas de comptes utilisateurs. Passer par un tunnel SSH ou un VPN. Ne jamais l’exposer directement sur Internet.
+
+## Limites à connaître
+
+- **Installation à neuf = instance vide.** Vos missions, dossiers et corpus privés ne sont pas dans Git. Les retrouver sur une autre machine demande une vraie restauration, qui n’existe pas encore : la sauvegarde actuelle ne fait qu’une restauration de contrôle isolée.
+- **Missions sous Linux non qualifiées.** L’isolation des commandes de Codex a été éprouvée sous macOS uniquement. Sous Linux, son précontrôle doit réussir avant chaque étape ; il reste à éprouver.
+- **Version de Codex sous macOS.** Elle suit les mises à jour de l’application ChatGPT, donc elle n’est pas figée.
+- **Linux :** les commandes d’installation automatique visent Debian et Ubuntu. Ailleurs, installer les prérequis à la main puis relancer.
+
+## Réutiliser pour un autre projet
+
+Copier `atelier`, `ops/installer.py` et écrire un `stack.json` : versions, paquets, fichiers Compose, secrets à générer, modèles, scripts à lancer après le démarrage, contrôles de santé. Le moteur ne contient rien de propre à L’Atelier ; ce qui l’est se trouve dans `stack.json`, `ops/gerer-laboratoire.py` et `ops/provisionner-instance.py`. Il faut fournir l’équivalent de ces deux scripts pour le nouveau projet.
+
+## Vérifier l’installation
+
+`ops/tester-installation-linux.sh` rejoue une installation à neuf dans une machine Ubuntu jetable, sans toucher au laboratoire local : il installe, relance pour vérifier l’absence de doublon, lance les tests et contrôle n8n, le portail et les agents.

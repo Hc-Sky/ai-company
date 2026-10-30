@@ -8,4 +8,9 @@ if curl -fsS --max-time 2 http://127.0.0.1:3100/api/health >/dev/null 2>&1; then
   exit 0
 fi
 echo "Démarrage de Paperclip local. Gardez cette fenêtre ouverte. Ctrl+C pour arrêter."
-exec "$base/.runtime/paperclip-cli/node_modules/.bin/paperclipai" run --data-dir "$base/.runtime/paperclip-data" --no-repair
+paperclip="$base/.runtime/paperclip-cli/node_modules/.bin/paperclipai"
+# Première exécution sur cette machine : configuration locale par défaut, accès limité à la boucle locale.
+if [[ ! -f "$base/.runtime/paperclip-data/instances/default/config.json" ]]; then
+  exec "$paperclip" onboard --yes --data-dir "$base/.runtime/paperclip-data"
+fi
+exec "$paperclip" run --data-dir "$base/.runtime/paperclip-data" --no-repair

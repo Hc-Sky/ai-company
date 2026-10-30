@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.request
 
@@ -63,21 +64,28 @@ def provision_paperclip(codex):
 def n8n(*args,**kwargs):
     return subprocess.run(['docker','exec',*kwargs.pop('options',[]),N8N,*args],check=True,capture_output=True,text=True,**kwargs)
 
+def n8n_file(path,content,*command):
+    """Le contenu passe par l'entrée standard : jamais dans les arguments, et le fichier appartient à n8n."""
+    n8n('sh','-c','umask 077; cat > '+path,options=['-i'],input=content)
+    try:n8n(*command,'--input='+path)
+    finally:n8n('rm','-f',path)
+
 def provision_n8n():
-    if WORKFLOW_ID in n8n('n8n','list:workflow').stdout:
-        print('Routine n8n déjà présente : conservée.');return
-    token=(ROOT/'.runtime/n8n-chain/token').read_text().strip()
-    payload=json.dumps([{**CREDENTIAL,'data':{'name':'x-chain-token','value':token}}])
-    # Le jeton passe par l'entrée standard, jamais par les arguments de la commande.
-    n8n('sh','-c','umask 077; cat > /tmp/atelier-cred.json',options=['-i'],input=payload)
-    try:n8n('n8n','import:credentials','--input=/tmp/atelier-cred.json')
-    finally:n8n('rm','-f','/tmp/atelier-cred.json')
-    subprocess.run(['docker','cp',str(ROOT/WORKFLOW),N8N+':/tmp/atelier-workflow.json'],check=True,capture_output=True)
-    n8n('n8n','import:workflow','--input=/tmp/atelier-workflow.json')
-    n8n('rm','-f','/tmp/atelier-workflow.json')
-    n8n('n8n','update:workflow','--id='+WORKFLOW_ID,'--active=true')
+    if WORKFLOW_ID not in n8n('n8n','list:workflow').stdout:
+        token=(ROOT/'.runtime/n8n-chain/token').read_text().strip()
+        n8n_file('/tmp/atelier-cred.json',json.dumps([{**CREDENTIAL,'data':{'name':'x-chain-token','value':token}}]),'n8n','import:credentials')
+        n8n_file('/tmp/atelier-workflow.json',(ROOT/WORKFLOW).read_text(),'n8n','import:workflow')
+        print('Routine n8n importée.')
+    if WORKFLOW_ID in n8n('n8n','list:workflow','--active=true','--onlyId').stdout:
+        print('Routine n8n déjà active : conservée.');return
+    n8n('n8n','publish:workflow','--id='+WORKFLOW_ID)
     subprocess.run(['docker','restart',N8N],check=True,capture_output=True)
-    print('Routine n8n importée et activée.')
+    for _ in range(90):
+        try:
+            with urllib.request.urlopen('http://127.0.0.1:5678/healthz',timeout=2):break
+        except OSError:time.sleep(1)
+    else:raise SystemExit('n8n ne répond pas après son redémarrage.')
+    print('Routine n8n activée.')
 
 def main():
     sys.path.insert(0,str(ROOT/'ops'))

@@ -44,7 +44,7 @@ def secrets_step():
         if not (ROOT/item['path']).exists():private_file(item['path'],item.get('content') or secrets.token_urlsafe(48))
 
 def npm(action,folder):
-    subprocess.run(['npm',action,'--silent','--no-audit','--no-fund'],cwd=folder,check=True,env={**os.environ,'PATH':tool_path()})
+    subprocess.run(['npm',action,'--loglevel=error','--no-audit','--no-fund'],cwd=folder,check=True,env={**os.environ,'PATH':tool_path()})
 
 def node_packages_step():
     for pack in STACK['node_packages']:
@@ -57,7 +57,8 @@ def node_packages_step():
         (folder/'package.json').write_text(json.dumps({'private':True,'dependencies':{pack['package']:pack['version']}},indent=2)+'\n')
         if pack.get('lock'):
             shutil.copyfile(ROOT/pack['lock'],folder/'package-lock.json')
-            npm('ci',folder)
+            # Le verrou fige les versions ; install y ajoute les variantes propres à la plateforme, absentes de ci.
+            npm('install',folder)
         else:npm('install',folder)
 
 def find_codex():
@@ -124,8 +125,12 @@ def main():
     parser=argparse.ArgumentParser();parser.add_argument('action',choices=['install','doctor','start','stop','restart','status'])
     parser.add_argument('--sans-modeles',action='store_true');parser.add_argument('--yes',action='store_true')
     args=parser.parse_args();os.umask(0o077)
-    if args.action=='install':sys.exit(install(args.sans_modeles))
-    if args.action=='doctor':sys.exit(doctor())
-    manage(args.action)
+    try:
+        if args.action=='install':sys.exit(install(args.sans_modeles))
+        if args.action=='doctor':sys.exit(doctor())
+        manage(args.action)
+    except subprocess.CalledProcessError as exc:
+        print('\nÉtape interrompue : '+' '.join(str(x) for x in exc.cmd)[:160]+'\nJournaux : .runtime/lifecycle/ . Corriger, puis relancer : la commande reprend sans rien écraser.',file=sys.stderr)
+        sys.exit(1)
 
 if __name__=='__main__':main()

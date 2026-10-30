@@ -4,7 +4,7 @@ Audit en lecture seule des services et des données : aucune mission, aucun mod�
 
 ## Suivi au 30 octobre
 
-Assainissement effectué : A2 et A3 (Python Homebrew, verrou des versions), A4 (`.gitignore`), A5 (test corrigé, `ops/lancer-tests.sh`, 274 tests Python et 20 Node réussis), C3 (source du schéma et tableau) et C6 en partie (`REPRISE_DEVELOPPEMENT.md` fait foi, anciens documents signalés comme historiques). **Restent ouverts :** A1 (FileVault et copie hors machine, à la main de l’utilisateur), aperçu et FigJam du schéma, intégration continue. Dans une copie propre du dépôt, huit tests échouent car ils lisent `.runtime/n8n-chain/token` : à corriger avant toute intégration continue.
+Assainissement effectué : A2 et A3 (Python Homebrew, verrou des versions), A4 (`.gitignore`), A5 (test corrigé, `ops/lancer-tests.sh`, 274 tests Python et 20 Node réussis), C3 (source du schéma et tableau) et C6 en partie (`REPRISE_DEVELOPPEMENT.md` fait foi, anciens documents signalés comme historiques). **Restent ouverts :** A1 (FileVault et copie hors machine, à la main de l’utilisateur), aperçu et FigJam du schéma. Intégration continue ajoutée ensuite, onze tests liés aux données privées étant ignorés dans une copie propre.
 
 ## Verdict
 

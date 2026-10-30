@@ -34,5 +34,5 @@ Ce dépôt est le projet existant de l’utilisateur. Répondre en français, av
 - Livrer un lot utile et borné. Préserver la stack et l’orchestration ; éviter les refontes globales sans objectif explicite.
 - Tests locaux adaptés d’abord, puis `ops/lancer-tests.sh` pour la suite complète. Ne pas utiliser une mission réelle, une génération payante, un envoi ou une publication comme simple test documentaire. Les validations humaines du produit restent applicables.
 - Les scripts `ops/tester-*.py` peuvent agir sur le laboratoire ou lancer des modèles : les lire avant de les exécuter.
-- Démarrage/reprise : suivre `docs/EXPLOITATION_LOCALE.md` et le lanceur existant ; inspecter les activités avant une relance. Ne pas démarrer une seconde instance sur les mêmes ports.
+- Démarrage/reprise : `./atelier` (voir `docs/INSTALLATION.md`), `docs/EXPLOITATION_LOCALE.md` et le lanceur existant ; inspecter les activités avant une relance. Ne pas démarrer une seconde instance sur les mêmes ports.
 - Fin de lot : dire ce qui a changé, comment cela a été vérifié, les limites et le prochain pas ; actualiser l’état de reprise avec concision.

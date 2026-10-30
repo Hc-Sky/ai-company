@@ -86,7 +86,12 @@ case "$command" in
   test) exec ops/lancer-tests.sh ;;
   backup)
     stamp="$(date +%Y%m%d-%H%M%S)"
-    exec "$VENV/bin/python" ops/sauvegarder-restaurer-lab.py --report "docs/recettes/restauration-$stamp.json" --test-id "RESTORE-$stamp"
+    mkdir -p .runtime/recettes
+    "$VENV/bin/python" ops/gerer-laboratoire.py maintenance >/dev/null
+    code=0
+    "$VENV/bin/python" ops/sauvegarder-restaurer-lab.py --report ".runtime/recettes/restauration-$stamp.json" --test-id "RESTORE-$stamp" || code=$?
+    "$VENV/bin/python" ops/gerer-laboratoire.py start >/dev/null
+    exit "$code"
     ;;
   aide|help|-h|--help)
     cat <<'AIDE'
