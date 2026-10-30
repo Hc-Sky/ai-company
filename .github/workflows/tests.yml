@@ -1,0 +1,22 @@
+name: Tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Installer les dépendances figées
+        run: |
+          python -m venv .runtime/rag-venv
+          .runtime/rag-venv/bin/python -m pip install -q -r rag/requirements.lock.txt
+      - name: Suite complète
+        run: ops/lancer-tests.sh

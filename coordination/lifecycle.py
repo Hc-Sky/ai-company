@@ -5,6 +5,11 @@ import subprocess
 ROOT=Path(__file__).resolve().parents[1]
 MAINTENANCE=ROOT/'.runtime/maintenance.json'
 
+def local_token():
+    # Un jeton absent refuse tous les appels : l'instance n'est pas encore installée.
+    try:return (ROOT/'.runtime/n8n-chain/token').read_text().strip()
+    except FileNotFoundError:return ''
+
 def maintenance():
     return MAINTENANCE.exists()  # Un fichier invalide reste fermé par sécurité.
 

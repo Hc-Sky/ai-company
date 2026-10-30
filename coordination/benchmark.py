@@ -15,7 +15,7 @@ from qdrant_client import models as m
 from rag.common import clients, embed, chunks
 from rag.policy import validate_vectors
 from observability.tracing import traced, attributes, carrier
-from coordination.lifecycle import maintenance
+from coordination.lifecycle import local_token,maintenance
 
 ROOT=Path(__file__).resolve().parents[1]
 WORK=ROOT/'projects/benchmark-la-belle-table'
@@ -29,8 +29,8 @@ app=FastAPI(title='Benchmark réel borné',docs_url=None,redoc_url=None)
 app.add_middleware(TrustedHostMiddleware,allowed_hosts=['127.0.0.1','localhost','host.docker.internal','testserver'])
 
 def authenticate(token):
-    expected=(ROOT/'.runtime/n8n-chain/token').read_text().strip()
-    if not token or not secrets.compare_digest(token,expected):raise HTTPException(401,'Unauthorized')
+    expected=local_token()
+    if not token or not expected or not secrets.compare_digest(token,expected):raise HTTPException(401,'Unauthorized')
 
 def validate_body(body):
     if not isinstance(body,dict) or set(body)!={'mission_id','publication_authorized'} or body['mission_id']!=MISSION or body['publication_authorized'] is not False:raise ValueError('Mission non autorisée')

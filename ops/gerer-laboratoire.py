@@ -4,6 +4,8 @@ import fcntl
 import json
 import os
 from pathlib import Path
+import platform
+import shutil
 import signal
 import subprocess
 import sys
@@ -12,6 +14,7 @@ import urllib.request
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
+from coordination import instance
 from coordination.lifecycle import MAINTENANCE,process_identity,same_process
 
 SERVICES=[('paperclip',3100,'paperclipai run','start-paperclip.command','/api/health'),
@@ -19,8 +22,11 @@ SERVICES=[('paperclip',3100,'paperclipai run','start-paperclip.command','/api/he
           ('coordination',8010,'uvicorn coordination.service:app','start-coordination.command','/health'),
           ('benchmark',8011,'uvicorn coordination.benchmark:app','start-benchmark.command','/health'),
           ('missions',8012,'uvicorn coordination.missions:app','start-missions.command','/health')]
-CONTAINERS=['ai-company-lab-'+x+'-1' for x in ['n8n','phoenix','qdrant','db']]
-DOCKER='/Applications/Docker.app/Contents/Resources/bin/docker'
+MACOS=platform.system()=='Darwin'
+# Sous Linux, Ollama et le relais vers l'hôte sont des conteneurs (infra/compose.linux.yaml).
+CONTAINERS=['ai-company-lab-'+x+'-1' for x in ['n8n','phoenix','qdrant','db']+([] if MACOS else ['ollama','relais-hote'])]
+DOCKER=shutil.which('docker') or '/Applications/Docker.app/Contents/Resources/bin/docker'
+COMPANY=instance.load()['company_id']
 OPERATION_LOG=None
 FRIENDLY=False
 SERVICE_LABELS={'paperclip':'Paperclip','rag':'recherche documentaire','coordination':'liaison des campagnes','benchmark':'liaison des benchmarks','missions':'superviseur des missions'}
@@ -47,23 +53,28 @@ def open_app(path):
 
 def dependencies():
     if not docker_ready():
+        if not MACOS:raise RuntimeError('Docker ne répond pas : démarrer le service docker, puis relancer.')
         progress('Ouverture de Docker Desktop…');open_app('/Applications/Docker.app')
         wait_ready(docker_ready,'Docker Desktop',180)
-    progress('Docker Desktop prêt.')
-    if not healthy(11434,'/api/tags'):
+    progress('Docker prêt.')
+    if MACOS and not healthy(11434,'/api/tags'):
         if listener(11434):raise RuntimeError('Le port Ollama est occupé mais ne répond pas correctement.')
         progress('Ouverture d’Ollama…');open_app('/Applications/Ollama.app')
         wait_ready(lambda:healthy(11434,'/api/tags'),'Ollama',90)
-    progress('Ollama prêt.')
+    if MACOS:progress('Ollama prêt.')
 
 def knowledge_status():
     # Read-only checks: no download, indexing, embedding or agent execution.
+    from qdrant_client.http.exceptions import UnexpectedResponse
     from rag.common import clients
     from rag import catalogues
     cfg=json.loads((ROOT/'coordination/missions-config.json').read_text())
     with urllib.request.urlopen('http://127.0.0.1:11434/api/tags',timeout=5) as r:models=json.load(r)['models']
-    if not any(x['name'].split(':')[0]=='nomic-embed-text' for x in models):raise RuntimeError('Modèle documentaire nomic-embed-text absent ; installation à reprendre.')
     warnings=[]
+    # Seule l'installation démarre les services avant de télécharger les modèles ; sinon ce manque bloque la reprise.
+    if not any(x['name'].split(':')[0]=='nomic-embed-text' for x in models):
+        if os.environ.get('ATELIER_INSTALLATION')!='1':raise RuntimeError('Modèle documentaire nomic-embed-text absent ; installation à reprendre.')
+        warnings.append('Le modèle documentaire nomic-embed-text est absent : la recherche ne répondra pas.')
     if not any(x['name']=='qwen3:4b-instruct' for x in models):warnings.append('Le modèle de l’atelier Ollama est absent.')
     q,_=clients()
     for context,entry in cfg['contexts'].items():
@@ -71,7 +82,8 @@ def knowledge_status():
         try:
             manifest,rows=catalogues.load(ROOT,cfg,context)
             catalogues.verify_index(q,catalogues.binding(cfg,context)['collection'],catalogues.expected_points(manifest,rows))
-        except ValueError:warnings.append('Connaissances à réviser : '+entry['name']+' ; les missions de ce contexte seront refusées.')
+        # Sur une instance neuve, les corpus privés et leurs index n'existent pas encore.
+        except (ValueError,OSError,UnexpectedResponse):warnings.append('Connaissances à réviser : '+entry['name']+' ; les missions de ce contexte seront refusées.')
     return warnings
 
 def healthy(port,path):
@@ -86,9 +98,11 @@ def listener(port):
     return process_identity(int(next(iter(pids)))) if pids else None
 
 def owned(service,identity):
-    return bool(identity and service[2] in identity['command'] and
-        (str(ROOT)+'/' in identity['command'] or
-         identity.get('cwd')==str(ROOT) and identity['command'].startswith('.runtime/rag-venv/bin/python ')))
+    # Au tout premier lancement, Paperclip tourne sous sa commande de configuration initiale.
+    marker=service[2] in identity['command'] or service[0]=='paperclip' and 'paperclipai onboard' in identity['command'] if identity else False
+    return bool(identity and marker and
+        # Sous macOS, un Python Homebrew affiche son chemin réel, hors du projet : le dossier de travail fait foi.
+        (str(ROOT)+'/' in identity['command'] or identity.get('cwd')==str(ROOT)))
 
 def quiescent(require_paperclip=True):
     for p in (ROOT/'.runtime/missions/jobs').glob('*.json'):
@@ -97,9 +111,13 @@ def quiescent(require_paperclip=True):
         if job.get('status') in {'INTERRUPTED_REQUIRES_REVIEW','STOPPED_REVIEW_REQUIRED','DISPATCH_FAILED_REQUIRES_REVIEW'} and any(not step.get('restored_and_paused') for step in job.get('steps',{}).values()):
             raise RuntimeError('Configuration temporaire à récupérer : '+job.get('identifier',p.stem))
     if not require_paperclip:return
-    with urllib.request.urlopen('http://127.0.0.1:3100/api/companies/82309ef1-d0f8-4d02-9082-ee43d1aa8cda/agents',timeout=10) as r:agents=json.load(r)
+    # Première installation : Paperclip démarre avant la création de l'entreprise.
+    if not instance.FILE.exists():
+        with urllib.request.urlopen('http://127.0.0.1:3100/api/companies',timeout=10) as r:
+            if not any(c['id']==COMPANY for c in json.load(r)):return
+    with urllib.request.urlopen('http://127.0.0.1:3100/api/companies/'+COMPANY+'/agents',timeout=10) as r:agents=json.load(r)
     if not all(a['status'] in {'paused','pending_approval','terminated'} for a in agents):raise RuntimeError('Mettre les agents en pause avant arrêt')
-    with urllib.request.urlopen('http://127.0.0.1:3100/api/companies/82309ef1-d0f8-4d02-9082-ee43d1aa8cda/live-runs',timeout=10) as r:runs=json.load(r)
+    with urllib.request.urlopen('http://127.0.0.1:3100/api/companies/'+COMPANY+'/live-runs',timeout=10) as r:runs=json.load(r)
     if runs:raise RuntimeError('Exécution agent encore active : arrêt refusé')
 
 def maintenance_on():
@@ -131,8 +149,8 @@ def start():
     dependencies()
     progress('Démarrage des bases, de n8n et de Phoenix…')
     with open(OPERATION_LOG or os.devnull,'ab') as log:
-        subprocess.run(['bash',str(ROOT/'ops/start-infra.command')],check=True,stdout=log,stderr=log,timeout=210)
-    for label,port,path in [('Qdrant',6333,'/readyz'),('n8n',5678,'/healthz'),('Phoenix',6006,'/healthz')]:
+        subprocess.run(['bash',str(ROOT/'ops/start-infra.command')],check=True,stdout=log,stderr=log,timeout=1200)  # Une machine neuve télécharge d'abord ses images.
+    for label,port,path in [('Ollama',11434,'/api/tags'),('Qdrant',6333,'/readyz'),('n8n',5678,'/healthz'),('Phoenix',6006,'/healthz')]:
         wait_ready(lambda p=port,h=path:healthy(p,h),label,60)
     logs=ROOT/'.runtime/lifecycle';logs.mkdir(mode=0o700,exist_ok=True)
     for service in SERVICES:

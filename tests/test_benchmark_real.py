@@ -6,6 +6,7 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 from coordination import benchmark as b
 
+@unittest.skipUnless(b.MANIFEST.exists(),'Données privées du laboratoire absentes')
 class BenchmarkTests(unittest.TestCase):
     def test_closed_mission_schema(self):
         b.validate_body({'mission_id':b.MISSION,'publication_authorized':False})

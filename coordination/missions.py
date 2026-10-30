@@ -16,7 +16,8 @@ from uuid import UUID
 from fastapi import FastAPI, Header, HTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from observability.tracing import traced
-from coordination.lifecycle import maintenance,process_identity,same_process
+from coordination import instance
+from coordination.lifecycle import local_token,maintenance,process_identity,same_process
 from rag import catalogues
 from coordination import dialogue
 from coordination import web_sources
@@ -42,7 +43,7 @@ def api(method,path,data=None):
     with urllib.request.urlopen(req,timeout=15) as response:return json.load(response)
 
 def sha(path):return hashlib.sha256(path.read_bytes()).hexdigest()
-def config():return json.loads(CONFIG.read_text())
+def config():return instance.apply(json.loads(CONFIG.read_text()))
 def uuid(value):
     if str(UUID(value))!=value:raise ValueError('Identifiant invalide')
     return value
@@ -233,8 +234,8 @@ def tick(spawn=subprocess.Popen):
         return {'status':'idle'}
 
 def authenticate(value):
-    key=(ROOT/'.runtime/n8n-chain/token').read_text().strip()
-    if not value or not secrets.compare_digest(key,value):raise HTTPException(401,'Unauthorized')
+    key=local_token()
+    if not value or not key or not secrets.compare_digest(key,value):raise HTTPException(401,'Unauthorized')
 
 @app.get('/health')
 def health():return {'status':'alive','scope':'documentary-missions','publication_authorized':False,'module_sha256':MODULE_SHA256,'knowledge_policy_sha256':catalogues.MODULE_SHA256,'web':{'acquisition':'public_https_static_or_bundled','search':'configured_live','command_network_enabled':False}}

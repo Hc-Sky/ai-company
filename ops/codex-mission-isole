@@ -1,4 +1,5 @@
-#!/Users/webmarketing/Documents/ai-company/.runtime/rag-venv/bin/python
+#!/bin/sh
+"exec" "${0%/*}/../.runtime/rag-venv/bin/python" "$0" "$@"
 """Entrée Paperclip : arguments contrôlés et profil local imposé."""
 import os
 from pathlib import Path

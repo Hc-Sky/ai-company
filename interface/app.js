@@ -33,7 +33,7 @@ function renderMissions(){
     button.addEventListener('click',()=>selectMission(m.id));list.append(button);
   }
 }
-function displayName(a){return ({'88c6687d-11af-41d6-9c6b-5f8fc96d5f9b':'Léa','64f7c1ab-f89b-4748-a2a5-5d246df58f0a':'Iris','42f5d469-cb76-4cff-a9a3-7818b013d136':'Sam','07319435-aafe-4088-bd96-f66035e1f03a':'Noé','dba55db2-d652-4e3d-970e-d59936e95ff4':'Alex','767585a8-9891-4cbe-9b02-1ef25e7dc3fe':'Milo'})[a.id]||a.name;}
+function displayName(a){return ({'CMO IA':'Léa','Content Writer IA':'Iris','QA et Brand Reviewer':'Sam','Recherche concurrentielle IA':'Noé','CEO IA':'Alex','767585a8-9891-4cbe-9b02-1ef25e7dc3fe':'Milo'})[a.name]||a.name;}
 function agentCard(a){
   const live=state.online&&a.live_runs.some(r=>['running','queued'].includes(r.status));
   const card=el('article','agent-card'+(live?' live':''));const top=el('div','agent-top');

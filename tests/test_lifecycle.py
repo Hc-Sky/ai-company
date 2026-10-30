@@ -18,16 +18,19 @@ class LifecycleTests(unittest.TestCase):
         with patch.object(manager,'docker_ready',return_value=True),patch.object(manager,'healthy',return_value=True),patch.object(manager,'open_app') as launch:
             manager.dependencies();launch.assert_not_called()
 
+    @patch.object(manager,'MACOS',True)
     def test_missing_docker_is_opened_then_waited_for(self):
         with patch.object(manager,'docker_ready',return_value=False),patch.object(manager,'healthy',return_value=True),patch.object(manager,'open_app') as launch,patch.object(manager,'wait_ready') as wait:
             manager.dependencies();launch.assert_called_once_with('/Applications/Docker.app')
             self.assertEqual(wait.call_args.args[1],'Docker Desktop')
 
+    @patch.object(manager,'MACOS',True)
     def test_missing_ollama_is_opened_then_waited_for(self):
         with patch.object(manager,'docker_ready',return_value=True),patch.object(manager,'healthy',return_value=False),patch.object(manager,'listener',return_value=None),patch.object(manager,'open_app') as launch,patch.object(manager,'wait_ready') as wait:
             manager.dependencies();launch.assert_called_once_with('/Applications/Ollama.app')
             self.assertEqual(wait.call_args.args[1],'Ollama')
 
+    @patch.object(manager,'MACOS',True)
     def test_foreign_ollama_port_is_not_overwritten(self):
         with patch.object(manager,'docker_ready',return_value=True),patch.object(manager,'healthy',return_value=False),patch.object(manager,'listener',return_value={'pid':123}),patch.object(manager,'open_app') as launch:
             with self.assertRaisesRegex(RuntimeError,'port Ollama'):manager.dependencies()
@@ -59,6 +62,9 @@ class LifecycleTests(unittest.TestCase):
         self.assertFalse(manager.owned(service,{'command':'python -m uvicorn coordination.missions:app'}))
         self.assertFalse(manager.owned(service,{'command':str(ROOT)+'/python -m uvicorn something:app'}))
         self.assertTrue(manager.owned(service,{'command':str(ROOT)+'/.runtime/python -m uvicorn coordination.missions:app'}))
+        # Python Homebrew : le chemin affiché est hors du projet, le dossier de travail identifie le service.
+        self.assertTrue(manager.owned(service,{'command':'/opt/homebrew/Python -m uvicorn coordination.missions:app','cwd':str(ROOT)}))
+        self.assertFalse(manager.owned(service,{'command':'/opt/homebrew/Python -m uvicorn coordination.missions:app','cwd':'/tmp'}))
 
     def test_recovery_refuses_alive_worker_and_approved_job(self):
         with patch.object(recovery,'maintenance',return_value=True),patch.object(recovery,'same_process',return_value=True),patch.object(m,'api') as api:

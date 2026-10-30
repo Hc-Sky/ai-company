@@ -1,0 +1,150 @@
+{
+  "test_id": "RESTORE-019",
+  "run_id": "restore-b1582d913b",
+  "status": "PASS_DATA_RESTORE",
+  "checks": {
+    "paperclip": {
+      "approved_tasks_done": 2,
+      "lab_agents_paused": 6,
+      "agent_states_verified": {
+        "767585a8-9891-4cbe-9b02-1ef25e7dc3fe": "paused",
+        "64f7c1ab-f89b-4748-a2a5-5d246df58f0a": "paused",
+        "88c6687d-11af-41d6-9c6b-5f8fc96d5f9b": "paused",
+        "07319435-aafe-4088-bd96-f66035e1f03a": "paused",
+        "dba55db2-d652-4e3d-970e-d59936e95ff4": "paused",
+        "42f5d469-cb76-4cff-a9a3-7818b013d136": "paused"
+      },
+      "current_tasks_verified": [
+        {
+          "id": "16136464-503a-4ee9-96fb-861dbca845c4",
+          "identifier": "LAB-40",
+          "status": "done"
+        },
+        {
+          "id": "b35cf130-5b36-4f4f-a2b6-b9c57faeeb4e",
+          "identifier": "LAB-34",
+          "status": "done"
+        },
+        {
+          "id": "cc90a8ac-8bed-4383-b28b-44f736dd2307",
+          "identifier": "LAB-41",
+          "status": "done"
+        }
+      ]
+    },
+    "n8n": {
+      "counts": {
+        "workflow_entity": 8,
+        "credentials_entity": 3,
+        "execution_entity": 2758
+      },
+      "decrypted_credentials": 3,
+      "restored_local_tokens_matched": 2,
+      "active_workflows": 0,
+      "original_active_workflows": [
+        "ReusableMissions001"
+      ]
+    },
+    "mission_state": {
+      "jobs": 13,
+      "states": [
+        "APPROVED",
+        "APPROVED",
+        "TECHNICAL_RECIPE_COMPLETE",
+        "STOPPED_REVIEW_REQUIRED",
+        "APPROVED",
+        "TECHNICAL_RECIPE_COMPLETE",
+        "DEFERRED_BY_USER",
+        "APPROVED",
+        "AWAITING_LAUNCH",
+        "APPROVED",
+        "TECHNICAL_RECIPE_COMPLETE",
+        "TECHNICAL_RECIPE_COMPLETE",
+        "TECHNICAL_RECIPE_COMPLETE"
+      ],
+      "contexts_configured": true,
+      "git_histories_verified": 19
+    },
+    "assistant_state": {
+      "files": 17,
+      "databases": {
+        "avant-bibliotheque-20261030-094841.sqlite": {
+          "context_batches": 4,
+          "context_documents": 5,
+          "conversations": 11,
+          "mission_drafts": 7,
+          "mission_inputs": 2,
+          "turns": 15
+        },
+        "avant-bibliotheque-finale-20261030-095730.sqlite": {
+          "context_batches": 5,
+          "context_documents": 6,
+          "conversations": 12,
+          "mission_drafts": 8,
+          "mission_inputs": 2,
+          "turns": 15
+        },
+        "avant-contexte-20261029-114245.sqlite": {
+          "conversations": 10,
+          "mission_drafts": 6,
+          "mission_inputs": 1,
+          "turns": 15
+        },
+        "avant-contexte-final-20261029-114940.sqlite": {
+          "context_batches": 4,
+          "context_documents": 5,
+          "conversations": 11,
+          "mission_drafts": 7,
+          "mission_inputs": 2,
+          "turns": 15
+        },
+        "avant-parcours-20261028-153338.sqlite": {
+          "conversations": 4,
+          "mission_drafts": 0,
+          "turns": 8
+        },
+        "avant-seo-20261029-103544.sqlite": {
+          "conversations": 9,
+          "mission_drafts": 5,
+          "mission_inputs": 0,
+          "turns": 15
+        },
+        "conversations.sqlite": {
+          "context_batches": 5,
+          "context_documents": 6,
+          "conversations": 12,
+          "mission_drafts": 8,
+          "mission_inputs": 2,
+          "turns": 15
+        }
+      }
+    },
+    "qdrant": {
+      "collections": 5,
+      "points": 145,
+      "aliases": 1,
+      "query_match": true
+    },
+    "phoenix": {
+      "integrity": "ok",
+      "spans": 2947,
+      "traces": 2866
+    }
+  },
+  "application_runtimes_started": false,
+  "model_calls": 0,
+  "started_at": "2026-10-30T11:18:23.209700+00:00",
+  "capture_seconds": 4.826,
+  "archive_path": "/Users/webmarketing/Documents/ai-company/backups/lab-20261030T111823Z-restore-b1582d913b/snapshot.tar.enc",
+  "archive_sha256": "da25cc0d5bb01a2a986d8377b9897e7eb4adcf8c4cabc76c1dbd843659967735",
+  "encrypted_bytes": 15461802,
+  "restored_files_verified": 1152,
+  "encryption": "AES-256-GCM",
+  "encryption_key_separate": true,
+  "component_snapshot_notes": "Instantanés cohérents par moteur ; pas de transaction globale entre services.",
+  "snapshot_manifest_at": "2026-10-30T11:18:28.035119+00:00",
+  "restore_seconds": 6.876,
+  "test_resources_removed": true,
+  "temporary_plaintext_removed": true,
+  "total_seconds": 13.421
+}

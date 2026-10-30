@@ -1,5 +1,7 @@
 # Bilan du déploiement — 21 octobre 2026
 
+> **Document historique, non actualisé depuis le 26 octobre 2026.** État et priorités en vigueur : [REPRISE_DEVELOPPEMENT.md](REPRISE_DEVELOPPEMENT.md).
+
 > **Interface quotidienne — LAB-74, 26 octobre.** L’Atelier est disponible sur http://127.0.0.1:8012/atelier et ouvert par le lanceur existant. Dépôt, questions, validations natives, résultats et états réels des agents. 179 tests ciblés ; recette navigateur et clôture d’un témoin sans nouvelle production. [Mode d’emploi et limites](INTERFACE_QUOTIDIENNE.md).
 
 > **Mise à jour du 26 octobre — LAB-69.** Premier spécialiste RESEARCH approuvé, qualifié dans LAB-70 et activé pour les nouveaux benchmarks. Trois runs réels, QA PASS, 163 tests ciblés. Les autres missions conservent WRITER. [État, preuves et limites](SPECIALISTE_RECHERCHE.md).
