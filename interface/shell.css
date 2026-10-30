@@ -525,3 +525,9 @@ body.studio #office-stage{aspect-ratio:47/29;height:auto;min-height:0;background
 .attach-consent{display:flex;gap:8px;font-size:13px;align-items:flex-start;margin-bottom:10px}
 #attach-feedback{color:var(--muted);min-height:18px}
 .attach-actions{display:flex;justify-content:flex-end;gap:8px}
+
+/* Barre latérale : icônes sans couleur, au trait fin */
+.atelier-shell nav .tile{width:20px;height:20px;border-radius:0;background:none;color:var(--muted);font-size:18px}
+.atelier-shell nav .nav.active .tile,.atelier-shell nav .nav[aria-current=page] .tile{color:var(--ink)}
+.atelier-shell .icon{stroke-width:1.5}
+.shell-search .icon,.shell-new .icon{font-size:15px}
