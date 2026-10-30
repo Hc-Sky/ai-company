@@ -166,6 +166,25 @@ class PortalTests(unittest.TestCase):
         response=self.client.get('/atelier/mission?nouveau=1')
         self.assertEqual(response.status_code,200);self.assertIn('stage-result',response.text)
 
+    def test_agent_activity_keeps_messages_and_never_exposes_raw_commands(self):
+        lines=[
+            {'item':{'type':'agent_message','text':'Je lis le cadrage.'},'type':'item.completed'},
+            {'item':{'type':'command_execution','command':"/bin/zsh -lc 'cat brief.md sources/CTX-ABC.md'"},'type':'item.started'},
+            {'item':{'type':'command_execution','command':"/bin/zsh -lc \"cat > execution/livrable.md <<'EOF' SECRET DU DOCUMENT EOF\""},'type':'item.started'},
+            {'item':{'type':'command_execution','command':"/bin/zsh -lc 'cat brief.md'",'aggregated_output':'sortie privée'},'type':'item.completed'},
+        ]
+        log='\n'.join(json.dumps({'stream':'stdout','chunk':json.dumps(l)+'\n'}) for l in lines)+'\nnon json\n'+json.dumps({'stream':'stderr','chunk':'erreur'})
+        items=p.run_activity(log)
+        self.assertEqual([i['kind'] for i in items],['message','action','action'])
+        self.assertEqual(items[2]['text'],'Écrit livrable.md')
+        self.assertTrue(items[1]['text'].startswith('Lit brief.md'))
+        self.assertNotIn('SECRET',json.dumps(items));self.assertNotIn('sortie privée',json.dumps(items));self.assertNotIn('CTX-ABC',json.dumps(items))
+
+    def test_agent_activity_refuses_foreign_agent_and_requires_session(self):
+        with patch.object(m,'api',return_value={'companyId':'autre'}):
+            self.assertEqual(self.client.get('/atelier/api/agents/'+IID+'/activity',headers=self.headers).status_code,404)
+        self.assertIn(self.client.get('/atelier/api/agents/'+IID+'/activity').status_code,{401,403})
+
     def test_upstream_outage_is_explicit(self):
         with patch.object(m,'api',side_effect=OSError('offline')):
             self.assertEqual(self.client.get('/atelier/api/snapshot',headers=self.headers).status_code,503)

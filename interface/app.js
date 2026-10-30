@@ -47,15 +47,37 @@ function renderMissions(){
 const crew={'CEO IA':['Alex, CEO','Direction'],'CMO IA':['Léa, CMO','Cadrage des missions'],'Content Writer IA':['Iris, rédactrice','Rédaction'],'QA et Brand Reviewer':['Sam, QA','Contrôle qualité'],'Recherche concurrentielle IA':['Noé, recherche','Recherche et benchmarks'],'Atelier local Ollama':['Milo, essais','Essais locaux, sans quota Codex']};
 function displayName(a){return crew[a.name]?.[0]||a.name;}
 function jobTitle(a){return crew[a.name]?.[1]||a.title||a.role||'';}
+function agentState(a){const live=state.online&&a.live_runs.some(r=>['running','queued'].includes(r.status));return !state.online?'État non actualisé':live?'En mission':a.status==='pending_approval'?'Recrutement à approuver':a.status==='terminated'?'Désactivé':'Disponible';}
 function agentCard(a){
-  const live=state.online&&a.live_runs.some(r=>['running','queued'].includes(r.status));
-  const card=el('article','agent-card'+(live?' live':''));const top=el('div','agent-top');
-  const initials=displayName(a).slice(0,1).toUpperCase();
-  const identity=el('div');identity.append(el('h3','',displayName(a)),el('small','',jobTitle(a)));top.append(el('span','avatar',initials),identity);
-  const label=!state.online?'État non actualisé':live?'En mission':a.status==='paused'?'En attente d’une mission':a.status==='pending_approval'?'Recrutement à approuver':a.status==='idle'?'Au repos':a.status==='terminated'?'Désactivé':'État à vérifier';
-  card.append(top,el('div','agent-state',label));const inspect=el('button','secondary','Voir son activité ↗');inspect.type='button';inspect.addEventListener('click',()=>{document.querySelector('[data-view=missions]').click();window.atelierOffice?.showAgent(a.id);});card.append(inspect);return card;
+  const row=el('button','agent-row');row.type='button';const name=el('span','agent-name');name.append(el('strong','',displayName(a)),el('small','',jobTitle(a)));
+  const live=agentState(a)==='En mission';row.append(el('span','avatar',displayName(a).slice(0,1).toUpperCase()),name,el('span','agent-status'+(live?' live':''),agentState(a)));
+  row.addEventListener('click',()=>window.atelierOffice?.showAgent(a.id));return row;
 }
-function renderAgents(){if(!state.snapshot)return;const key=JSON.stringify([state.snapshot.agents,state.online]);if(state.agentKey===key)return;state.agentKey=key;for(const target of ['#team-preview','#team-full']){const n=$(target);n.replaceChildren();for(const a of state.snapshot.agents)n.append(agentCard(a));}}
+const agentView={id:null,key:null,timer:null};
+async function loadActivity(){
+  if(!agentView.id)return;const id=agentView.id;
+  try{const value=await api('/agents/'+id+'/activity');if(agentView.id!==id)return;const key=JSON.stringify(value);if(key!==agentView.key){agentView.key=key;renderActivity(value);}
+    clearTimeout(agentView.timer);if(['running','queued'].includes(value.run?.status))agentView.timer=setTimeout(loadActivity,3000);}
+  catch(error){if(agentView.id===id)$('#activity-body').replaceChildren(el('p','empty',error.message));}
+}
+function renderActivity(value){
+  const agent=state.snapshot.agents.find(a=>a.id===agentView.id),host=$('#activity-body'),live=['running','queued'].includes(value.run?.status);host.replaceChildren();
+  $('#activity-state').textContent=live?'En direct':value.run?'Dernier travail'+(value.run.finishedAt?', '+date(value.run.finishedAt):''):agentState(agent);$('#activity-state').className='agent-status'+(live?' live':'');
+  if(value.mission){const a=el('a','activity-mission',value.mission.identifier);a.href='/atelier/mission?mission='+encodeURIComponent(value.mission.id);host.append(a);}
+  if(!value.items.length)host.append(el('p','empty',value.run?'Aucun message enregistré pour ce travail.':'Cet agent n’a encore rien fait.'));
+  for(const item of value.items)host.append(el(item.kind==='action'?'p':'blockquote','activity-'+item.kind,item.text));
+  if(live)host.scrollTop=host.scrollHeight;
+}
+function showActivity(id){
+  const a=state.snapshot?.agents.find(x=>x.id===id);if(!a)return;
+  if(agentView.id===id){loadActivity();return;}
+  agentView.id=id;agentView.key=null;const box=$('#agent-activity');box.replaceChildren();box.hidden=false;$('#team-full').hidden=true;
+  const back=el('button','view-link','Toute l’équipe');back.type='button';back.onclick=()=>{agentView.id=null;clearTimeout(agentView.timer);box.hidden=true;$('#team-full').hidden=false;document.querySelectorAll('.office-pin.selected').forEach(p=>p.classList.remove('selected'));};
+  const head=el('div','activity-head'),who=el('div');who.append(el('h2','',displayName(a)),el('small','',jobTitle(a)));const stateNode=el('span','agent-status',agentState(a));stateNode.id='activity-state';head.append(who,stateNode);
+  const body=el('div','activity-body');body.id='activity-body';body.append(el('p','empty','Chargement…'));box.append(back,head,body);loadActivity();
+}
+addEventListener('atelier:agent',e=>showActivity(e.detail.id));
+function renderAgents(){if(!state.snapshot)return;const key=JSON.stringify([state.snapshot.agents,state.online]);if(state.agentKey===key)return;state.agentKey=key;const n=$('#team-full');n.replaceChildren();for(const a of state.snapshot.agents)n.append(agentCard(a));}
 function renderCapabilities(){const key=JSON.stringify(state.snapshot.capabilities);if(state.capKey===key)return;state.capKey=key;const n=$('#capability-list');n.replaceChildren();for(const c of state.snapshot.capabilities.capabilities){const card=el('article','capability-card');card.append(el('span','badge '+(c.status==='active'?'done':''),c.status==='active'?'Disponible':'À préparer'),el('h2','',c.name),el('p','',c.description));if(c.team.length)card.append(chain(c.team));const list=el('ul');for(const t of c.limitations)list.append(el('li','',t));card.append(list);n.append(card);}}
 async function refresh(){
   if(state.refreshing)return;state.refreshing=true;

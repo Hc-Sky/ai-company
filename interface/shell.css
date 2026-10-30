@@ -58,11 +58,11 @@ body.studio footer{display:flex;justify-content:space-between;gap:16px;padding:1
 .home-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,340px);gap:32px;padding:0 var(--gutter) 32px;align-items:start;max-width:1240px}
 .home-block{margin-bottom:26px}
 .home-block.is-attention .panel-title{color:var(--signal-ink)}
-body.studio .pixel-room{margin:0 var(--gutter) 24px;max-width:900px;background:#f5f5f7;border:0;border-radius:8px;box-shadow:none;overflow:hidden;position:relative;grid-column:auto;grid-row:auto}
+body.studio .pixel-room{margin:0 0 14px;background:#f5f5f7;border:0;border-radius:8px;box-shadow:none;overflow:hidden;position:relative;grid-column:auto;grid-row:auto}
 body.studio .room-toolbar{display:flex;justify-content:space-between;align-items:center;gap:8px;background:none;border:0;padding:8px 12px;color:var(--muted);font-size:13px}
 body.studio .room-toolbar button{background:none;border:0;color:var(--action);font-size:13px;cursor:pointer;padding:0 0 0 8px}
 body.studio .room-toolbar button:hover{opacity:.75}
-body.studio #office-stage{aspect-ratio:1.6;height:auto;min-height:0;background:#ece6d9;border:0}
+body.studio #office-stage{aspect-ratio:1.55;height:auto;min-height:0;background:#1d1d1f;border:0}
 body.studio .room-caption{display:flex;justify-content:space-between;gap:8px;background:none;border:0;padding:6px 12px;color:var(--muted);font-size:12px}
 body.studio .room-caption a{color:var(--muted)}
 body.studio #office-agent-detail{margin:0 0 16px}
@@ -245,3 +245,35 @@ body.mode-empty .context-picker{border-bottom:0}
 .work-toolbar .filter.active{border-bottom-color:var(--ink)}
 .home-grid>div>section,.bureau-activity{min-width:0}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* Équipe : le bureau en direct, l'activité à côté */
+.team-layout{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:24px;padding:0 var(--gutter) 32px;align-items:start}
+.team-layout .view-link{margin:0;font-size:14px}
+.agent-panel{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
+#team-full{display:block;padding:4px}
+.agent-row{appearance:none;display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;background:none;border:0;border-radius:8px;padding:8px;font:inherit;text-align:left;cursor:pointer;color:var(--ink)}
+.agent-row:hover{background:#f5f5f7}
+.agent-row .avatar{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#e5e5ea;font-size:13px;font-weight:600}
+.agent-name strong{display:block;font-size:14px;font-weight:500}
+.agent-name small{display:block;font-size:12px;color:var(--muted)}
+.agent-status{font-size:12px;color:var(--muted);white-space:nowrap}
+.agent-status.live{color:#1a8f3c;font-weight:500}
+.agent-status.live::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#34c759;margin-right:5px;animation:live-pulse 1.6s ease-in-out infinite}
+@keyframes live-pulse{50%{opacity:.35}}
+#agent-activity{padding:12px 14px}
+#agent-activity .view-link{font-size:13px;margin:0 0 10px;text-decoration:none;color:var(--action)}
+.activity-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.activity-head h2{font-size:16px;font-weight:600;margin:0}
+.activity-head small{font-size:13px;color:var(--muted)}
+.activity-body{max-height:560px;overflow:auto;padding-top:10px}
+.activity-mission{display:inline-block;font-size:13px;color:var(--action);text-decoration:none;margin-bottom:8px}
+.activity-message{margin:0 0 10px;font-size:14px;line-height:1.45;color:var(--ink)}
+.activity-reflexion{margin:0 0 10px;font-size:13px;line-height:1.45;color:var(--muted);font-style:italic}
+.activity-action{margin:0 0 6px;font-size:12px;color:var(--muted);padding-left:10px;border-left:2px solid #e5e5ea}
+/* Bureau : pixels nets, étiquettes discrètes */
+body.studio #office-canvas{image-rendering:pixelated}
+body.studio .office-pin{background:none;border:0;box-shadow:none;cursor:pointer}
+body.studio .office-pin span{background:rgba(29,29,31,.78);color:#fff;border:0;border-radius:999px;font-size:11px;font-weight:500;padding:2px 7px;box-shadow:none;white-space:nowrap}
+body.studio .office-pin:hover span,body.studio .office-pin.selected span{background:var(--action)}
+body.studio .office-pin.running span::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:#34c759;margin-right:4px}
+@media (max-width:1100px){.team-layout{grid-template-columns:minmax(0,1fr)}}

@@ -3,6 +3,7 @@ from datetime import datetime,timezone
 import fcntl
 import hashlib
 import json
+import re
 from pathlib import Path
 import secrets
 import time
@@ -316,6 +317,63 @@ def decision(iid:str,body:Decision):
     except HTTPException:raise
     except ValueError as exc:raise HTTPException(409,str(exc))
     except (OSError,KeyError):raise HTTPException(503,'La décision n’est pas confirmée. Actualisez la mission avant de réessayer.')
+
+
+def describe_command(command):
+    """Une commande peut contenir un document entier : seule une description courte quitte le serveur."""
+    text=re.sub(r"^\S*sh\s+-\w+\s+","",command.strip()).strip('\'"')
+    written=re.search(r"(?:cat\s*>|>\s*|tee\s+)\s*([\w./-]+\.\w+)",text)
+    if written:return 'Écrit '+Path(written.group(1)).name
+    if re.search(r"\b(sed\s+-i|perl\s+-i|python3?\b|node\b)",text):return 'Modifie ou analyse un document'
+    if re.match(r"(rg|grep)\b",text) or re.search(r"\brg\s+-",text):return 'Cherche dans les documents'
+    read=re.match(r"(?:cat|sed\s+-n\s+\S+|head|tail|wc|nl)\s+(.*)",text)
+    if read:
+        names=[Path(n).name for n in re.findall(r"[\w./-]+\.\w+",read.group(1))]
+        named=[n for n in names if not n.startswith('CTX-')]
+        return 'Lit '+', '.join(named[:3])+(' et '+str(len(names)-len(named[:3]))+' autre(s)' if len(names)>len(named[:3]) else '') if named else 'Lit '+str(len(names) or 1)+' apport(s)'
+    if re.match(r"(pwd|ls|find|tree)\b",text):return 'Explore le dossier de la mission'
+    return 'Exécute une commande dans le dossier de la mission'
+
+
+def run_activity(content,limit=40):
+    """Messages et actions d'un run Codex, depuis son journal Paperclip. Aucune sortie de commande n'est reprise."""
+    stdout=''
+    for line in content.splitlines():
+        try:
+            record=json.loads(line)
+            if record.get('stream')=='stdout':stdout+=record.get('chunk','')
+        except (ValueError,AttributeError):continue
+    items=[]
+    for line in stdout.splitlines():
+        try:event=json.loads(line)
+        except ValueError:continue
+        if not isinstance(event,dict):continue
+        item=event.get('item') or {}
+        kind,phase=item.get('type'),event.get('type')
+        if phase=='item.completed' and kind=='agent_message' and item.get('text'):items.append({'kind':'message','text':item['text'][:1500]})
+        elif phase=='item.completed' and kind=='reasoning' and item.get('text'):items.append({'kind':'reflexion','text':item['text'][:1500]})
+        elif phase=='item.started' and kind=='command_execution':items.append({'kind':'action','text':describe_command(item.get('command',''))})
+        elif phase=='item.started' and kind=='web_search':items.append({'kind':'action','text':'Recherche sur le web'})
+    return items[-limit:]
+
+
+@router.get('/atelier/api/agents/{aid}/activity',dependencies=[Depends(guard)])
+def agent_activity(aid:str):
+    m=manager()
+    try:
+        m.uuid(aid);cfg=m.config();agent=m.api('GET','/agents/'+aid)
+        if agent.get('companyId')!=cfg['company_id']:raise HTTPException(404,'Agent introuvable.')
+        runs=m.api('GET','/companies/'+cfg['company_id']+'/heartbeat-runs?agentId='+aid+'&limit=1&summary=true')
+        if not runs:return {'run':None,'mission':None,'items':[]}
+        run=runs[0];mission=None
+        for path in sorted(m.JOBS.glob('*.json')):
+            job=json.loads(path.read_text())
+            if any(step.get('run_id')==run['id'] for step in job.get('steps',{}).values()):
+                mission={'id':job['issue_id'],'identifier':job['identifier']};break
+        log=m.api('GET','/heartbeat-runs/'+run['id']+'/log?limitBytes=400000')
+        return {'run':{k:run.get(k) for k in ['id','status','startedAt','finishedAt']},'mission':mission,'items':run_activity(log.get('content',''))}
+    except HTTPException:raise
+    except (ValueError,OSError,urllib.error.HTTPError):raise HTTPException(503,'L’activité de cet agent n’est pas disponible pour le moment.')
 
 
 @router.post('/atelier/api/missions/{iid}/close',dependencies=[Depends(guard)])
