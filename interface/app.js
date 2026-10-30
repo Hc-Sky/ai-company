@@ -91,8 +91,8 @@ setInterval(refreshBubbles,4000);
 function showActivity(id){
   const a=state.snapshot?.agents.find(x=>x.id===id);if(!a)return;
   if(agentView.id===id){loadActivity();return;}
-  agentView.id=id;agentView.key=null;const box=$('#agent-activity');box.replaceChildren();box.hidden=false;
-  const back=el('button','sheet-close','Fermer');back.type='button';back.onclick=()=>{agentView.id=null;clearTimeout(agentView.timer);box.hidden=true;document.querySelectorAll('.office-pin.selected').forEach(p=>p.classList.remove('selected'));};
+  agentView.id=id;agentView.key=null;const box=$('#agent-activity');box.replaceChildren();box.hidden=false;$('#team-full').hidden=true;
+  const back=el('button','view-link','Toute l’équipe');back.type='button';back.onclick=()=>{agentView.id=null;clearTimeout(agentView.timer);box.hidden=true;$('#team-full').hidden=false;document.querySelectorAll('.office-pin.selected').forEach(p=>p.classList.remove('selected'));};
   const head=el('div','activity-head'),who=el('div');who.append(el('h2','',displayName(a)),el('small','',jobTitle(a)));const stateNode=el('span','agent-status',agentState(a));stateNode.id='activity-state';head.append(who,stateNode);
   const body=el('div','activity-body');body.id='activity-body';body.append(el('p','empty','Chargement…'));box.append(back,head,body);loadActivity();
 }
