@@ -2,6 +2,8 @@
 
 ## Installation en cours
 
+Pour reprendre le développement avec Claude Code : lire [la passation courte](docs/REPRISE_DEVELOPPEMENT.md). Les consignes de projet sont dans [CLAUDE.md](CLAUDE.md).
+
 La [bibliothèque visuelle](docs/BIBLIOTHEQUE_VISUELLE_2026-10-30.md) est accessible sur `http://127.0.0.1:8012/atelier/bibliotheque` : vignettes, liste, graphe de provenance et lecture centrale, depuis le bureau et les missions.
 
 L'état actuel et les preuves sont dans [le bilan](docs/ETAT_DEPLOIEMENT.md). Le parcours de [missions documentaires réutilisables](docs/MISSIONS_REUTILISABLES.md) est installé et testé ; la [feuille de route du socle](docs/FEUILLE_ROUTE_SOCLE.md) définit les lots restant à construire. La contextualisation entreprise, notamment PY, est reportée à une phase ultérieure. Les sections ci-dessous décrivent le kit d'origine, pas l'ensemble des travaux réalisés depuis.

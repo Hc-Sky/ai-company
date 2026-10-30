@@ -1,0 +1,108 @@
+flowchart LR
+subgraph experience["01  INTERFACE ET OPERATEUR"]
+  human["Opérateur humain"]
+  atelier["L’Atelier / HTML CSS JavaScript"]
+  portalApi["API FastAPI / Python / 8012"]
+  alex["Assistant écrit / Ollama"]
+  pixel["Pixel Agents / Canvas 2D"]
+end
+subgraph steering["02  ORCHESTRATION ET CONTROLE"]
+  paperclip["Paperclip API 3100"]
+  coordinator["n8n + superviseur"]
+  lea["Agent CMO / Codex local"]
+  launch{"Accord humain"}
+end
+subgraph team["03  AGENTS ET PROFILS QUALIFIES"]
+  profiles["Agency Agents / profils métier"]
+  iris["Agent WRITER / Codex local"]
+  noe["Agent RESEARCH / Codex local"]
+  sam["Agent QA / Codex local"]
+end
+subgraph knowledge["04  DONNÉES ET MÉMOIRE"]
+  library["Bibliothèque / imports et lecture"]
+  privateStore["Fichiers privés / reçus / extraits"]
+  corpus["Catalogue documentaire autorisé"]
+  rag["RAG Python / recherche sourcée"]
+  graphView["Graphe SVG / provenance"]
+end
+subgraph outcomes["05  ARTEFACTS ET VALIDATIONS"]
+  result["Artefacts / sources / contrôles"]
+  approval{"Livrable validé"}
+  history["Paperclip + fichiers / historique"]
+end
+subgraph future["06  ARCHITECTURE CIBLE"]
+  cockpit["Supervision multi-projets"]
+  voice["Interface vocale temps réel"]
+  routines["Moteur de routines métier"]
+  connectors["Adaptateurs Notion / mail / CRM"]
+  erp["API du futur CRM / ERP"]
+  professions["Délégation en sous-agents"]
+  semanticGraph["Extraction d’entités / relations"]
+end
+subgraph runtime["07  SERVICES, PERSISTANCE ET OBSERVABILITE"]
+  ollamaRuntime["Ollama 11434 : qwen3:4b-instruct et nomic-embed-text"]
+  qdrantRuntime["Qdrant 6333 : base vectorielle"]
+  codexRuntime["Codex local : adaptateur Paperclip"]
+  localStorage["SQLite et fichiers privés : conversations, dossiers, pièces et artefacts"]
+  postgresRuntime["PostgreSQL : base de données n8n"]
+  tracingRuntime["OpenTelemetry OTLP HTTP vers Phoenix 6006"]
+end
+subgraph operations["DEPLOIEMENT ET VERSIONNEMENT"]
+  docker["Docker Desktop et Docker Compose : n8n, PostgreSQL, Qdrant, Phoenix"]
+  git["Git et GitHub : code, profils, contrats, règles et tests"]
+  launcher["Lanceur macOS : démarrage, contrôle et reprise"]
+end
+human -->|"Décrit le besoin"|atelier
+atelier -->|"HTTP"|portalApi
+portalApi -->|"Ollama chat"|alex
+portalApi -->|"Crée la mission"|paperclip
+paperclip -->|"Expose les états"|pixel
+paperclip -->|"Tâches"|coordinator
+coordinator -->|"Cadrage"|lea
+lea -->|"Plan"|launch
+launch -->|"Accord humain : analyse"|iris
+launch -->|"Accord humain : benchmark"|noe
+profiles --- iris
+profiles --- noe
+profiles --- sam
+iris -->|"Produit"|sam
+noe -->|"Produit"|sam
+sam -->|"Contrôle"|result
+result -->|"Revue humaine"|approval
+approval -->|"Archive"|history
+human -->|"Ajoute le contexte"|library
+library -->|"Stocke"|privateStore
+privateStore -->|"Fige les sources"|paperclip
+library -->|"Liens"|graphView
+corpus -->|"Indexe"|rag
+rag -->|"Retrouve les passages"|coordinator
+atelier -.->|"Évolution cible"|cockpit
+cockpit -.-> voice
+cockpit -.-> routines
+routines -.->|"Actions"|connectors
+connectors -.->|"Données métier"|erp
+profiles -.->|"Routage qualifié"|professions
+graphView -.->|"Enrichir après qualification"|semanticGraph
+alex -->|"Conversation"|ollamaRuntime
+rag -->|"Embeddings"|ollamaRuntime
+rag -->|"Recherche vectorielle"|qdrantRuntime
+paperclip -->|"Adaptateur local"|codexRuntime
+portalApi -->|"Échanges et dossiers"|localStorage
+privateStore -->|"Pièces et artefacts"|localStorage
+coordinator -->|"n8n : SQL"|postgresRuntime
+rag -->|"Traces OTLP"|tracingRuntime
+docker --- qdrantRuntime
+docker --- postgresRuntime
+docker --- tracingRuntime
+git --- profiles
+launcher --- docker
+style experience fill:#F1F7FD,stroke:#A7BFE4
+style steering fill:#FFF2DE,stroke:#DFC08C
+style team fill:#F3EFFC,stroke:#B3A0D8
+style knowledge fill:#F0F4FA,stroke:#A5B6CB
+style outcomes fill:#FFF2EC,stroke:#D8B1A2
+style future fill:#F5EFFF,stroke:#A58BC7
+style runtime fill:#F1F7FD,stroke:#8CA5CA
+style operations fill:#F5F6FA,stroke:#A5B6CB
+style launch fill:#FFECBD,stroke:#FFC943
+style approval fill:#FFECBD,stroke:#FFC943
