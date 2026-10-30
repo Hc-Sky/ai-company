@@ -46,6 +46,8 @@ Fusionné dans `main` (PR n° 1) : sauvegarde couvrant `.runtime/assistant`, Pyt
 
 **Priorité décidée par l’utilisateur (30 octobre) : un portail propre et compréhensible avant toute mission.** Première passe faite, restes et décisions : [AUDIT_INTERFACE_2026-10-30.md](AUDIT_INTERFACE_2026-10-30.md).
 
+**Remodelage en cours (branche `page-mission`, sur `remise-en-ordre-interface`) :** page Mission unique et assistant lisant les documents livrés. Restent : réponses sur l’activité, correction ciblée d’un résultat, alerte de décision, coût en clair, retrait des services 8010 et 8011, nettoyage du CSS mort.
+
 **Ordre en vigueur :** (1) FileVault et copie hors machine, à la main de l’utilisateur ; (2) maquette navigable avec essai vocal ; (3) essai Hermès ; (4) veille et audit récurrents ; (5) cadrage PY et ERP, puis premier connecteur en lecture ; (6) hébergement, comptes et droits.
 
 **En attente de l’utilisateur :** accord et plafond pour l’essai Paperclip, entretiens sur les journées types, état réel de l’ERP (un collaborateur y travaille peut-être), moyens à chiffrer.

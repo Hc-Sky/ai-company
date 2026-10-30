@@ -127,8 +127,11 @@ def snapshot():
             except (OSError,ValueError):
                 jobs.pop(issue['id'],None);rows.append(public_job(issue,{'status':'UNREADABLE'}))
     from coordination.office import project
+    # L'agent d'essai local reste dans Paperclip, hors de l'équipe affichée.
+    agents=[a for a in agents if a.get('adapterType')!='process']
     return {'office':project(rows,jobs,agents,runs,pending),'updated_at':datetime.now(timezone.utc).isoformat(),'maintenance':m.maintenance(),
             'missions':sorted(rows,key=lambda r:r.get('updated_at') or '',reverse=True),
+            'drafts':preparing_dossiers(cfg),
             'contexts':[{'id':k,'name':v['name']} for k,v in cfg['contexts'].items() if v.get('enabled',True)],
             'capabilities':m.capabilities.overview(),
             'agents':[{'id':a['id'],'name':a['name'],'role':a.get('role'),'title':a.get('title'),'status':a['status'],
@@ -314,9 +317,44 @@ def decision(iid:str,body:Decision):
     except (OSError,KeyError):raise HTTPException(503,'La décision n’est pas confirmée. Actualisez la mission avant de réessayer.')
 
 
+@router.post('/atelier/api/missions/{iid}/close',dependencies=[Depends(guard)])
+def close_mission(iid:str):
+    m=manager()
+    if m.maintenance():raise HTTPException(503,'Le laboratoire est en maintenance ; réessayez après sa remise en route.')
+    try:
+        with (m.PRIVATE/'dispatch.lock').open('a') as lock:
+            try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            except BlockingIOError:raise HTTPException(409,'Une transition est en cours. Réessayez dans quelques secondes.')
+            issue=native_issue(iid);job=job_for(iid)
+            if job and job['status'] in m.ACTIVE:raise ValueError('Une étape est en cours : attendez sa fin avant de fermer cette mission.')
+            if issue['status'] in {'done','cancelled','canceled'}:raise ValueError('Cette mission est déjà close.')
+            for child in m.api('GET','/companies/'+m.config()['company_id']+'/issues?parentId='+iid):
+                if child['status'] not in {'done','cancelled','canceled'}:m.api('PATCH','/issues/'+child['id'],{'status':'cancelled'})
+            m.api('PATCH','/issues/'+iid,{'status':'cancelled'})
+            if job:
+                job.update(status='DEFERRED_BY_USER',deferred_reason='Fermée depuis L’Atelier ; données conservées.');m.save(job)
+        return {'message':'Mission fermée. Ses données restent conservées.'}
+    except HTTPException:raise
+    except ValueError as exc:raise HTTPException(409,str(exc))
+    except (OSError,KeyError,urllib.error.HTTPError):raise HTTPException(503,'La fermeture n’est pas confirmée. Vérifiez la mission avant de réessayer.')
+
+
+def preparing_dossiers(cfg):
+    from coordination import assistant as a
+    return a.preparing(cfg)
+
+
 @router.get('/atelier/assistant',response_class=HTMLResponse)
+@router.get('/atelier/mission',response_class=HTMLResponse)
 def assistant_page(request:Request):
     return browser_page(request,'assistant.html')
+
+
+@router.post('/atelier/api/assistant/{cid}/archive',dependencies=[Depends(guard)])
+def archive_dossier(cid:str):
+    from coordination import assistant as a
+    try:a.archive(cid,manager().config());return {'message':'Brouillon retiré. Il reste conservé.'}
+    except ValueError as exc:raise HTTPException(409,str(exc))
 
 
 @router.get('/atelier/bibliotheque',response_class=HTMLResponse)

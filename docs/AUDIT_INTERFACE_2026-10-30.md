@@ -21,6 +21,12 @@ Retour de l’utilisateur : des éléments anciens et nouveaux mélangés, une c
 
 Direction prise par Claude à la demande de l’utilisateur, à valider : la passerelle d’un bateau. Bleu mer, lignes de carte marine, jaune de pavillon réservé à l’action principale, police Avenir Next sans dépendance externe. L’accueil affiche une phrase issue de l’état réel (« Une décision vous attend »), le bureau Pixel Agents en direct, puis un journal de bord en lignes. Les noms affichent le poste (« Alex, CEO ») ; l’assistant de la page Demande s’appelle désormais « Votre assistant » pour ne plus se confondre avec le CEO. Les missions fermées sont masquées par défaut.
 
+## Remodelage : une mission, une page
+
+Le travail n’est plus éclaté. `/atelier/mission` réunit le besoin, les documents, le cadrage, les validations et le résultat, avec une ligne d’étapes. L’accueil liste les brouillons et les missions et ouvre cette page ; le panneau latéral et le formulaire qui sautait la préparation sont supprimés. Boutons ajoutés : fermer une mission, retirer un brouillon. L’agent d’essai Milo reste dans Paperclip, hors de l’écran.
+
+Dans un dossier, l’assistant répond maintenant à partir des textes du dossier et du corpus de l’activité, avec ses sources. L’extraction de la fiche reste séparée et ne reçoit aucun document. Une réponse invalide n’annule pas la fiche.
+
 ## Vérification
 
 Parcours automatisé dans Chrome : navigation, création, recherche, filtres, liste, graphe, lecture, ajout (ouverture de la fenêtre seulement), équipe, capacités, mission ouverte, largeur de 390 px. Aucune erreur JavaScript ni débordement. Aucun envoi, aucune mission, aucun modèle lancé. Suite de tests complète réussie. Ce parcours ne juge pas la clarté : seul un utilisateur peut le dire.

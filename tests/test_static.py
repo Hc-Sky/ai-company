@@ -1,5 +1,6 @@
 """Tests statiques hors ligne ; ils ne prouvent PAS l'intégration avec les services."""
 import json
+import re
 import subprocess
 import unittest
 from pathlib import Path
@@ -35,6 +36,15 @@ class KitStaticTests(unittest.TestCase):
         ignored = (ROOT / '.gitignore').read_text().splitlines()
         for folder in ('.runtime/', 'backups/', '/projects/missions/', '/projects/campaign-demo/', '/projects/benchmark-la-belle-table/'):
             self.assertIn(folder, ignored)
+
+    def test_page_scripts_only_use_elements_of_their_page(self):
+        interface = ROOT / 'interface'
+        for page, scripts in {'index.html': ['app.js'], 'assistant.html': ['assistant.js', 'context-inputs.js']}.items():
+            html = (interface / page).read_text()
+            for script in scripts:
+                source = (interface / script).read_text()
+                for name in set(re.findall(r"\$\('#([\w-]+)'\)", source)):
+                    self.assertTrue(f'id="{name}"' in html or f"'{name}'" in source, f'{script} : #{name} absent de {page}')
 
 
 if __name__ == '__main__':

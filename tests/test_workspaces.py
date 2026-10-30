@@ -94,7 +94,36 @@ class WorkspaceTests(TestCase):
         with self.assertRaises(ValueError):w.launch(self.cid,revision,changed,lambda _:self.fail('must not create'),self.receipts)
         with self.assertRaises(ValueError):w.recover(self.cid,changed,self.receipts)
 
+    def reply_case(self,answer,documents):
+        calls=[]
+        def generate(messages,schema=None):
+            calls.append(messages)
+            if schema:return json.dumps({'brief':{k:'' for k in BRIEF}}),[10,5]
+            return answer,[7,3]
+        with patch.object(a,'generate',side_effect=generate),patch.object(a,'retrieve',side_effect=RuntimeError('corpus indisponible')),patch('coordination.context_inputs.readable_texts',return_value=documents):
+            turn=a.send(self.cid,'11111111-1111-4111-8111-111111111111','Quel est le prix du plateau Riviera ?',CFG,lambda:CFG)
+        return turn,calls
+
+    def test_reply_uses_dossier_documents_keeps_extraction_clean_and_cites(self):
+        doc={'doc_id':'tarifs.txt','sha256':'x','observed_at':'2026-10-30','text':'Plateau Riviera : 89 euros.'}
+        turn,calls=self.reply_case('Le plateau Riviera coûte 89 euros [S1].',[doc])
+        self.assertEqual(turn['status'],'complete');self.assertIn('89 euros',turn['answer'])
+        self.assertEqual([s['doc_id'] for s in turn['sources']],['tarifs.txt'])
+        self.assertEqual(json.loads(calls[0][1]['content'])['sources_autorisees'],[])
+        self.assertIn('Plateau Riviera',calls[1][1]['content'])
+        self.assertEqual((turn['input_tokens'],turn['output_tokens']),(17,8))
+
+    def test_reply_with_unknown_citation_falls_back_without_losing_the_turn(self):
+        turn,_=self.reply_case('Prix inventé [S9].',[])
+        self.assertEqual(turn['status'],'complete');self.assertNotIn('S9',turn['answer']);self.assertEqual(turn['sources'],[])
+
+    def test_excerpts_stay_bounded_and_prefer_relevant_passages(self):
+        text='Sans rapport.\n\n'*400+'Plateau Riviera : 89 euros.'
+        kept=a.excerpts([{'doc_id':'d','text':text}],'prix du plateau riviera',budget=200)[0]['text']
+        self.assertIn('89 euros',kept);self.assertLessEqual(len(kept),200)
+
     def test_one_generation_extracts_only_user_phrases_without_document_search(self):
+        replies=patch.object(a,'workspace_reply',return_value=None);replies.start();self.addCleanup(replies.stop)
         raw=json.dumps({'brief':BRIEF})
         with patch.object(a,'retrieve',return_value=(a.catalogues.binding(CFG,'lab'),SOURCES)),patch.object(a,'generate',return_value=(raw,[500,100])) as generate:
             result=a.send(self.cid,RID,' '.join(BRIEF.values()),CFG,lambda:CFG)

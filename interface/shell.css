@@ -143,3 +143,19 @@ body.studio .bureau-assistant .primary,.bureau-assistant a.primary{background:va
 body.studio .bureau-main{grid-template-rows:auto auto 1fr}
 body.studio .bureau-activity #office-events{display:block}
 body.studio .bureau-heading #new-request::before,body.studio .bureau-heading #new-request::after{content:none}
+
+/* Page mission : une ligne d'étapes, le travail à gauche, l'assistant à droite */
+.page-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:20px}
+.mission-head-side{flex:none;padding-top:10px}
+.journey{display:flex;gap:0;list-style:none;margin:0 4vw 22px;padding:0;border-bottom:1px solid var(--line);font-size:15px;color:var(--muted);counter-reset:none}
+.journey li{flex:1;padding:10px 0 12px;border-bottom:3px solid transparent;margin-bottom:-1px;font-weight:500;display:block}
+.journey li.done{color:var(--sea);border-bottom-color:var(--sea)}
+.journey li[aria-current=step]{color:var(--ink);font-weight:600;border-bottom-color:var(--signal)}
+.mission-reference{font-size:13px;color:var(--muted);margin:0}
+body.mission-only .conversation{display:none}
+body.mission-only .layout{grid-template-columns:minmax(0,1fr)}
+#close-mission{font-size:14px;color:var(--muted);text-decoration:underline;text-underline-offset:3px;background:none;border:0;cursor:pointer}
+#close-mission:hover{color:#8f2f1c}
+.mission-links{display:flex;gap:18px;font-size:13px}
+.mission-links a{color:var(--muted)}
+@media (max-width:760px){.journey{margin:0 16px 16px;font-size:13px}.page-heading{flex-wrap:wrap}}
