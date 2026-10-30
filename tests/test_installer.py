@@ -60,6 +60,15 @@ class InstallerTests(unittest.TestCase):
         for action in stack['manage'].values():self.assertTrue((ROOT/action[0]).exists(),action)
 
 
+class MaintenanceTests(unittest.TestCase):
+    def test_install_does_not_lift_a_maintenance_under_review(self):
+        i=module('installer_guard','ops/installer.py')
+        with tempfile.TemporaryDirectory() as tmp,patch.object(i,'ROOT',Path(tmp)),patch.object(i,'secrets_step') as first:
+            (Path(tmp)/'.runtime').mkdir();(Path(tmp)/'.runtime/maintenance.json').write_text('{}')
+            self.assertEqual(i.install(True),1)
+            first.assert_not_called()
+
+
 class WrapperTests(unittest.TestCase):
     def test_isolation_wrapper_is_valid_python_and_has_no_machine_path(self):
         source=(ROOT/'ops/codex-mission-isole').read_text()
@@ -69,6 +78,44 @@ class WrapperTests(unittest.TestCase):
 
 
 class ProvisionTests(unittest.TestCase):
+    def fake_paperclip(self,p,company=None,agents=(),fail_on=None):
+        calls=[]
+        def api(method,path,body=None):
+            calls.append((method,path,body))
+            if method=='GET' and path=='/companies':return [company] if company else []
+            if method=='GET' and path.endswith('/projects'):return []
+            if method=='GET' and path.endswith('/agents'):return list(agents)
+            if method=='POST' and path=='/companies':return {'id':'c1','name':body['name']}
+            if method=='POST' and path.endswith('/projects'):return {'id':'p1'}
+            if method=='POST' and path.endswith('/agents'):
+                if body['name']==fail_on:raise RuntimeError('refus')
+                return {'id':'id-'+body['name'],'status':'idle'}
+            return {}
+        return api,calls
+
+    def test_interrupted_creation_restores_approval_and_writes_no_instance(self):
+        p=module('provision_fail','ops/provisionner-instance.py')
+        api,calls=self.fake_paperclip(p,fail_on='QA et Brand Reviewer')
+        with tempfile.TemporaryDirectory() as tmp,patch.object(p,'api',api),patch.object(p.instance,'FILE',Path(tmp)/'instance.json'):
+            with self.assertRaises(RuntimeError):p.provision_paperclip('/bin/codex')
+            self.assertFalse((Path(tmp)/'instance.json').exists())
+        self.assertEqual(calls[-1][2],{'requireBoardApprovalForNewAgents':True})
+
+    def test_resume_reuses_company_and_existing_agents_without_duplicate(self):
+        p=module('provision_resume','ops/provisionner-instance.py')
+        existing=[{'id':'ceo','name':'CEO IA','status':'paused'},{'id':'cmo','name':'CMO IA','status':'idle'}]
+        api,calls=self.fake_paperclip(p,company={'id':'c0','name':p.COMPANY_NAME},agents=existing)
+        with tempfile.TemporaryDirectory() as tmp,patch.object(p,'api',api),patch.object(p.instance,'FILE',Path(tmp)/'instance.json'):
+            p.provision_paperclip('/bin/codex')
+            current=json.loads((Path(tmp)/'instance.json').read_text())
+        self.assertEqual(current['company_id'],'c0')
+        self.assertEqual((current['agents']['CEO'],current['agents']['CMO']),('ceo','cmo'))
+        created=[c[2]['name'] for c in calls if c[0]=='POST' and c[1].endswith('/agents')]
+        self.assertEqual(created,['Content Writer IA','QA et Brand Reviewer','Recherche concurrentielle IA'])
+        self.assertNotIn(('POST','/companies',{'name':p.COMPANY_NAME,'budgetMonthlyCents':0}),calls)
+        self.assertIn(('POST','/agents/cmo/pause',{}),calls)
+        self.assertNotIn(('POST','/agents/ceo/pause',{}),calls)
+
     def test_new_agents_keep_network_off_and_no_sandbox_bypass(self):
         p=module('provision_test','ops/provisionner-instance.py')
         for role,name,kind,title,profile in p.AGENTS:

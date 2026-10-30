@@ -65,13 +65,16 @@ def dependencies():
 
 def knowledge_status():
     # Read-only checks: no download, indexing, embedding or agent execution.
+    from qdrant_client.http.exceptions import UnexpectedResponse
     from rag.common import clients
     from rag import catalogues
     cfg=json.loads((ROOT/'coordination/missions-config.json').read_text())
     with urllib.request.urlopen('http://127.0.0.1:11434/api/tags',timeout=5) as r:models=json.load(r)['models']
     warnings=[]
-    # Une installation neuve démarre les services avant de télécharger les modèles.
-    if not any(x['name'].split(':')[0]=='nomic-embed-text' for x in models):warnings.append('Le modèle documentaire nomic-embed-text est absent : la recherche ne répondra pas.')
+    # Seule l'installation démarre les services avant de télécharger les modèles ; sinon ce manque bloque la reprise.
+    if not any(x['name'].split(':')[0]=='nomic-embed-text' for x in models):
+        if os.environ.get('ATELIER_INSTALLATION')!='1':raise RuntimeError('Modèle documentaire nomic-embed-text absent ; installation à reprendre.')
+        warnings.append('Le modèle documentaire nomic-embed-text est absent : la recherche ne répondra pas.')
     if not any(x['name']=='qwen3:4b-instruct' for x in models):warnings.append('Le modèle de l’atelier Ollama est absent.')
     q,_=clients()
     for context,entry in cfg['contexts'].items():
@@ -79,7 +82,8 @@ def knowledge_status():
         try:
             manifest,rows=catalogues.load(ROOT,cfg,context)
             catalogues.verify_index(q,catalogues.binding(cfg,context)['collection'],catalogues.expected_points(manifest,rows))
-        except Exception:warnings.append('Connaissances à réviser : '+entry['name']+' ; les missions de ce contexte seront refusées.')
+        # Sur une instance neuve, les corpus privés et leurs index n'existent pas encore.
+        except (ValueError,OSError,UnexpectedResponse):warnings.append('Connaissances à réviser : '+entry['name']+' ; les missions de ce contexte seront refusées.')
     return warnings
 
 def healthy(port,path):

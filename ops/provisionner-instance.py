@@ -19,6 +19,8 @@ WORKFLOW_ID='ReusableMissions001'
 CREDENTIAL={'id':'Q8nChainAuth001AB','name':'LAB — coordination campagne locale','type':'httpHeaderAuth'}
 # Mêmes garde-fous que le laboratoire historique : réseau des commandes coupé, aucun contournement du bac à sable.
 EXTRA_ARGS=['--sandbox','workspace-write','-c','approval_policy="never"','-c','sandbox_workspace_write.network_access=false']
+COMPANY_NAME='Atelier'
+PROJECT_NAME='Missions — boîte de réception'
 AGENTS=[('CEO','CEO IA','ceo','Direction','agents/CEO.md'),
         ('CMO','CMO IA','cmo','CMO IA','agents/CMO.md'),
         ('WRITER','Content Writer IA','general','Content Writer IA','agents/WRITER.md'),
@@ -39,27 +41,35 @@ def agent_payload(role,name,kind,title,profile,codex,reports_to):
             'runtimeConfig':{'heartbeat':{'enabled':False,'intervalSec':0,'wakeOnDemand':False,'maxConcurrentRuns':1}},
             'instructionsBundle':{'entryFile':'AGENTS.md','files':{'AGENTS.md':(ROOT/profile).read_text()}}}
 
+def write_instance(current):
+    tmp=instance.FILE.with_suffix('.tmp')
+    fd=os.open(tmp,os.O_WRONLY|os.O_CREAT|os.O_TRUNC,0o600)
+    with os.fdopen(fd,'w') as f:json.dump(current,f,indent=2)
+    os.replace(tmp,instance.FILE)
+
 def provision_paperclip(codex):
     if instance.FILE.exists():
         print('Instance déjà créée : conservée.');return
-    if any(c['id']==instance.HISTORIC['company_id'] for c in api('GET','/companies')):
+    companies=api('GET','/companies')
+    if any(c['id']==instance.HISTORIC['company_id'] for c in companies):
         print('Laboratoire historique détecté : aucune création.');return
-    company=api('POST','/companies',{'name':'Atelier','budgetMonthlyCents':0})
+    # Une création interrompue est reprise, jamais dupliquée : instance.json n'est écrit qu'à la fin.
+    company=next((c for c in companies if c['name']==COMPANY_NAME),None) or api('POST','/companies',{'name':COMPANY_NAME,'budgetMonthlyCents':0})
     cid=company['id']
-    # La création directe n'existe que sans approbation ; la règle est rétablie juste après.
-    api('PATCH','/companies/'+cid,{'requireBoardApprovalForNewAgents':False})
-    project=api('POST','/companies/'+cid+'/projects',{'name':'Missions — boîte de réception','status':'in_progress'})
+    project=next((p for p in api('GET','/companies/'+cid+'/projects') if p['name']==PROJECT_NAME),None) or api('POST','/companies/'+cid+'/projects',{'name':PROJECT_NAME,'status':'in_progress'})
+    existing={a['name']:a for a in api('GET','/companies/'+cid+'/agents')}
     ids={};head=None
-    for role,name,kind,title,profile in AGENTS:
-        agent=api('POST','/companies/'+cid+'/agents',agent_payload(role,name,kind,title,profile,codex,head))
-        ids[role]=agent['id']
-        head=head or agent['id']
-        api('POST','/agents/'+agent['id']+'/pause',{})
-    api('PATCH','/companies/'+cid,{'requireBoardApprovalForNewAgents':True})
-    current={'company_id':cid,'inbox_project_id':project['id'],'campaign_project_id':project['id'],'agents':ids,'codex_bin':codex}
-    fd=os.open(instance.FILE,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
-    with os.fdopen(fd,'w') as f:json.dump(current,f,indent=2)
-    print('Entreprise et '+str(len(ids))+' agents créés, en pause.')
+    # La création directe n'existe que sans approbation ; la règle est rétablie même en cas d'échec.
+    api('PATCH','/companies/'+cid,{'requireBoardApprovalForNewAgents':False})
+    try:
+        for role,name,kind,title,profile in AGENTS:
+            agent=existing.get(name) or api('POST','/companies/'+cid+'/agents',agent_payload(role,name,kind,title,profile,codex,head))
+            ids[role]=agent['id']
+            head=head or agent['id']
+            if agent.get('status')!='paused':api('POST','/agents/'+agent['id']+'/pause',{})
+    finally:api('PATCH','/companies/'+cid,{'requireBoardApprovalForNewAgents':True})
+    write_instance({'company_id':cid,'inbox_project_id':project['id'],'campaign_project_id':project['id'],'agents':ids,'codex_bin':codex})
+    print('Entreprise et '+str(len(ids))+' agents prêts, en pause.')
 
 def n8n(*args,**kwargs):
     return subprocess.run(['docker','exec',*kwargs.pop('options',[]),N8N,*args],check=True,capture_output=True,text=True,**kwargs)

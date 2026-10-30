@@ -15,6 +15,5 @@ for file in .env "${files[@]}"; do
 done
 "$docker" info >/dev/null
 "$docker" compose --env-file "$base/infra/.env" "${args[@]}" config --quiet
-"$docker" compose --env-file "$base/infra/.env" "${args[@]}" pull -q "${services[@]}"
 "$docker" compose --env-file "$base/infra/.env" "${args[@]}" up -d --wait --wait-timeout 300 "${services[@]}"
 printf 'Infrastructure démarrée. n8n : http://127.0.0.1:5678 ; Phoenix : http://127.0.0.1:6006\n'

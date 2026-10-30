@@ -1,5 +1,5 @@
 # Linux : Docker n'offre ni host.docker.internal ni accès à la boucle locale de l'hôte.
-# Le relais ouvre le portail aux seuls conteneurs, sur la passerelle du réseau interne.
+# Le relais ouvre le portail aux seuls conteneurs du réseau interne : toute autre source est refusée.
 services:
   n8n:
     extra_hosts:
@@ -19,7 +19,7 @@ services:
     network_mode: host
     depends_on:
       - db
-    command: TCP-LISTEN:8012,bind=172.30.0.1,fork,reuseaddr TCP:127.0.0.1:8012
+    command: TCP-LISTEN:8012,bind=172.30.0.1,range=172.30.0.0/24,fork,reuseaddr TCP:127.0.0.1:8012
 networks:
   internal:
     ipam:

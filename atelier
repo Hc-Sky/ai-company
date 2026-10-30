@@ -8,7 +8,7 @@ PY_VERSION="$(conf version | head -1)"
 VENV="$(conf venv)"
 LOCK="$(conf lock | head -1)"
 NODE_VERSION="$(sed -n 's/.*"node": *{"version": *"\([^"]*\)".*/\1/p' stack.json)"
-export PATH="$PWD/.runtime/node/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+export PATH="$PWD/.runtime/node/bin:/opt/homebrew/bin:/usr/local/bin:$PATH:$HOME/.docker/bin:/Applications/Docker.app/Contents/Resources/bin:/Applications/Ollama.app/Contents/Resources"
 
 YES=0
 for arg in "$@"; do [[ "$arg" == "--yes" ]] && YES=1; done
@@ -87,10 +87,13 @@ case "$command" in
   backup)
     stamp="$(date +%Y%m%d-%H%M%S)"
     mkdir -p .runtime/recettes
+    # Une maintenance déjà active attend une revue humaine : la sauvegarde ne la lève pas.
+    was_in_maintenance=0
+    [[ -e .runtime/maintenance.json ]] && was_in_maintenance=1
     "$VENV/bin/python" ops/gerer-laboratoire.py maintenance >/dev/null
     code=0
     "$VENV/bin/python" ops/sauvegarder-restaurer-lab.py --report ".runtime/recettes/restauration-$stamp.json" --test-id "RESTORE-$stamp" || code=$?
-    "$VENV/bin/python" ops/gerer-laboratoire.py start >/dev/null
+    [[ $was_in_maintenance -eq 1 ]] || "$VENV/bin/python" ops/gerer-laboratoire.py start >/dev/null
     exit "$code"
     ;;
   aide|help|-h|--help)
@@ -98,6 +101,7 @@ case "$command" in
 Usage : ./atelier <commande>
 
   install [--yes] [--sans-modeles]   Installe tout ; relançable sans risque
+          [--lever-maintenance]      Reprend après une maintenance examinée
   doctor                             Vérifie la machine et les services
   start | stop | restart | status    Pilote les services
   test                               Lance la suite de tests locale

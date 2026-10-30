@@ -35,3 +35,6 @@ echo '--- Modèle léger et indexation du corpus de référence'
 docker exec "$name" docker exec ai-company-lab-ollama-1 ollama pull nomic-embed-text >/dev/null 2>&1
 docker exec -u essai -w /home/essai/atelier "$name" .runtime/rag-venv/bin/python ops/indexer-contexte.py --context laboratoire
 docker exec -u essai -w /home/essai/atelier "$name" .runtime/rag-venv/bin/python ops/indexer-contexte.py --context laboratoire
+echo '--- Redémarrage complet d’une instance neuve'
+docker exec -u essai -w /home/essai/atelier "$name" ./atelier restart
+docker exec -u essai -w /home/essai/atelier "$name" ./atelier doctor | grep -E 'ok|ÉCHEC' || true

@@ -1,6 +1,6 @@
 # Installer L’Atelier sur une machine
 
-Une seule commande, relançable sans risque : ce qui existe déjà n’est ni recréé ni écrasé.
+Une seule commande, relançable sans risque : ce qui existe déjà n’est ni recréé ni écrasé. Si une maintenance est active, elle attend d’abord votre revue : relancer alors avec `--lever-maintenance`.
 
 ```sh
 git clone https://github.com/Hc-Sky/ai-company.git
@@ -34,7 +34,7 @@ Ajouter `--yes` pour accepter l’installation des logiciels manquants, et `--sa
 
 - **Connexion Codex :** `./atelier doctor` affiche la commande. Elle demande votre compte et ne peut pas être automatisée.
 - **Chiffrement du disque** de la machine.
-- **Accès depuis un autre poste :** tout écoute uniquement sur `127.0.0.1`, et le portail n’a pas de comptes utilisateurs. Passer par un tunnel SSH ou un VPN. Ne jamais l’exposer directement sur Internet.
+- **Accès depuis un autre poste :** les services écoutent sur `127.0.0.1`, et le portail n’a pas de comptes utilisateurs. Sous Linux seulement, un relais expose aussi le portail sur `172.30.0.1:8012` aux conteneurs de ce réseau interne, pour la routine n8n ; le sous-réseau `172.30.0.0/24` doit être libre. Passer par un tunnel SSH ou un VPN. Ne jamais l’exposer directement sur Internet.
 
 ## Limites à connaître
 

@@ -19,10 +19,11 @@ PLACEHOLDER=re.compile(r'REMPLACER_PAR_[A-Z0-9_]+')
 def say(message):print('▸ '+message,flush=True)
 
 def tool_path():
-    return os.pathsep.join([str(ROOT/'.runtime/node/bin'),'/opt/homebrew/bin','/usr/local/bin',os.environ.get('PATH','')])
+    return os.pathsep.join([str(ROOT/'.runtime/node/bin'),'/opt/homebrew/bin','/usr/local/bin',os.environ.get('PATH',''),str(Path.home()/'.docker/bin'),'/Applications/Docker.app/Contents/Resources/bin','/Applications/Ollama.app/Contents/Resources'])
 
 def run(args,**kwargs):
-    return subprocess.run(args,cwd=ROOT,check=True,env={**os.environ,'PATH':tool_path()},**kwargs)
+    kwargs.setdefault('env',{**os.environ,'PATH':tool_path()})
+    return subprocess.run(args,cwd=ROOT,check=True,**kwargs)
 
 def private_file(path,content):
     path=ROOT/path
@@ -55,11 +56,9 @@ def node_packages_step():
         say('Installation de '+pack['package']+' '+pack['version']+'…')
         folder.mkdir(mode=0o700,parents=True,exist_ok=True)
         (folder/'package.json').write_text(json.dumps({'private':True,'dependencies':{pack['package']:pack['version']}},indent=2)+'\n')
-        if pack.get('lock'):
-            shutil.copyfile(ROOT/pack['lock'],folder/'package-lock.json')
-            # Le verrou fige les versions ; install y ajoute les variantes propres à la plateforme, absentes de ci.
-            npm('install',folder)
-        else:npm('install',folder)
+        # Le verrou fige les versions ; install y ajoute les variantes propres à la plateforme, absentes de ci.
+        if pack.get('lock'):shutil.copyfile(ROOT/pack['lock'],folder/'package-lock.json')
+        npm('install',folder)
 
 def find_codex():
     # L'application ChatGPT embarque le CLI sous macOS ; sinon le paquet figé installé dans .runtime.
@@ -79,8 +78,8 @@ def models_step():
         say('Téléchargement du modèle '+model+'…')
         run([*ollama_command(),'pull',model])
 
-def manage(action):
-    run([PYTHON,*STACK['manage'][action]])
+def manage(action,**env):
+    run([PYTHON,*STACK['manage'][action]],env={**os.environ,'PATH':tool_path(),**env})
 
 def script_steps(key):
     for line in STACK.get(key,[]):
@@ -108,10 +107,13 @@ def doctor():
     print('  note    Accès réservé à cette machine : passer par un tunnel SSH ou un VPN depuis un autre poste.')
     return 1 if failed else 0
 
-def install(without_models):
+def install(without_models,lift_maintenance=False):
+    # Une maintenance active attend une revue : l'installation ne la lève pas sans demande explicite.
+    if (ROOT/'.runtime/maintenance.json').exists() and not lift_maintenance:
+        print('Maintenance active : examiner la situation, puis relancer avec --lever-maintenance.',file=sys.stderr);return 1
     say('Secrets locaux');secrets_step()
     say('Dépendances Node');node_packages_step()
-    say('Démarrage des services');manage('start')
+    say('Démarrage des services');manage('start',ATELIER_INSTALLATION='1')
     say('Création de l’instance');script_steps('after_start')
     if without_models:say('Modèles Ollama ignorés (--sans-modeles) : l’assistant et la recherche ne répondront pas encore.')
     else:
@@ -123,14 +125,14 @@ def install(without_models):
 
 def main():
     parser=argparse.ArgumentParser();parser.add_argument('action',choices=['install','doctor','start','stop','restart','status'])
-    parser.add_argument('--sans-modeles',action='store_true');parser.add_argument('--yes',action='store_true')
+    parser.add_argument('--sans-modeles',action='store_true');parser.add_argument('--yes',action='store_true');parser.add_argument('--lever-maintenance',action='store_true')
     args=parser.parse_args();os.umask(0o077)
     try:
-        if args.action=='install':sys.exit(install(args.sans_modeles))
+        if args.action=='install':sys.exit(install(args.sans_modeles,args.lever_maintenance))
         if args.action=='doctor':sys.exit(doctor())
         manage(args.action)
     except subprocess.CalledProcessError as exc:
-        print('\nÉtape interrompue : '+' '.join(str(x) for x in exc.cmd)[:160]+'\nJournaux : .runtime/lifecycle/ . Corriger, puis relancer : la commande reprend sans rien écraser.',file=sys.stderr)
+        print('\nÉtape interrompue : '+' '.join(str(x) for x in exc.cmd)[:160]+'\nJournaux : .runtime/lifecycle/ . Corriger, puis relancer avec --lever-maintenance : la commande reprend sans rien écraser.',file=sys.stderr)
         sys.exit(1)
 
 if __name__=='__main__':main()

@@ -10,10 +10,10 @@ import sys
 import time
 
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT))
-from coordination import missions as m
+from coordination import instance,missions as m
 from coordination.lifecycle import maintenance,same_process
 
-AGENTS={'CMO':'88c6687d-11af-41d6-9c6b-5f8fc96d5f9b','WRITER':'64f7c1ab-f89b-4748-a2a5-5d246df58f0a','QA':'42f5d469-cb76-4cff-a9a3-7818b013d136'}
+AGENTS={role:aid for role,aid in instance.load()['agents'].items() if role in {'CMO','WRITER','QA'}}
 
 def stop_worker(job):
     if not maintenance():raise ValueError('Maintenance obligatoire')

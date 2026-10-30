@@ -177,6 +177,7 @@ def capture(dest):
     for name in ['missions','benchmark-lbt','coordination']:
         copy_tree(ROOT/'.runtime'/name,dest/'runtime-state'/name)
     assistant=capture_assistant(ROOT/'.runtime/assistant',dest/'runtime-state/assistant')
+    if instance.FILE.exists():copy_file(instance.FILE,dest/'runtime-state/instance.json')
     for name in ['agents','docs','infra','knowledge','ops','rag','schemas','observability','coordination','tests','projects','contexts','vendor','interface']:
         copy_tree(ROOT/name,dest/'source'/name)
     for p in ROOT.iterdir():
@@ -203,7 +204,7 @@ def capture(dest):
               'lab_agents':{a['id']:a['status'] for a in agents},
               'critical_tasks':[{k:task[k] for k in ['id','identifier','status']} for task in [http('http://127.0.0.1:3100/api/issues/'+iid) for iid in (['16136464-503a-4ee9-96fb-861dbca845c4','b35cf130-5b36-4f4f-a2b6-b9c57faeeb4e','cc90a8ac-8bed-4383-b28b-44f736dd2307'] if HISTORIC else [])]],
               'paperclip_backup':{k:backup[k] for k in ['startedAt','finishedAt','durationMs']},
-              'n8n_counts':n8n_counts,'assistant':assistant,
+              'n8n_counts':n8n_counts,'assistant':assistant,'company_id':COMPANY,
               'qdrant':[],'aliases':http('http://127.0.0.1:6333/aliases')['result']['aliases'],
               'ollama_models':[{k:x[k] for k in ['name','digest','size']} for x in http('http://127.0.0.1:11434/api/tags')['models']],
               'codex_claude_login_sessions_included':False,'notes':'Instantanés cohérents par moteur ; pas de transaction globale entre services.'}
@@ -251,6 +252,9 @@ def wait_pg(name,db):
 
 def restore(data,metadata):
     global network_created
+    # L'archive fait foi : elle peut venir d'une autre instance que cette machine.
+    company=metadata.get('company_id',instance.HISTORIC['company_id'])
+    historic=company==instance.HISTORIC['company_id']
     print('Restauration dans les moteurs isolés…',flush=True)
     command(['docker','network','create','--internal','--label',LABEL,NETWORK]);network_created=True
     pg18=container('paperclip',IMAGES['paperclip_postgres'],pg='paperclip');wait_pg(pg18,'paperclip')
@@ -262,8 +266,8 @@ def restore(data,metadata):
             command(['docker','exec','-i',pg18,'psql','-U','postgres','-d','paperclip','-v','ON_ERROR_STOP=1'],input=f.read())
     query="SELECT count(*) FROM issues WHERE id IN ('1f00a49a-8481-48f7-ba49-659622a8aafb','6d983dbf-7ee7-4a4c-b601-d4ba3afa0e66') AND status='done';"
     count=int(command(['docker','exec',pg18,'psql','-U','postgres','-d','paperclip','-At','-c',query]))
-    if HISTORIC and count!=2:raise RuntimeError('Missions approuvées non retrouvées')
-    agent_states=json.loads(command(['docker','exec',pg18,'psql','-U','postgres','-d','paperclip','-At','-c',"SELECT coalesce(json_object_agg(id,status),'{}') FROM agents WHERE company_id='"+COMPANY+"';"]))
+    if historic and count!=2:raise RuntimeError('Missions approuvées non retrouvées')
+    agent_states=json.loads(command(['docker','exec',pg18,'psql','-U','postgres','-d','paperclip','-At','-c',"SELECT coalesce(json_object_agg(id,status),'{}') FROM agents WHERE company_id='"+company+"';"]))
     verify_agent_states(agent_states,metadata.get('lab_agents'))
     lab_paused=sum(status=='paused' for status in agent_states.values())
     for task in metadata.get('critical_tasks',[]):
@@ -324,7 +328,7 @@ for(const r of JSON.parse(fs.readFileSync('/backup/restored-credentials.json','u
     report['checks']['qdrant']=check;save()
     sqlite_code="import sqlite3,json; c=sqlite3.connect('file:/backup/databases/phoenix.sqlite?mode=ro&immutable=1',uri=True); assert c.execute('PRAGMA integrity_check').fetchone()[0]=='ok'; print(json.dumps({'integrity':'ok','spans':c.execute('SELECT count(*) FROM spans').fetchone()[0],'traces':c.execute('SELECT count(*) FROM traces').fetchone()[0]}))"
     check=json.loads(command(['docker','run','--rm','--network','none','--mount',f'type=bind,source={data},target=/backup,readonly','--entrypoint','python',IMAGES['phoenix'],'-c',sqlite_code]))
-    if HISTORIC and check['spans']<8:raise RuntimeError('Traces Phoenix absentes')
+    if historic and check['spans']<8:raise RuntimeError('Traces Phoenix absentes')
     report['checks']['phoenix']=check;save()
 
 
