@@ -13,11 +13,11 @@ Ce dépôt est le projet existant de l’utilisateur. Répondre en français, av
 - L’Atelier est une interface locale de préparation et supervision du travail IA, destinée d’abord à quelques responsables. À terme : intégration au CRM/ERP de PY, La Belle Table et Sea Toys. La contextualisation confidentielle de PY reste ultérieure.
 - Portail : HTML/CSS/JavaScript ; backend Python/FastAPI/Uvicorn/Pydantic sur `127.0.0.1:8012`.
 - Pixel Agents : moteur TypeScript/Canvas 2D, ressources intégrées sous `vendor/pixel-agents/`, adaptateur local `interface/src/office.ts`, assemblage esbuild. Conserver le bureau animé et sa liaison aux événements Paperclip réels.
-- Paperclip `3100` : tâches, agents, interactions et validations. n8n `5678` et superviseur Python déterministe : coordination.
+- Paperclip `3100` : tâches, agents, interactions et validations. n8n `5678` et superviseur Python déterministe : coordination. Services hérités encore démarrés : RAG `8008`, campagne `8010`, benchmark `8011`, utilisés seulement par des workflows désactivés, des recettes et des contrôles.
 - Missions : CMO → WRITER ou RESEARCH → QA, séquentiellement, avec validations humaines distinctes et corrections bornées. Exécution par l’adaptateur Codex local.
 - Agency Agents fournit des profils métier versionnés et adaptés ; cela ne donne ni accès, ni outil, ni délégation libre de sous-agents.
 - Ollama `11434` : assistant local `qwen3:4b-instruct`, embeddings `nomic-embed-text`. Qdrant `6333` : recherche sur corpus autorisé.
-- SQLite : échanges et dossiers ; PostgreSQL : n8n ; fichiers privés : pièces, reçus et artefacts. OpenTelemetry/Phoenix `6006` : traces RAG/Ollama. Docker Compose et scripts macOS : exploitation.
+- SQLite : échanges et dossiers ; PostgreSQL : n8n (conteneur) et Paperclip (intégré, port `54329`) ; fichiers privés : pièces, reçus et artefacts. OpenTelemetry/Phoenix `6006` : traces RAG/Ollama. Docker Compose et scripts macOS : exploitation.
 
 ## Invariants à conserver
 
@@ -32,7 +32,7 @@ Ce dépôt est le projet existant de l’utilisateur. Répondre en français, av
 ## Méthode et vérification
 
 - Livrer un lot utile et borné. Préserver la stack et l’orchestration ; éviter les refontes globales sans objectif explicite.
-- Tests locaux adaptés d’abord. Ne pas utiliser une mission réelle, une génération payante, un envoi ou une publication comme simple test documentaire. Les validations humaines du produit restent applicables.
+- Tests locaux adaptés d’abord, puis `ops/lancer-tests.sh` pour la suite complète. Ne pas utiliser une mission réelle, une génération payante, un envoi ou une publication comme simple test documentaire. Les validations humaines du produit restent applicables.
 - Les scripts `ops/tester-*.py` peuvent agir sur le laboratoire ou lancer des modèles : les lire avant de les exécuter.
 - Démarrage/reprise : suivre `docs/EXPLOITATION_LOCALE.md` et le lanceur existant ; inspecter les activités avant une relance. Ne pas démarrer une seconde instance sur les mêmes ports.
 - Fin de lot : dire ce qui a changé, comment cela a été vérifié, les limites et le prochain pas ; actualiser l’état de reprise avec concision.

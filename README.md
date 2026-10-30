@@ -1,8 +1,8 @@
-# Kit de démarrage — Entreprise IA multi-agents
+# L’Atelier
 
-## Installation en cours
+## État actuel
 
-Pour reprendre le développement avec Claude Code : lire [la passation courte](docs/REPRISE_DEVELOPPEMENT.md). Les consignes de projet sont dans [CLAUDE.md](CLAUDE.md).
+**L’état et les priorités en vigueur sont dans [docs/REPRISE_DEVELOPPEMENT.md](docs/REPRISE_DEVELOPPEMENT.md).** Les consignes de projet sont dans [CLAUDE.md](CLAUDE.md). Suite complète des tests locaux : `ops/lancer-tests.sh`.
 
 La [bibliothèque visuelle](docs/BIBLIOTHEQUE_VISUELLE_2026-10-30.md) est accessible sur `http://127.0.0.1:8012/atelier/bibliotheque` : vignettes, liste, graphe de provenance et lecture centrale, depuis le bureau et les missions.
 

@@ -1,5 +1,7 @@
 # Feuille de route — compléter le socle avant contextualisation entreprise
 
+> **Historique des lots et de leurs preuves. L’ordre en vigueur est dans [REPRISE_DEVELOPPEMENT.md](REPRISE_DEVELOPPEMENT.md) ;** il remplace le « prochain incrément » ci-dessous, déjà livré.
+
 Avancée produit du 29 octobre : [pilote de préparation SEO](PILOTE_PREPARATION_SEO.md). Données désignées, profil métier versionné et contrôles de transmission intégrés au dossier existant ; recette technique réussie, sans exécution réelle d’un spécialiste. Prochain incrément : dépôt de fichiers/ZIP et traçabilité, selon le [cap de supervision](CAP_PRODUIT_SUPERVISION_DONNEES_METIERS_2026-10-29.md). Cette avancée ne clôture pas les limites d’isolation, de restauration ou de mise en production recensées ci-dessous.
 
 Priorité confirmée par l'utilisateur le 21 octobre 2026 : compléter le projet générique ; l'adaptation à Prestigious Yachting et aux autres activités viendra dans un second temps. Les besoins PY sont conservés en réserve et son contexte est désactivé. Une installation complète ne signifie pas l'activation de tous les outils optionnels : chaque capacité doit avoir un usage et une recette.
@@ -76,3 +78,8 @@ Ajout livré : textes, fichiers et références publiques, avec reçu de lecture
 ### 30 octobre 2026 — bibliothèque visuelle intégrée
 
 Remplacement du formulaire documentaire empilé par une bibliothèque commune accessible depuis le pilotage et les missions : vignettes, liste, graphe de provenance, grande lecture centrale et ajout dans une fenêtre dédiée. Ce lot donne une interface au graphe des relations déjà connues ; il n’installe pas Graphify ni une extraction sémantique de la mémoire métier. Voir [BIBLIOTHEQUE_VISUELLE_2026-10-30.md](BIBLIOTHEQUE_VISUELLE_2026-10-30.md).
+
+
+### 30 octobre 2026 — préalables à la première mission SEO
+
+La sauvegarde chiffrée omettait `.runtime/assistant` (dossiers, conversations, apports). Elle le capture désormais, avec copie en ligne des bases SQLite et contrôle à la restauration : [recette 019](recettes/restauration-019.json), aucun modèle appelé. Les archives antérieures ne contiennent pas ces données. Copie hors machine toujours à organiser. Critères de la mission fixés avant lancement : [CRITERES_MISSION_SEO_LBT_2026-10-30.md](CRITERES_MISSION_SEO_LBT_2026-10-30.md).
