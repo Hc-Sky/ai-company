@@ -1,6 +1,7 @@
 """Read-only visual library over existing authorised catalogues and dossier receipts."""
 import json
 import re
+from datetime import datetime,timezone
 from pathlib import Path
 
 from coordination import assistant as a,context_inputs as ctx,professions as p,workspaces as w
@@ -29,6 +30,34 @@ def catalog_document(row,manifest,context):
             'characters':len(text),'status':'ready','active':True,'url':row.get('url'),'snippet':text[:320],
             'reason':'Document du catalogue autorisé, observation datée. Son contenu reste à apprécier selon la mission.'},text
 
+RENDERED=[('cadrage.md','Cadrage'),('livrable.md','Livrable'),('controle-qualite.md','Contrôle qualité')]
+
+def mission_documents(cid,title,workspace,context):
+    """Documents rendus par les agents pour ce dossier ; le statut dit s'ils ont passé le contrôle."""
+    from coordination import missions as m
+    iid=(workspace.get('mission') or {}).get('id')
+    if not iid:return []
+    try:
+        path=m.path_for(iid)
+        if not path.is_file():return []
+        job=json.loads(path.read_text());folder=m.work(job)
+    except (OSError,ValueError):return []
+    documents=[]
+    for name,label in RENDERED:
+        try:
+            file=m.within(folder/'execution'/name,folder)
+            if not file.is_file() or file.stat().st_size>150000:continue
+            text=file.read_text();digest=m.sha(file)
+        except (OSError,ValueError):continue
+        status,reason='ready','Rédigé par les agents pendant la mission.'
+        if name=='livrable.md':
+            reviewed=digest==job.get('reviewed_report_sha256')
+            status='approved' if reviewed and job.get('status')=='APPROVED' else 'reviewed' if reviewed else 'unreviewed'
+            reason={'approved':'Contrôlé par QA et validé par vous.','reviewed':'Contrôlé par QA, en attente de votre validation.','unreviewed':'Cette version n’a pas passé le contrôle qualité : à relire avant tout usage.'}[status]
+        documents.append({'key':'rendu:'+cid+':'+name,'id':name,'name':label+' '+str(job.get('identifier') or ''),'origin':'mission','context':context,'dossier':cid,'dossier_title':title,
+                          'extension':'MD','created':datetime.fromtimestamp(file.stat().st_mtime,timezone.utc).isoformat(),'version':1,'sha256':digest,'characters':len(text),'status':status,'active':True,'url':None,'snippet':text[:320],'reason':reason,'text':text})
+    return documents
+
 def data(context,cfg,dossier=None):
     manifest,original=scope(context,cfg,dossier)
     documents=[catalog_document(row,manifest,context)[0] for row in original]
@@ -38,7 +67,7 @@ def data(context,cfg,dossier=None):
         if dossier and not any(c['id']==dossier for c in convs):convs.append(dict(a.require_conversation(db,dossier,cfg)))
         dossiers=[];relations=[];batches=[]
         root='context:'+context;catalog='catalogue:'+context
-        relations.append({'source':root,'target':catalog,'type':'catalogue','label':'Sources disponibles dans cette activité'})
+        relations.append({'source':root,'target':catalog,'type':'catalogue','label':'Mémoire de cette activité'})
         for doc in documents:relations.append({'source':catalog,'target':doc['key'],'type':'available','label':'Disponible dans le catalogue autorisé'})
         for conv in convs:
             cid=conv['id'];workspace=w.read(db,cid)
@@ -46,7 +75,8 @@ def data(context,cfg,dossier=None):
             if dossier and cid!=dossier:continue
             own=ctx.rows(db,cid);receipts={r['id']:json.loads(r['receipt']) for r in db.execute('SELECT id,receipt FROM context_batches WHERE conversation=?',(cid,))}
             selected=p.stored(db,cid);dossier_key='dossier:'+cid
-            if own or selected.get('site_doc_id') or selected.get('offer_doc_id'):relations.append({'source':root,'target':dossier_key,'type':'dossier','label':'Dossier de cette activité'})
+            rendered=mission_documents(cid,conv['title'],workspace,context)
+            if own or rendered or selected.get('site_doc_id') or selected.get('offer_doc_id'):relations.append({'source':root,'target':dossier_key,'type':'dossier','label':'Dossier de cette activité'})
             for doc in own:
                 batch=next((r for r in receipts.values() if any(e['id']==doc['id'] for e in r['entries'])),None)
                 batch_name=batch['name'] if batch else doc['name'];archive=Path(batch_name).suffix.lower()=='.zip'
@@ -63,6 +93,9 @@ def data(context,cfg,dossier=None):
                     if not any(b['key']==parent for b in batches):
                         batches.append({'key':parent,'name':batch_name,'dossier':cid});relations.append({'source':dossier_key,'target':parent,'type':'uploaded','label':'Archive apportée dans ce dossier'})
                 relations.append({'source':parent,'target':key,'type':'contains' if archive else 'uploaded','label':'Extrait de cette archive' if archive else 'Apporté dans ce dossier'})
+            for doc in rendered:
+                documents.append({k:v for k,v in doc.items() if k!='text'})
+                relations.append({'source':dossier_key,'target':doc['key'],'type':'delivered','label':'Rendu par les agents pour ce dossier'})
             for field,label in [('site_doc_id','Désigné pour le site (préparation SEO)'),('offer_doc_id','Désigné pour les offres (préparation SEO)')]:
                 doc=next((d for d in documents if d['id']==selected.get(field) and (d['origin']=='catalogue' or d.get('dossier')==cid)),None)
                 if doc:relations.append({'source':dossier_key,'target':doc['key'],'type':'selected','label':label})
@@ -75,5 +108,11 @@ def document(context,origin,doc_id,cfg,dossier=None):
         row=next((r for r in original if r['doc_id']==doc_id),None)
         if not row:raise ctx.InputError('Document absent du catalogue autorisé.',404)
         meta,text=catalog_document(row,manifest,context);return {'document':meta,'text':text}
+    if origin=='mission' and dossier:
+        with a.database() as db:
+            conv=a.require_conversation(db,dossier,cfg);workspace=w.read(db,dossier)
+        doc=next((d for d in mission_documents(dossier,conv['title'],workspace,context) if d['id']==doc_id),None)
+        if not doc:raise ctx.InputError('Document absent de cette mission.',404)
+        return {'document':{k:v for k,v in doc.items() if k!='text'},'text':doc['text']}
     if origin!='dossier' or not dossier:raise ctx.InputError('Indiquez le dossier de cette pièce.',422)
     return ctx.preview(dossier,doc_id,cfg)

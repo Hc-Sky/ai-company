@@ -95,7 +95,7 @@ def browser_page(request:Request,filename:str):
 
 @router.get('/atelier/assets/{name}')
 def assets(name:str):
-    if name not in {'app.js','app.css','shell.css','office.js','office.css','assistant.js','assistant.css','documents.js','context-inputs.js','library.css','library.js','library-model.js'}:raise HTTPException(404)
+    if name not in {'shell.js','app.js','app.css','shell.css','office.js','office.css','assistant.js','assistant.css','documents.js','context-inputs.js','library.css','library.js','library-model.js'}:raise HTTPException(404)
     return FileResponse(ASSETS/name,headers={'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff'})
 
 
@@ -428,7 +428,7 @@ def library_data(context:str,dossier:str|None=None):
 
 
 @router.get('/atelier/api/library/document',dependencies=[Depends(guard)])
-def library_document(context:str,origin:Literal['catalogue','dossier'],id:str,dossier:str|None=None):
+def library_document(context:str,origin:Literal['catalogue','dossier','mission'],id:str,dossier:str|None=None):
     from coordination import library
     return context_action(lambda _:library.document(context,origin,id,manager().config(),dossier))
 

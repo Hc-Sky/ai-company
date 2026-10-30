@@ -77,7 +77,7 @@ def proposal(raw,previous,evidence):
             if value and any(normalized(value) in text for text in approved):brief[key]=value
             elif value:rejected=True
         changed=[k for k in FIELDS if brief[k]!=previous[k]]
-        answer='La fiche reprend vos précisions. Vous pouvez la corriger directement avant de confier le cadrage.' if changed else 'Gardons le besoin ouvert : vous pouvez préciser votre demande ou compléter la fiche directement.'
+        answer='C’est noté dans le récapitulatif. Vous pouvez le modifier à tout moment.' if changed else 'Gardons le besoin ouvert : vous pouvez préciser votre demande ou compléter la fiche directement.'
         if rejected:answer+=' Les éléments non retrouvés dans vos propos n’ont pas été ajoutés au périmètre.'
         return answer,brief
     except (ValueError,TypeError,KeyError):

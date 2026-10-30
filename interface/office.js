@@ -3548,32 +3548,92 @@
     const wall = await imageData("walls/wall_0.png");
     setWallSprites([Array.from({ length: 16 }, (_, i) => sprite(wall, i % 4 * 16, Math.floor(i / 4) * 32, 16, 32))]);
   }
+  var rooms = [
+    { name: "Direction", col: 17, row: 1, w: 14, h: 8, tile: 5, color: { h: 18, s: 34, b: -22, c: -6, colorize: true } },
+    { name: "Cadrage", col: 9, row: 10, w: 30, h: 8, tile: 1, color: { h: 34, s: 30, b: 2, c: -10, colorize: true } },
+    { name: "Recherche", col: 1, row: 19, w: 11, h: 9, tile: 3, color: { h: 205, s: 26, b: -4, c: -8, colorize: true } },
+    { name: "R\xE9daction", col: 13, row: 19, w: 11, h: 9, tile: 2, color: { h: 135, s: 16, b: -6, c: -8, colorize: true } },
+    { name: "Qualit\xE9", col: 25, row: 19, w: 9, h: 9, tile: 4, color: { h: 45, s: 10, b: 6, c: -12, colorize: true } },
+    { name: "Studio UX", note: "\xE0 recruter", col: 35, row: 19, w: 5, h: 9, tile: 6, color: { h: 285, s: 18, b: -6, c: -8, colorize: true } },
+    { name: "D\xE9veloppement", note: "\xE0 recruter", col: 41, row: 19, w: 5, h: 9, tile: 7, color: { h: 222, s: 22, b: -24, c: -4, colorize: true } }
+  ];
+  var seatsByAgent = { "CEO IA": "seat-ceo", "CMO IA": "seat-cmo", "Content Writer IA": "seat-writer", "QA et Brand Reviewer": "seat-qa", "Recherche concurrentielle IA": "seat-research" };
   function layout() {
-    const cols = 28, rows = 18, tiles = [], tileColors = [], furniture = [];
+    const cols = 47, rows = 29, tiles = [], tileColors = [], furniture = [];
+    const wallColor = { h: 215, s: 10, b: -14, c: 0, colorize: true };
+    const doors = /* @__PURE__ */ new Set(["23,9", "24,9", "9,18", "10,18", "17,18", "18,18", "28,18", "29,18", "36,18", "37,18", "12,25", "12,26", "24,25", "24,26", "34,25", "34,26", "40,25", "40,26"]);
+    const inside = (c, r) => doors.has(c + "," + r) || rooms.some((z) => c >= z.col && c < z.col + z.w && r >= z.row && r < z.row + z.h);
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-      const wall = r === 0 || c === 0 || c === cols - 1;
-      tiles.push(wall ? 0 : 1);
-      tileColors.push(wall ? { h: 215, s: 12, b: -18, c: 0, colorize: true } : { h: 32, s: 20, b: -6, c: -8, colorize: true });
+      const room = rooms.find((z) => c >= z.col && c < z.col + z.w && r >= z.row && r < z.row + z.h);
+      if (room) {
+        tiles.push(room.tile);
+        tileColors.push(room.color);
+      } else if (doors.has(c + "," + r)) {
+        tiles.push(1);
+        tileColors.push({ h: 30, s: 8, b: -12, c: -8, colorize: true });
+      } else if ([-1, 0, 1].some((y) => [-1, 0, 1].some((x) => inside(c + x, r + y)))) {
+        tiles.push(0);
+        tileColors.push(wallColor);
+      } else {
+        tiles.push(255);
+        tileColors.push(null);
+      }
     }
     const put = (type, col, row, uid = type + "-" + furniture.length) => furniture.push({ uid, type, col, row });
-    for (let i = 0; i < 6; i++) {
-      const col = 4 + i % 3 * 8, row = 5 + Math.floor(i / 3) * 6;
+    const desk = (col, row, seat) => {
       put("DESK_FRONT", col, row);
       put("PC_BACK", col + 1, row - 1);
-      put("WOODEN_CHAIR_BACK", col + 1, row + 1, "seat-" + i);
-    }
-    put("DOUBLE_BOOKSHELF", 2, 1);
-    put("BOOKSHELF", 23, 1);
-    put("WHITEBOARD", 12, 1);
-    put("CLOCK", 20, 1);
-    put("LARGE_PAINTING", 7, 1);
-    put("PLANT", 2, 7);
-    put("PLANT_2", 25, 7);
-    put("CACTUS", 18, 2);
-    put("LARGE_PLANT", 1, 14);
-    put("LARGE_PLANT", 25, 14);
-    put("COFFEE", 22, 2);
-    put("COFFEE_TABLE", 12, 15);
+      put("WOODEN_CHAIR_BACK", col + 1, row + 1, seat);
+    };
+    put("DOUBLE_BOOKSHELF", 18, 1);
+    put("LARGE_PAINTING", 23, 1);
+    put("CLOCK", 27, 1);
+    put("BOOKSHELF", 28, 1);
+    desk(23, 4, "seat-ceo");
+    put("COFFEE_TABLE", 18, 5);
+    put("SOFA_FRONT", 18, 7);
+    put("LARGE_PLANT", 28, 5);
+    put("PLANT", 17, 3);
+    put("WHITEBOARD", 13, 10);
+    put("SMALL_PAINTING", 18, 10);
+    put("BOOKSHELF", 27, 10);
+    put("HANGING_PLANT", 34, 10);
+    put("TABLE_FRONT", 13, 12);
+    put("WOODEN_CHAIR_SIDE", 12, 13);
+    put("WOODEN_CHAIR_SIDE", 16, 13);
+    desk(30, 13, "seat-cmo");
+    put("PLANT_2", 37, 11);
+    put("BIN", 9, 11);
+    put("DOUBLE_BOOKSHELF", 1, 19);
+    put("BOOKSHELF", 3, 19);
+    put("DOUBLE_BOOKSHELF", 5, 19);
+    put("PLANT", 7, 20);
+    desk(5, 23, "seat-research");
+    put("SMALL_TABLE_FRONT", 8, 23);
+    put("COFFEE", 8, 23);
+    put("CACTUS", 1, 25);
+    put("BOOKSHELF", 13, 19);
+    put("SMALL_PAINTING_2", 15, 19);
+    put("HANGING_PLANT", 20, 19);
+    put("BOOKSHELF", 21, 19);
+    desk(17, 22, "seat-writer");
+    put("SOFA_SIDE", 13, 22);
+    put("LARGE_PLANT", 21, 23);
+    put("PLANT_2", 14, 25);
+    put("WHITEBOARD", 25, 19);
+    put("CLOCK", 31, 19);
+    desk(28, 22, "seat-qa");
+    put("SMALL_TABLE_FRONT", 25, 22);
+    put("PLANT", 33, 21);
+    put("BIN", 32, 26);
+    put("LARGE_PAINTING", 38, 19);
+    desk(36, 22, "seat-ux");
+    put("CACTUS", 39, 22);
+    put("PLANT_2", 36, 25);
+    put("BOOKSHELF", 42, 19);
+    desk(41, 22, "seat-dev");
+    put("PLANT", 45, 20);
+    put("POT", 45, 26);
     return { version: 1, cols, rows, tiles, tileColors, furniture };
   }
   function shortName(a, m) {
@@ -3642,7 +3702,7 @@
       if (!id) {
         id = nextId++;
         identities.set(a.id, id);
-        office.addAgent(id, (id - 1) % 6, 0, "seat-" + (id - 1) % 6, true);
+        office.addAgent(id, (id - 1) % 6, 0, seatsByAgent[a.name] || "seat-ux", true);
         office.setAgentActive(id, false);
         const ch2 = office.characters.get(id);
         ch2.state = CharacterState.IDLE;
@@ -3666,10 +3726,7 @@
         office.setAgentActive(id, online && !!m?.running);
         office.clearPermissionBubble(id);
         ch.bubbleType = null;
-        if (online && waiting.length && !m?.running) {
-          office.showPermissionBubble(id);
-          moveTo(id, 11 + id % 4, 16, waiting[0].kind === "question" ? "Une pr\xE9cision ?" : "Votre avis ?", 18e3);
-        }
+        if (online && waiting.length && !m?.running) office.showPermissionBubble(id);
         atRest(ch);
       }
       const pin = pins.get(id);
@@ -3844,7 +3901,7 @@
   function draw(time) {
     const canvas = $("#office-canvas");
     const stage = $("#office-stage");
-    const rect = stage.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
+    const rect = stage.getBoundingClientRect(), dpr = 2;
     const width = Math.round(rect.width * dpr), height = Math.round(rect.height * dpr);
     if (width < 1 || height < 1) return;
     if (canvas.width !== width || canvas.height !== height) {
@@ -3854,6 +3911,17 @@
     const zoom = Math.max(1, Math.floor(Math.min(width / (office.layout.cols * 16), height / (office.layout.rows * 16))));
     const chars = office.getCharacters().map((ch) => !online || motionPaused ? { ...ch, state: CharacterState.IDLE, frame: 0 } : ch);
     const { offsetX, offsetY } = renderFrame(canvas.getContext("2d"), width, height, office.tileMap, office.furniture, chars, zoom, 0, 0, void 0, void 0, office.layout.tileColors, office.layout.cols, office.layout.rows);
+    for (const [i, z] of rooms.entries()) {
+      let tag = document.querySelector('[data-room="' + i + '"]');
+      if (!tag) {
+        tag = element("span", z.name, "room-tag" + (z.note ? " is-empty" : ""));
+        tag.dataset.room = String(i);
+        if (z.note) tag.append(element("small", z.note));
+        $("#office-pins").append(tag);
+      }
+      tag.style.left = (offsetX + (z.col + 0.25) * 16 * zoom) / dpr + "px";
+      tag.style.top = (offsetY + (z.row - 0.85) * 16 * zoom) / dpr + "px";
+    }
     for (const [aid, n] of identities) {
       const ch = office.characters.get(n), pin = pins.get(n);
       if (!ch || !pin) continue;
@@ -3918,7 +3986,23 @@
     }
   };
   $("#replay-stop").onclick = () => stopReplay();
-  window.atelierOffice = { replay: replayMission, showAgent: (id) => {
+  function setBubble(agentId, text) {
+    const id = identities.get(agentId);
+    const pin = id ? pins.get(id) : null;
+    if (!pin) return;
+    let bubble = pin.querySelector("em");
+    if (!text) {
+      bubble?.remove();
+      return;
+    }
+    if (!bubble) {
+      bubble = document.createElement("em");
+      bubble.className = "office-bubble";
+      pin.prepend(bubble);
+    }
+    bubble.textContent = text;
+  }
+  window.atelierOffice = { setBubble, replay: replayMission, showAgent: (id) => {
     focus = id;
     showAgent(id);
   } };

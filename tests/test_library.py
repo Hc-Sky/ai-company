@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 from unittest import TestCase
 from unittest.mock import patch
@@ -45,6 +46,21 @@ class LibraryTests(TestCase):
         doc=next(d for d in library.data('lab',CFG,self.cid)['documents'] if d['id']==did)
         self.assertEqual(doc['status'],'unavailable');self.assertFalse(doc['snippet'])
         with self.assertRaises(ctx.InputError):library.document('lab','dossier',did,CFG,self.cid)
+
+    def test_agent_documents_form_their_own_shelf_and_state_their_review(self):
+        from coordination import missions as m,workspaces as w
+        folder=self.root/'job';(folder/'execution').mkdir(parents=True);(folder/'execution'/'livrable.md').write_text('# Résultat corrigé')
+        job=self.root/'job.json';job.write_text(json.dumps({'identifier':'LAB-1','status':'STOPPED_REVIEW_REQUIRED','reviewed_report_sha256':'ancienne'}))
+        with patch.object(m,'path_for',return_value=job),patch.object(m,'work',return_value=folder),patch.object(w,'read',wraps=w.read) as read:
+            read.side_effect=None;read.return_value={'status':'launched','mission':{'id':'x'}}
+            result=library.data('lab',CFG,self.cid)
+            doc=next(d for d in result['documents'] if d['origin']=='mission')
+            self.assertEqual((doc['name'],doc['status']),('Livrable LAB-1','unreviewed'));self.assertNotIn('text',doc)
+            self.assertTrue(any(e['type']=='delivered' and e['target']==doc['key'] for e in result['relations']))
+            self.assertEqual(library.document('lab','mission','livrable.md',CFG,self.cid)['text'],'# Résultat corrigé')
+            with self.assertRaises(ctx.InputError):library.document('lab','mission','../secret.md',CFG,self.cid)
+            job.write_text(json.dumps({'identifier':'LAB-1','status':'APPROVED','reviewed_report_sha256':m.sha(folder/'execution'/'livrable.md')}))
+            self.assertEqual(next(d for d in library.data('lab',CFG,self.cid)['documents'] if d['origin']=='mission')['status'],'approved')
 
     def test_other_dossiers_are_excluded_from_mission_view(self):
         other=a.create('lab',CFG,'mission')['id']
