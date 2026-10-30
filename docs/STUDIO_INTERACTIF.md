@@ -1,5 +1,7 @@
 # Studio interactif — 27 octobre 2026
 
+> **Retiré du portail le 30 octobre 2026.** Code récupérable dans l’historique Git, jusqu’au commit `de080b5`.
+
 ## Intention
 
 La demande utilisateur est de revoir l’ensemble de l’ergonomie et du design : présence d’une équipe, interactions directes et usage quotidien pratique. Le précédent panneau documentaire améliorait la lecture sans repenser le parcours. Cette version remplace l’organisation permanente en deux colonnes par un studio et des espaces de travail ouverts à la demande.

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Suite locale complète : tests Python et Node, sans service, modèle ni mission.
 set -uo pipefail
+shopt -s nullglob
 cd "$(dirname "$0")/.."
 failed=0
 .runtime/rag-venv/bin/python -m unittest discover -s tests -p 'test_*.py' || failed=1

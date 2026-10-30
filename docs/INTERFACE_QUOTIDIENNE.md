@@ -1,5 +1,7 @@
 # L’Atelier — interface quotidienne, LAB-74
 
+> **Parcours décrits ici antérieurs à la remise en ordre du 30 octobre 2026.** État actuel de l’interface : [AUDIT_INTERFACE_2026-10-30.md](AUDIT_INTERFACE_2026-10-30.md).
+
 Accès local : [ouvrir L’Atelier](http://127.0.0.1:8012/atelier). Le double-clic sur `Lancer le laboratoire.command` démarre les services puis ouvre cette adresse. Paperclip reste accessible depuis l’interface pour les opérations avancées.
 
 ## Bureau connecté — mise à jour du 26 octobre

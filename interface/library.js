@@ -26,9 +26,9 @@
     const version=++generation;$('#library-refresh').disabled=true;notice('');
     try{
       const p=new URLSearchParams({context});if(dossier)p.set('dossier',dossier);
-      const fresh=await api('/library?'+p);if(version!==generation)return;data=fresh;
+      const fresh=await api('/library?'+p);if(version!==generation)return;data=dossier?fresh:M.withoutTestDossiers(fresh);
       $('#library-context').replaceChildren(...data.contexts.map(c=>new Option(c.name,c.id)));$('#library-context').value=context;
-      const current=data.dossiers.find(d=>d.id===dossier);$('#library-title').textContent=current?.title||'Votre bibliothèque';
+      const current=data.dossiers.find(d=>d.id===dossier);$('#library-title').textContent=current?.title||'Bibliothèque';
       $('#library-breadcrumb').textContent=data.context_name+' / Bibliothèque'+(current?' / '+current.title:'');
       $('#library-subtitle').textContent=current?'Les sources de cette mission, réunies dans un même espace.':'Les connaissances de votre activité, à parcourir dans le format qui vous convient.';
       $('#back-mission').hidden=!dossier;if(dossier)$('#back-mission').href='/atelier/assistant?dossier='+dossier;

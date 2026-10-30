@@ -1,5 +1,7 @@
 # Prototype de conception — bureau et mission SEO
 
+> **Retiré du portail le 30 octobre 2026.** Code récupérable dans l’historique Git, jusqu’au commit `de080b5`.
+
 Livraison du 28 octobre 2026. Point d’entrée : http://127.0.0.1:8012/atelier/conception ; lien « Essayer la conception » dans l’Atelier actuel.
 
 ## Intention et périmètre

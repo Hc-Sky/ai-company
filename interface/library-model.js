@@ -9,6 +9,15 @@
       (filter==='all'||filter==='catalogue'&&d.origin==='catalogue'||filter==='dossier'&&d.origin==='dossier'||filter==='pending'&&pending(d)||filter==='excluded'&&!d.active))
       .sort((a,b)=>sort==='date'?String(b.created).localeCompare(String(a.created)):a.name.localeCompare(b.name,'fr',{numeric:true}));
   }
+  // Dossiers d'essai : conservés sur le disque, mais hors de la vue quotidienne.
+  function withoutTestDossiers(data){
+    const hidden=new Set(data.dossiers.filter(d=>/^recette\b/i.test(d.title||'')).map(d=>d.id));
+    const removed=new Set([...hidden].map(id=>'dossier:'+id));
+    for(const d of data.documents)if(hidden.has(d.dossier))removed.add(d.key);
+    for(const a of data.archives||[])if(hidden.has(a.dossier))removed.add(a.key);
+    return {...data,dossiers:data.dossiers.filter(d=>!hidden.has(d.id)),documents:data.documents.filter(d=>!removed.has(d.key)),
+      archives:(data.archives||[]).filter(a=>!removed.has(a.key)),relations:(data.relations||[]).filter(e=>!removed.has(e.source)&&!removed.has(e.target))};
+  }
   function graph(data,documents,focus=null){
     const shown=documents.slice(0,150),ids=new Set(shown.map(d=>d.key)),byId=new Map();
     for(const d of shown)byId.set(d.key,{id:d.key,name:d.name,type:'document',doc:d});
@@ -22,6 +31,8 @@
     let changed=true;while(changed){changed=false;for(const e of data.relations){if(ids.has(e.target)&&!ids.has(e.source)){ids.add(e.source);changed=true;}}}
     let edges=data.relations.filter(e=>ids.has(e.source)&&ids.has(e.target));
     let nodes=[...byId.values(),...[...groups.values()].filter(n=>ids.has(n.id))];
+    // Un lien n'est dessiné que si ses deux extrémités existent.
+    const known=new Set(nodes.map(n=>n.id));edges=edges.filter(e=>known.has(e.source)&&known.has(e.target));
     if(focus&&ids.has(focus)){
       const neighbours=new Set([focus]);for(const e of edges){if(e.source===focus)neighbours.add(e.target);if(e.target===focus)neighbours.add(e.source);}
       nodes=nodes.filter(n=>neighbours.has(n.id));edges=edges.filter(e=>neighbours.has(e.source)&&neighbours.has(e.target));
@@ -73,6 +84,6 @@
     const k=Math.max(.25,Math.min(6,camera.k*factor));
     return {k,tx:point.x-(point.x-camera.tx)/camera.k*k,ty:point.y-(point.y-camera.ty)/camera.k*k};
   }
-  const api={statuses,pending,visible,graph,csv,motion,zoomAt};root.atelierLibraryModel=api;
+  const api={statuses,pending,visible,withoutTestDossiers,graph,csv,motion,zoomAt};root.atelierLibraryModel=api;
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

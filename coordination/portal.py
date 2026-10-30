@@ -94,29 +94,8 @@ def browser_page(request:Request,filename:str):
 
 @router.get('/atelier/assets/{name}')
 def assets(name:str):
-    if name not in {'app.js','app.css','office.js','office.css','assistant.js','assistant.css','documents.js','context-inputs.js','library.css','library.js','library-model.js'}:raise HTTPException(404)
+    if name not in {'app.js','app.css','shell.css','office.js','office.css','assistant.js','assistant.css','documents.js','context-inputs.js','library.css','library.js','library-model.js'}:raise HTTPException(404)
     return FileResponse(ASSETS/name,headers={'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff'})
-
-
-def conception_file(name:str):
-    root=(ASSETS/'conception').resolve();path=(root/name).resolve()
-    if path.parent!=root or not path.is_file():raise HTTPException(404)
-    return path
-
-
-@router.get('/atelier/conception',response_class=HTMLResponse)
-def conception(request:Request):
-    # A static design preview: no session, mission lookup or agent execution.
-    if 'http://'+request.headers.get('host','') not in ORIGINS:raise HTTPException(403,'Interface réservée à ce Mac.')
-    response=HTMLResponse(conception_file('index.html').read_text())
-    response.headers.update({'Cache-Control':'no-store','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",'X-Frame-Options':'DENY','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'})
-    return response
-
-
-@router.get('/atelier/conception/{name}')
-def conception_asset(name:str):
-    if name not in {'app.js','style.css','office.js','model.js'}:raise HTTPException(404)
-    return FileResponse(conception_file(name),headers={'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff'})
 
 
 @router.get('/atelier/pixel/{name:path}')
