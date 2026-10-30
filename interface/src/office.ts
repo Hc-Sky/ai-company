@@ -12,7 +12,7 @@ const base='/atelier/pixel/';
 let office:OfficeState,latest:any=null,online=false,initialized=false,lastEventIds:Set<string>|null=null;
 const identities=new Map<string,number>(),pins=new Map<number,HTMLButtonElement>(),lastStates=new Map<string,string>();
 let nextId=1,focus:string|null=null,replay:any=null,motionPaused=matchMedia('(prefers-reduced-motion: reduce)').matches;
-let lastReceived=0,ageExpired=false,raf=0,lastFrame=0,pendingRelays:any[]=[];
+let lastSaved=0,lastReceived=0,ageExpired=false,raf=0,lastFrame=0,pendingRelays:any[]=[];
 const motions=new Map<number,{until:number,label:string}>();
 const labels:Record<string,string>={CMO:'Cadrage',WRITER:'Rédaction',RESEARCH:'Recherche',QA:'Qualité'};
 function element(tag:string,text?:string,cls?:string){const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n;}
@@ -91,6 +91,25 @@ function walkTo(ch:any,col:number,row:number){
 }
 const at=(ch:any,seat:any)=>ch.tileCol===seat.seatCol&&ch.tileRow===seat.seatRow;
 function freePauseSeat(){const taken=new Set([...restPlan.values()].map(p=>p.target));return [...office.seats.keys()].filter((id:string)=>id.startsWith('pause')&&!taken.has(id)).sort(()=>Math.random()-.5)[0];}
+// L'état du bureau survit au changement de page, le temps de l'onglet.
+const SAVE_KEY='atelier.office.v1';
+function readSaved(){try{const v=JSON.parse(sessionStorage.getItem(SAVE_KEY)||'null');return v&&Date.now()-v.at<3600000?v:null;}catch{return null;}}
+const saved=readSaved();
+function saveOffice(){
+ if(!initialized)return;
+ const agents:any={};
+ for(const [aid,n] of identities){const ch=office.characters.get(n);if(!ch)continue;const plan=restPlan.get(n);
+  agents[aid]={col:ch.tileCol,row:ch.tileRow,dir:ch.dir,sitting:ch.state===CharacterState.TYPE,plan:plan&&{stage:plan.stage,left:plan.until-performance.now(),moves:plan.moves,target:plan.target}};}
+ try{sessionStorage.setItem(SAVE_KEY,JSON.stringify({at:Date.now(),agents}));}catch{}
+}
+function restore(aid:string,id:number){
+ const was=saved?.agents?.[aid],ch=office.characters.get(id);if(!was||!ch)return;
+ const key=was.col+','+was.row,seatTile=[...office.seats.values()].some((v:any)=>v.seatCol===was.col&&v.seatRow===was.row);
+ if(office.tileMap[was.row]?.[was.col]===undefined||office.tileMap[was.row][was.col]===0||(office.blockedTiles.has(key)&&!seatTile))return;
+ ch.tileCol=was.col;ch.tileRow=was.row;ch.x=was.col*16+8;ch.y=was.row*16+8;ch.dir=was.dir;ch.path=[];ch.frame=0;ch.wanderTimer=99999;
+ if(was.sitting){ch.state=CharacterState.TYPE;ch.seatTimer=1e6;}else ch.state=CharacterState.IDLE;
+ if(was.plan)restPlan.set(id,{stage:was.plan.stage,until:performance.now()+was.plan.left,moves:was.plan.moves,target:was.plan.target});
+}
 function atRest(ch:any){
  const own=office.seats.get(ch.seatId);if(!own)return;
  if(ch.isActive){restPlan.delete(ch.id);if(ch.state===CharacterState.TYPE&&!at(ch,own))ch.state=CharacterState.IDLE;return;}
@@ -131,7 +150,7 @@ function relay(event:any){const from=identities.get(event.from_agent_id),to=iden
 function reconcile(snapshot:any,isOnline:boolean,fresh=false){latest=snapshot;online=isOnline;if(isOnline&&fresh){lastReceived=performance.now();ageExpired=false;}if(!initialized||!snapshot)return;
  const liveIds=new Set(snapshot.agents.filter((a:any)=>a.status!=='terminated').map((a:any)=>a.id));
  for(const [id,n] of identities){if(!liveIds.has(id)){office.removeAgent(n);pins.get(n)?.remove();pins.delete(n);identities.delete(id);lastStates.delete(id);}}
- for(const a of snapshot.agents){if(a.status==='terminated')continue;let id=identities.get(a.id);if(!id){id=nextId++;identities.set(a.id,id);office.addAgent(id,(id-1)%6,0,seatsByAgent[a.name]||'seat-ux',true);office.setAgentActive(id,false);const ch=office.characters.get(id)!;ch.state=CharacterState.IDLE;ch.dir=Direction.DOWN;ch.wanderTimer=2+id;
+ for(const a of snapshot.agents){if(a.status==='terminated')continue;let id=identities.get(a.id);if(!id){id=nextId++;identities.set(a.id,id);office.addAgent(id,(id-1)%6,0,seatsByAgent[a.name]||'seat-ux',true);restore(a.id,id);office.setAgentActive(id,false);const ch=office.characters.get(id)!;ch.state=CharacterState.IDLE;ch.dir=Direction.DOWN;ch.wanderTimer=2+id;
  const pin=element('button') as HTMLButtonElement;pin.className='office-pin';pin.append(element('span'));pin.onclick=()=>{focus=a.id;showAgent(a.id)};$('#office-pins').append(pin);pins.set(id,pin);}
  const m=memberFor(a.id),waiting=visibleRequest(m),key=JSON.stringify([online,m?.running,m?.queued,waiting,a.status]);const ch=office.characters.get(id)!;
  if(!replay&&lastStates.get(a.id)!==key){lastStates.set(a.id,key);motions.delete(id);office.setAgentActive(id,online&&!!m?.running);office.clearPermissionBubble(id);ch.bubbleType=null;
@@ -159,7 +178,7 @@ function replayMission(id:string){if(!online)return;restPlan.clear();const event
 function stopReplay(reset=true){replay=null;$('#replay-banner').classList.add('hidden');motions.clear();lastStates.clear();if(reset&&latest)reconcile(latest,online)}
 function tickReplay(now:number){if(!replay||now<replay.nextAt)return;if(replay.index>=replay.events.length){stopReplay();return}const e=replay.events[replay.index++],id=identities.get(e.agent_id);if(id){if(e.kind==='start')office.setAgentActive(id,true);if(e.kind==='complete'||e.kind==='failure'){office.setAgentActive(id,false);atRest(office.characters.get(id));}if(e.kind==='handoff')relay(e);}
  $('#replay-label').textContent='RELECTURE · '+e.identifier+' · '+(e.kind==='start'?'Début':e.kind==='handoff'?'Relais':e.kind==='failure'?'Arrêt':'Fin')+' · '+(labels[e.stage]||e.stage)+' · '+new Date(e.at).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});replay.nextAt=now+(e.kind==='handoff'?6000:4500);}
-function frame(time:number){raf=requestAnimationFrame(frame);if(document.hidden)return;const dt=Math.min(.05,lastFrame?(time-lastFrame)/1000:0);if(time-lastFrame<32)return;lastFrame=time;
+function frame(time:number){raf=requestAnimationFrame(frame);if(document.hidden)return;const dt=Math.min(.05,lastFrame?(time-lastFrame)/1000:0);if(time-lastFrame<32)return;lastFrame=time;if(time-lastSaved>1000){lastSaved=time;saveOffice();}
  if(online&&time-lastReceived>20000){ageExpired=true;reconcile(latest,false);}
  if(online)tickReplay(time);
  if(online&&!motionPaused){if(pendingRelays.length)relay(pendingRelays.shift());
@@ -176,7 +195,8 @@ function draw(time:number){const canvas=$('#office-canvas') as HTMLCanvasElement
  for(const [i,z] of rooms.entries()){let tag=document.querySelector('[data-room="'+i+'"]') as HTMLElement;if(!tag){tag=element('span',z.name,'room-tag'+(z.note?' is-empty':''));tag.dataset.room=String(i);if(z.note)tag.append(element('small',z.note));$('#office-pins').append(tag);}tag.style.left=((offsetX+(z.col+.25)*16*zoom)/dpr)+'px';tag.style.top=((offsetY+(z.row-.85)*16*zoom)/dpr)+'px';}
  for(const [aid,n] of identities){const ch=office.characters.get(n),pin=pins.get(n);if(!ch||!pin)continue;pin.classList.toggle('is-asleep',restPlan.get(n)?.stage==='pause'&&ch.state===CharacterState.TYPE&&!ch.isActive);pin.style.left=((offsetX+ch.x*zoom)/dpr)+'px';pin.style.top=((offsetY+(ch.y-15)*zoom)/dpr)+'px';pin.style.height=Math.max(28,30*zoom/dpr)+'px';pin.style.width=Math.max(26,20*zoom/dpr)+'px';const m=memberFor(aid),requests=visibleRequest(m);if(replay){pin.classList.toggle('running',ch.isActive);pin.classList.remove('waiting');const agent=latest.agents.find((a:any)=>a.id===aid);pin.setAttribute('aria-label',agent.name+' · Relecture du parcours');}let text='';if(online&&!replay)text=motions.get(n)?.label||(m?.running?'En mission':m?.queued?'En file':requests.length?(requests[0].kind==='question'?'Une précision ?':'Votre avis ?'):'');let bubble=pin.querySelector('i');if(text){if(!bubble){bubble=element('i');pin.append(bubble)}bubble.textContent=text}else bubble?.remove();}
 }
-async function init(){try{await assets();office=new OfficeState(layout());blockHiddenTiles();initialized=true;$('#office-loading').classList.add('hidden');if(latest)reconcile(latest,online);raf=requestAnimationFrame(frame);}catch(error){$('#office-loading').textContent='Le décor n’a pas pu être chargé. Les missions restent disponibles. Rechargez la page.';console.error('Pixel Agents initialization failed',error)}}
+addEventListener('pagehide',saveOffice);
+async function init(){try{if(saved)$('#office-loading').classList.add('hidden');await assets();office=new OfficeState(layout());blockHiddenTiles();initialized=true;$('#office-loading').classList.add('hidden');if(latest)reconcile(latest,online);raf=requestAnimationFrame(frame);}catch(error){$('#office-loading').textContent='Le décor n’a pas pu être chargé. Les missions restent disponibles. Rechargez la page.';console.error('Pixel Agents initialization failed',error)}}
 window.addEventListener('atelier:snapshot',((e:CustomEvent)=>reconcile(e.detail.snapshot,e.detail.online,true)) as EventListener);
 $('#include-tests').addEventListener('change',()=>{lastStates.clear();if(latest)reconcile(latest,online)});
 $('#motion-toggle').onclick=()=>{motionPaused=!motionPaused;updateMotion()};function updateMotion(){const b=$('#motion-toggle');b.textContent=motionPaused?'Reprendre les mouvements':'Suspendre les mouvements';b.setAttribute('aria-pressed',String(motionPaused));document.body.classList.toggle('motion-paused',motionPaused)}updateMotion();

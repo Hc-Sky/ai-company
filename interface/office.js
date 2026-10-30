@@ -3487,6 +3487,7 @@
   var focus = null;
   var replay = null;
   var motionPaused = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var lastSaved = 0;
   var lastReceived = 0;
   var ageExpired = false;
   var raf = 0;
@@ -3696,6 +3697,49 @@
     const taken = new Set([...restPlan.values()].map((p) => p.target));
     return [...office.seats.keys()].filter((id) => id.startsWith("pause") && !taken.has(id)).sort(() => Math.random() - 0.5)[0];
   }
+  var SAVE_KEY = "atelier.office.v1";
+  function readSaved() {
+    try {
+      const v = JSON.parse(sessionStorage.getItem(SAVE_KEY) || "null");
+      return v && Date.now() - v.at < 36e5 ? v : null;
+    } catch {
+      return null;
+    }
+  }
+  var saved = readSaved();
+  function saveOffice() {
+    if (!initialized) return;
+    const agents = {};
+    for (const [aid, n] of identities) {
+      const ch = office.characters.get(n);
+      if (!ch) continue;
+      const plan = restPlan.get(n);
+      agents[aid] = { col: ch.tileCol, row: ch.tileRow, dir: ch.dir, sitting: ch.state === CharacterState.TYPE, plan: plan && { stage: plan.stage, left: plan.until - performance.now(), moves: plan.moves, target: plan.target } };
+    }
+    try {
+      sessionStorage.setItem(SAVE_KEY, JSON.stringify({ at: Date.now(), agents }));
+    } catch {
+    }
+  }
+  function restore(aid, id) {
+    const was = saved?.agents?.[aid], ch = office.characters.get(id);
+    if (!was || !ch) return;
+    const key = was.col + "," + was.row, seatTile = [...office.seats.values()].some((v) => v.seatCol === was.col && v.seatRow === was.row);
+    if (office.tileMap[was.row]?.[was.col] === void 0 || office.tileMap[was.row][was.col] === 0 || office.blockedTiles.has(key) && !seatTile) return;
+    ch.tileCol = was.col;
+    ch.tileRow = was.row;
+    ch.x = was.col * 16 + 8;
+    ch.y = was.row * 16 + 8;
+    ch.dir = was.dir;
+    ch.path = [];
+    ch.frame = 0;
+    ch.wanderTimer = 99999;
+    if (was.sitting) {
+      ch.state = CharacterState.TYPE;
+      ch.seatTimer = 1e6;
+    } else ch.state = CharacterState.IDLE;
+    if (was.plan) restPlan.set(id, { stage: was.plan.stage, until: performance.now() + was.plan.left, moves: was.plan.moves, target: was.plan.target });
+  }
   function atRest(ch) {
     const own = office.seats.get(ch.seatId);
     if (!own) return;
@@ -3814,6 +3858,7 @@
         id = nextId++;
         identities.set(a.id, id);
         office.addAgent(id, (id - 1) % 6, 0, seatsByAgent[a.name] || "seat-ux", true);
+        restore(a.id, id);
         office.setAgentActive(id, false);
         const ch2 = office.characters.get(id);
         ch2.state = CharacterState.IDLE;
@@ -3980,6 +4025,10 @@
     const dt = Math.min(0.05, lastFrame ? (time - lastFrame) / 1e3 : 0);
     if (time - lastFrame < 32) return;
     lastFrame = time;
+    if (time - lastSaved > 1e3) {
+      lastSaved = time;
+      saveOffice();
+    }
     if (online && time - lastReceived > 2e4) {
       ageExpired = true;
       reconcile(latest, false);
@@ -4057,8 +4106,10 @@
       } else bubble?.remove();
     }
   }
+  addEventListener("pagehide", saveOffice);
   async function init() {
     try {
+      if (saved) $("#office-loading").classList.add("hidden");
       await assets();
       office = new OfficeState(layout());
       blockHiddenTiles();

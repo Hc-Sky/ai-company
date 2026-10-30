@@ -91,8 +91,8 @@ setInterval(refreshBubbles,4000);
 function showActivity(id){
   const a=state.snapshot?.agents.find(x=>x.id===id);if(!a)return;
   if(agentView.id===id){loadActivity();return;}
-  agentView.id=id;agentView.key=null;const box=$('#agent-activity');box.replaceChildren();box.hidden=false;$('#team-full').hidden=true;
-  const back=el('button','view-link','Toute l’équipe');back.type='button';back.onclick=()=>{agentView.id=null;clearTimeout(agentView.timer);box.hidden=true;$('#team-full').hidden=false;document.querySelectorAll('.office-pin.selected').forEach(p=>p.classList.remove('selected'));};
+  agentView.id=id;agentView.key=null;try{sessionStorage.setItem('atelier.team.agent',id);}catch{}const box=$('#agent-activity');box.replaceChildren();box.hidden=false;$('#team-full').hidden=true;
+  const back=el('button','view-link','Toute l’équipe');back.type='button';back.onclick=()=>{agentView.id=null;try{sessionStorage.removeItem('atelier.team.agent');}catch{}clearTimeout(agentView.timer);box.hidden=true;$('#team-full').hidden=false;document.querySelectorAll('.office-pin.selected').forEach(p=>p.classList.remove('selected'));};
   const head=el('div','activity-head'),who=el('div');who.append(el('h2','',displayName(a)),el('small','',jobTitle(a)));const stateNode=el('span','agent-status',agentState(a));stateNode.id='activity-state';head.append(who,stateNode);
   const body=el('div','activity-body');body.id='activity-body';body.append(el('p','empty','Chargement…'));box.append(back,head,body);loadActivity();
 }
@@ -117,7 +117,7 @@ function renderCapabilities(){
 async function refresh(){
   if(state.refreshing)return;state.refreshing=true;
   try{
-    const snapshot=await api('/snapshot');state.snapshot=snapshot;state.online=true;document.body.classList.remove('offline');
+    const snapshot=await api('/snapshot');state.snapshot=snapshot;state.online=true;try{sessionStorage.setItem('atelier.team',JSON.stringify({agents:snapshot.agents,office:snapshot.office}));}catch{}document.body.classList.remove('offline');
     $('#connection').textContent=snapshot.maintenance?'Maintenance':'Système connecté';
     $('#last-update').textContent='Dernière actualisation · '+date(snapshot.updated_at);
     $('#notice').classList.toggle('hidden',!snapshot.maintenance);$('#notice').textContent=snapshot.maintenance?'Maintenance en cours. Vous pouvez consulter les missions ; les nouvelles actions sont suspendues.':'';
@@ -126,7 +126,7 @@ async function refresh(){
   }catch(error){state.online=false;document.body.classList.add('offline');$('#connection').textContent='Connexion interrompue';$('#notice').classList.remove('hidden');$('#notice').textContent=error.message+' Les informations affichées sont le dernier état connu.';renderAgents();renderStudio();window.dispatchEvent(new CustomEvent('atelier:snapshot',{detail:{snapshot:state.snapshot,online:false}}));}finally{state.refreshing=false;}
 }
 function selectMission(id){location.href='/atelier/mission?mission='+encodeURIComponent(id);}
-document.querySelectorAll('[data-view]').forEach(button=>button.addEventListener('click',()=>{document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b===button));document.querySelectorAll('.view').forEach(v=>v.classList.toggle('hidden',v.id!==button.dataset.view+'-view'));window.scrollTo({top:0,behavior:'auto'});}));
+document.querySelectorAll('[data-view]').forEach(button=>button.addEventListener('click',()=>{document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b===button));document.querySelectorAll('.view').forEach(v=>v.classList.toggle('hidden',v.id!==button.dataset.view+'-view'));history.replaceState(null,'',location.pathname+location.search+({team:'#equipe',work:'#missions'}[button.dataset.view]||''));window.scrollTo({top:0,behavior:'auto'});}));
 document.querySelectorAll('[data-filter]').forEach(button=>button.addEventListener('click',()=>{state.filter=button.dataset.filter;document.querySelectorAll('[data-filter]').forEach(b=>b.classList.toggle('active',b===button));renderMissions();}));
 $('#include-tests').addEventListener('change',renderMissions);
 window.atelier={selectMission,displayName};
@@ -156,5 +156,12 @@ $('#quick-open').onclick=showCommands;$('#command-search').oninput=renderCommand
 for(const [id,list] of [['show-board',false],['show-list',true]])$('#'+id).onclick=()=>{document.body.classList.toggle('work-list',list);$('#show-board').classList.toggle('active',!list);$('#show-list').classList.toggle('active',list);};
 function openFromHash(){const target={'#equipe':'team','#missions':'work'}[location.hash];if(target)document.querySelector('[data-view='+target+']').click();}
 openFromHash();addEventListener('hashchange',openFromHash);
+// Retour sur Équipe : le dernier état connu s'affiche tout de suite, puis l'actualisation prend le relais.
+if(location.hash==='#equipe'){try{
+  const known=JSON.parse(sessionStorage.getItem('atelier.team')||'null'),agent=sessionStorage.getItem('atelier.team.agent');
+  if(known&&!state.snapshot){state.snapshot=known;state.online=true;renderAgents();window.dispatchEvent(new CustomEvent('atelier:snapshot',{detail:{snapshot:known,online:true}}));}
+  if(agent&&state.snapshot?.agents.some(a=>a.id===agent))window.atelierOffice?.showAgent(agent);
+}catch{}}
+document.body.classList.add('view-ready');
 const replayId=new URLSearchParams(location.search).get('revoir');if(replayId){document.querySelector('[data-view=team]').click();addEventListener('atelier:snapshot',()=>window.atelierOffice?.replay(replayId),{once:true});}
 refresh();setInterval(refresh,5000);
