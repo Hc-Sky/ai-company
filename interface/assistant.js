@@ -26,7 +26,7 @@ function controls(){
   for(const field of fields)$('#'+field).disabled=busy||!!linked;
   $('#launch').disabled=busy||briefDirty||requirementsDirty||window.atelierContext.dirty||requirementsLoading||requirementsError||!workspace?.ready||workspace.status!=='draft'||!!(requirements&&!requirements.ready);
   for(const id of ['mission-kind','site-source','offer-source','save-requirements','seo-suggest'])$('#'+id).disabled=busy||requirementsLoading||!!linked||briefDirty;
-  $('#composer-status').textContent=busy?'Opération en cours…':linked?'Préparation conservée':briefDirty?'Enregistrez la fiche avant d’écrire':'Écrire à Alex';
+  $('#composer-status').textContent=busy?'Opération en cours…':linked?'Préparation conservée':briefDirty?'Enregistrez la fiche avant d’écrire':'Écrire à l’assistant';
 }
 function sidebar(){
   const host=$('#conversations');host.replaceChildren();
@@ -43,7 +43,7 @@ async function open(id,updateUrl=true){
   $('#new-context').value=data.context;sidebar();render();if(data.workspace?.status==='linked')await loadMission();else if(data.workspace)await loadRequirements();if(data.workspace?.status==='linked')await window.atelierContext.load();
 }
 function welcome(){
-  $('#messages').replaceChildren();const intro=el('div',undefined,'intro-message');intro.append(el('strong','Bonjour, je suis Alex.'),el('p','Décrivez votre situation avec vos mots. Nous allons préciser ensemble ce qui vous serait vraiment utile.'));$('#messages').append(intro);
+  $('#messages').replaceChildren();const intro=el('div',undefined,'intro-message');intro.append(el('strong','Décrivez votre besoin.'),el('p','Décrivez votre situation avec vos mots. Nous allons préciser ensemble ce qui vous serait vraiment utile.'));$('#messages').append(intro);
 }
 function render(){
   const workspace=data?.workspace,linked=workspace&&workspace.status!=='draft';
@@ -66,7 +66,7 @@ function render(){
 function renderTurns(){
   const host=$('#messages');host.replaceChildren();let input=0,output=0,unknown=0;
   for(const t of data.turns){const user=el('article',undefined,'user');user.append(el('strong','Vous'),el('div',t.question,'body'));host.append(user);
-    const answer=el('article');answer.append(el('strong','Alex'));
+    const answer=el('article');answer.append(el('strong','Assistant'));
     if(t.status==='complete'){
       answer.append(el('div',t.answer,'body'));
       if(t.sources.length){const details=el('details');details.append(el('summary',t.sources.length+' sources consultées'));for(const s of t.sources){const box=el('div',undefined,'source');box.append(el('strong','['+s.label+'] '+s.doc_id),el('small','Observation : '+(s.observed_at||'date absente')),el('p',s.text));try{const url=new URL(s.url);if(['http:','https:'].includes(url.protocol)){const link=el('a','Ouvrir la source ↗');link.href=url.href;link.target='_blank';link.rel='noopener noreferrer';box.append(link);}}catch{}details.append(box);}answer.append(details);}
@@ -107,7 +107,7 @@ $('#seo-suggest').onclick=()=>{$('#mission-kind').value='seo-architecture';requi
 
 async function start(){const c=await api('/assistant',{method:'POST',body:JSON.stringify({context:$('#new-context').value,purpose:'mission'})});const text=$('#message').value;await listing();await open(c.id,false);$('#message').value=text;store(draftKey(),text);store('atelier.assistant.draft.new','');}
 $('#chat-form').onsubmit=async event=>{
-  event.preventDefault();if(busy||briefDirty)return;const text=$('#message').value.trim();if(text.length<2)return;setBusy(true);note('Alex précise votre besoin à partir de vos propos…');
+  event.preventDefault();if(busy||briefDirty)return;const text=$('#message').value.trim();if(text.length<2)return;setBusy(true);note('L’assistant précise votre besoin à partir de vos propos…');
   try{if(!current)await start();setBusy(true);let pending;try{pending=JSON.parse(stored('atelier.pending.'+current)||'null');}catch{}
     if(!pending||pending.text!==text)pending={request_id:crypto.randomUUID(),text};store('atelier.pending.'+current,JSON.stringify(pending));
     const value=await api('/assistant/'+current,{method:'POST',body:JSON.stringify(pending)});

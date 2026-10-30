@@ -17,15 +17,19 @@ Retour de l’utilisateur : des éléments anciens et nouveaux mélangés, une c
 - Dossiers d’essai masqués dans la bibliothèque et « Mes dossiers », sans suppression sur le disque.
 - Conservés : bureau Pixel Agents, grille, liste, graphe interactif, grande lecture, validations natives.
 
+## Charte retenue le même jour
+
+Direction prise par Claude à la demande de l’utilisateur, à valider : la passerelle d’un bateau. Bleu mer, lignes de carte marine, jaune de pavillon réservé à l’action principale, police Avenir Next sans dépendance externe. L’accueil affiche une phrase issue de l’état réel (« Une décision vous attend »), le bureau Pixel Agents en direct, puis un journal de bord en lignes. Les noms affichent le poste (« Alex, CEO ») ; l’assistant de la page Demande s’appelle désormais « Votre assistant » pour ne plus se confondre avec le CEO. Les missions fermées sont masquées par défaut.
+
 ## Vérification
 
 Parcours automatisé dans Chrome : navigation, création, recherche, filtres, liste, graphe, lecture, ajout (ouverture de la fenêtre seulement), équipe, capacités, mission ouverte, largeur de 390 px. Aucune erreur JavaScript ni débordement. Aucun envoi, aucune mission, aucun modèle lancé. Suite de tests complète réussie. Ce parcours ne juge pas la clarté : seul un utilisateur peut le dire.
 
 ## Ce qui reste à faire
 
-1. **Identité de l’équipe, à décider :** Alex est à la fois l’assistant qui répond et le CEO du bureau. Milo est un agent d’essai. « Direction du laboratoire fictif » et « CMO IA » s’affichent tels quels.
-2. **Accueil :** le bureau animé occupe l’essentiel de l’écran, alors que les décisions à prendre sont sur le côté. Proposition : un bandeau « À valider » en tête et un bureau plus petit.
-3. **Mission ouverte :** titre brut, référence LAB, « Votre espace de travail » peu clair.
-4. **Missions anciennes :** LAB-86 attend une revue et LAB-54 un lancement ; à clore ou reprendre sur décision de l’utilisateur.
+1. **Fiche d’un agent dans le bureau :** elle affiche encore l’intitulé technique, car elle vient du moteur assemblé.
+2. **Mission ouverte :** contenu encore dense, petits boutons et libellés techniques.
+3. **Tickets Paperclip :** sept tickets d’essai encore ouverts (LAB-3, 4, 5, 9, 18, 19, 21) ; six lots de feuille de route (LAB-42 à 46, LAB-59) sans agent.
+4. **Page Demande et Bibliothèque :** recolorées, mais pas recomposées comme l’accueil.
 5. **Charte :** tokens communs posés, mais `office.css` et `library.css` gardent de nombreuses couleurs propres et des règles mortes, dont celles de la vue en volume. Le code de l’ancien formulaire de mission est masqué, pas supprimé.
 6. **Assistant :** dans un dossier, il ne lit toujours pas les documents ajoutés.
