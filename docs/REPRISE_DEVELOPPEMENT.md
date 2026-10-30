@@ -40,15 +40,13 @@ Ne pas repartir sur une nouvelle interface ou changer toute l’architecture uni
 
 ## État au 30 octobre, après passation
 
-Préparation de cette mission sur la branche `preparation-mission-seo` : passation commitée (`52b3a8f`). La sauvegarde couvre désormais `.runtime/assistant` ; recette [restauration-019](recettes/restauration-019.json) réussie. Modifications encore non commitées. Critères et préalables : [CRITERES_MISSION_SEO_LBT_2026-10-30.md](CRITERES_MISSION_SEO_LBT_2026-10-30.md). Audit : [AUDIT_SYSTEME_2026-10-30.md](AUDIT_SYSTEME_2026-10-30.md). Vision élargie, verdict Hermès, voix, interface et ordre révisé : [CADRAGE_VISION_ET_HERMES_2026-10-30.md](CADRAGE_VISION_ET_HERMES_2026-10-30.md) ; la mission SEO n’est plus la priorité immédiate. Aucun cadrage lancé.
+Fusionné dans `main` (PR n° 1) : sauvegarde couvrant `.runtime/assistant`, Python Homebrew et versions figées, tests automatiques GitHub, audit ([AUDIT_SYSTEME_2026-10-30.md](AUDIT_SYSTEME_2026-10-30.md)), cadrage de la vision ([CADRAGE_VISION_ET_HERMES_2026-10-30.md](CADRAGE_VISION_ET_HERMES_2026-10-30.md)) et installation `./atelier install` ([INSTALLATION.md](INSTALLATION.md)). Installation validée à neuf sur Ubuntu jetable (`ops/tester-installation-linux.sh`) et sur le laboratoire réel. Non éprouvés : mission réelle sous Linux, installation à neuf sous macOS, vraie restauration sur une autre machine. La mission SEO n’est plus prioritaire ; ses [critères](CRITERES_MISSION_SEO_LBT_2026-10-30.md) restent valables.
 
-Assainissement du même jour : Python Homebrew et verrou des versions, `.gitignore`, `ops/lancer-tests.sh`, schéma corrigé. Tout cela reste non commité.
-
-Installation en une commande : `./atelier install` et `stack.json`, voir [INSTALLATION.md](INSTALLATION.md). Validée à neuf dans une machine Ubuntu jetable (`ops/tester-installation-linux.sh`) et sur le laboratoire réel. Non éprouvés : une mission réelle sous Linux, une installation à neuf sous macOS, une vraie restauration sur une autre machine.
+**Question ouverte de l’utilisateur (30 octobre) :** Paperclip est employé comme registre : agents en pause, enchaînement par le superviseur, hiérarchie sans effet, aucun recrutement ni délégation entre agents. Le réseau coupé des commandes semble incompatible avec la délégation native. Proposition en attente d’accord et de plafond : essai comparatif dans une entreprise Paperclip séparée, sur la veille technique, sans données privées ni connecteur.
 
 **Ordre en vigueur :** (1) FileVault et copie hors machine, à la main de l’utilisateur ; (2) maquette navigable avec essai vocal ; (3) essai Hermès ; (4) veille et audit récurrents ; (5) cadrage PY et ERP, puis premier connecteur en lecture ; (6) hébergement, comptes et droits.
 
-**En attente de l’utilisateur :** entretiens sur les journées types, état réel de l’ERP (un collaborateur y travaille peut-être), moyens à chiffrer.
+**En attente de l’utilisateur :** accord et plafond pour l’essai Paperclip, entretiens sur les journées types, état réel de l’ERP (un collaborateur y travaille peut-être), moyens à chiffrer.
 
 ## Lectures ciblées
 
