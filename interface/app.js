@@ -121,12 +121,54 @@ async function refresh(){
     $('#connection').textContent=snapshot.maintenance?'Maintenance':'Système connecté';
     $('#last-update').textContent='Dernière actualisation · '+date(snapshot.updated_at);
     $('#notice').classList.toggle('hidden',!snapshot.maintenance);$('#notice').textContent=snapshot.maintenance?'Maintenance en cours. Vous pouvez consulter les missions ; les nouvelles actions sont suspendues.':'';
-    renderMissions();renderAgents();renderCapabilities();renderStudio();
+    renderMissions();renderAgents();renderCapabilities();renderStudio();renderLessonCount();loadLessons();
     window.dispatchEvent(new CustomEvent('atelier:snapshot',{detail:{snapshot,online:true}}));
   }catch(error){state.online=false;document.body.classList.add('offline');$('#connection').textContent='Connexion interrompue';$('#notice').classList.remove('hidden');$('#notice').textContent=error.message+' Les informations affichées sont le dernier état connu.';renderAgents();renderStudio();window.dispatchEvent(new CustomEvent('atelier:snapshot',{detail:{snapshot:state.snapshot,online:false}}));}finally{state.refreshing=false;}
 }
+const lessonState={data:null,key:null,busy:false};
+function renderLessonCount(){const n=state.snapshot?.lessons_pending||0,c=$('#lessons-count');c.textContent=n||'';c.hidden=!n;}
+function lessonScope(lesson,data){
+  const roles=el('fieldset','champ');roles.append(el('legend','','Rôles concernés'));const box=el('div','cases');
+  for(const [id,label] of Object.entries(data.roles)){if(id==='QA')continue;const c=el('label','case'),i=el('input');i.type='checkbox';i.name='roles';i.value=id;i.checked=(lesson?.roles||['WRITER','RESEARCH']).includes(id);c.append(i,document.createTextNode(label));box.append(c);}roles.append(box,el('span','aide','Le contrôle qualité vérifie toutes les leçons actives.'));
+  const scope=el('label','champ');scope.append(el('span','','Portée'));const select=el('select');select.name='context';for(const [id,name] of [['all','Toutes les activités'],...data.contexts.map(c=>[c.id,c.name])]){const o=el('option','',name);o.value=id;select.append(o);}select.value=lesson?.context||'all';if(select.value==='')select.value='all';scope.append(select);
+  const row=el('div','champs-ligne');row.append(roles,scope);return row;
+}
+function lessonValues(form){return {rule:form.elements.rule.value,roles:[...form.querySelectorAll('[name=roles]:checked')].map(i=>i.value),context:form.elements.context.value};}
+function ruleField(lesson,help){const f=el('label','champ regle');const head=el('span','');head.append(document.createTextNode('Règle à retenir '),el('span','facultatif',help));const area=el('textarea');area.name='rule';area.rows=3;area.maxLength=300;area.value=lesson?.rule||'';f.append(head,area);return f;}
+async function lessonSend(path,body,notice){notice.textContent='';lessonState.busy=true;try{await api('/lessons'+path,{method:'POST',body:JSON.stringify(body)});lessonState.key=null;lessonState.busy=false;await loadLessons(true);refresh();}catch(error){lessonState.busy=false;notice.textContent=error.message;}}
+function lessonCard(lesson,data){
+  const card=el('article','carte revue');const head=el('header','revue-entete');head.append(el('span','statut statut-attente',lesson.origin_label));if(lesson.identifier)head.append(el('span','badge',lesson.identifier));head.append(el('span','meta identifiant','Leçon n° '+lesson.id));card.append(head);
+  const info=el('dl','analyse');info.append(el('dt','','Erreur constatée'),el('dd','pre',lesson.error));if(lesson.cause)info.append(el('dt','','Cause probable'),el('dd','',lesson.cause));card.append(info);
+  const form=el('form','lesson-decision');const waiting=lesson.suggestion==='pending';form.append(ruleField(lesson,waiting?'l’assistant local prépare une proposition…':lesson.suggestion==='failed'?'à écrire, aucune proposition disponible':'proposée par l’assistant local, modifiable'),lessonScope(lesson,data));
+  const notice=el('p','aide lesson-notice');notice.setAttribute('role','status');const actions=el('div','revue-actions');const ok=el('button','primary','Valider la leçon');ok.type='submit';const no=el('button','btn btn-secondaire','Refuser');no.type='button';actions.append(ok,no,notice);form.append(actions);
+  form.onsubmit=e=>{e.preventDefault();lessonSend('/'+lesson.id+'/approve',lessonValues(form),notice);};no.onclick=()=>lessonSend('/'+lesson.id+'/reject',{},notice);card.append(form);return card;
+}
+function activeLesson(lesson,data){
+  const card=el('article','carte ligne-lecon');const text=el('div','lecon-texte');text.append(el('strong','',lesson.rule));const scope=lesson.context==='all'?'Toutes les activités':(data.contexts.find(c=>c.id===lesson.context)?.name||lesson.context);text.append(el('small','',lesson.roles.filter(r=>r!=='QA').map(r=>data.roles[r]||r).join(', ')+' · '+scope+' · '+lesson.origin_label));
+  const notice=el('p','aide lesson-notice');notice.setAttribute('role','status');const out=el('button','btn btn-fantome btn-petit','Retirer');out.type='button';out.onclick=()=>lessonSend('/'+lesson.id+'/retire',undefined,notice);card.append(text,notice,out);return card;
+}
+function renderLessons(data){
+  const counter=(id,n)=>{const c=$(id);c.textContent=n||'';c.hidden=!n;};counter('#lessons-pending',data.proposed.length);counter('#lessons-active',data.approved.length);
+  const empty=(title,text)=>{const v=el('div','vide');v.append(el('p','vide-titre',title),el('p','vide-texte',text));return v;};
+  const a=$('#lessons-proposed');a.replaceChildren(...(data.proposed.length?data.proposed.map(l=>lessonCard(l,data)):[empty('Aucune leçon en attente','Chaque travail refusé ou corrigé par le contrôle qualité apparaîtra ici.')]));
+  const b=$('#lessons-approved');b.replaceChildren(...(data.approved.length?data.approved.map(l=>activeLesson(l,data)):[empty('Aucune leçon active','Une leçon validée entre dans les consignes des agents à la prochaine étape de mission.')]));
+}
+async function loadLessons(force){
+  if($('#lessons-view').classList.contains('hidden')&&!force)return;
+  if(lessonState.busy||(!force&&$('#lessons-view').contains(document.activeElement)&&document.activeElement.matches('textarea,select,input')))return;
+  try{const data=await api('/lessons');lessonState.data=data;const key=JSON.stringify(data);if(key!==lessonState.key){lessonState.key=key;renderLessons(data);}}catch(error){$('#notice').classList.remove('hidden');$('#notice').textContent=error.message;}
+}
+document.querySelector('[data-view=lessons]').addEventListener('click',()=>loadLessons(true));
+$('#lesson-new').onclick=async()=>{
+  if(!lessonState.data)await loadLessons(true);const form=$('#lesson-form');form.hidden=!form.hidden;if(form.hidden)return;form.replaceChildren();
+  const what=el('label','champ');what.append(el('span','','Ce qui n’allait pas '),);const area=el('textarea');area.name='error';area.rows=2;area.maxLength=1000;what.append(area);
+  const notice=el('p','aide lesson-notice');notice.setAttribute('role','status');const foot=el('div','formulaire-pied');const save=el('button','primary','Enregistrer la leçon');save.type='submit';foot.append(notice,save);
+  form.append(what,ruleField(null,'active dès l’enregistrement'),lessonScope(null,lessonState.data),foot);form.elements.error.focus();
+  form.onsubmit=async e=>{e.preventDefault();await lessonSend('',{...lessonValues(form),error:form.elements.error.value},notice);if(!notice.textContent)form.hidden=true;};
+};
+window.atelierIcons?.($('#lessons-view'));
 function selectMission(id){location.href='/atelier/mission?mission='+encodeURIComponent(id);}
-document.querySelectorAll('[data-view]').forEach(button=>button.addEventListener('click',()=>{document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b===button));document.querySelectorAll('.view').forEach(v=>v.classList.toggle('hidden',v.id!==button.dataset.view+'-view'));history.replaceState(null,'',location.pathname+location.search+({team:'#equipe',work:'#missions'}[button.dataset.view]||''));window.scrollTo({top:0,behavior:'auto'});}));
+document.querySelectorAll('[data-view]').forEach(button=>button.addEventListener('click',()=>{document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b===button));document.querySelectorAll('.view').forEach(v=>v.classList.toggle('hidden',v.id!==button.dataset.view+'-view'));history.replaceState(null,'',location.pathname+location.search+({team:'#equipe',work:'#missions',lessons:'#lecons'}[button.dataset.view]||''));window.scrollTo({top:0,behavior:'auto'});}));
 document.querySelectorAll('[data-filter]').forEach(button=>button.addEventListener('click',()=>{state.filter=button.dataset.filter;document.querySelectorAll('[data-filter]').forEach(b=>b.classList.toggle('active',b===button));renderMissions();}));
 $('#include-tests').addEventListener('change',renderMissions);
 window.atelier={selectMission,displayName};
@@ -141,6 +183,7 @@ function renderCommands(){
   add('Toutes les missions','Tableau et liste','board','t-orange',()=>document.querySelector('[data-view=work]').click());
   add('Bibliothèque','Vos documents et sources','library','t-green',()=>{location.href='/atelier/bibliotheque';});
   add('Équipe','Le bureau et les agents','people','t-purple',()=>document.querySelector('[data-view=team]').click());
+  add('Leçons','Ce que l’équipe retient de ses erreurs','idea','t-gray',()=>document.querySelector('[data-view=lessons]').click());
   for(const a of state.snapshot?.agents||[])add(displayName(a),jobTitle(a),'people','t-gray',()=>{document.querySelector('[data-view=team]').click();window.atelierOffice?.showAgent(a.id);});
   for(const m of state.snapshot?.missions||[])if(!m.technical&&m.status!=='CANCELLED'&&m.status!=='DEFERRED_BY_USER')add(m.title,m.identifier+' · '+m.label,'doc','t-gray',()=>selectMission(m.id));
   for(const d of state.snapshot?.drafts||[])add(d.title,'Brouillon','doc','t-gray',()=>{location.href='/atelier/mission?dossier='+encodeURIComponent(d.id);});
@@ -154,7 +197,7 @@ document.querySelectorAll('[data-goto]').forEach(b=>b.addEventListener('click',(
 if(new URLSearchParams(location.search).has('recherche'))addEventListener('atelier:snapshot',showCommands,{once:true});
 $('#quick-open').onclick=showCommands;$('#command-search').oninput=renderCommands;$('#command-close').onclick=()=>$('#command-menu').close();
 for(const [id,list] of [['show-board',false],['show-list',true]])$('#'+id).onclick=()=>{document.body.classList.toggle('work-list',list);$('#show-board').classList.toggle('active',!list);$('#show-list').classList.toggle('active',list);};
-function openFromHash(){const target={'#equipe':'team','#missions':'work'}[location.hash];if(target)document.querySelector('[data-view='+target+']').click();}
+function openFromHash(){const target={'#equipe':'team','#missions':'work','#lecons':'lessons'}[location.hash];if(target)document.querySelector('[data-view='+target+']').click();}
 openFromHash();addEventListener('hashchange',openFromHash);
 // Retour sur Équipe : le dernier état connu s'affiche tout de suite, puis l'actualisation prend le relais.
 if(location.hash==='#equipe'){try{

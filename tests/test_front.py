@@ -1,0 +1,183 @@
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+from fastapi import HTTPException
+from fastapi.testclient import TestClient
+
+from coordination import front as f,lessons as l,missions as m,portal as p,tableau
+
+IID='cccccccc-cccc-4ccc-8ccc-cccccccccccc'
+AID='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+CARD='dddddddd-dddd-4ddd-8ddd-dddddddddddd'
+SHA='a'*64
+CFG={'company_id':'c','inbox_project_id':'i','contexts':{'lbt':{'name':'La Belle Table','file':'x'}}}
+MISSION={'id':IID,'identifier':'LAB-1','title':'Comparer les traiteurs <b>','status':'AWAITING_RESULT','label':'Résultat à valider','version':1,'context':'lbt','team':['CMO'],'updated_at':'2026-11-02T10:00:00Z','paperclip_url':'http://127.0.0.1:3100/LAB/issues/LAB-1','technical':False}
+SNAP={'missions':[MISSION,{**MISSION,'id':'recette','title':'Recette','technical':True}],'agents':[{'id':AID,'name':'QA et Brand Reviewer','title':'QA','role':'qa','status':'paused','live_runs':[]}],'contexts':[{'id':'lbt','name':'La Belle Table'}],'drafts':[],'maintenance':False,'lessons_pending':0,'capabilities':{'capabilities':[{'id':'analyse','name':'Analyse','description':'Comprendre','status':'active'},{'id':'dev','name':'Dev','description':'x','status':'planned'}]},
+      'office':{'members':[{'agent_id':AID,'running':False,'queued':False,'missions':[],'requests':[]}],'events':[{'agent_id':AID,'kind':'complete','at':'2099-01-01T00:00:00Z'}]}}
+DETAIL={**MISSION,'description':'Comparer','brief_sha256':SHA,'documents':{'livrable.md':{'text':'Le livrable'}},'steps':[{'stage':'QA','status':'succeeded','finished_at':'2026-11-02T10:00:00Z','identifier':'LAB-2'}],'usage':None,'can_revise':False,
+        'card':{'id':CARD,'kind':'request_confirmation','title':'Valider','payload':{'detailsMarkdown':'Résumé à relire'}}}
+
+
+class FrontTests(unittest.TestCase):
+    def setUp(self):
+        tmp=TemporaryDirectory();self.addCleanup(tmp.cleanup)
+        for guard in [patch.object(m,'JOBS',Path(tmp.name)/'jobs'),patch.object(m,'maintenance',return_value=False),patch.object(m,'config',return_value=CFG),patch.object(p,'snapshot',return_value=SNAP),patch.object(p,'detail',return_value=DETAIL),patch.object(l,'start_suggestions')]:
+            guard.start();self.addCleanup(guard.stop)
+        self.db=Path(tmp.name)/'lessons.sqlite'
+        self.client=TestClient(m.app,base_url='http://127.0.0.1:8012',follow_redirects=False);self.client.get('/')
+        self.origin={'Origin':'http://127.0.0.1:8012','Content-Type':'application/x-www-form-urlencoded'}
+
+    def post(self,path,**data):return self.client.post(path,data=data,headers={'Origin':'http://127.0.0.1:8012'})
+
+    def test_pages_affichees_avec_les_donnees_reelles_et_echappees(self):
+        with patch('coordination.library.data',return_value={'documents':[{'origin':'catalogue','name':'Menu','extension':'MD','created':'2026-10-01'}]}):
+            for path in ['/','/a-valider','/calendrier','/livrables','/missions/'+IID,'/agents','/statistiques','/lecons','/demande','/bibliotheque','/recherche?q=traiteurs','/historique','/reglages']:
+                response=self.client.get(path);self.assertEqual(response.status_code,200,path);self.assertIn("L'Atelier",response.text,path)
+                self.assertIn("frame-ancestors 'none'",response.headers['content-security-policy'])
+        page=self.client.get('/a-valider').text
+        self.assertIn('Comparer les traiteurs &lt;b&gt;',page)
+        self.assertIn('Le livrable',page)
+        self.assertNotIn('Recette',self.client.get('/calendrier').text)
+        self.assertIn('Comparer les traiteurs',self.client.get('/recherche?q=traiteurs').text)
+        self.assertEqual(self.client.get('/missions').status_code,303)
+
+    def test_paperclip_absent_reste_lisible(self):
+        with patch.object(p,'snapshot',side_effect=HTTPException(503,'Paperclip ne répond pas.')):
+            response=self.client.get('/');self.assertEqual(response.status_code,200);self.assertIn('Paperclip ne répond pas.',response.text)
+
+    def test_formulaires_exigent_origine_et_session(self):
+        for headers in [{},{'Origin':'https://autre.example'}]:
+            self.assertEqual(self.client.post('/lecons',data={'regle':'r','roles':'QA'},headers=headers).status_code,403)
+        self.assertEqual(TestClient(m.app,base_url='http://127.0.0.1:8012').post('/lecons',data={'regle':'r'},headers={'Origin':'http://127.0.0.1:8012'}).status_code,403)
+        self.assertEqual(TestClient(m.app,base_url='http://localhost.evil:8012').get('/').status_code,400)
+
+    def test_statique_limite_au_dossier(self):
+        self.assertEqual(self.client.get('/statique/style.css').status_code,200)
+        self.assertEqual(self.client.get('/statique/..%2F..%2Fcoordination%2Fmissions.py').status_code,404)
+        self.assertEqual(self.client.get('/statique/polices/LICENCE.txt').status_code,200)
+
+    def test_refus_exige_un_motif_et_passe_par_le_controle_du_portail(self):
+        with patch.object(p,'decision',return_value={'message':'Enregistré'}) as decision:
+            response=self.post('/missions/'+IID+'/decision',card_id=CARD,version='1',brief_sha256=SHA,action='reject',motif=' ')
+            self.assertEqual(response.status_code,303);self.assertIn('motif',response.headers['location']);decision.assert_not_called()
+            response=self.post('/missions/'+IID+'/decision',card_id=CARD,version='1',brief_sha256=SHA,action='reject',motif='Trop long')
+            self.assertIn('info=',response.headers['location'])
+            body=decision.call_args.args[1];self.assertEqual((body.action,body.reason,body.card_id),('reject','Trop long',CARD))
+
+    def test_validation_et_reponses_transmises_au_portail(self):
+        with patch.object(p,'decision',return_value={'message':'ok'}) as decision:
+            self.post('/missions/'+IID+'/decision',card_id=CARD,version='1',brief_sha256=SHA,action='accept')
+            self.assertEqual(decision.call_args.args[1].action,'accept')
+            self.client.post('/missions/'+IID+'/decision',data={'card_id':CARD,'version':'1','brief_sha256':SHA,'action':'answer','texte-q1':'Oui','choix-q2':'lbt'},headers={'Origin':'http://127.0.0.1:8012'})
+            answers=decision.call_args.args[1].answers
+            self.assertEqual({a.questionId:(a.otherText,a.optionIds) for a in answers},{'q1':('Oui',[]),'q2':(None,['lbt'])})
+        with patch.object(p,'decision',side_effect=HTTPException(409,'Version périmée')):
+            self.assertIn('erreur=',self.post('/missions/'+IID+'/decision',card_id=CARD,version='1',brief_sha256=SHA,action='accept').headers['location'])
+
+    def test_formulaire_de_decision_invalide(self):
+        response=self.post('/missions/'+IID+'/decision',card_id=CARD,version='x',brief_sha256=SHA,action='accept')
+        self.assertIn('erreur=',response.headers['location'])
+
+    def test_parcours_lecon(self):
+        l.from_qa(self.db,{'issue_id':IID,'identifier':'LAB-1','version':1,'context':'lbt'},['Chiffre sans source'])
+        self.assertIn('Chiffre sans source',self.client.get('/lecons').text)
+        lid=l.listing(self.db,'proposed')[0]['id']
+        self.assertIn('erreur=',self.client.post(f'/lecons/{lid}/valider',data={'regle':'','roles':'WRITER'},headers={'Origin':'http://127.0.0.1:8012'}).headers['location'])
+        self.assertIn('erreur=',self.client.post(f'/lecons/{lid}/valider',data={'regle':'Citer','roles':'WRITER','contexte':'inconnu'},headers={'Origin':'http://127.0.0.1:8012'}).headers['location'])
+        self.assertIn('info=',self.client.post(f'/lecons/{lid}/valider',data={'regle':'Citer les sources','roles':['WRITER','RESEARCH'],'contexte':'lbt'},headers={'Origin':'http://127.0.0.1:8012'}).headers['location'])
+        self.assertEqual(l.guidance(self.db,'RESEARCH','lbt')[1],[lid])
+        self.assertIn('Citer les sources',self.client.get('/lecons').text)
+        self.assertIn('info=',self.post(f'/lecons/{lid}/retirer').headers['location'])
+        self.assertEqual(l.guidance(self.db,'RESEARCH','lbt')[1],[])
+        self.assertIn('info=',self.client.post('/lecons',data={'regle':'Ne rien inventer','roles':'WRITER','contexte':'all'},headers={'Origin':'http://127.0.0.1:8012'}).headers['location'])
+        with patch.object(m,'maintenance',return_value=True):
+            self.assertIn('erreur=',self.client.post('/lecons',data={'regle':'r','roles':'WRITER'},headers={'Origin':'http://127.0.0.1:8012'}).headers['location'])
+
+    def test_depot_de_demande_libre(self):
+        rid='eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'
+        page=self.client.get('/demande').text
+        self.assertIn('Automatique',page) if len(SNAP['contexts'])>1 else self.assertNotIn('name="format"',page)
+        self.assertNotIn('type_nom',page);self.assertNotIn('echeance',page)
+        with patch.object(p,'create',return_value={'id':IID,'identifier':'LAB-2','message':'Demande reçue.'}) as create:
+            response=self.post('/demande',request_id=rid,description='Aide-moi à préparer ma réunion de jeudi',contexte='')
+            self.assertEqual(response.headers['location'].split('?')[0],'/missions/'+IID)
+            corps=create.call_args.args[0];self.assertIsNone(corps.context);self.assertEqual(corps.description,'Aide-moi à préparer ma réunion de jeudi')
+            self.post('/demande',request_id=rid,description='Comparer les traiteurs à Cannes',contexte='lbt')
+            self.assertEqual(create.call_args.args[0].context,'lbt')
+            court=self.post('/demande',request_id=rid,description='court',contexte='lbt')
+            self.assertEqual(court.status_code,200);self.assertIn('15 caractères',court.text);self.assertEqual(create.call_count,2)
+        self.assertEqual(self.client.get('/brief').headers['location'],'/demande')
+
+    def test_fichiers_joints_exigent_activite_et_accord(self):
+        rid='eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';fichier={'pieces':('note.txt',b'Une note utile.','text/plain')};en_tete={'Origin':'http://127.0.0.1:8012'}
+        cfg={**CFG,'contexts':{**CFG['contexts'],'lab':{'name':'Lab','file':'y'}}}
+        texte='Aide-moi avec ce document joint'
+        with patch.object(m,'config',return_value=cfg),patch.object(f,'deposer_pieces',return_value={'id':IID,'message':'Reçue.'}) as depot,patch.object(p,'create') as direct:
+            self.assertIn('choisissez l’activité',self.client.post('/demande',data={'request_id':rid,'description':texte,'contexte':'','non_confidentiel':'oui'},files=fichier,headers=en_tete).text)
+            self.assertIn('non confidentiels',self.client.post('/demande',data={'request_id':rid,'description':texte,'contexte':'lbt'},files=fichier,headers=en_tete).text)
+            depot.assert_not_called();direct.assert_not_called()
+            reponse=self.client.post('/demande',data={'request_id':rid,'description':texte,'contexte':'lbt','non_confidentiel':'oui'},files=fichier,headers=en_tete)
+            self.assertEqual(reponse.headers['location'].split('?')[0],'/missions/'+IID)
+            self.assertEqual(depot.call_args.args[:4],(rid,texte,'lbt',[('note.txt',b'Une note utile.')]))
+        self.assertNotIn('/atelier/mission',self.client.get('/demande').text)
+
+    def test_fiche_alex_ouvrable_sans_figurer_dans_l_equipe(self):
+        ceo={'id':'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','name':'CEO IA','title':'CEO','role':'ceo','status':'paused','live_runs':[]}
+        with patch.object(p,'snapshot',return_value={**SNAP,'agents':[*SNAP['agents'],ceo]}),patch.object(p,'agent_activity',return_value={'run':None,'mission':None,'items':[]}):
+            self.assertNotIn('data-agent="'+ceo['id']+'"',self.client.get('/agents').text)
+            page=self.client.get('/agents/'+ceo['id']);self.assertEqual(page.status_code,200);self.assertIn('Hors du parcours',page.text);self.assertIn('Alex',page.text)
+
+    def test_agent_inconnu_et_etats(self):
+        self.assertEqual(self.client.get('/agents/inconnu').status_code,303)
+        etats=f.etats_agents(SNAP)
+        self.assertEqual((etats[0]['nom'],etats[0]['niveau'],etats[0]['etat'],etats[0]['modele']),('Contrôle qualité',2,'repos','Codex'))
+        with patch.object(p,'agent_activity',return_value={'run':None,'mission':None,'items':[{'kind':'message','text':'Relit le livrable'}]}):
+            self.assertIn('Relit le livrable',self.client.get('/agents/'+AID).text)
+
+    def test_chiffres_tires_du_dossier_de_mission_reel(self):
+        m.JOBS.mkdir(parents=True);fin='2026-11-02T09:00:00+00:00'
+        job={'issue_id':IID,'identifier':'LAB-1','version':1,'status':'APPROVED','context':'lbt','capability_selection':{'id':'analyse','team':['CMO']},'steps':{'WRITER':{'assigned_role':'WRITER','status':'succeeded','startedAt':fin,'finishedAt':fin,'identifier':'LAB-2'},'WRITER_REVISION':{'assigned_role':'WRITER','status':'failed','startedAt':fin,'finishedAt':fin}},
+             'usage_summary':{'reported_tokens_known':123456,'output_tokens_known':456,'input_tokens_known':1000,'cached_input_tokens_known':500,'agent_runs_or_reservations':2,'agent_duration_seconds_known':90,'usage_complete':True,'stages':[{'stage':'WRITER','input_tokens':10,'output_tokens':10}]}}
+        (m.JOBS/(IID+'.json')).write_text(__import__('json').dumps(job))
+        fiche=tableau.fiche({**MISSION,'status':'APPROVED'})
+        self.assertEqual((fiche['tokens'],fiche['cache'],fiche['corrections'],fiche['type']),(123456,50.0,1,'analyse'))
+        self.assertEqual(tableau.jetons_par_role([fiche])[2]['WRITER'],1)
+        self.assertIn('123 456',self.client.get('/statistiques').text.replace('\xa0',' '))
+        chaine=tableau.chaines([fiche])[0];self.assertTrue(chaine['erreur']);self.assertEqual(chaine['etapes'][-1]['nom'],'Vous')
+
+    def test_calendrier_une_carte_par_mission_et_etapes_regroupees(self):
+        moment=tableau.quand('2026-11-02T09:00:00+00:00')
+        fiche={**MISSION,'job':{},'fin':moment,'type':'analyse','tokens':1,'etapes':[{'cle':'CMO','nom':'Cadrage','role':'CMO','statut':'terminé','debut':moment,'fin':moment,'identifiant':'A'},{'cle':'CMO_CLARIFY_1','nom':'Cadrage','role':'CMO','statut':'terminé','debut':moment,'fin':moment,'identifiant':'A'},{'cle':'WRITER','nom':'Rédaction','role':'WRITER','statut':'échec','debut':moment,'fin':moment,'identifiant':'B'}]}
+        jours=tableau.semaine([fiche],moment.date())
+        self.assertEqual(len(jours[0]['elements']),1)
+        self.assertEqual([(e['nom'],e['nombre'],e['statut']) for e in jours[0]['elements'][0]['etapes']],[('Cadrage',2,'terminé'),('Rédaction',1,'échec')])
+
+    def test_messages_lisibles(self):
+        self.assertNotIn('UsageBlocked',tableau.raison('UsageBlocked: Seuil de tokens déclarés atteint : étape suivante refusée'))
+        self.assertEqual(tableau.sans_contexte('Contexte : La Belle Table\n\nComparer'),'Comparer')
+
+    def test_livrables_filtre_inconnu_sans_erreur(self):
+        self.assertEqual(self.client.get('/livrables?filtre=xyz').status_code,200)
+
+    def test_rendu_markdown_echappe_tout(self):
+        rendu=str(tableau.markdown('# Titre <script>\n\n- **gras** <img src=x onerror=y>\n\n| a | b |\n|---|---|\n| <b>1</b> | 2 |'))
+        self.assertNotIn('<script>',rendu);self.assertNotIn('<img',rendu);self.assertNotIn('<b>1',rendu)
+        self.assertIn('<strong>gras</strong>',rendu);self.assertIn('<table>',rendu)
+
+    def test_bureau_pixel_agents_integre(self):
+        page=self.client.get('/agents').text
+        for repere in ['id="office-canvas"','id="office-pins"','/atelier/assets/office.js','/statique/bureau.js','data-agent="'+AID+'"','id="include-tests"']:self.assertIn(repere,page)
+        self.assertNotIn('class="pyramide"',page)
+        self.assertIn('class="pyramide"',self.client.get('/agents?vue=organisation').text)
+        self.assertEqual(self.client.get('/atelier/assets/office.js').status_code,200)
+        self.assertEqual(self.client.get('/agents/etat').json()['agents'][0]['id'],AID)
+        self.assertEqual(TestClient(m.app,base_url='http://127.0.0.1:8012').get('/agents/etat').status_code,403)
+        self.assertEqual(self.client.get('/agents/etat',headers={'Origin':'https://autre.example'}).status_code,403)
+        with patch.object(p,'agent_activity',return_value={'run':None,'mission':None,'items':[]}):
+            self.assertEqual(self.client.get('/agents/'+AID+'/activite').json()['items'],[])
+
+    def test_ancien_portail_toujours_servi(self):
+        self.assertEqual(self.client.get('/atelier').status_code,200)
+        self.assertEqual(self.client.get('/atelier/bibliotheque').status_code,200)

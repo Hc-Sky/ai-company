@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icone, etat_vide, statut_mission, nom_contexte, type_badge %}
+{% block titre %}Livrables{% endblock %}
+{% block sous_titre %}Les documents produits par l'équipe. Ceux qui attendent votre décision passent devant.{% endblock %}
+{% block largeur %}large{% endblock %}
+{% block contenu %}
+<nav class="segments segments-page" aria-label="Filtrer les livrables">
+  {% for cle, libelle in (("tous", "Tous"), ("attente", "À valider"), ("valides", "Validés")) %}
+  <a class="segment" href="/livrables?filtre={{ cle }}"{% if filtre == cle %} aria-current="true"{% endif %}><span class="{{ 'segment-actif' if filtre == cle }}">{{ libelle }} <small>{{ comptes[cle] }}</small></span></a>
+  {% endfor %}
+</nav>
+{% if cases %}
+<div class="galerie-docs">
+  {% for c in cases %}{% set f = c.fiche %}{% set a = c.apercu %}
+  <a href="/missions/{{ f.id }}" class="carte doc-carte{{ ' a-valider' if c.attente }}" style="--i: {{ loop.index0 }}">
+    <span class="doc-page">
+      <span class="doc-genre">{{ a.genre }}</span>
+      <span class="doc-titre">{{ a.titre }}</span>
+      <span class="doc-corps">{{ a.texte }}</span>
+    </span>
+    <span class="doc-pied">
+      <span class="doc-pied-ligne">{{ statut_mission(f) }}{{ type_badge(f.type) }}</span>
+      <span class="meta">{{ f.identifier }} · {{ f.fin.strftime("%d/%m/%Y") if f.fin else "—" }}{% set activite = nom_contexte(contextes, f.context) %}{% if activite %} · {{ activite }}{% endif %}</span>
+    </span>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+{{ etat_vide("images", "Aucun livrable ici", "Les documents produits par les agents apparaîtront ici.", "/demande", "Nouvelle demande") }}
+{% endif %}
+{% endblock %}

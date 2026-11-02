@@ -1,0 +1,43 @@
+{% macro icone(nom, classe="") -%}
+<svg class="icone {{ classe }}" aria-hidden="true"><use href="#i-{{ nom }}"></use></svg>
+{%- endmacro %}
+
+{% macro lien_nav(chemin, nom_icone, libelle, actif, compteur=0, alerte=False) -%}
+<a href="{{ chemin }}" class="nav-lien{% if actif == chemin %} actif{% endif %}"{% if chemin == "/agents" %} hx-boost="false"{% endif %}>
+  {{ icone(nom_icone) }}<span>{{ libelle }}</span>
+  {% if compteur %}<span class="compteur{% if alerte %} compteur-alerte{% endif %}">{{ compteur }}</span>{% endif %}
+</a>
+{%- endmacro %}
+
+{% macro etat_vide(nom_icone, titre, texte, lien=None, libelle=None) -%}
+<div class="vide">
+  <div class="vide-icone">{{ icone(nom_icone) }}</div>
+  <p class="vide-titre">{{ titre }}</p>
+  <p class="vide-texte">{{ texte }}</p>
+  {% if lien %}<a href="{{ lien }}" class="btn btn-secondaire">{{ libelle }}</a>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro statut_mission(m) -%}
+{% set classes = {"AWAITING_INFORMATION": "statut-attente", "AWAITING_LAUNCH": "statut-attente", "AWAITING_RESULT": "statut-attente", "PLAN_REJECTED": "statut-refuse", "RESULT_REJECTED": "statut-refuse", "REVIEW_REQUIRED": "statut-refuse", "STOPPED_REVIEW_REQUIRED": "statut-refuse", "INTERRUPTED_REQUIRES_REVIEW": "statut-refuse", "SOURCE_UNAVAILABLE": "statut-refuse", "CAPABILITY_UNAVAILABLE": "statut-refuse", "NEEDS_INFORMATION": "statut-attente", "FRAMING": "statut-publie", "EXECUTING": "statut-publie", "QUEUED": "statut-nuit", "APPROVED": "statut-valide", "TECHNICAL_RECIPE_COMPLETE": "statut-valide"} %}
+<span class="statut {{ classes.get(m.status, 'statut-neutre') }}">{{ m.label }}</span>
+{%- endmacro %}
+
+{% macro nom_contexte(contextes, identifiant) -%}
+{% for c in contextes if c.id == identifiant %}{{ c.name }}{% else %}{{ "Toutes les activités" if identifiant == "all" else (identifiant or "") }}{% endfor %}
+{%- endmacro %}
+
+{% macro vignette(a, classe="") -%}
+<span class="doc-vignette {{ classe }}" aria-hidden="true">
+  <span class="doc-genre">{{ a.genre if a else "En préparation" }}</span>
+  {% if a %}<span class="doc-titre">{{ a.titre }}</span><span class="doc-corps">{{ a.texte }}</span>{% endif %}
+</span>
+{%- endmacro %}
+
+{% macro tuile_type(t) -%}
+<span class="tuile-type">{{ icone({"analyse": "chart-bar", "benchmark": "loupe", "contenu": "pencil-simple-line"}.get(t, "images")) }}</span>
+{%- endmacro %}
+
+{% macro type_badge(t) -%}
+{% if t %}<span class="badge">{{ {"analyse": "Analyse", "benchmark": "Benchmark", "contenu": "Contenu"}.get(t, t) }}</span>{% endif %}
+{%- endmacro %}

@@ -157,3 +157,21 @@ class ContextInputTests(TestCase):
             self.assertEqual(caught.exception.code,409);child.assert_not_called()
         finally:ctx.EXTRACTION_LOCK.release()
         self.assertFalse(ctx.view(self.cid,CFG)['documents'])
+
+
+class FrontAttachmentTests(TestCase):
+    def setUp(self):base.WorkspaceTests.setUp(self)
+
+    def test_demande_libre_avec_fichier_parcours_reel_du_dossier(self):
+        from coordination import front,missions as m
+        rid=str(uuid4());recu=[]
+        def creer(valeurs):
+            recu.append(valeurs);return {'id':str(uuid4()),'identifier':'LAB-9','message':'Reçue.'}
+        with patch.object(m,'PRIVATE',self.root),patch.object(a,'generate') as modele:
+            mission=front.deposer_pieces(rid,'Aide-moi à exploiter ce document joint.','lab',[('note.txt',b'Une note utile.')],CFG,creer)
+            self.assertEqual(mission['identifier'],'LAB-9');modele.assert_not_called()
+            self.assertEqual(len(recu),1);self.assertEqual(recu[0]['context'],'lab')
+            self.assertIn('Aide-moi à exploiter',recu[0]['description']);self.assertIn('1 pièce(s)',recu[0]['description'])
+            # Un nouvel envoi du même formulaire ne crée ni dossier ni mission.
+            self.assertEqual(front.deposer_pieces(rid,'Aide-moi à exploiter ce document joint.','lab',[('note.txt',b'Une note utile.')],CFG,creer)['identifier'],'LAB-9')
+            self.assertEqual(len(recu),1)

@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icone, etat_vide, nom_contexte %}
+{% block titre %}Leçons{% endblock %}
+{% block sous_titre %}Ce que l'équipe retient de chaque travail refusé. Validées, elles s'appliquent aux prochaines étapes.{% endblock %}
+{% macro portee(l) %}
+<div class="champs-ligne">
+  <fieldset class="champ"><legend>Rôles concernés</legend>
+    <div class="validation-reglages">{% for id, nom in roles.items() %}<label class="case"><input type="checkbox" name="roles" value="{{ id }}"{% if id in (l.roles if l else ["WRITER", "RESEARCH"]) %} checked{% endif %}>{{ nom }}</label>{% endfor %}</div>
+    <p class="aide">Le contrôle qualité vérifie toutes les leçons actives.</p>
+  </fieldset>
+  <div class="champ"><label>Portée<select name="contexte"><option value="all">Toutes les activités</option>{% for c in contextes %}<option value="{{ c.id }}"{% if l and l.context == c.id %} selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></label></div>
+</div>
+{% endmacro %}
+{% block actions %}{% endblock %}
+{% block contenu %}
+{% if en_attente %}<span hx-get="/lecons" hx-trigger="every 8s" hx-select="#lecons-vivant" hx-target="#lecons-vivant" hx-swap="outerHTML" hidden></span>{% endif %}
+<details class="carte strategie">
+  <summary>{{ icone("plus") }}Donner une leçon</summary>
+  <form method="post" action="/lecons" class="lecon-directe">
+    <div class="champ"><label for="erreur">Ce qui n'allait pas</label><textarea id="erreur" name="erreur" rows="2" maxlength="1000"></textarea></div>
+    <div class="champ regle"><label for="regle">Règle à retenir <span class="facultatif">active dès l'enregistrement</span></label><textarea id="regle" name="regle" rows="3" maxlength="300" required></textarea></div>
+    {{ portee(none) }}
+    <div class="formulaire-pied"><button class="btn btn-primaire">Enregistrer la leçon</button></div>
+  </form>
+</details>
+<div id="lecons-vivant">
+<h2 class="section-titre">À valider{% if proposees %} <span class="compteur">{{ proposees|length }}</span>{% endif %}</h2>
+{% if not proposees %}{{ etat_vide("sparkle", "Aucune leçon en attente", "Chaque travail refusé ou corrigé par le contrôle qualité apparaîtra ici.") }}{% endif %}
+<div class="liste">
+{% for l in proposees %}
+  <article class="carte revue" style="--i: {{ loop.index0 }}">
+    <header class="revue-entete">
+      <span class="statut statut-attente">{{ l.origin_label }}</span>
+      {% if l.identifier %}<a href="/missions/{{ l.mission_id }}" class="badge">{{ l.identifier }}</a>{% endif %}
+      <span class="meta identifiant">Leçon #{{ l.id }}</span>
+    </header>
+    <dl class="analyse"><dt>Erreur constatée</dt><dd class="pre">{{ l.error }}</dd>{% if l.cause %}<dt>Cause probable</dt><dd>{{ l.cause }}</dd>{% endif %}</dl>
+    <form method="post" action="/lecons/{{ l.id }}/valider" class="lecon-directe">
+      <div class="champ regle"><label for="regle-{{ l.id }}">Règle proposée <span class="facultatif">{{ {"pending": "l'assistant local prépare une proposition…", "failed": "à écrire : aucune proposition disponible", "none": "à écrire"}.get(l.suggestion, "proposée par l'assistant local, modifiable") }}</span></label><textarea id="regle-{{ l.id }}" name="regle" rows="3" maxlength="300" required>{{ l.rule }}</textarea></div>
+      {{ portee(l) }}
+      <footer class="revue-actions"><button class="btn btn-primaire">{{ icone("check") }}<span>Valider la leçon</span></button><button class="btn btn-secondaire" formaction="/lecons/{{ l.id }}/refuser" formnovalidate>{{ icone("x") }}<span>Refuser</span></button></footer>
+    </form>
+  </article>
+{% endfor %}
+</div>
+<h2 class="section-titre">Actives{% if actives %} <span class="compteur">{{ actives|length }}</span>{% endif %}</h2>
+{% if not actives %}{{ etat_vide("sparkle", "Aucune leçon active", "Une leçon validée entre dans les consignes des agents à la prochaine étape de mission.") }}{% endif %}
+<div class="liste">
+{% for l in actives %}
+  <article class="carte revue regle" style="--i: {{ loop.index0 }}">
+    <header class="revue-entete"><span class="identifiant-gauche">#{{ l.id }}</span><span class="regle-active">{{ l.rule }}</span>
+      <form method="post" action="/lecons/{{ l.id }}/retirer"><button class="btn btn-fantome btn-petit">Retirer</button></form></header>
+    <p class="aide">{% for r in l.roles %}{{ tous_roles[r] }}{% if not loop.last %}, {% endif %}{% endfor %} · {{ nom_contexte(contextes, l.context) }} · {{ l.origin_label }}</p>
+  </article>
+{% endfor %}
+</div>
+</div>
+{% endblock %}

@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icone, etat_vide, statut_mission, vignette %}
+{% block titre %}Recherche{% endblock %}
+{% block sous_titre %}Dans les missions et les leçons.{% endblock %}
+{% block contenu %}
+<form method="get" action="/recherche" class="recherche-grande" role="search">{{ icone("loupe") }}<input type="search" name="q" value="{{ q }}" placeholder="Ex. plateaux, SEO, concurrents…" aria-label="Rechercher" autofocus><button class="btn btn-primaire">Rechercher</button></form>
+{% if trop_court %}<p class="vide-court">Tapez au moins deux lettres.</p>
+{% elif cherche and not resultats %}{{ etat_vide("loupe", "Aucun résultat", "Rien ne contient « " ~ q ~ " ». Essayez un autre mot.") }}
+{% elif resultats %}
+  <p class="aide recherche-compte">{{ resultats|length }} résultat{{ "s" if resultats|length > 1 }}</p>
+  <ol class="resultats">{% for r in resultats %}
+    {% if r.genre == "mission" %}{% set f = r.fiche %}
+    <li><a href="/missions/{{ f.id }}" class="carte resultat"><span class="mini-vignette mini-doc">{{ icone("images") }}</span><span class="resultat-corps"><span class="resultat-meta">{{ statut_mission(f) }}<span class="meta">{{ f.fin|date_fr if f.fin else "" }}</span><span class="meta identifiant">{{ f.identifier }}</span></span><span class="resultat-extrait">{{ f.title }}</span></span></a></li>
+    {% else %}{% set l = r.lecon %}
+    <li><a href="/lecons" class="carte resultat"><span class="mini-vignette mini-doc">{{ icone("sparkle") }}</span><span class="resultat-corps"><span class="resultat-meta"><span class="statut statut-publie">Leçon</span><span class="meta identifiant">#{{ l.id }}</span></span><span class="resultat-extrait">{{ l.rule or l.error }}</span></span></a></li>
+    {% endif %}
+  {% endfor %}</ol>
+{% endif %}
+{% endblock %}

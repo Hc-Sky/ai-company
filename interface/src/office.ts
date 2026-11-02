@@ -203,4 +203,4 @@ $('#motion-toggle').onclick=()=>{motionPaused=!motionPaused;updateMotion()};func
 $('#room-fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await $('.pixel-room').requestFullscreen()}catch{$('#office-live').textContent='Agrandissez le panneau du navigateur pour voir le bureau en grand.'}};
 $('#replay-stop').onclick=()=>stopReplay();
 function setBubble(agentId:string,text:string){const id=identities.get(agentId);const pin=id?pins.get(id):null;if(!pin)return;let bubble=pin.querySelector('em');if(!text){bubble?.remove();return;}if(!bubble){bubble=document.createElement('em');bubble.className='office-bubble';pin.prepend(bubble);}bubble.textContent=text;}
-(window as any).atelierOffice={setBubble,replay:replayMission,showAgent:(id:string)=>{focus=id;showAgent(id)}};init();
+(window as any).atelierOffice={setBubble,replay:replayMission,showAgent:(id:string)=>{focus=id;showAgent(id)},clearFocus:()=>{focus=null}};init();

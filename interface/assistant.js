@@ -163,7 +163,7 @@ function decisionForm(d){
     const submit=el('button','Transmettre mes précisions','primary');submit.type='submit';form.append(submit,feedback);
     form.onsubmit=e=>{e.preventDefault();const answers=questions.map(q=>({questionId:q.id,optionIds:q.answerMode==='single_select'?[form.elements[q.id].value]:[],...(q.answerMode==='single_select'?{}:{otherText:form.elements[q.id].value})}));decide(d,{action:'answer',answers},form,feedback);};
   }else{
-    form.append(markdown(d.card.payload.detailsMarkdown||''));const label=el('label','Un point à revoir ?');label.htmlFor='decision-reason';const reason=el('textarea');reason.id=label.htmlFor;reason.name='reason';reason.rows=2;reason.maxLength=1000;reason.placeholder='Précisez ce qui devrait changer…';form.append(label,reason);
+    form.append(markdown(d.card.payload.detailsMarkdown||''));const label=el('label','Un point à revoir ? Il deviendra une leçon à valider.');label.htmlFor='decision-reason';const reason=el('textarea');reason.id=label.htmlFor;reason.name='reason';reason.rows=2;reason.maxLength=1000;reason.placeholder='Précisez ce qui devrait changer…';form.append(label,reason);
     const accept=el('button',d.card.payload.acceptLabel||'Valider','primary'),reject=el('button',d.card.payload.rejectLabel||'À revoir');accept.type='submit';reject.type='button';
     if(d.status==='AWAITING_RESULT'&&!d.result_matches_review){accept.disabled=true;form.append(el('p','Le résultat ne correspond plus au contrôle. Une vérification est nécessaire.','feedback error'));}
     reject.onclick=()=>decide(d,{action:'reject',reason:reason.value},form,feedback);form.onsubmit=e=>{e.preventDefault();if(!accept.disabled)decide(d,{action:'accept'},form,feedback);};form.append(accept,reject,feedback);

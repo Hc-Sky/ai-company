@@ -11,8 +11,10 @@ from typing import Literal
 import urllib.error
 
 from fastapi import APIRouter,Depends,HTTPException,Request,Query
-from fastapi.responses import HTMLResponse,RedirectResponse,FileResponse
+from fastapi.responses import HTMLResponse,FileResponse
 from pydantic import BaseModel,ConfigDict,Field
+
+from coordination import lessons
 
 ROOT=Path(__file__).resolve().parents[1]
 ASSETS=ROOT/'interface'
@@ -68,10 +70,6 @@ def artifact(job,name):
     return {'text':p.read_text(),'sha256':m.sha(p)}
 
 
-@router.get('/')
-def home():return RedirectResponse('/atelier')
-
-
 @router.get('/atelier',response_class=HTMLResponse)
 def index(request:Request):
     return browser_page(request,'index.html')
@@ -95,7 +93,7 @@ def browser_page(request:Request,filename:str):
 
 @router.get('/atelier/assets/{name}')
 def assets(name:str):
-    if name not in {'shell.js','app.js','app.css','shell.css','office.js','office.css','assistant.js','assistant.css','documents.js','context-inputs.js','library.css','library.js','library-model.js'}:raise HTTPException(404)
+    if name not in {'shell.js','app.js','app.css','shell.css','office.js','office.css','assistant.js','assistant.css','documents.js','context-inputs.js','library.css','library.js','library-model.js','Geist-Variable.woff2'}:raise HTTPException(404)
     return FileResponse(ASSETS/name,headers={'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff'})
 
 
@@ -133,10 +131,69 @@ def snapshot():
     return {'office':project(rows,jobs,agents,runs,pending),'updated_at':datetime.now(timezone.utc).isoformat(),'maintenance':m.maintenance(),
             'missions':sorted(rows,key=lambda r:r.get('updated_at') or '',reverse=True),
             'drafts':preparing_dossiers(cfg),
+            'lessons_pending':lessons.pending_count(lessons_db()),
             'contexts':[{'id':k,'name':v['name']} for k,v in cfg['contexts'].items() if v.get('enabled',True)],
             'capabilities':m.capabilities.overview(),
             'agents':[{'id':a['id'],'name':a['name'],'role':a.get('role'),'title':a.get('title'),'status':a['status'],
                        'live_runs':[{'id':r['id'],'status':r.get('status')} for r in runs if r.get('agentId')==a['id']]} for a in sorted(agents,key=lambda row:row['name'].casefold())]}
+
+
+class LessonDecision(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    rule:str=Field(default='',max_length=lessons.RULE_MAX)
+    roles:list[Literal['CMO','WRITER','RESEARCH','QA']]=Field(default_factory=list,max_length=4)
+    context:str=Field(default='all',max_length=80)
+
+
+class LessonNew(LessonDecision):
+    error:str=Field(default='',max_length=1000)
+
+
+class LessonRefusal(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    comment:str=Field(default='',max_length=600)
+
+
+def lessons_db():return manager().JOBS.parent/'lessons.sqlite'
+
+
+def lesson_scope(body):
+    if body.context!='all' and body.context not in manager().config()['contexts']:raise HTTPException(422,'Activité inconnue.')
+
+
+def lesson_action(action):
+    if manager().maintenance():raise HTTPException(503,'Le laboratoire est en maintenance.')
+    try:return action()
+    except lessons.LessonError as exc:raise HTTPException(409,str(exc))
+
+
+@router.get('/atelier/api/lessons',dependencies=[Depends(guard)])
+def lesson_list():
+    db=lessons_db();lessons.start_suggestions(db)
+    return {'proposed':lessons.listing(db,'proposed'),'approved':lessons.listing(db,'approved'),'roles':lessons.ROLES,
+            'contexts':[{'id':k,'name':v['name']} for k,v in manager().config()['contexts'].items() if v.get('enabled',True)]}
+
+
+@router.post('/atelier/api/lessons',dependencies=[Depends(guard)])
+def lesson_create(body:LessonNew):
+    lesson_scope(body)
+    return lesson_action(lambda:lessons.add_manual(lessons_db(),body.error,body.rule,body.roles,body.context))
+
+
+@router.post('/atelier/api/lessons/{lesson_id}/approve',dependencies=[Depends(guard)])
+def lesson_approve(lesson_id:int,body:LessonDecision):
+    lesson_scope(body)
+    return lesson_action(lambda:lessons.approve(lessons_db(),lesson_id,body.rule,body.roles,body.context))
+
+
+@router.post('/atelier/api/lessons/{lesson_id}/reject',dependencies=[Depends(guard)])
+def lesson_reject(lesson_id:int,body:LessonRefusal):
+    return lesson_action(lambda:lessons.reject(lessons_db(),lesson_id,body.comment))
+
+
+@router.post('/atelier/api/lessons/{lesson_id}/retire',dependencies=[Depends(guard)])
+def lesson_retire(lesson_id:int):
+    return lesson_action(lambda:lessons.retire(lessons_db(),lesson_id))
 
 
 @router.get('/atelier/api/missions/{iid}',dependencies=[Depends(guard)])

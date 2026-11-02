@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icone, etat_vide, statut_mission, type_badge %}
+{% block titre %}Historique{% endblock %}
+{% block sous_titre %}Toutes les missions, de la plus récente à la plus ancienne.{% endblock %}
+{% block contenu %}
+{% if not lignes %}{{ etat_vide("clock-counter-clockwise", "Aucun historique", "Les missions apparaîtront ici.") }}{% else %}
+<div class="carte tableau">{% for f in lignes %}
+  <div class="ligne" style="--i: {{ loop.index0 }}"><div class="ligne-entete">{{ statut_mission(f) }}{{ type_badge(f.type) }}<span class="meta">{{ f.fin|date_fr if f.fin else "—" }}</span><span class="meta identifiant">{{ f.identifier }}</span></div><p class="extrait"><a href="/missions/{{ f.id }}">{{ f.title }}</a></p></div>
+{% endfor %}</div>{% endif %}
+{% endblock %}
