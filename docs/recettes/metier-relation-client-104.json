@@ -1,0 +1,31 @@
+{
+  "mission": "LAB-104",
+  "date": "2026-11-02",
+  "metier": "relation-client",
+  "cas": "fictif, demande de plateaux pour un séminaire avec allergies",
+  "parcours": [
+    "CMO",
+    "WRITER",
+    "QA"
+  ],
+  "agent_production": "Content Writer IA, avant la création de l’agent dédié",
+  "moteur": {
+    "model": "gpt-6.1-sol",
+    "modelReasoningEffort": "low"
+  },
+  "verdict_qa": "PASS",
+  "validation_humaine": "APPROVED",
+  "tokens": 253139,
+  "lecture_qa_caracteres": 7311,
+  "constats": [
+    "Métier retenu seul par le cadrage",
+    "Prix, disponibilité et allergies restés à confirmer",
+    "Liste « À confirmer » fournie",
+    "Ton signalé comme proposition, faute d’exemples"
+  ],
+  "limites": [
+    "Un seul cas, fictif",
+    "Pas d’exemples de ton réels",
+    "Agent dédié non encore exercé"
+  ]
+}

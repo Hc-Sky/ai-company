@@ -5,7 +5,7 @@
     {
       "id": "relation-client",
       "nom": "Relation client et conciergerie",
-      "statut": "en_qualification",
+      "statut": "actif",
       "types": [
         "contenu",
         "analyse"
