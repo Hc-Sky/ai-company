@@ -46,7 +46,7 @@
     <div class="sidebar-pied">
       <div class="usage">
         {% if bandeau.derniere %}
-        <p class="usage-titre" title="Dernière mission mesurée, comparée au plafond fixé par mission. Le quota restant de l'abonnement Codex n'est pas connu.">Dernière mission · {{ bandeau.derniere }}</p>
+        <p class="usage-titre" title="Dernière mission mesurée, comparée au plafond fixé par mission. Le quota restant de l'abonnement Codex n'est pas connu.">Dernière mission · {{ bandeau.derniere }}{% if bandeau.en_reprise %} · reprise{% endif %}</p>
         {% for libelle, pct, valeur in (("Tokens", bandeau.pct_tokens, bandeau.texte_tokens), ("Agents lancés", bandeau.pct_lancements, bandeau.texte_lancements)) %}
           <div class="usage-ligne">
             <span class="usage-libelle">{{ libelle }}</span><span class="chiffre">{{ valeur }}</span>

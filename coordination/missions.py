@@ -33,6 +33,7 @@ CONFIG=ROOT/'coordination/missions-config.json'
 BASE='http://127.0.0.1:3100/api'
 TEAM=['CMO','WRITER','QA']
 ACTIVE={'FRAMING','EXECUTING'}
+MAX_REPRISES=2
 CHILDREN={}
 MODULE_SHA256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
 app=FastAPI(title='Missions documentaires',docs_url=None,redoc_url=None)
@@ -146,7 +147,7 @@ def comment(job,body):api('POST','/issues/'+job['issue_id']+'/comments',{'body':
 def claim(job,phase,spawn=subprocess.Popen):
     # Persist before spawning. An uncertain launch is never automatically replayed.
     job.pop('all_agents_paused',None)
-    job.update(status='FRAMING' if phase in {'frame','clarify'} else 'EXECUTING',phase=phase,dispatch_at=time.time(),pid=None);save(job)
+    job.update(status='FRAMING' if phase in {'frame','clarify','reframe'} else 'EXECUTING',phase=phase,dispatch_at=time.time(),pid=None);save(job)
     private=PRIVATE/job['issue_id'];private.mkdir(mode=0o700,exist_ok=True)
     try:
         with open(private/('v'+str(job['version'])+'-'+phase+'.log'),'a') as log:
@@ -155,7 +156,22 @@ def claim(job,phase,spawn=subprocess.Popen):
     except Exception:
         job['status']='DISPATCH_FAILED_REQUIRES_REVIEW';save(job);raise
 
+def reprises_restantes(job,phase):
+    return MAX_REPRISES-sum(r['phase']==phase for r in job.get('reprises',[]))
+
+def demander_reprise(job,phase,motif):
+    """Un refus motivé relance le travail, dans la limite prévue. Rien n'est validé sans une nouvelle décision humaine."""
+    motif=str(motif or '').strip()
+    if not motif or reprises_restantes(job,phase)<=0:return False
+    job.setdefault('reprises',[]).append({'numero':len(job.get('reprises',[]))+1,'phase':phase,'motif':motif[:1000],'demandee_le':time.time()})
+    job['status']='REPRISE_DEMANDEE';save(job)
+    return True
+
 def reconcile(job):
+    if job['status']=='REPRISE_DEMANDEE':
+        try:current_issue(job);return job['reprises'][-1]['phase']
+        except ValueError as exc:
+            job.update(status='REVIEW_REQUIRED',error=str(exc));save(job);comment(job,str(exc));return None
     if job['status']=='AWAITING_INFORMATION':
         try:
             current_issue(job)
@@ -174,6 +190,9 @@ def reconcile(job):
         if card and card['status'] in {'rejected','superseded','cancelled'}:
             job['status']='PLAN_REJECTED' if key=='launch_interaction_id' else 'RESULT_REJECTED';save(job)
             if card['status']=='rejected':lessons.from_rejection(JOBS.parent/'lessons.sqlite',job,card,key)
+            if card['status']=='rejected' and demander_reprise(job,'reframe' if key=='launch_interaction_id' else 'rework',(card.get('result') or {}).get('reason')):
+                comment(job,'Refus enregistré : le travail reprend avec ce motif, puis revient à votre validation.')
+                return None
             comment(job,'Demande à retravailler. Modifier la description pour préparer une nouvelle version ; aucun rejeu automatique des agents.')
             return None
         if not card or card['status']!='accepted':return None

@@ -20,11 +20,14 @@ def quand(value):
 
 
 def nom_etape(cle):
+    if cle.startswith('WRITER_REPRISE'):return 'Reprise'
+    if cle.startswith('QA_REPRISE'):return 'Recontrôle'
     return 'Cadrage' if cle.startswith('CMO') else ETAPES.get(cle,cle.replace('_',' ').capitalize())
 
 
 def statut_etape(status):
-    return {'succeeded':'terminé','running':'en_cours','queued':'à_faire','failed':'échec','cancelled':'échec','timed_out':'échec'}.get(status,'à_faire')
+    # Le superviseur écrit RUNNING pendant un run, Paperclip succeeded ou failed à la fin.
+    return {'succeeded':'terminé','running':'en_cours','queued':'à_faire','failed':'échec','cancelled':'échec','timed_out':'échec'}.get(str(status or '').lower(),'à_faire')
 
 
 def lire_job(iid):
@@ -63,7 +66,7 @@ def fiche(row):
     return {**row,'job':job,'type':(job.get('capability_selection') or {}).get('id'),'etapes':etapes,'fin':fin,'date':fin.strftime('%d/%m') if fin else '—',
             'tokens':usage.get('reported_tokens_known'),'sortie':usage.get('output_tokens_known'),'lancements':usage.get('agent_runs_or_reservations'),'duree_s':usage.get('agent_duration_seconds_known'),
             'cache':round(100*cache/entrees,1) if entrees and cache is not None else None,'mesure_complete':usage.get('usage_complete'),'stades':usage.get('stages') or [],
-            'corrections':sum(e['cle']=='WRITER_REVISION' for e in etapes)}
+            'corrections':sum(e['cle'].startswith('WRITER_') for e in etapes),'reprises':job.get('reprises',[]),'base_tokens':(job.get('usage_base') or {}).get('tokens',0),'base_runs':(job.get('usage_base') or {}).get('runs',0)}
 
 
 def fiches(rows):
@@ -217,7 +220,7 @@ def raison(texte):
     return texte
 
 
-GROUPES=[('Cadrage',('CMO',)),('Production',('WRITER','RESEARCH')),('Contrôle',('QA',))]
+MINIMUM=datetime.min.replace(tzinfo=timezone.utc)
 
 
 def etat_groupe(etapes,prefixes):
@@ -233,7 +236,12 @@ def parcours(fiche):
     noms=['Reçue','Cadrage','Votre accord','Recherche' if recherche else 'Production','Contrôle','Votre accord','Terminée']
     position,etat={'QUEUED':(0,'en_cours'),'FRAMING':(1,'en_cours'),'AWAITING_INFORMATION':(1,'attente'),'NEEDS_INFORMATION':(1,'attente'),'AWAITING_LAUNCH':(2,'attente'),'PLAN_REJECTED':(2,'refuse'),'AWAITING_RESULT':(5,'attente'),'RESULT_REJECTED':(5,'refuse'),'CAPABILITY_UNAVAILABLE':(1,'echec'),'SOURCE_UNAVAILABLE':(1,'echec')}.get(status,(None,None))
     if status=='EXECUTING':
-        position=4 if controle or (production and all(e['statut']=='terminé' for e in production)) else 3;etat='en_cours'
+        # L'étape la plus récente décide : une reprise repasse par la production après un contrôle.
+        dernier=(production+controle) and max(production+controle,key=lambda e:(e.get('debut') or MINIMUM))
+        dans_controle=bool(dernier) and (dernier['cle'].startswith('QA')==(dernier['statut']!='terminé'))
+        position=4 if dans_controle else 3;etat='en_cours'
+    elif status=='REPRISE_DEMANDEE':
+        position=1 if ((fiche.get('reprises') or [{}])[-1]).get('phase')=='reframe' else 3;etat='en_cours'
     elif status in {'APPROVED','TECHNICAL_RECIPE_COMPLETE','CLOSED'}:position,etat=6,'fait'
     elif position is None:
         # Mission arrêtée ou fermée : on s'arrête à la dernière étape réellement commencée.

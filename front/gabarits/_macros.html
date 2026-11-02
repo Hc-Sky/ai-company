@@ -19,7 +19,7 @@
 {%- endmacro %}
 
 {% macro statut_mission(m) -%}
-{% set classes = {"AWAITING_INFORMATION": "statut-attente", "AWAITING_LAUNCH": "statut-attente", "AWAITING_RESULT": "statut-attente", "PLAN_REJECTED": "statut-refuse", "RESULT_REJECTED": "statut-refuse", "REVIEW_REQUIRED": "statut-refuse", "STOPPED_REVIEW_REQUIRED": "statut-refuse", "INTERRUPTED_REQUIRES_REVIEW": "statut-refuse", "SOURCE_UNAVAILABLE": "statut-refuse", "CAPABILITY_UNAVAILABLE": "statut-refuse", "NEEDS_INFORMATION": "statut-attente", "FRAMING": "statut-publie", "EXECUTING": "statut-publie", "QUEUED": "statut-nuit", "APPROVED": "statut-valide", "TECHNICAL_RECIPE_COMPLETE": "statut-valide"} %}
+{% set classes = {"AWAITING_INFORMATION": "statut-attente", "AWAITING_LAUNCH": "statut-attente", "AWAITING_RESULT": "statut-attente", "PLAN_REJECTED": "statut-refuse", "RESULT_REJECTED": "statut-refuse", "REVIEW_REQUIRED": "statut-refuse", "STOPPED_REVIEW_REQUIRED": "statut-refuse", "INTERRUPTED_REQUIRES_REVIEW": "statut-refuse", "SOURCE_UNAVAILABLE": "statut-refuse", "CAPABILITY_UNAVAILABLE": "statut-refuse", "NEEDS_INFORMATION": "statut-attente", "REPRISE_DEMANDEE": "statut-publie", "FRAMING": "statut-publie", "EXECUTING": "statut-publie", "QUEUED": "statut-nuit", "APPROVED": "statut-valide", "TECHNICAL_RECIPE_COMPLETE": "statut-valide"} %}
 <span class="statut {{ classes.get(m.status, 'statut-neutre') }}">{{ m.label }}</span>
 {%- endmacro %}
 

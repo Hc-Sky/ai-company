@@ -32,7 +32,7 @@ ENTETES={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Frame-
          'Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"}
 EXTENSIONS={'.css','.js','.woff2','.png','.txt'}
 ATTENTION={'AWAITING_INFORMATION','AWAITING_LAUNCH','AWAITING_RESULT','PLAN_REJECTED','RESULT_REJECTED','REVIEW_REQUIRED','SOURCE_UNAVAILABLE','CAPABILITY_UNAVAILABLE','STOPPED_REVIEW_REQUIRED','INTERRUPTED_REQUIRES_REVIEW','NEEDS_INFORMATION'}
-ACTIFS={'FRAMING','EXECUTING','QUEUED'}
+ACTIFS={'FRAMING','EXECUTING','QUEUED','REPRISE_DEMANDEE'}
 FINIS={'APPROVED','TECHNICAL_RECIPE_COMPLETE','CLOSED'}
 CLOS=FINIS|{'CANCELLED','DEFERRED_BY_USER'}
 # Rôle fonctionnel affiché, comme dans noctua ; le nom technique Paperclip reste visible en info-bulle.
@@ -128,8 +128,8 @@ def bandeau(data,etat_erreur,liste):
     pct=lambda v,m:round(100*v/m) if v is not None and m else None
     return {'nb_a_valider':sum(m['status'] in ATTENTION for m in missions),'nb_lecons':data.get('lessons_pending',0),'nb_actifs':sum(m['status'] in ACTIFS for m in missions),
             'en_ligne':etat_erreur is None,'maintenance':data.get('maintenance',False),'disque_go':shutil.disk_usage(ROOT).free/1073741824,
-            'derniere':derniere['identifier'] if derniere else None,'pct_tokens':pct(derniere['tokens'],plafond_t) if derniere else None,'pct_lancements':pct(derniere['lancements'],plafond_l) if derniere else None,
-            'texte_tokens':tableau.court(derniere['tokens'])+' / '+tableau.court(plafond_t) if derniere and plafond_t else '—','texte_lancements':str(derniere['lancements'] or 0)+' / '+str(plafond_l) if derniere and plafond_l else '—'}
+            'derniere':derniere['identifier'] if derniere else None,'pct_tokens':pct(derniere['tokens']-derniere['base_tokens'],plafond_t) if derniere else None,'pct_lancements':pct((derniere['lancements'] or 0)-derniere['base_runs'],plafond_l) if derniere else None,
+            'en_reprise':bool(derniere and derniere['base_tokens']),'texte_tokens':tableau.court(derniere['tokens']-derniere['base_tokens'])+' / '+tableau.court(plafond_t) if derniere and plafond_t else '—','texte_lancements':str((derniere['lancements'] or 0)-derniere['base_runs'])+' / '+str(plafond_l) if derniere and plafond_l else '—'}
 
 
 def rendre(request,gabarit,actif,etat_erreur=None,data=None,liste=None,**contexte):
@@ -260,6 +260,9 @@ def suivi_direct(detail,data):
             try:action=tableau.action_courante(portal.agent_activity(membre['agent_id'])['items'])
             except HTTPException:action=''
             return {'titre':nom+(' travaille sur votre demande' if membre.get('running') else ' va commencer'),'action':action,'agent_id':membre['agent_id'],'precision':None}
+    if status=='REPRISE_DEMANDEE':
+        motif=(detail.get('reprises') or [{}])[-1].get('motif','')
+        return {'titre':'Votre refus est enregistré : le travail va reprendre','action':'Votre motif : '+motif if motif else '','agent_id':None,'precision':'Le superviseur relance l’équipe dans la minute.'}
     if status=='QUEUED':return {'titre':'Demande reçue','action':'','agent_id':None,'precision':'Le superviseur la prend en charge dans la minute.'}
     if status in {'FRAMING','EXECUTING'}:return {'titre':'Le superviseur prépare l’étape suivante','action':'','agent_id':None,'precision':'L’agent suivant démarre dans quelques instants.'}
     if status in {'AWAITING_INFORMATION','AWAITING_LAUNCH','AWAITING_RESULT'}:return {'titre':'Votre réponse est enregistrée','action':'','agent_id':None,'precision':'La suite démarre dans la minute.'}
@@ -270,12 +273,19 @@ def suivi_direct(detail,data):
 def direct():
     """Ce que le navigateur doit signaler : décisions attendues, leçons à valider, missions en cours."""
     data,erreur=instantane();attentes=[]
-    quoi={'AWAITING_INFORMATION':'une question vous attend','AWAITING_LAUNCH':'le cadrage attend votre accord','AWAITING_RESULT':'le résultat attend votre accord'}
+    quoi={'AWAITING_INFORMATION':'une question vous attend','AWAITING_LAUNCH':'le cadrage attend votre accord','AWAITING_RESULT':'le résultat attend votre accord','RESULT_REJECTED':'refusée : à relancer ou à fermer','PLAN_REJECTED':'refusée : à relancer ou à fermer'}
     for m in travail(data):
         if m['status'] in ATTENTION:attentes.append({'cle':m['id']+':'+m['status']+':'+str(m.get('version')),'mission':m['id'],'identifiant':m['identifier'],'texte':quoi.get(m['status'],'à vérifier'),'lien':'/missions/'+m['id']})
     lecons=data.get('lessons_pending',0)
     if lecons:attentes.append({'cle':'lecons:'+str(lecons),'mission':None,'identifiant':'Leçons','texte':'une leçon attend votre validation' if lecons==1 else str(lecons)+' leçons attendent votre validation','lien':'/lecons'})
     return {'en_ligne':erreur is None,'attentes':attentes,'nb_a_valider':sum(m['status'] in ATTENTION for m in travail(data)),'nb_lecons':lecons,'nb_actifs':sum(m['status'] in ACTIFS for m in travail(data))}
+
+
+@router.post('/missions/{iid}/reprendre',dependencies=[Depends(garde)])
+async def relancer(iid:str,request:Request):
+    valeurs=await champs(request)
+    try:return retour('/missions/'+iid,info=portal.reprendre(iid,un(valeurs,'motif'))['message'])
+    except HTTPException as exc:return retour('/missions/'+iid,erreur=str(exc.detail))
 
 
 @router.post('/missions/{iid}/fermer',dependencies=[Depends(garde)])

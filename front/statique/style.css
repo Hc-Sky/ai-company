@@ -1427,3 +1427,8 @@ a.resultat:hover { border-color: var(--bordure-forte); box-shadow: var(--ombre-h
 .usage-ligne { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 2px 8px; margin-bottom: 8px; font-size: 12.5px; color: var(--texte-doux); }
 .usage-ligne .jauge { grid-column: 1 / -1; margin-top: 2px; }
 .usage-ligne .chiffre { font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+
+.reprise-formulaire { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 10px; font-size: 13.5px; }
+.reprise-formulaire label { font-weight: 550; }
+.reprise-formulaire textarea { width: 100%; box-sizing: border-box; }
+.reprise-motif { background: var(--accent-doux); color: var(--texte); margin: 0 0 12px; }

@@ -130,6 +130,51 @@ class InstructionTests(unittest.TestCase):
             self.assertIn('NEEDS_REVISION, avec le numéro',qa)
 
 
+class TravailReprisTests(unittest.TestCase):
+    def charger(self):
+        path=Path(__file__).resolve().parents[1]/'ops/executer-mission.py'
+        spec=importlib.util.spec_from_file_location('executer_reprise',path);module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module);return module
+
+    def test_roles_des_etapes_de_reprise(self):
+        w=self.charger()
+        self.assertEqual([w.role_etape(s) for s in ['WRITER_REPRISE_1','WRITER_REPRISE_1_FIX','QA_REPRISE_2','CMO_REPRISE_1','CMO_CLARIFY_1','WRITER_REVISION','QA_RECHECK','WRITER','QA','CMO']],['WRITER','WRITER','QA','CMO','CMO','WRITER','QA','WRITER','QA','CMO'])
+
+    def test_motif_et_lecons_dans_les_consignes_de_reprise(self):
+        w=self.charger()
+        with TemporaryDirectory() as tmp:
+            folder=Path(tmp)/'mission';(folder/'profils').mkdir(parents=True);(folder/'execution').mkdir()
+            for role in ['WRITER','QA','CMO']:(folder/'profils'/(role+'.md')).write_text('Profil '+role)
+            (folder/'execution/cadrage.json').write_text('{}')
+            lid=l.add_manual(Path(tmp)/'lessons.sqlite','','Citer chaque source',['WRITER'],'lbt')['id']
+            job={**JOB,'reprises':[{'numero':1,'phase':'rework','motif':'Plus court, un tableau'}]}
+            with patch.object(m,'JOBS',Path(tmp)/'jobs'),patch.object(m,'work',return_value=folder),patch.object(m,'plan',return_value={'type':'analyse'}),patch.object(w,'production_role',return_value='WRITER'),patch.object(w.capabilities,'guidance',return_value=''),patch.object(w.professions,'guidance',return_value=''),patch.object(w.dialogue,'transcript',return_value=''):
+                redaction=w.instructions(job,'WRITER_REPRISE_1');controle=w.instructions(job,'QA_REPRISE_1');correction=w.instructions(job,'WRITER_REPRISE_1_FIX');cadrage=w.instructions(job,'CMO_REPRISE_1')
+            self.assertIn('Plus court, un tableau',redaction);self.assertIn('Citer chaque source',redaction);self.assertIn('Réécrire execution/livrable.md',redaction)
+            self.assertIn('Plus court, un tableau',controle);self.assertIn('vérifier aussi que le livrable y répond',controle)
+            self.assertIn('controle-qualite.md',correction);self.assertIn('Plus court, un tableau',cadrage)
+            self.assertEqual(job['lessons_applied']['WRITER_REPRISE_1'],[lid])
+
+    def test_reprise_revient_a_une_nouvelle_validation(self):
+        w=self.charger()
+        with TemporaryDirectory() as tmp:
+            folder=Path(tmp)/'mission';(folder/'execution').mkdir(parents=True)
+            for nom in ['livrable.md','controle-qualite.md','verdict-qa.json']:(folder/'execution'/nom).write_text('version refusée')
+            job={**JOB,'status':'EXECUTING','steps':{},'reprises':[{'numero':1,'phase':'rework','motif':'Plus court'}]};etapes=[];cartes=[]
+            verdict={'verdict':'PASS','report_sha256':'abc','findings':[],'publication_authorized':False}
+            def confirmer(job,cle,*a,**k):
+                cartes.append((cle,a[1]));return 'nouvelle-carte'
+            def etape(job,stage,task):
+                etapes.append(stage)
+                if stage.startswith('WRITER'):(folder/'execution/livrable.md').write_text('nouvelle version')
+            with patch.object(m,'JOBS',Path(tmp)/'jobs'),patch.object(m,'work',return_value=folder),patch.object(m,'check_launch'),patch.object(w,'check_inputs'),patch.object(w,'configure'),patch.object(m,'save'),patch.object(m,'api'),patch.object(m,'comment'),patch.object(w,'child',side_effect=lambda j,r:{'id':r,'identifier':r}),patch.object(w,'run_stage',side_effect=etape),patch.object(m,'validate_result',return_value=verdict),patch.object(w.c,'update'),patch.object(m,'confirm',side_effect=confirmer):
+                w.rework(job)
+            self.assertEqual(etapes,['WRITER_REPRISE_1','QA_REPRISE_1'])
+            self.assertEqual(job['status'],'AWAITING_RESULT');self.assertEqual(job['result_interaction_id'],'nouvelle-carte')
+            self.assertEqual(cartes[0][0],'result-reprise-1');self.assertIn('Plus court',cartes[0][1])
+            self.assertEqual((folder/'execution/reprise-1/livrable.md').read_text(),'version refusée')
+            self.assertEqual(job['reviewed_report_sha256'],'abc')
+
+
 class HookTests(unittest.TestCase):
     def test_refus_de_carte_propose_mais_pas_une_annulation(self):
         with TemporaryDirectory() as tmp:

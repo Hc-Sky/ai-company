@@ -18,7 +18,8 @@
 
   {% if d.card %}
   <section class="carte revue revue-mission" id="post-{{ d.identifier }}">
-    <header class="revue-entete"><span class="statut statut-attente">{{ "Votre réponse est attendue" if d.card.kind == "ask_user_questions" else d.label }}</span>{{ type_badge(fiche.type if fiche) }}</header>
+    <header class="revue-entete"><span class="statut statut-attente">{{ "Votre réponse est attendue" if d.card.kind == "ask_user_questions" else d.label }}</span>{{ type_badge(fiche.type if fiche) }}{% if d.reprises %}<span class="meta">Nouvelle version · reprise {{ d.reprises|length }}</span>{% endif %}</header>
+    {% if d.reprises %}<p class="commentaire reprise-motif">{{ icone("info") }}<span>Votre dernier motif : {{ d.reprises[-1].motif }}</span></p>{% endif %}
     {% set document = d.documents.get("livrable.md") if d.status == "AWAITING_RESULT" else d.documents.get("cadrage.md") %}
     {% if document %}<div class="document-apercu document-grand">{{ document.text|markdown }}</div>{% elif d.card.payload.detailsMarkdown %}<div class="document-apercu document-grand">{{ d.card.payload.detailsMarkdown|markdown }}</div>{% endif %}
     {% with c = d.card, rang = 0, retour_vers = "/missions/" ~ d.id %}{% include "_decision.html" %}{% endwith %}
@@ -35,9 +36,21 @@
   </section>
   {% elif d.status in ("PLAN_REJECTED", "RESULT_REJECTED") %}
   <section class="carte en-cours arret">
-    <div class="en-cours-texte"><strong>Votre refus est enregistré.</strong>{% if d.revision_reason %}<p>Motif : {{ d.revision_reason }}</p>{% endif %}<p class="aide">Une leçon est proposée à partir de ce motif. Rien ne repart sans une nouvelle demande de votre part.</p></div>
-    <a href="/lecons" class="btn btn-primaire btn-petit">{{ icone("sparkle") }}Voir la leçon</a>
-    {% if d.can_revise %}<a href="/atelier/mission?mission={{ d.id }}" class="btn btn-secondaire btn-petit" hx-boost="false">Modifier la demande</a>{% endif %}
+    <div class="en-cours-texte">
+      <strong>Votre refus est enregistré, sans reprise en cours.</strong>
+      {% if d.reprise_possible %}
+      <form method="post" action="/missions/{{ d.id }}/reprendre" class="reprise-formulaire">
+        <label for="motif-reprise">Ce qui doit changer</label>
+        <textarea id="motif-reprise" name="motif" rows="3" maxlength="1000" required>{{ d.revision_reason }}</textarea>
+        <p class="aide">L'équipe reprend le travail avec ce motif, puis le résultat revient à votre validation. Cela consomme l'abonnement Codex.</p>
+        <button class="btn btn-primaire">{{ icone("arrow-counter-clockwise") }}Relancer avec ce motif</button>
+      </form>
+      {% else %}
+      {% if d.revision_reason %}<p>Motif : {{ d.revision_reason }}</p>{% endif %}
+      <p class="aide">Les reprises prévues pour cette mission ont été faites. Modifiez la demande pour repartir, ou fermez la mission.</p>
+      {% endif %}
+    </div>
+    {% if d.can_revise and not d.reprise_possible %}<a href="/atelier/mission?mission={{ d.id }}" class="btn btn-secondaire btn-petit" hx-boost="false">Modifier la demande</a>{% endif %}
   </section>
   {% elif d.stop_reason %}
   <section class="carte en-cours arret"><div class="en-cours-texte"><strong>Mission arrêtée.</strong><p>{{ d.stop_reason|raison }}</p></div></section>

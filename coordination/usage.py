@@ -47,6 +47,14 @@ def summary(job):
         'agent_duration_seconds_known':round(seconds,3),'durations_complete':durations_known,
         'cost_amount':None,'cost_status':'unpriced','account_quota_remaining':None,'stages':rows}
 
+def consomme(job):
+    """Lancements et tokens comptés contre le plafond : une reprise ouvre son propre budget."""
+    data=summary(job);base=job.get('usage_base') or {}
+    return data['agent_runs_or_reservations']-base.get('runs',0),data['reported_tokens_known']-base.get('tokens',0)
+
+def ouvrir_reprise(job):
+    data=summary(job);job['usage_base']={'runs':data['agent_runs_or_reservations'],'tokens':data['reported_tokens_known']}
+
 def effective_policy(job):
     if 'usage_policy' not in job:job['usage_policy']=copy.deepcopy(policy())
     # Validate the frozen policy by the same checks without accepting silent overrides.
@@ -58,15 +66,16 @@ def guard(job,stage):
     limits=effective_policy(job);data=summary(job)
     if stage in set(job.get('steps',{}))|set(job.get('usage_reservations',[])):raise UsageBlocked('Étape déjà lancée ou réservée : revue nécessaire')
     if data['unknown_usage_stages']:raise UsageBlocked('Consommation inconnue après un lancement : étape suivante refusée')
-    if data['agent_runs_or_reservations']>=limits['max_agent_runs']:raise UsageBlocked('Plafond de lancements agents atteint')
-    if data['reported_tokens_known']>=limits['max_reported_tokens']:raise UsageBlocked('Seuil de tokens déclarés atteint : étape suivante refusée')
+    lancements,tokens=consomme(job)
+    if lancements>=limits['max_agent_runs']:raise UsageBlocked('Plafond de lancements agents atteint')
+    if tokens>=limits['max_reported_tokens']:raise UsageBlocked('Seuil de tokens déclarés atteint : étape suivante refusée')
     job.setdefault('usage_reservations',[]).append(stage)
 
 def notice(job):
     data=summary(job);limits=effective_policy(job)
-    level='INFO'
-    if not data['usage_complete'] or data['agent_runs_or_reservations']>=limits['max_agent_runs'] or data['reported_tokens_known']>=limits['max_reported_tokens']:level='STOP_NEXT_STAGE'
-    elif data['reported_tokens_known']*100>=limits['max_reported_tokens']*limits['warning_percent'] or data['agent_runs_or_reservations']*100>=limits['max_agent_runs']*limits['warning_percent']:level='WARNING'
+    level='INFO';lancements,tokens=consomme(job)
+    if not data['usage_complete'] or lancements>=limits['max_agent_runs'] or tokens>=limits['max_reported_tokens']:level='STOP_NEXT_STAGE'
+    elif tokens*100>=limits['max_reported_tokens']*limits['warning_percent'] or lancements*100>=limits['max_agent_runs']*limits['warning_percent']:level='WARNING'
     return level,data
 
 def markdown(job):
@@ -76,6 +85,7 @@ def markdown(job):
     text+=f"Durée cumulée connue des runs : {data['agent_duration_seconds_known']} s. Mesures de consommation : "+('complètes.' if data['usage_complete'] else 'incomplètes ; étapes concernées : '+', '.join(data['unknown_usage_stages'])+'.')
     if not data['durations_complete']:text+=' Durées partielles.'
     text+='\n\nCoût monétaire non chiffré ; quota restant du compte inconnu. Ces tokens ne sont pas un montant facturé ni un pourcentage de l’abonnement.'
+    if job.get('usage_base'):text+=f"\n\nReprise après refus : budget propre, compté à partir de {job['usage_base']['tokens']:,} tokens et {job['usage_base']['runs']} lancements."
     if limits:text+=f"\n\nPlafonds de cette version : {limits['max_agent_runs']} lancements agents, seuil de {limits['max_reported_tokens']:,} tokens déclarés. Contrôle entre les runs : un run en cours peut dépasser le seuil."
     else:text+='\n\nMission historique : aucun nouveau plafond appliqué rétroactivement.'
     return text

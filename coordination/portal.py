@@ -22,7 +22,7 @@ router=APIRouter()
 SESSIONS={}
 COOKIE='atelier_session'
 ORIGINS={'http://127.0.0.1:8012','http://localhost:8012'}
-LABELS={'FRAMING':'Cadrage en cours','EXECUTING':'Production en cours','AWAITING_INFORMATION':'Une précision attendue','AWAITING_LAUNCH':'Cadrage à valider','AWAITING_RESULT':'Résultat à valider','APPROVED':'Validée','TECHNICAL_RECIPE_COMPLETE':'Essai terminé','CAPABILITY_UNAVAILABLE':'Capacité indisponible','PLAN_REJECTED':'Cadrage à revoir','RESULT_REJECTED':'Résultat à retravailler','SOURCE_UNAVAILABLE':'Source inaccessible','DEFERRED_BY_USER':'Reportée'}
+LABELS={'REPRISE_DEMANDEE':'Reprise demandée','FRAMING':'Cadrage en cours','EXECUTING':'Production en cours','AWAITING_INFORMATION':'Une précision attendue','AWAITING_LAUNCH':'Cadrage à valider','AWAITING_RESULT':'Résultat à valider','APPROVED':'Validée','TECHNICAL_RECIPE_COMPLETE':'Essai terminé','CAPABILITY_UNAVAILABLE':'Capacité indisponible','PLAN_REJECTED':'Cadrage à revoir','RESULT_REJECTED':'Résultat à retravailler','SOURCE_UNAVAILABLE':'Source inaccessible','DEFERRED_BY_USER':'Reportée'}
 
 
 def manager():
@@ -54,6 +54,8 @@ def public_job(issue,job):
     if issue['status'] in {'cancelled','canceled'}:status='CANCELLED'
     elif issue['status']=='done' and status not in {'APPROVED','TECHNICAL_RECIPE_COMPLETE'}:status='CLOSED'
     label=LABELS.get(status,{'QUEUED':'Demande reçue','CANCELLED':'Annulée','CLOSED':'Clôturée'}.get(status,'À vérifier'))
+    if status=='EXECUTING' and (job or {}).get('phase')=='rework':label='Reprise en cours'
+    if status=='FRAMING' and (job or {}).get('phase')=='reframe':label='Cadrage repris'
     team=(job or {}).get('capability_selection',{}).get('team',[])
     if not team:
         team=list(dict.fromkeys(s.get('assigned_role') or ('CMO' if k.startswith('CMO') else 'QA' if k.startswith('QA') else 'WRITER') for k,s in (job or {}).get('steps',{}).items()))
@@ -212,6 +214,8 @@ def detail(iid:str):
         if not job:return out
         out['clarifications']=m.dialogue.transcript(job)
         if job['status'] in {'STOPPED_REVIEW_REQUIRED','INTERRUPTED_REQUIRES_REVIEW'}:out['stop_reason']=str(job.get('error') or '')[:300]
+        out['reprises']=job.get('reprises',[])
+        out['reprise_possible']=(job['status']=='RESULT_REJECTED' and m.reprises_restantes(job,'rework')>0) or (job['status']=='PLAN_REJECTED' and m.reprises_restantes(job,'reframe')>0)
         out['can_revise']=job['status'] in {'PLAN_REJECTED','RESULT_REJECTED','CAPABILITY_UNAVAILABLE','NEEDS_INFORMATION'}
         if job['status'] in {'PLAN_REJECTED','RESULT_REJECTED'}:
             declined=m.interaction(job,'launch_interaction_id' if job['status']=='PLAN_REJECTED' else 'result_interaction_id')
@@ -328,6 +332,26 @@ def revise(iid:str,body:Revision):
     except OSError:raise HTTPException(503,'La modification n’est pas confirmée. Actualisez avant de réessayer.')
 
 
+def reprendre(iid,motif):
+    """Relance demandée à la main après un refus resté sans suite. Passe par le même superviseur et les mêmes plafonds."""
+    m=manager()
+    if m.maintenance():raise HTTPException(503,'Le laboratoire est en maintenance.')
+    try:
+        with (m.PRIVATE/'dispatch.lock').open('a') as lock:
+            try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            except BlockingIOError:raise HTTPException(409,'Une transition est en cours. Réessayez dans quelques secondes.')
+            native_issue(iid);job=job_for(iid)
+            phase={'RESULT_REJECTED':'rework','PLAN_REJECTED':'reframe'}.get((job or {}).get('status'))
+            if not phase:raise ValueError('Cette mission n’attend pas de reprise.')
+            m.current_issue(job)
+            if not str(motif or '').strip():raise ValueError('Indiquez ce qui doit changer.')
+            if not m.demander_reprise(job,phase,motif):raise ValueError('Les reprises prévues pour cette mission ont déjà été faites. Modifiez la demande pour repartir.')
+        return {'message':'Reprise demandée : le travail repart avec votre motif.'}
+    except HTTPException:raise
+    except ValueError as exc:raise HTTPException(409,str(exc))
+    except OSError:raise HTTPException(503,'La reprise n’est pas confirmée. Actualisez la mission.')
+
+
 @router.post('/atelier/api/missions/{iid}/decision',dependencies=[Depends(guard)])
 def decision(iid:str,body:Decision):
     m=manager()
@@ -370,6 +394,7 @@ def decision(iid:str,body:Decision):
             expected={'answer':'answered','accept':'accepted','reject':'rejected'}[body.action]
             if not observed or observed['status']!=expected or not observed.get('resolvedByUserId') or observed.get('resolvedByAgentId'):raise ValueError('La réponse n’est pas confirmée par Paperclip. Actualisez avant de réessayer.')
             if body.action=='reject':m.reconcile(job)
+        if job['status']=='REPRISE_DEMANDEE':return {'message':'Refus enregistré : le travail reprend avec votre motif, et une leçon vous est proposée.'}
         return {'message':'Réponse enregistrée. La suite sera prise en charge automatiquement.' if body.action!='reject' else 'Demande de révision enregistrée. Adaptez la demande ci-dessous pour préparer une nouvelle version.'}
     except HTTPException:raise
     except ValueError as exc:raise HTTPException(409,str(exc))

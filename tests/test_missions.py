@@ -147,3 +147,52 @@ class MissionTests(unittest.TestCase):
                 m.tick();self.assertEqual(claimed[0]['brief_sha256'],m.fingerprint(full));self.assertNotEqual(claimed[0]['brief_sha256'],m.fingerprint(listing))
 
 if __name__=='__main__':unittest.main()
+
+
+class RepriseApresRefusTests(unittest.TestCase):
+    JOB={'issue_id':'cccccccc-cccc-4ccc-8ccc-cccccccccccc','identifier':'LAB-1','version':1,'status':'AWAITING_RESULT','context':'lbt','brief_sha256':'x','result_interaction_id':'carte','launch_interaction_id':'cadrage','steps':{}}
+
+    def setUp(self):
+        self.tmp=TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
+        racine=Path(self.tmp.name)
+        for g in [patch.object(m,'JOBS',racine/'jobs'),patch.object(m,'save'),patch.object(m,'comment'),patch.object(m,'current_issue')]:g.start();self.addCleanup(g.stop)
+
+    def refus(self,job,raison='Trop long, trois lignes suffisent'):
+        with patch.object(m,'interaction',return_value={'id':raison+str(len(job.get('reprises',[]))),'status':'rejected','result':{'reason':raison}}):return m.reconcile(job)
+
+    def test_refus_motive_relance_la_production_une_fois(self):
+        job=dict(self.JOB);self.assertIsNone(self.refus(job))
+        self.assertEqual(job['status'],'REPRISE_DEMANDEE');self.assertEqual(job['reprises'][0]['motif'],'Trop long, trois lignes suffisent')
+        self.assertEqual(m.reconcile(job),'rework')
+        self.assertEqual(len(job['reprises']),1)
+
+    def test_refus_du_cadrage_refait_le_cadrage(self):
+        job={**self.JOB,'status':'AWAITING_LAUNCH'};self.refus(job,'Le périmètre est trop large')
+        self.assertEqual(m.reconcile(job),'reframe')
+
+    def test_annulation_ou_refus_sans_motif_ne_relancent_rien(self):
+        job=dict(self.JOB);self.refus(job,'  ')
+        self.assertEqual(job['status'],'RESULT_REJECTED');self.assertIsNone(m.reconcile(job))
+        job=dict(self.JOB)
+        with patch.object(m,'interaction',return_value={'id':'c','status':'superseded','result':{'reason':'x'}}):m.reconcile(job)
+        self.assertEqual(job['status'],'RESULT_REJECTED');self.assertNotIn('reprises',job)
+
+    def test_limite_de_reprises(self):
+        job=dict(self.JOB)
+        for _ in range(m.MAX_REPRISES):
+            job['status']='AWAITING_RESULT';self.refus(job);self.assertEqual(job['status'],'REPRISE_DEMANDEE')
+        job['status']='AWAITING_RESULT';self.refus(job)
+        self.assertEqual(job['status'],'RESULT_REJECTED');self.assertEqual(len(job['reprises']),m.MAX_REPRISES)
+
+    def test_mission_modifiee_ne_repart_pas(self):
+        job={**self.JOB,'status':'REPRISE_DEMANDEE','reprises':[{'numero':1,'phase':'rework','motif':'x'}]}
+        with patch.object(m,'current_issue',side_effect=ValueError('Demande modifiée')):
+            self.assertIsNone(m.reconcile(job))
+        self.assertEqual(job['status'],'REVIEW_REQUIRED')
+
+    def test_budget_propre_a_la_reprise(self):
+        from coordination import usage
+        job={'steps':{'WRITER':{'usage':{'inputTokens':990000,'outputTokens':20000},'startedAt':'2026-11-02T10:00:00Z','finishedAt':'2026-11-02T10:01:00Z'}},'usage_policy':{'max_agent_runs':5,'max_reported_tokens':1000000,'warning_percent':80}}
+        with self.assertRaises(usage.UsageBlocked):usage.guard(dict(job,usage_reservations=[]),'QA')
+        usage.ouvrir_reprise(job);self.assertEqual(usage.consomme(job),(0,0))
+        usage.guard(job,'WRITER_REPRISE_1');self.assertEqual(usage.consomme(job),(1,0))
