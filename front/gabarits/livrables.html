@@ -16,7 +16,7 @@
     <span class="doc-page">
       <span class="doc-genre">{{ a.genre }}</span>
       <span class="doc-titre">{{ a.titre }}</span>
-      <span class="doc-corps">{{ a.texte }}</span>
+      {% if a.image %}<img class="doc-image" src="/missions/{{ f.id }}/visuels/{{ a.image }}" alt="" loading="lazy">{% else %}<span class="doc-corps">{{ a.texte }}</span>{% endif %}
     </span>
     <span class="doc-pied">
       <span class="doc-pied-ligne">{{ statut_mission(f) }}{{ type_badge(f.type) }}</span>

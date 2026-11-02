@@ -19,7 +19,7 @@ from fastapi.responses import FileResponse,RedirectResponse
 from fastapi.templating import Jinja2Templates
 from starlette.concurrency import run_in_threadpool
 
-from coordination import graphiques,lessons,metiers,pdf,portal,tableau,usage
+from coordination import graphiques,lessons,metiers,pdf,portal,tableau,usage,visuels
 
 ROOT=Path(__file__).resolve().parents[1]
 STATIC=ROOT/'front/statique'
@@ -269,6 +269,13 @@ def telecharger_pdf(iid:str):
     job=job_pdf(iid)
     if not pdf.etat(job)['pret']:raise HTTPException(404,'PDF pas encore fabriqué.')
     return FileResponse(pdf.chemin(job),media_type='application/pdf',filename=pdf.nom_fichier(job),headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
+
+
+@router.get('/missions/{iid}/visuels/{nom}',dependencies=[Depends(garde_lecture)])
+def visuel_mission(iid:str,nom:str):
+    job=tableau.lire_job(iid);chemin=visuels.chemin_image(job,portal.manager().work(job),nom) if job else None
+    if not chemin:raise HTTPException(404,'Visuel introuvable.')
+    return FileResponse(chemin,media_type='image/png',headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
 
 
 def suivi_direct(detail,data):

@@ -47,7 +47,7 @@ L'équipe reste **CMO → producteur → QA**, en séquence, avec les validation
 
 ### Studio visuel
 
-Premier lot livré sans embauche : le PDF d'une proposition validée est fabriqué par le superviseur (`coordination/pdf.py`), sans modèle. Sans charte fournie, la mise en page reste neutre.
+Lots livrés sans embauche : le PDF d'une proposition validée (`coordination/pdf.py`), et les schémas et comparatifs en image (`coordination/visuels.py`) : l'agent écrit un fragment HTML, le superviseur le nettoie et le rend, sans modèle. Sans charte fournie, le style reste neutre. Prochaine embauche : un agent Studio visuel (`design-visual-storyteller`, `engineering-data-visualization-engineer`).
 
 | Vague | Profil | Travail pour nous | Ce qui manque |
 |---|---|---|---|

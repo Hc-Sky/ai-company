@@ -89,7 +89,7 @@ def plan(job):
     if job.get('web_sources'):ids.update(row['doc_id'] for row in web_sources.validate(job,folder,config()))
     fields={'type','summary','deliverables','source_ids','team','ready','missing_information','publication_authorized'}
     unavailable=data.get('type')=='indisponible' and 'capabilities_binding' in job
-    if set(data)-{'metier'}!=fields or data['type'] not in ({'analyse','benchmark','contenu','indisponible'} if unavailable else {'analyse','benchmark','contenu'}) or type(data['ready']) is not bool or data['publication_authorized'] is not False:raise ValueError('Cadrage hors schéma')
+    if set(data)-{'metier','visuels'}!=fields or data.get('visuels',0) not in {0,1,2,3} or type(data.get('visuels',0)) is not int or data['type'] not in ({'analyse','benchmark','contenu','indisponible'} if unavailable else {'analyse','benchmark','contenu'}) or type(data['ready']) is not bool or data['publication_authorized'] is not False:raise ValueError('Cadrage hors schéma')
     row=capabilities.select(job,folder,data['type'])
     expected=[] if unavailable else row['team'] if row else TEAM
     if data['team']!=expected:raise ValueError('Équipe hors du parcours autorisé')

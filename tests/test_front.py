@@ -141,6 +141,21 @@ class FrontTests(unittest.TestCase):
         self.assertIn('data-equipe=',page.text)
         self.assertIn('Relation client',page.text.split('data-equipe=')[1][:900]);self.assertIn('Maya',page.text.split('data-equipe=')[1][:900]);self.assertIn('CEO',page.text.split('data-equipe=')[1][:900])
 
+    def test_visuels_affiches_et_servis_seulement_s_ils_sont_intacts(self):
+        from hashlib import sha256
+        macro=f.templates.env.get_template('_macros.html').module.visuels_mission
+        rendu=str(macro({'id':'m1','identifier':'LAB-1','visuels':[{'nom':'visuel-1.png','largeur':1200,'hauteur':500}],'visuels_erreurs':[{'nom':'visuel-2.html','erreur':'fichier absent'}]}))
+        self.assertIn('/missions/m1/visuels/visuel-1.png',rendu);self.assertIn('alt="Visuel 1 de LAB-1"',rendu);self.assertIn('fichier absent',rendu)
+        self.assertEqual(str(macro({'id':'m1','identifier':'LAB-1','visuels':[],'visuels_erreurs':[]})).strip(),'')
+        with TemporaryDirectory() as tmp:
+            d=Path(tmp);(d/'execution').mkdir();(d/'execution/visuel-1.png').write_bytes(b'image')
+            job={'issue_id':'i','visuels':{'images':[{'nom':'visuel-1.png','largeur':1200,'hauteur':500,'sha256':sha256(b'image').hexdigest()}],'erreurs':[],'textes':{}}}
+            with patch.object(tableau,'lire_job',return_value=job),patch.object(m,'work',return_value=d),patch.object(p,'manager',return_value=m):
+                reponse=self.client.get('/missions/i/visuels/visuel-1.png');self.assertEqual((reponse.status_code,reponse.headers['content-type']),(200,'image/png'))
+                self.assertEqual(self.client.get('/missions/i/visuels/visuel-2.png').status_code,404)
+                (d/'execution/visuel-1.png').write_bytes(b'autre')
+                self.assertEqual(self.client.get('/missions/i/visuels/visuel-1.png').status_code,404)
+
     def test_agent_inconnu_et_etats(self):
         self.assertEqual(self.client.get('/agents/inconnu').status_code,303)
         etats=f.etats_agents(SNAP)

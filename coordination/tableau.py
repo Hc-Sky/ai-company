@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 
 from markupsafe import Markup
 
-from coordination import graphiques,portal
+from coordination import graphiques,portal,visuels
 
 PARIS=ZoneInfo('Europe/Paris')
 ETAPES={'CMO':'Cadrage','WRITER':'Rédaction','RESEARCH':'Recherche','QA':'Contrôle','WRITER_REVISION':'Correction','QA_RECHECK':'Recontrôle'}
@@ -51,7 +51,8 @@ def apercu(job):
             lignes=value['text'].splitlines()
             entete=next((l for l in lignes if l.startswith('#')),None)
             corps='\n'.join(l for l in lignes if l is not entete)
-            return {'genre':genre,'titre':entete.lstrip('# ').strip()[:90] if entete else genre,'texte':texte_propre(corps)[:420]}
+            images=visuels.affichables(job,portal.manager().work(job)) if job.get('visuels') and genre=='Livrable' else []
+            return {'genre':genre,'titre':entete.lstrip('# ').strip()[:90] if entete else genre,'texte':texte_propre(corps)[:420],'image':images[0]['nom'] if images else None}
     return None
 
 

@@ -11,7 +11,7 @@ import sys
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
-from coordination import missions as m,lessons,dossier,metiers
+from coordination import missions as m,lessons,dossier,metiers,visuels
 from coordination.lifecycle import maintenance
 from observability.tracing import traced,trace_id,flush
 from rag.common import clients
@@ -143,9 +143,11 @@ def bloc_controle(job,folder,stage):
     texte=dossier.lire(chemin)
     if not texte:return ''
     bloc='\n## Livrable à contrôler (execution/livrable.md)\n'+texte[:regle['longueur_max_document']]+'\n\nEmpreinte calculée par le superviseur, à recopier dans report_sha256 : '+m.sha(chemin)+'\n'
+    releve_visuels=visuels.releve(job)
     cites,inconnues=dossier.citations(folder,texte)
     bloc+='\n## Relevé du superviseur\nSources du dossier citées : '+(', '.join(cites) or 'aucune')+'.\n'
     if inconnues:bloc+='URL citées absentes des manifestes, à vérifier en priorité : '+', '.join(inconnues[:10])+'.\n'
+    bloc+=releve_visuels
     if 'REPRISE' in stage:
         numero=job['reprises'][-1]['numero']
         ecart=dossier.differences(dossier.lire(folder/'execution'/('reprise-'+str(numero))/'livrable.md'),texte,regle['longueur_max_differences'])
@@ -180,11 +182,12 @@ Pour chaque source trouvée par une recherche native et utilisée dans le cadrag
     text+=capabilities.guidance(job,folder,selected_role,None if role=='CMO' else m.plan(job)['type'])
     text+=professions.guidance(job,folder,selected_role)
     text+=metiers.consignes(job,folder,selected_role,None if role=='CMO' else m.plan(job))
+    text+=visuels.consignes(selected_role,None if role=='CMO' else m.plan(job))
     if 'REPRISE' in stage:text+=bloc_reprise(job)
     if role=='CMO':return text+'''
 Consulter d’abord le contexte et les réponses déjà données. Si un élément indispensable manque, ready=false et missing_information contient une à trois questions ciblées, claires et distinctes. Ne pas redemander une précision déjà fournie ; demander seulement ce qui change réellement le résultat. Ne pas supposer le destinataire, l’objectif ou le format s’ils sont essentiels et inconnus. Une demande suffisamment précise peut être cadrée directement. Une capacité indisponible ne se résout pas en demandant des accès secrets : expliquer la limite.
 Préparer uniquement execution/cadrage.md (maximum 400 mots, français accessible) et execution/cadrage.json. Proposer un objectif précis, les livrables, les limites, les sources nécessaires et l’équipe du parcours dans capacites.json, ou CMO → WRITER → QA pour une mission historique. La demande utilisateur doit être traitée dans le périmètre documentaire pris en charge : analyse, benchmark ou contenu ; pour une demande hors périmètre ou privée sans source autorisée, ready=false et expliquer les informations/capacités manquantes. Ne pas produire le résultat final.
-JSON avec exactement : type (analyse, benchmark ou contenu ; indisponible uniquement si capacites.json le prévoit), summary (texte), deliverables (1 à 5 textes ; vide permis si indisponible), source_ids (liste des doc_id nécessaires du manifeste), team (équipe exacte du parcours dans capacites.json ; ["CMO","WRITER","QA"] pour une mission historique sans catalogue ; [] si indisponible), metier (identifiant de la section Métiers disponibles, ou ""), ready (booléen), missing_information (liste de textes, vide si ready=true ou indisponible), publication_authorized=false. Chaque source proposée doit être présente. Aucun champ de commande, URL d'outil ou permission. En cas de capacité indisponible, les règles de la section Capacités disponibles prévalent sur la proposition de mission documentaire : ne pas substituer une prestation différente.
+JSON avec exactement : type (analyse, benchmark ou contenu ; indisponible uniquement si capacites.json le prévoit), summary (texte), deliverables (1 à 5 textes ; vide permis si indisponible), source_ids (liste des doc_id nécessaires du manifeste), team (équipe exacte du parcours dans capacites.json ; ["CMO","WRITER","QA"] pour une mission historique sans catalogue ; [] si indisponible), metier (identifiant de la section Métiers disponibles, ou ""), visuels (nombre d’images prévues, 0 à 3), ready (booléen), missing_information (liste de textes, vide si ready=true ou indisponible), publication_authorized=false. Chaque source proposée doit être présente. Aucun champ de commande, URL d'outil ou permission. En cas de capacité indisponible, les règles de la section Capacités disponibles prévalent sur la proposition de mission documentaire : ne pas substituer une prestation différente.
 '''
     text+='\n## Cadrage accepté\n'+(folder/'execution/cadrage.json').read_text()+'\n'
     if role=='WRITER' and stage!='WRITER':text+=bloc_production(job,folder,stage)
@@ -225,6 +228,7 @@ def run_stage(job,stage,task):
     check_inputs(job)
     if any(m.sha(folder/'execution'/name)!=digest for name,digest in before.items()):raise ValueError('QA a modifié un fichier amont')
     if role_etape(stage)!='CMO' and (m.sha(folder/'execution/cadrage.json')!=job['plan_sha256'] or m.sha(folder/'execution/cadrage.md')!=job['plan_markdown_sha256']):raise ValueError('Cadrage accepté modifié')
+    if role_etape(stage)=='WRITER':visuels.fabriquer(job,folder,m.plan(job));m.save(job)
     name='cadrage.md' if role_etape(stage)=='CMO' else 'controle-qualite.md' if stage.startswith('QA') else 'livrable.md'
     content=checked_text(folder/'execution'/name)
     m.api('POST','/issues/'+task['id']+'/comments',{'body':content+'\n\nRun réel : '+job['steps'][stage]['run_id']})
@@ -260,6 +264,7 @@ def present_plan(job,task,cle='launch'):
     if remaining<2:raise usage.UsageBlocked('Il reste moins de deux lancements pour la production et le contrôle : revue du budget nécessaire.')
     route=('\n\nParcours : '+row['name']+'. Équipe : '+' → '.join(p['team'])+'. Limites : '+' ; '.join(row['limitations'])+'.') if row else ''
     if metier:route+='\n\n'+metiers.libelle(metier)
+    if visuels.prevus(p):route+='\n\nVisuels prévus : '+str(visuels.prevus(p))+' image(s), schéma ou comparatif, fabriquées par le superviseur.'
     job['launch_interaction_id']=m.confirm(job,cle,'Lancer la mission avec ce cadrage ?',checked_text(folder/'execution/cadrage.md')+route+f'\n\nÉquipe : cadrage CMO, production, contrôle indépendant. Production et QA demandent deux lancements agents. Il reste {remaining} lancements dans le plafond de cette version, clarifications comprises. Une correction avec nouveau contrôle demande deux lancements supplémentaires et reste soumise aux compteurs disponibles. Validation finale distincte. Aucune action extérieure.', 'Lancer la mission','Revoir le cadrage')
     job['status']='AWAITING_LAUNCH'
 
