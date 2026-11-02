@@ -10,8 +10,8 @@ import tempfile
 import time
 
 from coordination import missions as m,tableau
+from coordination.visuels import CHROME
 
-CHROME=Path('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
 METIERS={'propositions'}
 INTERNE=re.compile(r'^#{1,3}\s+\**\s*(note interne|notes internes|à confirmer avant envoi|preuves|sources|traçabilité)\b',re.I|re.M)
 A_CONFIRMER=re.compile(r'\[?\bà confirmer\b\]?',re.I)

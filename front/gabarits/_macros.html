@@ -41,3 +41,8 @@
 {% macro type_badge(t) -%}
 {% if t %}<span class="badge">{{ {"analyse": "Analyse", "benchmark": "Benchmark", "contenu": "Contenu"}.get(t, t) }}</span>{% endif %}
 {%- endmacro %}
+
+{% macro visuels_mission(d) -%}
+{% if d.visuels %}<div class="medias visuels-mission {{ 'medias-1' if d.visuels|length == 1 else 'medias-carrousel' }}">{% for v in d.visuels %}<a class="lien-media" href="/missions/{{ d.id }}/visuels/{{ v.nom }}" target="_blank" rel="noopener" hx-boost="false"><img src="/missions/{{ d.id }}/visuels/{{ v.nom }}" alt="Visuel {{ loop.index }} de {{ d.identifier }}" width="{{ v.largeur }}" height="{{ v.hauteur }}" loading="lazy"></a>{% endfor %}</div>{% endif %}
+{% for e in d.visuels_erreurs or [] %}<p class="commentaire erreur">{{ icone("warning-circle") }}<span>{{ e.nom }} n'a pas pu être rendu : {{ e.erreur }}.</span></p>{% endfor %}
+{%- endmacro %}

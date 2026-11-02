@@ -72,7 +72,7 @@
         "docs/recettes/lbt-design-acquisition-056.json"
       ],
       "limitations": [
-        "Texte et tableaux",
+        "Texte, tableaux, et schémas ou comparatifs en image",
         "PDF seulement pour une proposition validée, fabriqué par le superviseur ; pas de PowerPoint",
         "Aucun envoi ni publication"
       ]
