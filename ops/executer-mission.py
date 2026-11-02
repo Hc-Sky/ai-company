@@ -140,6 +140,9 @@ def bloc_controle(job,folder,stage):
     texte=dossier.lire(chemin)
     if not texte:return ''
     bloc='\n## Livrable à contrôler (execution/livrable.md)\n'+texte[:regle['longueur_max_document']]+'\n\nEmpreinte calculée par le superviseur, à recopier dans report_sha256 : '+m.sha(chemin)+'\n'
+    cites,inconnues=dossier.citations(folder,texte)
+    bloc+='\n## Relevé du superviseur\nSources du dossier citées : '+(', '.join(cites) or 'aucune')+'.\n'
+    if inconnues:bloc+='URL citées absentes des manifestes, à vérifier en priorité : '+', '.join(inconnues[:10])+'.\n'
     if 'REPRISE' in stage:
         numero=job['reprises'][-1]['numero']
         ecart=dossier.differences(dossier.lire(folder/'execution'/('reprise-'+str(numero))/'livrable.md'),texte,regle['longueur_max_differences'])
@@ -255,7 +258,7 @@ def present_plan(job,task,cle='launch'):
 def configure(job):
     folder=m.work(job);private=m.PRIVATE/job['issue_id']/('v'+str(job['version'])+'-'+job['phase']);private.mkdir(mode=0o700,parents=True,exist_ok=True)
     c.OUT=folder/'execution';c.STATE=m.path_for(job['issue_id']);c.PRIVATE=private;c.TEST='MISSION-'+job['issue_id']+'-v'+str(job['version']);c.ADAPTER_CWD=folder;c.INCOMING={'brief_id':job['issue_id']};c.state=job;c.instructions=lambda stage:instructions(job,stage)
-    c.ADAPTER_OVERRIDES={'command':str(isolation.WRAPPER)}
+    c.ADAPTER_OVERRIDES=isolation.adaptateur();job['moteur']=dict(isolation.MOTEUR)
     c.AGENTS=dict(BASE_AGENTS)
     if (folder/'execution/cadrage.json').exists() and production_role(job)=='RESEARCH':
         aid=capabilities.specialist(job,folder,m.config());agent=m.api('GET','/agents/'+aid)

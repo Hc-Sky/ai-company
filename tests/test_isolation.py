@@ -24,6 +24,11 @@ class IsolationTests(unittest.TestCase):
         self.assertNotIn('--sandbox',args);self.assertFalse(any('sandbox_mode' in x for x in args));self.assertIn('--ignore-user-config',args);self.assertIn('--ephemeral',args)
         self.assertIn('web_search="live"',args);self.assertIn('permissions.lab-mission.network.enabled=false',args)
 
+    def test_modele_et_effort_fixes_atteignent_codex(self):
+        args=i.exec_args(['exec','--json','--model',i.MOTEUR['model'],'-c','model_reasoning_effort="'+i.MOTEUR['modelReasoningEffort']+'"','-'],self.folder)
+        self.assertEqual(args[args.index('--model')+1],'gpt-6.1-sol');self.assertIn('model_reasoning_effort="low"',args)
+        self.assertEqual(i.adaptateur()['command'],str(i.WRAPPER));self.assertEqual(i.adaptateur()['model'],'gpt-6.1-sol')
+
     def test_permission_or_resume_overrides_are_refused(self):
         for args in [['--dangerously-bypass-approvals-and-sandbox'],['--add-dir','/tmp'],['--search'],['resume','some-session'],['-c','permissions.lab-mission.network.enabled=true'],['-c','sandbox_workspace_write.network_access=true']]:
             with self.assertRaises(ValueError):i.exec_args(['exec',*args,'-'],self.folder)

@@ -6,6 +6,7 @@ vectorielle échoue, la mission repart en lecture complète plutôt que de s'arr
 """
 import difflib
 import json
+import re
 from pathlib import Path
 
 from rag import catalogues
@@ -14,6 +15,7 @@ ROOT=Path(__file__).resolve().parents[1]
 POLITIQUE=ROOT/'coordination/dossier-policy.json'
 CLES={'mode','extraits_cadrage','extraits_production','extraits_reprise','longueur_max_document','longueur_max_differences'}
 REGLE_CIBLEE='''Tout ce qu’il faut pour commencer est dans le « Dossier préparé » ci-dessous. Ne pas lister le dossier ni relire brief.md, CONTEXTE.md, capacites.json, sources-manifest.json ou contexte-rag.json. Ouvrir une source seulement si un fait indispensable manque ou pour vérifier une citation, de préférence par recherche ciblée (rg -n "mot" sources/DOC.md). Viser trois commandes de lecture au plus, puis écrire les fichiers demandés et terminer sans les relire. Une information absente du dossier et introuvable reste inconnue.'''
+REGLE_CONTROLE='''La demande, le contexte et la liste des sources sont dans le « Dossier préparé » ci-dessous : ne pas relire brief.md, CONTEXTE.md ni les manifestes. Ce dossier ne prouve rien : pour chaque fait important du livrable, ouvrir le passage de la source citée et l’y confronter, de préférence par recherche ciblée (rg -n "mot" sources/DOC.md), sans plafond de commandes. Éviter de sortir tout le corpus d’un coup (cat sources/*.md). Un fait dont le passage reste introuvable est un défaut.'''
 REGLE_COMPLETE='Lire brief.md, CONTEXTE.md, sources-manifest.json, contexte-rag.json et les sources locales nécessaires.'
 
 
@@ -37,6 +39,15 @@ def sources_disponibles(folder):
         morceaux=[str(d.get('doc_id','?')),str(d.get('title') or d.get('name') or '').strip(),str(d.get('url') or '').strip(),str(d.get('path') or '').strip()]
         lignes.append('- '+' | '.join(m for m in morceaux if m))
     return '\n'.join(lignes)
+
+
+def citations(folder,texte):
+    """Relevé déterministe pour le contrôle : ce que cite le livrable, et les URL qu'aucun manifeste ne connaît."""
+    connu=lire(Path(folder)/'sources-manifest.json')+lire(Path(folder)/'web-sources-manifest.json')
+    try:ids=[str(d['doc_id']) for d in json.loads(lire(Path(folder)/'sources-manifest.json'))['documents']]
+    except (ValueError,KeyError,TypeError):ids=[]
+    urls=dict.fromkeys(u.rstrip('.,;:') for u in re.findall(r'https?://[^\s)\]>"\'|]+',texte))
+    return [i for i in ids if i in texte],[u for u in urls if u not in connu]
 
 
 def extraits(job,cfg,requete,source_ids,limite,clients):
@@ -74,4 +85,4 @@ def preparer(job,folder,cfg,role,reprise,requete,source_ids,clients):
     if contexte:bloc+='\n### Contexte de l’activité\n'+contexte+'\n'
     if liste:bloc+='\n### Sources disponibles dans sources/\n'+liste+'\n'
     bloc+=bloc_extraits(lignes)
-    return REGLE_CIBLEE,bloc,{'mode':'cible','extraits':len(lignes),'documents':len({e['doc_id'] for e in lignes}),'caracteres':len(bloc)}
+    return REGLE_CONTROLE if role=='QA' else REGLE_CIBLEE,bloc,{'mode':'cible','extraits':len(lignes),'documents':len({e['doc_id'] for e in lignes}),'caracteres':len(bloc)}

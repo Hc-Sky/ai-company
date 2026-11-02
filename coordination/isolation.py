@@ -55,6 +55,11 @@ def clean_environment(env):
     keep=['PATH','HOME','CODEX_HOME','LANG','LC_ALL','SSL_CERT_FILE','SSL_CERT_DIR']
     return {k:env[k] for k in keep if k in env}
 
+# Valeurs explicites : le lancement ignore config.toml, sans elles Codex choisit seul et une mise à jour changerait le modèle sans le dire.
+MOTEUR={'model':'gpt-6.1-sol','modelReasoningEffort':'low'}
+
+def adaptateur():return {'command':str(WRAPPER),**MOTEUR}
+
 def exec_args(args,folder):
     if not args or args[0]!='exec':raise ValueError('Seule une exécution de mission est autorisée')
     kept=[];i=1

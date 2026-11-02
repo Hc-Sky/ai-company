@@ -40,7 +40,7 @@ def summary(job):
         rows.append({'stage':stage,'run_id':step.get('run_id'),'status':step.get('status','RESERVED_OR_UNCERTAIN'),
             'input_tokens':prompt,'output_tokens':completion,'cached_input_tokens':cache,
             'duration_seconds':duration,'billing_type':measured.get('billingType'),'reported_cost_status':measured.get('costStatus')})
-    return {'identifier':job.get('identifier'),'version':job.get('version'),'status':job.get('status'),
+    return {'identifier':job.get('identifier'),'version':job.get('version'),'status':job.get('status'),'moteur':job.get('moteur'),
         'agent_runs_or_reservations':len(stages),'input_tokens_known':inputs,'output_tokens_known':outputs,
         'reported_tokens_known':inputs+outputs,'cached_input_tokens_known':cached,
         'unknown_usage_stages':unknown,'usage_complete':not unknown,
