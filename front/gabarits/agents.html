@@ -112,4 +112,20 @@
   </ol>
   {% else %}<p class="vide-court">Aucune chaîne pour l'instant : la première partira avec votre première demande.</p>{% endif %}
 </section>
+{% if vue == "organisation" and metiers %}
+<section class="metiers" aria-label="Métiers embauchés">
+  <h2 class="section-titre">Métiers embauchés</h2>
+  <p class="aide">Issus d'Agency Agents. Chacun donne sa méthode au rôle WRITER pour une mission : ni agent de plus, ni accès, ni outil.</p>
+  <ul class="metiers-liste">
+    {% for metier in metiers %}
+    <li class="carte metier">
+      <strong>{{ metier.nom }}</strong>
+      <span class="statut {{ 'statut-attente' if metier.statut == 'en_qualification' else 'statut-ok' }}">{{ "En qualification" if metier.statut == "en_qualification" else "Qualifié" }}</span>
+      <p>{{ metier.quand }}</p>
+      <p class="aide">{{ metier.limites|join(" · ") }}</p>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
 {% endblock %}

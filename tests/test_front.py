@@ -129,6 +129,11 @@ class FrontTests(unittest.TestCase):
             self.assertNotIn('data-agent="'+ceo['id']+'"',self.client.get('/agents').text)
             page=self.client.get('/agents/'+ceo['id']);self.assertEqual(page.status_code,200);self.assertIn('Hors du parcours',page.text);self.assertIn('Alex',page.text)
 
+    def test_metiers_visibles_en_organisation_seulement(self):
+        page=self.client.get('/agents?vue=organisation');self.assertEqual(page.status_code,200)
+        self.assertIn('Métiers embauchés',page.text);self.assertIn('Relation client et conciergerie',page.text);self.assertIn('En qualification',page.text);self.assertIn('ni accès',page.text)
+        self.assertNotIn('Métiers embauchés',self.client.get('/agents').text)
+
     def test_agent_inconnu_et_etats(self):
         self.assertEqual(self.client.get('/agents/inconnu').status_code,303)
         etats=f.etats_agents(SNAP)

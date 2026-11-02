@@ -1,6 +1,6 @@
 # Effectif des agents : qui embaucher dans Agency Agents
 
-Proposition du 2 novembre 2026. **Rien n'est installé.** Source : Agency Agents, commit `b37b5bb` du 24 octobre 2026, 283 profils. Le tri repose sur les noms, descriptions et sections de chaque profil ; un profil retenu est relu en entier au moment de son adaptation.
+Proposition du 2 novembre 2026, vague 1 validée par l'utilisateur le même jour. **Embauchés, en qualification : relation client, propositions commerciales, contenus** (`coordination/metiers.json`, `agents/metiers/`). Le reste n'est pas installé. Source : Agency Agents, commit `b37b5bb` du 24 octobre 2026, 283 profils. Le tri repose sur les noms, descriptions et sections de chaque profil ; un profil retenu est relu en entier au moment de son adaptation.
 
 ## Ce qu'une embauche change vraiment
 
@@ -97,7 +97,7 @@ Total : 20 nouveaux profils sur 283 pour 18 métiers : 6 métiers en vague 1 (7 
 
 1. **Adapter le profil** à 2 Ko environ. Le profil brut de `hospitality-guest-services` fait 27 773 caractères, soit environ 7 000 tokens (estimation) ajoutés à chaque appel du producteur. Les profils en poste font de 589 à 2 010 octets.
 2. **Le rendre vérifiable** : version amont dans `vendor/agency-agents/`, empreintes, contrôles propres dans `coordination/capabilities.json`.
-3. **Généraliser le registre** : `coordination/professions.py` n'accepte aujourd'hui que le pilote SEO. C'est le seul vrai développement de la vague 1.
+3. **L'inscrire au registre** : `coordination/metiers.json`, distinct du pilote SEO de `coordination/professions.py`, qui garde son propre parcours.
 4. **Le qualifier** : une mission réelle par métier, validée par un humain, avant de le déclarer actif. L'adaptateur reste Codex local.
 
 Le CMO propose le métier, sans appel de modèle supplémentaire ; la carte « Lancer la mission » l'affiche et l'humain garde la décision.

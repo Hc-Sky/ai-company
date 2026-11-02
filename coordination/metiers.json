@@ -1,0 +1,98 @@
+{
+  "version": 1,
+  "siege": "WRITER",
+  "metiers": [
+    {
+      "id": "relation-client",
+      "nom": "Relation client et conciergerie",
+      "statut": "en_qualification",
+      "types": [
+        "contenu",
+        "analyse"
+      ],
+      "quand": "Brouillon de réponse à un client : demande, préparation d’arrivée, plainte, suivi après prestation.",
+      "profil": "agents/metiers/RELATION_CLIENT.md",
+      "profil_sha256": "b622a47bd0beffd4f58cf9991d8daaa60c6b1fa6c7791333dbd7c3ce65536a20",
+      "amont": [
+        {
+          "chemin": "vendor/agency-agents/specialized/hospitality-guest-services.md",
+          "sha256": "1c5819c560d3902eca44a4fb372bae9e882e5b9e8455e51aa3e8d9662a5d184a"
+        }
+      ],
+      "controles": [
+        "Disponibilité, tarif, geste commercial et procédure viennent d’une source ou portent [à confirmer]",
+        "Allergies et régimes repris et signalés",
+        "Sécurité ou urgence remontée à un responsable",
+        "Aucune donnée d’un autre client",
+        "Brouillon complet et liste « À confirmer »"
+      ],
+      "limites": [
+        "Brouillon à relire",
+        "Aucun envoi",
+        "Pas d’accès à la messagerie ni au CRM"
+      ]
+    },
+    {
+      "id": "propositions",
+      "nom": "Propositions commerciales",
+      "statut": "en_qualification",
+      "types": [
+        "contenu"
+      ],
+      "quand": "Proposition écrite pour un client précis : location de yacht, plateaux pour séminaire, offre croisée.",
+      "profil": "agents/metiers/PROPOSITIONS.md",
+      "profil_sha256": "805b156de74a29ab4a6fe1e1bce01bc3092cadf9484ea7b526218ddcc4f13d7a",
+      "amont": [
+        {
+          "chemin": "vendor/agency-agents/sales/sales-proposal-strategist.md",
+          "sha256": "84c42e0ae7e11e6b239b7f921bdb0c33398102f94998c2eaa41114a3a46dc4c9"
+        }
+      ],
+      "controles": [
+        "Écrite pour ce client : le test de spécificité passe",
+        "Chaque argument relié à un besoin exprimé et à une source",
+        "Prix, dates, disponibilité et conditions sourcés ou [à confirmer]",
+        "Qui fournit quoi reste visible entre les activités",
+        "Aucune référence client ni promesse non sourcée"
+      ],
+      "limites": [
+        "Proposition à relire",
+        "Aucun envoi ni contrat",
+        "Prix non décidés par l’agent"
+      ]
+    },
+    {
+      "id": "contenus",
+      "nom": "Contenus et Instagram",
+      "statut": "en_qualification",
+      "types": [
+        "contenu"
+      ],
+      "quand": "Calendrier éditorial, textes de posts ou brief visuel pour une activité nommée.",
+      "profil": "agents/metiers/CONTENUS.md",
+      "profil_sha256": "fb6d4cec4b29e80c329dc816467ab4414bbf284a64e2a8a9dd606f290bb34edf",
+      "amont": [
+        {
+          "chemin": "vendor/agency-agents/marketing/marketing-content-creator.md",
+          "sha256": "26ddce44f057068a3935c13d53becd3c57385fb47fcdcfdd891b80269070b3d5"
+        },
+        {
+          "chemin": "vendor/agency-agents/marketing/marketing-instagram-curator.md",
+          "sha256": "bab95910975a95409eca10e28c44cf762cd46f9d8b7d551bcb347ef0f39e68fd"
+        }
+      ],
+      "controles": [
+        "Chaque post rattaché à une offre documentée",
+        "Aucun témoignage, chiffre ou bateau inventé",
+        "Brief visuel réalisable et photo réelle ou à faire indiquée",
+        "Aucune image générée présentée comme réelle",
+        "Aucune prévision d’audience"
+      ],
+      "limites": [
+        "Textes et briefs uniquement",
+        "Aucune publication",
+        "Aucune image fabriquée"
+      ]
+    }
+  ]
+}

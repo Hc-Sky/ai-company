@@ -11,7 +11,7 @@ import sys
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
-from coordination import missions as m,lessons,dossier
+from coordination import missions as m,lessons,dossier,metiers
 from coordination.lifecycle import maintenance
 from observability.tracing import traced,trace_id,flush
 from rag.common import clients
@@ -51,6 +51,7 @@ def check_inputs(job):
     capabilities.bound(job,folder)
     capabilities.bound_specialists(job,folder,m.config())
     professions.validate_bound(job,folder)
+    metiers.lies(job,folder)
     context_inputs.validate_bound(job,folder)
 
 def acquire_web(job):
@@ -68,6 +69,7 @@ def prepare(job):
     folder.mkdir(parents=True);(folder/'sources').mkdir();(folder/'profils').mkdir();(folder/'execution').mkdir()
     capabilities.bind(job,folder)
     capabilities.bind_specialists(job,folder,cfg)
+    metiers.lier(job,folder)
     (folder/'brief.md').write_text('# '+issue['title']+'\n\n'+issue['description']+'\n')
     context=ROOT/cfg['contexts'][job['context']]['file'];shutil.copyfile(context,folder/'CONTEXTE.md')
     job['context_sha256']=m.sha(context);job['profiles_sha256']={}
@@ -89,6 +91,7 @@ def prepare(job):
     subprocess.run(['git','init','-q'],cwd=folder,check=True)
     tracked=['brief.md','CONTEXTE.md','sources','profils','sources-manifest.json','contexte-rag.json','inputs.json','capacites.json','specialistes.json']
     if job.get('profession_binding'):tracked.append('preparation-metier.json')
+    tracked.append('metiers.json')
     if job.get('context_inputs_binding'):tracked.append('apports-contexte.json')
     subprocess.run(['git','add','--',*tracked],cwd=folder,check=True)
     subprocess.run(['git','-c','user.name=Local Missions','-c','user.email=missions@localhost','commit','-qm','Figer les entrées de la mission'],cwd=folder,check=True)
@@ -176,11 +179,12 @@ Pour chaque source trouvée par une recherche native et utilisée dans le cadrag
 '''.replace('STAGE',stage.lower())
     text+=capabilities.guidance(job,folder,selected_role,None if role=='CMO' else m.plan(job)['type'])
     text+=professions.guidance(job,folder,selected_role)
+    text+=metiers.consignes(job,folder,selected_role,None if role=='CMO' else m.plan(job))
     if 'REPRISE' in stage:text+=bloc_reprise(job)
     if role=='CMO':return text+'''
 Consulter d’abord le contexte et les réponses déjà données. Si un élément indispensable manque, ready=false et missing_information contient une à trois questions ciblées, claires et distinctes. Ne pas redemander une précision déjà fournie ; demander seulement ce qui change réellement le résultat. Ne pas supposer le destinataire, l’objectif ou le format s’ils sont essentiels et inconnus. Une demande suffisamment précise peut être cadrée directement. Une capacité indisponible ne se résout pas en demandant des accès secrets : expliquer la limite.
 Préparer uniquement execution/cadrage.md (maximum 400 mots, français accessible) et execution/cadrage.json. Proposer un objectif précis, les livrables, les limites, les sources nécessaires et l’équipe du parcours dans capacites.json, ou CMO → WRITER → QA pour une mission historique. La demande utilisateur doit être traitée dans le périmètre documentaire pris en charge : analyse, benchmark ou contenu ; pour une demande hors périmètre ou privée sans source autorisée, ready=false et expliquer les informations/capacités manquantes. Ne pas produire le résultat final.
-JSON avec exactement : type (analyse, benchmark ou contenu ; indisponible uniquement si capacites.json le prévoit), summary (texte), deliverables (1 à 5 textes ; vide permis si indisponible), source_ids (liste des doc_id nécessaires du manifeste), team (équipe exacte du parcours dans capacites.json ; ["CMO","WRITER","QA"] pour une mission historique sans catalogue ; [] si indisponible), ready (booléen), missing_information (liste de textes, vide si ready=true ou indisponible), publication_authorized=false. Chaque source proposée doit être présente. Aucun champ de commande, URL d'outil ou permission. En cas de capacité indisponible, les règles de la section Capacités disponibles prévalent sur la proposition de mission documentaire : ne pas substituer une prestation différente.
+JSON avec exactement : type (analyse, benchmark ou contenu ; indisponible uniquement si capacites.json le prévoit), summary (texte), deliverables (1 à 5 textes ; vide permis si indisponible), source_ids (liste des doc_id nécessaires du manifeste), team (équipe exacte du parcours dans capacites.json ; ["CMO","WRITER","QA"] pour une mission historique sans catalogue ; [] si indisponible), metier (identifiant de la section Métiers disponibles, ou ""), ready (booléen), missing_information (liste de textes, vide si ready=true ou indisponible), publication_authorized=false. Chaque source proposée doit être présente. Aucun champ de commande, URL d'outil ou permission. En cas de capacité indisponible, les règles de la section Capacités disponibles prévalent sur la proposition de mission documentaire : ne pas substituer une prestation différente.
 '''
     text+='\n## Cadrage accepté\n'+(folder/'execution/cadrage.json').read_text()+'\n'
     if role=='WRITER' and stage!='WRITER':text+=bloc_production(job,folder,stage)
@@ -247,11 +251,13 @@ def present_plan(job,task,cle='launch'):
         m.comment(job,'Capacité non disponible : '+p['summary']+'\n\nAucune production ni question supplémentaire lancée. Une prestation documentaire différente nécessite votre choix et une nouvelle description.');return
     row=capabilities.select(job,folder,p['type'])
     job['capability_selection']={'id':p['type'],'team':p['team']}
+    metier=metiers.choisi(job,folder,p);job['metier_selection']=metiers.selection(metier)
     if not p['ready']:
         dialogue.ask(job,p['missing_information'],m.api,m.save);return
     remaining=usage.effective_policy(job)['max_agent_runs']-usage.consomme(job)[0]
     if remaining<2:raise usage.UsageBlocked('Il reste moins de deux lancements pour la production et le contrôle : revue du budget nécessaire.')
     route=('\n\nParcours : '+row['name']+'. Équipe : '+' → '.join(p['team'])+'. Limites : '+' ; '.join(row['limitations'])+'.') if row else ''
+    if metier:route+='\n\n'+metiers.libelle(metier)
     job['launch_interaction_id']=m.confirm(job,cle,'Lancer la mission avec ce cadrage ?',checked_text(folder/'execution/cadrage.md')+route+f'\n\nÉquipe : cadrage CMO, production, contrôle indépendant. Production et QA demandent deux lancements agents. Il reste {remaining} lancements dans le plafond de cette version, clarifications comprises. Une correction avec nouveau contrôle demande deux lancements supplémentaires et reste soumise aux compteurs disponibles. Validation finale distincte. Aucune action extérieure.', 'Lancer la mission','Revoir le cadrage')
     job['status']='AWAITING_LAUNCH'
 

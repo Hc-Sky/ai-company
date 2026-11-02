@@ -210,6 +210,7 @@ def detail(iid:str):
             from coordination import professions
             bound=professions.validate_bound(job,m.work(job))
             out['profession']={'name':bound['profile']['name'],'role':bound['profile']['role'],'qualification':bound['profile']['qualification']}
+        out['metier']=(job or {}).get('metier_selection')
         out.update(description=issue.get('description',''),brief_sha256=m.fingerprint(issue),card=None,documents={},steps=[],usage=None)
         if not job:return out
         out['clarifications']=m.dialogue.transcript(job)

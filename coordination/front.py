@@ -19,7 +19,7 @@ from fastapi.responses import FileResponse,RedirectResponse
 from fastapi.templating import Jinja2Templates
 from starlette.concurrency import run_in_threadpool
 
-from coordination import graphiques,lessons,portal,tableau,usage
+from coordination import graphiques,lessons,metiers,portal,tableau,usage
 
 ROOT=Path(__file__).resolve().parents[1]
 STATIC=ROOT/'front/statique'
@@ -362,7 +362,7 @@ def page_agents(request,choisi,vue='bureau',agent_suivi='',mission_suivie=''):
     db=portal.lessons_db();proposees=lessons.listing(db,'proposed')
     erreurs={'id':None,'nom':'Erreurs','role':'Analyse chaque refus et propose une leçon','niveau':2,'icone':'warning-circle','etat':'actif' if any(l['suggestion']=='pending' for l in proposees) else 'attente' if proposees else 'repos','cible':None,'demande':(str(len(proposees))+' leçon(s) à valider') if proposees else None,'requetes':[],'traitees':len(lessons.listing(db,'approved'))+len(proposees),'reussite':None,'part':None,'dernier':None,'modele':'Ollama','technique':'Assistant local Ollama'}
     etages=[{'nom':nom,'agents':[e for e in [*etats,erreurs] if e['niveau']==i]} for i,nom in enumerate(NIVEAUX)]
-    return rendre(request,'agents.html','/agents',etat_erreur=erreur,data=data,liste=liste,etages=[e for e in etages if e['agents']],etats=etats,choisi=next((e for e in fiches if e['id']==choisi),None),activite=activite,centres=centres,chaines=tableau.chaines(liste),vue='organisation' if vue=='organisation' else 'bureau',sans_boost=True,agent_suivi=agent_suivi if any(e['id']==agent_suivi for e in fiches) else '',mission_suivie=next((f for f in liste if f['id']==mission_suivie),None))
+    return rendre(request,'agents.html','/agents',metiers=metiers.apercu(),etat_erreur=erreur,data=data,liste=liste,etages=[e for e in etages if e['agents']],etats=etats,choisi=next((e for e in fiches if e['id']==choisi),None),activite=activite,centres=centres,chaines=tableau.chaines(liste),vue='organisation' if vue=='organisation' else 'bureau',sans_boost=True,agent_suivi=agent_suivi if any(e['id']==agent_suivi for e in fiches) else '',mission_suivie=next((f for f in liste if f['id']==mission_suivie),None))
 
 
 @router.get('/statistiques')
