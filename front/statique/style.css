@@ -1437,5 +1437,5 @@ a.resultat:hover { border-color: var(--bordure-forte); box-shadow: var(--ombre-h
 .metiers { margin-top: 24px; }
 .metiers-liste { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin: 12px 0 0; padding: 0; list-style: none; }
 .metier { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 14px 16px; }
-.metier p { margin: 0; }
+.metier p { margin: 0; font-size: 13px; }
 .metier-mission { margin: 10px 0 0; text-align: center; }
