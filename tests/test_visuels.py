@@ -25,7 +25,7 @@ class NettoyageTests(unittest.TestCase):
 
     def test_page_sans_ressource_ni_script_a_la_capture(self):
         page=v._page(v.nettoyer(BON)[0])
-        self.assertIn("default-src 'none'",page);self.assertNotIn('<script',page)
+        self.assertIn('thead th',page);self.assertIn("default-src 'none'",page);self.assertNotIn('<script',page)
         self.assertIn('nonce-abc',v._page('x','abc'))
 
 
