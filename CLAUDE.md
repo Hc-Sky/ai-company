@@ -16,7 +16,7 @@ Ce dépôt est le projet existant de l’utilisateur. Répondre en français, av
 - Paperclip `3100` : tâches, agents, interactions et validations. n8n `5678` et superviseur Python déterministe : coordination. Service hérité encore démarré : RAG `8008`, utilisé seulement par des recettes et des contrôles.
 - Missions : CMO → WRITER ou RESEARCH → QA, séquentiellement, avec validations humaines distinctes et corrections bornées. Un refus motivé relance le travail (2 reprises au plus, budget propre), jamais une validation. Exécution par l’adaptateur Codex local.
 - Agency Agents fournit des profils métier versionnés et adaptés ; cela ne donne ni accès, ni outil, ni délégation libre de sous-agents.
-- Ollama `11434` : assistant local `qwen3:4b-instruct`, embeddings `nomic-embed-text`. Qdrant `6333` : recherche sur corpus autorisé.
+- Ollama `11434` : assistant local `qwen3:4b-instruct`, embeddings `nomic-embed-text`. Qdrant `6333` : recherche sur corpus autorisé, qui prépare le dossier donné aux agents (`coordination/dossier.py`) ; les apports restent hors index.
 - SQLite : échanges et dossiers ; PostgreSQL : n8n (conteneur) et Paperclip (intégré, port `54329`) ; fichiers privés : pièces, reçus et artefacts. OpenTelemetry/Phoenix `6006` : traces RAG/Ollama. Docker Compose et scripts macOS : exploitation.
 
 ## Invariants à conserver

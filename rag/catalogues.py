@@ -112,6 +112,29 @@ def index(root,cfg,context,q,ollama):
     q.upsert(collection,points=points,wait=True);verify_index(q,collection,expected)
     return {'collection':collection,'documents':len(rows),'fragments':len(points),'created':True}
 
+def retrieve_ranked(root,cfg,job,query,q,ollama,source_ids=None,limit=10,per_document=3):
+    """Les meilleurs fragments sur tout le corpus autorisé. Mêmes contrôles que retrieve ; les pièces hors catalogue sont ignorées."""
+    manifest,rows=bound(root,cfg,job);expected=expected_points(manifest,rows)
+    ids={r['doc_id'] for r in rows}
+    wanted=sorted(ids) if source_ids is None else sorted(set(source_ids)&ids)
+    if not wanted:return []
+    collection=job['knowledge_binding']['collection']
+    verify_index(q,collection,expected)
+    vector=embed(ollama,[query])[0];validate_vectors([vector],1)
+    results=[]
+    for doc_id in wanted:
+        row=next(r for r in rows if r['doc_id']==doc_id)
+        found=q.query_points(collection,query=vector,query_filter=qm.Filter(must=[
+            qm.FieldCondition(key=k,match=qm.MatchValue(value=row[k])) for k in ['doc_id','classification','sha256']]),limit=per_document,with_payload=True).points
+        for point in found:
+            key=check_point(point.payload,expected)
+            if key[0]!=doc_id:raise ValueError('Résultat hors contexte')
+            p=point.payload
+            results.append((point.score,{k:p[k] for k in ['doc_id','text','chunk','sha256','url','version']}))
+    results.sort(key=lambda item:item[0],reverse=True)
+    return [row for _,row in results[:limit]]
+
+
 def retrieve(root,cfg,job,query,q,ollama,source_ids=None):
     manifest,rows=bound(root,cfg,job);expected=expected_points(manifest,rows)
     ids={r['doc_id'] for r in rows}

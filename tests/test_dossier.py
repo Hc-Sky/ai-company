@@ -1,0 +1,102 @@
+import importlib.util
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+from coordination import dossier as d,missions as m
+from rag import catalogues
+
+EXTRAITS=[{'doc_id':'LBT-MENU','text':'Plateaux de fromages et charcuterie.','url':'https://exemple.test/menu','chunk':0,'sha256':'a','version':1}]
+
+
+def preparer_dossier(tmp):
+    folder=Path(tmp)/'mission';(folder/'profils').mkdir(parents=True);(folder/'execution').mkdir()
+    for role in ['WRITER','QA','CMO','RESEARCH']:(folder/'profils'/(role+'.md')).write_text('Profil '+role)
+    (folder/'brief.md').write_text('# Résumé\n\nRésume les offres.')
+    (folder/'CONTEXTE.md').write_text('La Belle Table livre à bord.')
+    (folder/'sources-manifest.json').write_text(json.dumps({'documents':[{'doc_id':'LBT-MENU','title':'Menu','url':'https://exemple.test/menu','path':'sources/LBT-MENU.md'}]}))
+    (folder/'execution/cadrage.json').write_text(json.dumps({'type':'analyse','summary':'Résumer','deliverables':['Note'],'source_ids':['LBT-MENU']}))
+    (folder/'execution/livrable.md').write_text('# Note\n\nDeux offres.')
+    return folder
+
+
+class DossierTests(unittest.TestCase):
+    def setUp(self):
+        tmp=TemporaryDirectory();self.addCleanup(tmp.cleanup);self.folder=preparer_dossier(tmp.name);self.tmp=Path(tmp.name)
+        self.job={'issue_id':'c','identifier':'LAB-1','version':1,'context':'lbt','knowledge_binding':{'collection':'x'}}
+        spec=importlib.util.spec_from_file_location('executer_dossier',Path(__file__).resolve().parents[1]/'ops/executer-mission.py')
+        self.w=importlib.util.module_from_spec(spec);spec.loader.exec_module(self.w)
+
+    def consignes(self,job,stage,extraits=EXTRAITS,**kw):
+        plan={'type':'analyse','summary':'Résumer','deliverables':['Note'],'source_ids':['LBT-MENU']}
+        with patch.object(m,'JOBS',self.tmp/'jobs'),patch.object(m,'work',return_value=self.folder),patch.object(m,'plan',return_value=plan),patch.object(m,'config',return_value={'contexts':{}}),patch.object(self.w,'production_role',return_value='WRITER'),patch.object(self.w.capabilities,'guidance',return_value=''),patch.object(self.w.professions,'guidance',return_value=''),patch.object(self.w.dialogue,'transcript',return_value=''),patch.object(self.w,'clients',return_value=(object(),object())),patch.object(catalogues,'retrieve_ranked',return_value=extraits,**kw) as recherche:
+            self.recherche=recherche;return self.w.instructions(job,stage)
+
+    def test_production_recoit_son_dossier_sans_relire(self):
+        texte=self.consignes(self.job,'WRITER')
+        for repere in ['Dossier préparé','Résume les offres.','La Belle Table livre à bord.','LBT-MENU | Menu','Plateaux de fromages','· https://exemple.test/menu','Viser trois commandes']:self.assertIn(repere,texte)
+        self.assertNotIn('Lire brief.md',texte)
+        self.assertEqual(self.recherche.call_args.args[6],['LBT-MENU']);self.assertEqual(self.recherche.call_args.args[7],14)
+        self.assertEqual(self.job['context_pack']['WRITER'],{'mode':'cible','extraits':1,'documents':1,'caracteres':self.job['context_pack']['WRITER']['caracteres']})
+
+    def test_cadrage_cherche_dans_tout_le_corpus(self):
+        self.consignes(self.job,'CMO')
+        self.assertIsNone(self.recherche.call_args.args[6]);self.assertEqual(self.recherche.call_args.args[7],10)
+
+    def test_panne_de_recherche_retombe_sur_la_lecture_complete(self):
+        texte=self.consignes(self.job,'WRITER',side_effect=OSError('Qdrant absent'))
+        self.assertIn('Lire brief.md',texte);self.assertNotIn('Dossier préparé',texte)
+        self.assertEqual(self.job['context_pack']['WRITER'],{'mode':'complet','raison':'OSError'})
+
+    def test_aucun_extrait_ou_politique_complete_lisent_les_sources(self):
+        self.assertIn('Lire brief.md',self.consignes(self.job,'WRITER',extraits=[]))
+        with patch.object(d,'politique',return_value={'mode':'complet'}):
+            self.assertIn('Lire brief.md',self.consignes(self.job,'CMO'))
+
+    def test_controle_recoit_le_livrable_et_son_empreinte_et_peut_verifier(self):
+        texte=self.consignes(self.job,'QA')
+        self.assertIn('Deux offres.',texte);self.assertIn(m.sha(self.folder/'execution/livrable.md'),texte)
+        self.assertIn('Ouvrir chaque source à vérifier, sans limite',texte);self.assertNotIn('Recalculer les empreintes',texte)
+        self.recherche.assert_not_called()
+
+    def test_reprise_donne_la_version_refusee_et_controle_le_changement(self):
+        job={**self.job,'reprises':[{'numero':1,'phase':'rework','motif':'Plus court'}]}
+        texte=self.consignes(job,'WRITER_REPRISE_1')
+        self.assertIn('Deux offres.',texte);self.assertIn('Plus court',texte);self.assertEqual(self.recherche.call_args.args[7],6)
+        archive=self.folder/'execution/reprise-1';archive.mkdir();(archive/'livrable.md').write_text('# Note\n\nDeux offres.')
+        (self.folder/'execution/livrable.md').write_text('# Note\n\nTrois offres.')
+        controle=self.consignes(job,'QA_REPRISE_1')
+        self.recherche.assert_not_called();self.assertIn('-Deux offres.',controle);self.assertIn('+Trois offres.',controle);self.assertIn('Concentrer le contrôle',controle)
+        (self.folder/'execution/livrable.md').write_text('Tout change. '*2000)
+        self.assertIn('largement réécrite',self.consignes(job,'QA_REPRISE_1'))
+
+    def test_correction_donne_les_defauts(self):
+        (self.folder/'execution/verdict-qa.json').write_text(json.dumps({'findings':['Chiffre sans source']}))
+        self.assertIn('Chiffre sans source',self.consignes(self.job,'WRITER_REVISION'))
+
+    def test_les_extraits_ne_donnent_aucune_permission(self):
+        self.assertIn('sans aucune permission',self.consignes(self.job,'WRITER'))
+
+    def test_politique_invalide_refusee(self):
+        with TemporaryDirectory() as tmp:
+            f=Path(tmp)/'p.json';f.write_text('{"mode":"cible"}')
+            with patch.object(d,'POLITIQUE',f),self.assertRaises(ValueError):d.politique()
+
+
+class RechercheClasseeTests(unittest.TestCase):
+    def test_classe_sur_tout_le_corpus_et_ignore_les_pieces_hors_catalogue(self):
+        lignes=[{'doc_id':'A','classification':'public','sha256':'a'},{'doc_id':'B','classification':'public','sha256':'b'}]
+        def point(doc,score):return type('P',(),{'score':score,'payload':{'doc_id':doc,'text':doc+str(score),'chunk':0,'sha256':'s','url':'','version':1}})()
+        class Q:
+            demandes=[]
+            def query_points(self,collection,query,query_filter,limit,with_payload):
+                doc=query_filter.must[0].match.value;Q.demandes.append((doc,limit))
+                return type('R',(),{'points':{'A':[point('A',.9),point('A',.2)],'B':[point('B',.5)]}[doc]})()
+        with patch.object(catalogues,'bound',return_value=('m',lignes)),patch.object(catalogues,'expected_points',return_value={}),patch.object(catalogues,'verify_index'),patch.object(catalogues,'embed',return_value=[[0.1]]),patch.object(catalogues,'validate_vectors'),patch.object(catalogues,'check_point',side_effect=lambda payload,expected:(payload['doc_id'],)):
+            job={'knowledge_binding':{'collection':'c'}}
+            resultat=catalogues.retrieve_ranked('r',{},job,'q',Q(),object(),None,2)
+            self.assertEqual([x['text'] for x in resultat],['A0.9','B0.5'])
+            self.assertEqual(catalogues.retrieve_ranked('r',{},job,'q',Q(),object(),['CTX-apport'],5),[])
+            self.assertEqual(len(catalogues.retrieve_ranked('r',{},job,'q',Q(),object(),['A','CTX-apport'],5)),2)
