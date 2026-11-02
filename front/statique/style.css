@@ -1442,3 +1442,5 @@ a.resultat:hover { border-color: var(--bordure-forte); box-shadow: var(--ombre-h
   .office-pin > span { padding: 1px 4px; font-size: 9px; }
   .office-pin > span small { display: none; }
 }
+.export-pdf { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.export-pdf p { margin: 2px 0 0; }

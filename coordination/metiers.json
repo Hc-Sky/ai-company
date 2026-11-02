@@ -41,7 +41,7 @@
       ],
       "quand": "Proposition écrite pour un client précis : location de yacht, plateaux pour séminaire, offre croisée.",
       "profil": "agents/metiers/PROPOSITIONS.md",
-      "profil_sha256": "805b156de74a29ab4a6fe1e1bce01bc3092cadf9484ea7b526218ddcc4f13d7a",
+      "profil_sha256": "72c51a8328f02c610c90e3199ffdadfec172af45c74012294b436662c43f061a",
       "amont": [
         {
           "chemin": "vendor/agency-agents/sales/sales-proposal-strategist.md",
@@ -53,7 +53,8 @@
         "Chaque argument relié à un besoin exprimé et à une source",
         "Prix, dates, disponibilité et conditions sourcés ou [à confirmer]",
         "Qui fournit quoi reste visible entre les activités",
-        "Aucune référence client ni promesse non sourcée"
+        "Aucune référence client ni promesse non sourcée",
+        "Texte client sans doc_id ni URL, sources de chaque fait dans la note interne"
       ],
       "limites": [
         "Proposition à relire",
