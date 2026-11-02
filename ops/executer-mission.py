@@ -213,7 +213,9 @@ def run_stage(job,stage,task):
     try:
         c.launch(stage,task)
     finally:
-        if stage in job.get('steps',{}):job['steps'][stage]['assigned_role']=assigned_role
+        if stage in job.get('steps',{}):
+            job['steps'][stage]['assigned_role']=assigned_role
+            if role_etape(stage)=='WRITER' and job.get('metier_selection'):job['steps'][stage]['metier']=job['metier_selection']['id']
         usage.publish(job,m.save,m.comment)
     references=folder/'execution'/('web-references-'+stage.lower()+'.json')
     if references.exists():
@@ -270,6 +272,10 @@ def configure(job):
         aid=capabilities.specialist(job,folder,m.config());agent=m.api('GET','/agents/'+aid)
         if agent['companyId']!=m.config()['company_id'] or agent['status']!='paused' or agent['adapterType']!='codex_local':raise ValueError('Spécialiste non disponible pour cette entreprise')
         c.AGENTS['WRITER']=aid
+    elif (folder/'execution/cadrage.json').exists():
+        metier=metiers.choisi(job,folder,m.plan(job))
+        aid=metiers.agent_id(metier['id'],m.api('GET','/companies/'+m.config()['company_id']+'/agents')) if metier else None
+        if aid:c.AGENTS['WRITER']=aid
 
 def execute(job):
     m.check_launch(job);check_inputs(job);configure(job)

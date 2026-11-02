@@ -37,12 +37,13 @@ FINIS={'APPROVED','TECHNICAL_RECIPE_COMPLETE','CLOSED'}
 CLOS=FINIS|{'CANCELLED','DEFERRED_BY_USER'}
 # Rôle fonctionnel affiché, comme dans noctua ; le nom technique Paperclip reste visible en info-bulle.
 EQUIPE={'CMO IA':('Cadrage','Cadre chaque demande et choisit l’équipe',0,'sparkle'),'Content Writer IA':('Rédaction','Produit analyses et contenus',1,'pencil-simple-line'),
-        'Recherche concurrentielle IA':('Recherche','Compare et documente les benchmarks',1,'loupe'),'QA et Brand Reviewer':('Contrôle qualité','Vérifie faits, sources et leçons',2,'check-circle')}
-ROLES={'CMO IA':'CMO','Content Writer IA':'WRITER','Recherche concurrentielle IA':'RESEARCH','QA et Brand Reviewer':'QA'}
+        'Recherche concurrentielle IA':('Recherche','Compare et documente les benchmarks',1,'loupe'),'QA et Brand Reviewer':('Contrôle qualité','Vérifie faits, sources et leçons',3,'check-circle'),
+        'Relation client IA':('Relation client','Brouillons de réponse, plaintes, préparation d’arrivée',2,'tray'),'Propositions IA':('Propositions','Propositions écrites pour un client précis',2,'list'),'Contenus IA':('Contenus','Calendrier éditorial, textes de posts, briefs visuels',2,'image-square')}
+ROLES={'CMO IA':'CMO','Content Writer IA':'WRITER','Recherche concurrentielle IA':'RESEARCH','QA et Brand Reviewer':'QA','Relation client IA':'metier:relation-client','Propositions IA':'metier:propositions','Contenus IA':'metier:contenus'}
 # Présent dans Paperclip et dans le bureau, sans rôle dans le parcours de mission : fiche seulement.
 HORS_PARCOURS={'CEO IA':('Direction','Hors du parcours de mission pour l’instant',0,'pyramide')}
-PRENOMS={'CEO IA':'Alex','CMO IA':'Léa','Content Writer IA':'Iris','Recherche concurrentielle IA':'Noé','QA et Brand Reviewer':'Sam'}
-NIVEAUX=['Décide','Produit','Contrôle et apprend']
+PRENOMS={'CEO IA':'Alex','CMO IA':'Léa','Content Writer IA':'Iris','Recherche concurrentielle IA':'Noé','QA et Brand Reviewer':'Sam','Relation client IA':'Maya','Propositions IA':'Tom','Contenus IA':'Zoé'}
+NIVEAUX=['Décide','Produit','Métiers','Contrôle et apprend']
 LIMITE_PIECES=12
 ROLES_SAISIE={k:v for k,v in lessons.ROLES.items() if k!='QA'}
 
@@ -310,7 +311,7 @@ def livrables(request:Request,filtre:str='tous'):
 def etats_agents(data,liste=None,tous=False):
     liste=tableau.fiches(travail(data)) if liste is None else liste
     membres={m['agent_id']:m for m in data['office']['members']}
-    parts,traitees,echecs=tableau.jetons_par_role(liste);etats=[]
+    parts,traitees,echecs=tableau.jetons_par_role(liste);etats=[];statuts=metiers.statuts()
     # Seuls les agents du parcours de mission figurent ici ; le CEO Paperclip n'y joue aucun rôle.
     connus={**EQUIPE,**(HORS_PARCOURS if tous else {})}
     for agent in (a for a in data['agents'] if a['name'] in connus):
@@ -322,9 +323,9 @@ def etats_agents(data,liste=None,tous=False):
         fait=traitees.get(role,0)
         cible=(membre.get('missions') or [{}])[0].get('title') if etat=='actif' else None
         demande=(membre.get('requests') or [{}])[0].get('title') if membre.get('requests') else None
-        derniere=max((e['fin'] for f in liste for e in f['etapes'] if e['fin'] and (e['role']==role or (not e['role'] and e['cle'].startswith(role or '?')))),default=None)
+        derniere=max((e['fin'] for f in liste for e in f['etapes'] if e['fin'] and role==tableau.role_compte(e)),default=None)
         etats.append({'id':agent['id'],'nom':nom,'prenom':PRENOMS.get(agent['name']),'role':role_texte,'niveau':niveau,'icone':icone,'etat':etat,'cible':cible,'demande':demande,'requetes':membre.get('requests',[]),
-                      'traitees':fait,'reussite':round(100*(fait-echecs.get(role,0))/fait) if fait else None,'part':parts.get(role),'dernier':derniere,'modele':'Codex','technique':agent['name']})
+                      'traitees':fait,'reussite':round(100*(fait-echecs.get(role,0))/fait) if fait else None,'part':parts.get(role),'dernier':derniere,'modele':'Codex','technique':agent['name'],'qualification':statuts.get(agent['name'])=='en_qualification'})
     return etats
 
 
@@ -360,9 +361,9 @@ def page_agents(request,choisi,vue='bureau',agent_suivi='',mission_suivie=''):
         try:activite=portal.agent_activity(choisi)
         except HTTPException as exc:activite={'erreur':exc.detail,'items':[],'run':None,'mission':None}
     db=portal.lessons_db();proposees=lessons.listing(db,'proposed')
-    erreurs={'id':None,'nom':'Erreurs','role':'Analyse chaque refus et propose une leçon','niveau':2,'icone':'warning-circle','etat':'actif' if any(l['suggestion']=='pending' for l in proposees) else 'attente' if proposees else 'repos','cible':None,'demande':(str(len(proposees))+' leçon(s) à valider') if proposees else None,'requetes':[],'traitees':len(lessons.listing(db,'approved'))+len(proposees),'reussite':None,'part':None,'dernier':None,'modele':'Ollama','technique':'Assistant local Ollama'}
+    erreurs={'id':None,'nom':'Erreurs','role':'Analyse chaque refus et propose une leçon','niveau':3,'icone':'warning-circle','etat':'actif' if any(l['suggestion']=='pending' for l in proposees) else 'attente' if proposees else 'repos','cible':None,'demande':(str(len(proposees))+' leçon(s) à valider') if proposees else None,'requetes':[],'traitees':len(lessons.listing(db,'approved'))+len(proposees),'reussite':None,'part':None,'dernier':None,'modele':'Ollama','technique':'Assistant local Ollama'}
     etages=[{'nom':nom,'agents':[e for e in [*etats,erreurs] if e['niveau']==i]} for i,nom in enumerate(NIVEAUX)]
-    return rendre(request,'agents.html','/agents',metiers=metiers.apercu(),etat_erreur=erreur,data=data,liste=liste,etages=[e for e in etages if e['agents']],etats=etats,choisi=next((e for e in fiches if e['id']==choisi),None),activite=activite,centres=centres,chaines=tableau.chaines(liste),vue='organisation' if vue=='organisation' else 'bureau',sans_boost=True,agent_suivi=agent_suivi if any(e['id']==agent_suivi for e in fiches) else '',mission_suivie=next((f for f in liste if f['id']==mission_suivie),None))
+    return rendre(request,'agents.html','/agents',etat_erreur=erreur,data=data,liste=liste,etages=[e for e in etages if e['agents']],etats=etats,choisi=next((e for e in fiches if e['id']==choisi),None),activite=activite,centres=centres,chaines=tableau.chaines(liste),vue='organisation' if vue=='organisation' else 'bureau',sans_boost=True,agent_suivi=agent_suivi if any(e['id']==agent_suivi for e in fiches) else '',mission_suivie=next((f for f in liste if f['id']==mission_suivie),None))
 
 
 @router.get('/statistiques')

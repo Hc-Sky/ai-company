@@ -19,6 +19,7 @@
     <span class="agent-identite"><strong>{{ e.nom }}</strong><span>{{ LIBELLES_ETATS[e.etat] }}</span></span>
   </span>
   <span class="agent-role">{{ e.role }}</span>
+  {% if e.qualification %}<span class="statut statut-attente agent-qualification" title="Pas encore validé sur une mission réelle">En qualification</span>{% endif %}
   <span class="agent-maintenant">{% if e.cible %}{{ e.cible }}{% elif e.demande %}{{ e.demande }}{% elif e.dernier %}Dernier passage {{ e.dernier|depuis }}{% else %}Pas encore sollicité{% endif %}</span>
   <span class="agent-chiffres">
     <span title="Étapes traitées ces 30 derniers jours"><b>{{ e.traitees }}</b> en 30 j</span>
@@ -112,20 +113,4 @@
   </ol>
   {% else %}<p class="vide-court">Aucune chaîne pour l'instant : la première partira avec votre première demande.</p>{% endif %}
 </section>
-{% if vue == "organisation" and metiers %}
-<section class="metiers" aria-label="Métiers embauchés">
-  <h2 class="section-titre">Métiers embauchés</h2>
-  <p class="aide">Issus d'Agency Agents. Chacun donne sa méthode au rôle WRITER pour une mission : ni agent de plus, ni accès, ni outil.</p>
-  <ul class="metiers-liste">
-    {% for metier in metiers %}
-    <li class="carte metier">
-      <strong>{{ metier.nom }}</strong>
-      <span class="statut {{ 'statut-attente' if metier.statut == 'en_qualification' else 'statut-ok' }}">{{ "En qualification" if metier.statut == "en_qualification" else "Qualifié" }}</span>
-      <p>{{ metier.quand }}</p>
-      <p class="aide">{{ metier.limites|join(" · ") }}</p>
-    </li>
-    {% endfor %}
-  </ul>
-</section>
-{% endif %}
 {% endblock %}

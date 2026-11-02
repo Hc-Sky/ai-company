@@ -1,4 +1,4 @@
-"""Métiers embauchés : une méthode portée par le siège WRITER, jamais un accès, un outil ou une délégation."""
+"""Métiers embauchés : un agent Paperclip dédié et une méthode, au siège WRITER, jamais un accès, un outil ou une délégation."""
 import hashlib
 import json
 from pathlib import Path
@@ -8,6 +8,7 @@ REGISTRE=ROOT/'coordination/metiers.json'
 CHAMPS={'id','nom','statut','types','quand','profil','profil_sha256','amont','controles','limites'}
 STATUTS={'en_qualification','actif'}
 TYPES={'analyse','contenu'}
+AGENTS={'relation-client':'Relation client IA','propositions':'Propositions IA','contenus':'Contenus IA'}  # Noms des agents Paperclip.
 PLAFOND_PROFIL=2600  # Le profil est relu à chaque appel du producteur : il reste court.
 
 
@@ -77,6 +78,16 @@ def consignes(job,dossier,role,cadrage=None):
     if role=='WRITER':return '\n## Métier retenu au cadrage\n'+(dossier/'profils/metiers'/(ligne['id']+'.md')).read_text()
     if role=='QA':return '\n## Métier retenu au cadrage : '+ligne['nom']+'\nContrôler aussi : '+' ; '.join(ligne['controles'])+'.\n'
     return ''
+
+
+def agent_id(cle,agents):
+    """L'agent du métier s'il est approuvé et en pause. Sinon None : la méthode reste portée par l'agent WRITER de base."""
+    return next((a['id'] for a in agents if a['name']==AGENTS.get(cle) and a['status']=='paused' and a['adapterType']=='codex_local'),None)
+
+
+def statuts():
+    """Statut de chaque agent métier, par nom Paperclip."""
+    return {AGENTS[l['id']]:l['statut'] for l in apercu() if l['id'] in AGENTS}
 
 
 def selection(ligne):

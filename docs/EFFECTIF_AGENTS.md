@@ -6,7 +6,7 @@ Proposition du 2 novembre 2026, vague 1 validée par l'utilisateur le même jour
 
 Un profil Agency Agents apporte une façon de travailler : méthode, grille, critères de qualité. Il n'apporte ni accès, ni outil, ni droit d'agir. Un agent « Instagram » embauché aujourd'hui rédige des posts ; il ne publie rien et ne fabrique aucune image. Le tableau distingue donc le métier de ce qu'il faut construire pour qu'il l'exerce.
 
-L'équipe reste **CMO → producteur → QA**, en séquence, avec les validations humaines. Une embauche occupe le siège du producteur (WRITER ou RESEARCH) pour un type de mission : elle n'ajoute ni agent, ni étape.
+L'équipe reste **CMO → producteur → QA**, en séquence, avec les validations humaines. Un métier embauché est un agent Paperclip dédié, approuvé par un humain et visible dans l'organigramme et le bureau. Il prend le siège du producteur quand le cadrage le retient : il n'ajoute aucune étape et garde la même isolation.
 
 ## En poste
 
@@ -98,6 +98,7 @@ Total : 20 nouveaux profils sur 283 pour 18 métiers : 6 métiers en vague 1 (7 
 1. **Adapter le profil** à 2 Ko environ. Le profil brut de `hospitality-guest-services` fait 27 773 caractères, soit environ 7 000 tokens (estimation) ajoutés à chaque appel du producteur. Les profils en poste font de 589 à 2 010 octets.
 2. **Le rendre vérifiable** : version amont dans `vendor/agency-agents/`, empreintes, contrôles propres dans `coordination/capabilities.json`.
 3. **L'inscrire au registre** : `coordination/metiers.json`, distinct du pilote SEO de `coordination/professions.py`, qui garde son propre parcours.
-4. **Le qualifier** : une mission réelle par métier, validée par un humain, avant de le déclarer actif. L'adaptateur reste Codex local.
+4. **Le faire approuver** : `ops/embaucher-metiers.py` passe par `agent-hires` ; l'approbation se fait dans Paperclip, jamais à la place de l'utilisateur. Relancer le script ensuite met l'agent en pause.
+5. **Le qualifier** : une mission réelle par métier, validée par un humain, avant de le déclarer actif. L'adaptateur reste Codex local.
 
 Le CMO propose le métier, sans appel de modèle supplémentaire ; la carte « Lancer la mission » l'affiche et l'humain garde la décision.

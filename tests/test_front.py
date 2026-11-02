@@ -129,15 +129,17 @@ class FrontTests(unittest.TestCase):
             self.assertNotIn('data-agent="'+ceo['id']+'"',self.client.get('/agents').text)
             page=self.client.get('/agents/'+ceo['id']);self.assertEqual(page.status_code,200);self.assertIn('Hors du parcours',page.text);self.assertIn('Alex',page.text)
 
-    def test_metiers_visibles_en_organisation_seulement(self):
-        page=self.client.get('/agents?vue=organisation');self.assertEqual(page.status_code,200)
-        self.assertIn('Métiers embauchés',page.text);self.assertIn('Relation client et conciergerie',page.text);self.assertIn('En qualification',page.text);self.assertIn('ni accès',page.text)
-        self.assertNotIn('Métiers embauchés',self.client.get('/agents').text)
+    def test_agent_metier_dans_l_organigramme_avec_ses_propres_chiffres(self):
+        donnees={**SNAP,'agents':[*SNAP['agents'],{'id':'metier-1','name':'Relation client IA','status':'paused','role':'general','title':'t','live_runs':[]}],'office':{**SNAP['office'],'members':[*SNAP['office']['members'],{'agent_id':'metier-1','running':True,'queued':False,'missions':[],'requests':[]}]}}
+        etat=next(e for e in f.etats_agents(donnees) if e['technique']=='Relation client IA')
+        self.assertEqual((etat['nom'],etat['niveau'],etat['etat'],etat['qualification']),('Relation client',2,'actif',True))
+        self.assertEqual(tableau.role_compte({'metier':'contenus','role':'WRITER','cle':'WRITER'}),'metier:contenus')
+        self.assertEqual(tableau.role_compte({'metier':None,'role':'WRITER','cle':'WRITER'}),'WRITER')
 
     def test_agent_inconnu_et_etats(self):
         self.assertEqual(self.client.get('/agents/inconnu').status_code,303)
         etats=f.etats_agents(SNAP)
-        self.assertEqual((etats[0]['nom'],etats[0]['niveau'],etats[0]['etat'],etats[0]['modele']),('Contrôle qualité',2,'repos','Codex'))
+        self.assertEqual((etats[0]['nom'],etats[0]['niveau'],etats[0]['etat'],etats[0]['modele']),('Contrôle qualité',3,'repos','Codex'))
         with patch.object(p,'agent_activity',return_value={'run':None,'mission':None,'items':[{'kind':'message','text':'Relit le livrable'}]}):
             self.assertIn('Relit le livrable',self.client.get('/agents/'+AID).text)
 
