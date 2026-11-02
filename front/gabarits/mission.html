@@ -14,6 +14,7 @@
     <ol class="parcours-etapes">
       {% for p in etapes_parcours %}<li class="parcours-etape e-{{ p.etat }}"{% if p.etat in ("en_cours", "attente", "echec", "refuse") %} aria-current="step"{% endif %}><span class="parcours-point">{% if p.etat == "fait" %}{{ icone("check") }}{% elif p.etat in ("echec", "refuse") %}{{ icone("x") }}{% endif %}</span><span class="parcours-nom">{{ p.nom }}</span></li>{% endfor %}
     </ol>
+    {% if d.metier %}<p class="aide metier-mission">Métier : {{ d.metier.nom }}{% if d.metier.statut == "en_qualification" %} (en qualification){% endif %} · porté par le rôle WRITER</p>{% endif %}
   </section>
 
   {% if d.card %}

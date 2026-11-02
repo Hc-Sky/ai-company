@@ -21,6 +21,26 @@
     {
       "path": "marketing/marketing-seo-specialist.md",
       "sha256": "cfa35eb3626230e1bc96ab3d434b42005b092fd4de8f517efe4a4b3f8fca60d0"
+    },
+    {
+      "path": "specialized/hospitality-guest-services.md",
+      "commit": "b37b5bb33b78f2c1d6567d98e25ca818e3259219",
+      "sha256": "1c5819c560d3902eca44a4fb372bae9e882e5b9e8455e51aa3e8d9662a5d184a"
+    },
+    {
+      "path": "sales/sales-proposal-strategist.md",
+      "commit": "b37b5bb33b78f2c1d6567d98e25ca818e3259219",
+      "sha256": "84c42e0ae7e11e6b239b7f921bdb0c33398102f94998c2eaa41114a3a46dc4c9"
+    },
+    {
+      "path": "marketing/marketing-content-creator.md",
+      "commit": "b37b5bb33b78f2c1d6567d98e25ca818e3259219",
+      "sha256": "26ddce44f057068a3935c13d53becd3c57385fb47fcdcfdd891b80269070b3d5"
+    },
+    {
+      "path": "marketing/marketing-instagram-curator.md",
+      "commit": "b37b5bb33b78f2c1d6567d98e25ca818e3259219",
+      "sha256": "bab95910975a95409eca10e28c44cf762cd46f9d8b7d551bcb347ef0f39e68fd"
     }
   ],
   "installation": "Selected reference files only; no upstream scripts executed; adapted per-mission instructions loaded by Paperclip"
