@@ -55,6 +55,17 @@ class DossierTests(unittest.TestCase):
         with patch.object(d,'politique',return_value={'mode':'complet'}):
             self.assertIn('Lire brief.md',self.consignes(self.job,'CMO'))
 
+    def test_controle_na_pas_de_plafond_de_lecture_et_recoit_le_releve(self):
+        (self.folder/'execution/livrable.md').write_text('Offre [LBT-MENU](https://exemple.test/menu), voir https://inconnu.test/page.')
+        texte=self.consignes(self.job,'QA')
+        self.assertNotIn('Viser trois commandes',texte);self.assertIn('sans plafond de commandes',texte)
+        self.assertIn('Sources du dossier citées : LBT-MENU.',texte)
+        self.assertIn('https://inconnu.test/page',texte.split('Relevé du superviseur')[1]);self.assertNotIn('https://exemple.test/menu',texte.split('Relevé du superviseur')[1].split('Empreinte')[0])
+
+    def test_releve_sans_citation_le_dit(self):
+        texte=self.consignes(self.job,'QA')
+        self.assertIn('Sources du dossier citées : aucune.',texte)
+
     def test_controle_recoit_le_livrable_et_son_empreinte_et_peut_verifier(self):
         texte=self.consignes(self.job,'QA')
         self.assertIn('Deux offres.',texte);self.assertIn(m.sha(self.folder/'execution/livrable.md'),texte)
