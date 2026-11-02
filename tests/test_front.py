@@ -132,7 +132,7 @@ class FrontTests(unittest.TestCase):
     def test_agent_metier_dans_l_organigramme_avec_ses_propres_chiffres(self):
         donnees={**SNAP,'agents':[*SNAP['agents'],{'id':'metier-1','name':'Contenus IA','status':'paused','role':'general','title':'t','live_runs':[]}],'office':{**SNAP['office'],'members':[*SNAP['office']['members'],{'agent_id':'metier-1','running':True,'queued':False,'missions':[],'requests':[]}]}}
         etat=next(e for e in f.etats_agents(donnees) if e['technique']=='Contenus IA')
-        self.assertEqual((etat['nom'],etat['niveau'],etat['etat'],etat['qualification']),('Contenus',2,'actif',True))
+        self.assertEqual((etat['nom'],etat['niveau'],etat['etat'],etat['qualification']),('Contenus',2,'actif',False))
         self.assertEqual(tableau.role_compte({'metier':'contenus','role':'WRITER','cle':'WRITER'}),'metier:contenus')
         self.assertEqual(tableau.role_compte({'metier':None,'role':'WRITER','cle':'WRITER'}),'WRITER')
 

@@ -17,6 +17,7 @@ Le fichier a deux parties : `# Proposition`, le texte adressé au client, sans d
 ## Méthode
 
 - Test de spécificité : si le nom du client peut être remplacé sans rien changer d'autre, recommencer.
+- Écrire au client comme à un client : ni « observé », ni « déclaré », ni « scénario ». Ce qui n'est pas sûr va en [à confirmer] et au tableau.
 - Pas d'adjectifs vides. « Prestigieux » ou « exceptionnel » ne prouvent rien ; décrire ce que le client aura.
 - La valeur avant le prix, sans masquer le prix quand il est connu.
 - Ne pas dénigrer de concurrent.
