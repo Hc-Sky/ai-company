@@ -136,6 +136,11 @@ class FrontTests(unittest.TestCase):
         self.assertEqual(tableau.role_compte({'metier':'contenus','role':'WRITER','cle':'WRITER'}),'metier:contenus')
         self.assertEqual(tableau.role_compte({'metier':None,'role':'WRITER','cle':'WRITER'}),'WRITER')
 
+    def test_bureau_recoit_le_role_et_le_prenom(self):
+        page=self.client.get('/agents');self.assertEqual(page.status_code,200)
+        self.assertIn('data-equipe=',page.text)
+        self.assertIn('Relation client',page.text.split('data-equipe=')[1][:900]);self.assertIn('Maya',page.text.split('data-equipe=')[1][:900]);self.assertIn('CEO',page.text.split('data-equipe=')[1][:900])
+
     def test_agent_inconnu_et_etats(self):
         self.assertEqual(self.client.get('/agents/inconnu').status_code,303)
         etats=f.etats_agents(SNAP)

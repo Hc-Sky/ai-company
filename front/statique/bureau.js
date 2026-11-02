@@ -1,8 +1,10 @@
 // Relie le moteur Pixel Agents (interface/src/office.ts) à la page Agents : états réels de Paperclip, bulles, fiches.
 (() => {
-  const NOMS = { "CEO IA": "Alex", "CMO IA": "Léa", "Content Writer IA": "Iris", "QA et Brand Reviewer": "Sam", "Recherche concurrentielle IA": "Noé", "Relation client IA": "Maya", "Propositions IA": "Tom", "Contenus IA": "Zoé" };
+  // Rôle et prénom viennent du serveur, seule source de ces libellés.
+  const equipe = () => { try { return JSON.parse(document.querySelector("[data-equipe]")?.dataset.equipe || "{}"); } catch (erreur) { return {}; } };
   window.atelier = {
-    displayName: (agent) => NOMS[agent?.name || agent] || agent?.name || agent,
+    displayRole: (agent) => equipe()[agent?.name || agent]?.role || "",
+    displayName: (agent) => equipe()[agent?.name || agent]?.prenom || agent?.name || agent,
     selectMission: (id) => { location.href = "/missions/" + encodeURIComponent(id); },
   };
 
