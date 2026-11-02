@@ -24,7 +24,7 @@ CSS='''*{box-sizing:border-box}html,body{margin:0;padding:0;background:#fff}body
 h1,h2,h3{font-family:Georgia,serif;font-weight:400;color:#1f3a4d;line-height:1.2;margin:0 0 12px}h1{font-size:46px}h2{font-size:30px}h3{font-size:25px}p{margin:0 0 12px}ul,ol{margin:0 0 12px;padding-left:28px}
 .v-titre{margin-bottom:8px}.v-sous-titre{font-size:24px;color:#5b656c;margin-bottom:32px}
 .v-grille{display:grid;grid-template-columns:repeat(var(--colonnes,3),minmax(0,1fr));gap:20px;margin-bottom:28px}.v-carte{padding:24px;border:2px solid #dfe3e6;border-radius:14px}.v-carte p:last-child{margin:0}.v-accent{border-color:#1f3a4d;background:#eef3f6}
-.v-matrice{width:100%;border-collapse:collapse;margin-bottom:28px;font-size:22px}.v-matrice th,.v-matrice td{padding:14px 16px;text-align:left;vertical-align:top;border-bottom:2px solid #e6e9eb}.v-matrice tr:first-child th{color:#fff;background:#1f3a4d;border:0;font-weight:600}.v-matrice th{color:#1f3a4d;font-weight:600}
+.v-matrice{width:100%;border-collapse:collapse;margin-bottom:28px;font-size:22px}.v-matrice th,.v-matrice td{padding:14px 16px;text-align:left;vertical-align:top;border-bottom:2px solid #e6e9eb}.v-matrice thead th,.v-matrice>tbody:first-child>tr:first-child th{color:#fff;background:#1f3a4d;border:0;font-weight:600}.v-matrice th{color:#1f3a4d;font-weight:600}
 .v-oui{background:#e8f4ec}.v-oui::before{content:"● ";color:#2f855a}.v-non{background:#fbeaea}.v-non::before{content:"● ";color:#c53030}.v-inconnu{background:#f4f4f2;color:#6b7379}.v-inconnu::before{content:"? ";font-weight:700}
 .v-flux{display:flex;align-items:stretch;gap:12px;margin-bottom:28px}.v-etape{flex:1;padding:20px;border-radius:14px;background:#eef3f6;color:#1f3a4d;font-weight:600}.v-fleche{flex:0 0 36px;align-self:center;text-align:center;font-size:34px;color:#1f3a4d}.v-fleche::before{content:"→"}
 .v-barre{position:relative;display:flex;justify-content:space-between;gap:20px;margin-bottom:12px;padding:14px 18px;border-radius:10px;background:linear-gradient(90deg,#cfdde6 calc(var(--v,0)*1%),#f2f4f5 0)}
@@ -32,7 +32,7 @@ h1,h2,h3{font-family:Georgia,serif;font-weight:400;color:#1f3a4d;line-height:1.2
 CONSIGNE='''
 ## Visuels à produire : NOMBRE
 En plus de execution/livrable.md, écrire execution/visuel-1.html (jusqu’à visuel-NOMBRE.html). Ils font partie de la production, même si une consigne plus bas ne cite que livrable.md. Le superviseur en fait une image de 1200 px de large : ne lancer aucun rendu.
-Le visuel se comprend seul, en peu de mots, sans paragraphe. livrable.md devient un récap de 150 mots au plus qui renvoie au visuel. Mêmes faits et mêmes sources que le livrable ; ne jamais inventer un chiffre. Si le refus ou les défauts concernent le visuel, le corriger.
+Le visuel se comprend seul : une seule idée, peu de mots, sans paragraphe. Sources et réserves longues vont dans livrable.md. livrable.md devient un récap de 150 mots au plus, sans lien vers le visuel : l’interface l’affiche au-dessus. Mêmes faits et mêmes sources que le livrable ; ne jamais inventer un chiffre. Si le refus ou les défauts concernent le visuel, le corriger.
 Fragment HTML seul. Balises permises : h1 h2 h3 p div span ul ol li table thead tbody tr th td strong b em small br. Attributs permis : class, colspan, rowspan, et style pour --v ou --colonnes seulement. Une image, un lien, un script, une balise style ou un commentaire font refuser le visuel.
 Composants :
 <h1 class="v-titre">…</h1><p class="v-sous-titre">…</p>
