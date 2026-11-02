@@ -6,10 +6,8 @@ document.addEventListener("change", (evenement) => {
 });
 
 // --- À valider : enchaîner les posts au clavier (ordinateur) et d'un geste (téléphone) ---
-// Une validation par raccourci ou par geste part après 4 secondes : le temps d'annuler une erreur. Le bouton
-// « Valider » reste immédiat. Après chaque décision, la page se replace sur le post suivant.
+// Valider reste un clic volontaire sur le bouton : ni raccourci, ni geste. Après chaque décision, la page se replace sur la carte suivante.
 
-const DELAI_VALIDATION = 4000;
 const SEUIL_GESTE = 0.33;  // part de la largeur de la carte à parcourir pour déclencher l'action
 
 const revues = () => [...document.querySelectorAll(".revue")];
@@ -31,41 +29,6 @@ function retenirSuivant(carte) {
   const liste = revues();
   const suivante = liste[liste.indexOf(carte) + 1] || liste[liste.indexOf(carte) - 1];
   try { sessionStorage.setItem("post-suivant", suivante ? suivante.id : ""); } catch (e) { /* navigation privée */ }
-}
-
-function annonce(texte, annuler) {
-  document.querySelector(".toast")?.remove();
-  const toast = document.createElement("div");
-  toast.className = "toast";
-  toast.setAttribute("role", "status");
-  toast.innerHTML = '<span></span><div class="toast-barre"><i></i></div>';
-  toast.querySelector("span").textContent = texte;
-  if (annuler) {
-    const bouton = document.createElement("button");
-    bouton.type = "button";
-    bouton.className = "btn btn-secondaire btn-petit";
-    bouton.textContent = "Annuler";
-    bouton.addEventListener("click", () => { annuler(); toast.remove(); });
-    toast.insertBefore(bouton, toast.querySelector(".toast-barre"));
-  }
-  toast.style.setProperty("--duree", `${DELAI_VALIDATION}ms`);
-  document.body.append(toast);
-  return toast;
-}
-
-function validerAvecDelai(carte) {
-  const formulaire = carte?.querySelector("form.validation");
-  if (!formulaire || carte.classList.contains("en-validation") || !formulaire.reportValidity()) return;
-  carte.classList.add("en-validation");
-  const minuteur = setTimeout(() => {
-    toast.remove();
-    retenirSuivant(carte);
-    formulaire.requestSubmit();
-  }, DELAI_VALIDATION);
-  const toast = annonce(`Validation du post ${carte.querySelector(".identifiant")?.textContent || ""}…`, () => {
-    clearTimeout(minuteur);
-    carte.classList.remove("en-validation");
-  });
 }
 
 function ouvrirFormulaire(carte, selecteur) {
@@ -94,12 +57,13 @@ document.addEventListener("keydown", (evenement) => {
     if (evenement.key === "Escape") evenement.target.blur();
     return;
   }
+  // Formulaire de refus ouvert : le clavier sert à l'écrire, jamais à agir sur la carte.
+  if (document.querySelector(".revue details.refus[open]")) return;
   const carte = carteCourante();
   const liste = revues();
   const actions = {
     j: () => choisir(liste[liste.indexOf(carte) + 1] || carte),
     k: () => choisir(liste[liste.indexOf(carte) - 1] || carte),
-    v: () => validerAvecDelai(carte),
     r: () => ouvrirFormulaire(carte, "details.refus:not(.ecart)"),
     e: () => ouvrirFormulaire(carte, "details.ecart"),
   };
@@ -110,7 +74,7 @@ document.addEventListener("keydown", (evenement) => {
   }
 });
 
-// Geste sur téléphone : glisser la carte à droite pour valider, à gauche pour refuser (le motif est demandé).
+// Geste sur téléphone : glisser la carte à gauche pour refuser (le motif est demandé). Valider reste un clic.
 let geste = null;
 
 document.addEventListener("pointerdown", (evenement) => {
@@ -131,7 +95,7 @@ document.addEventListener("pointermove", (evenement) => {
   const largeur = geste.carte.offsetWidth;
   geste.carte.classList.add("en-geste");
   geste.carte.style.transform = `translateX(${dx}px) rotate(${dx / largeur * 3}deg)`;
-  geste.carte.dataset.geste = Math.abs(dx) > largeur * SEUIL_GESTE ? (dx > 0 ? "valider" : "refuser") : "";
+  geste.carte.dataset.geste = Math.abs(dx) > largeur * SEUIL_GESTE ? (dx > 0 ? "" : "refuser") : "";
 });
 
 function finirGeste() {
@@ -142,7 +106,6 @@ function finirGeste() {
   carte.style.transform = "";
   carte.dataset.geste = "";
   geste = null;
-  if (action === "valider") validerAvecDelai(carte);
   if (action === "refuser") ouvrirFormulaire(carte, "details.refus:not(.ecart)");
   if (Math.abs(dx) > 10) courante = carte;
 }
@@ -188,3 +151,87 @@ for (const type of ["dragover", "dragleave", "drop"]) {
     }
   });
 }
+
+// Refuser ou écarter : le curseur va directement dans le champ à écrire.
+document.addEventListener("toggle", (e) => {
+  if (e.target.matches?.("details.refus") && e.target.open) e.target.querySelector("textarea")?.focus();
+}, true);
+
+// Alertes : ce qui attend une décision se signale sur toutes les pages, sans jamais changer de page tout seul.
+(() => {
+  const CLE = "atelier.alertes";
+  const TITRE = /^\(\d+\)\s*/;
+  let etat = { vus: null, ouvertes: [] };
+  try { etat = { ...etat, ...JSON.parse(sessionStorage.getItem(CLE) || "{}") }; } catch (e) { /* navigation privée */ }
+  let compte = 0;
+
+  function retenir() { try { sessionStorage.setItem(CLE, JSON.stringify(etat)); } catch (e) { /* navigation privée */ } }
+
+  function afficher() {
+    let zone = document.querySelector("#alertes");
+    if (!zone) {
+      zone = document.createElement("div");
+      zone.id = "alertes";
+      zone.setAttribute("aria-live", "polite");
+      document.body.append(zone);
+    }
+    const ici = location.pathname;
+    etat.ouvertes = etat.ouvertes.filter((a) => a.lien !== ici);
+    zone.replaceChildren(...etat.ouvertes.map((alerte) => {
+      const carte = document.createElement("div");
+      carte.className = "alerte-flottante";
+      const texte = document.createElement("span");
+      const qui = document.createElement("strong");
+      qui.textContent = alerte.identifiant;
+      texte.append(qui, " : " + alerte.texte);
+      const voir = document.createElement("a");
+      voir.className = "btn btn-primaire btn-petit";
+      voir.href = alerte.lien;
+      voir.textContent = "Voir";
+      const fermer = document.createElement("button");
+      fermer.type = "button";
+      fermer.className = "btn-icone";
+      fermer.setAttribute("aria-label", "Masquer");
+      fermer.textContent = "×";
+      const retirer = () => { etat.ouvertes = etat.ouvertes.filter((a) => a.cle !== alerte.cle); retenir(); afficher(); };
+      fermer.addEventListener("click", retirer);
+      voir.addEventListener("click", retirer);
+      carte.append(texte, voir, fermer);
+      return carte;
+    }));
+    document.title = (compte ? "(" + compte + ") " : "") + document.title.replace(TITRE, "");
+  }
+
+  function compteurs(valeurs) {
+    for (const [lien, nombre] of Object.entries(valeurs)) {
+      const entree = document.querySelector('.nav-lien[href="' + lien + '"]');
+      if (!entree) continue;
+      let pastille = entree.querySelector(".compteur");
+      if (!nombre) { pastille?.remove(); continue; }
+      if (!pastille) { pastille = document.createElement("span"); pastille.className = "compteur"; entree.append(pastille); }
+      pastille.textContent = nombre;
+    }
+  }
+
+  async function actualiser() {
+    let reponse;
+    try { reponse = await fetch("/direct", { credentials: "same-origin" }); } catch (e) { return; }
+    if (!reponse.ok) return;
+    const direct = await reponse.json();
+    compte = direct.attentes.length;
+    compteurs({ "/a-valider": direct.nb_a_valider, "/lecons": direct.nb_lecons, "/calendrier": direct.nb_actifs });
+    // À la première lecture, l'existant est seulement compté : seul ce qui arrive ensuite fait une alerte.
+    const cles = direct.attentes.map((a) => a.cle);
+    if (etat.vus === null) etat.vus = cles;
+    for (const attente of direct.attentes) {
+      if (!etat.vus.includes(attente.cle) && attente.lien !== location.pathname) etat.ouvertes.push(attente);
+    }
+    etat.vus = cles;
+    etat.ouvertes = etat.ouvertes.filter((a) => cles.includes(a.cle));
+    retenir();
+    afficher();
+  }
+
+  document.addEventListener("DOMContentLoaded", () => { actualiser(); setInterval(actualiser, 8000); });
+  document.addEventListener("htmx:afterSettle", afficher);
+})();

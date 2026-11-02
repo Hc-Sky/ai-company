@@ -9,8 +9,17 @@
   let dernier = null;
   let enLigne = false;
 
+  let suiviPose = false;
+  let silence = false;
   function annoncer() {
     if (dernier) window.dispatchEvent(new CustomEvent("atelier:snapshot", { detail: { snapshot: dernier, online: enLigne } }));
+    // Arrivée depuis une mission : l'agent concerné est mis en avant, sans ouvrir sa fiche.
+    const suivi = document.querySelector("[data-agent-suivi]")?.dataset.agentSuivi;
+    if (suivi && dernier && !suiviPose && window.atelierOffice) {
+      suiviPose = true; silence = true;
+      window.atelierOffice.showAgent(suivi);
+      silence = false;
+    }
   }
 
   async function actualiser() {
@@ -59,7 +68,7 @@
     document.querySelectorAll(".office-pin.selected").forEach((p) => p.classList.remove("selected"));
   }
   // Une actualisation du bureau resélectionne l'agent suivi (scroll à false) : seul un vrai clic ouvre la fiche.
-  window.addEventListener("atelier:agent", (e) => { if (e.detail.scroll !== false) ouvrirFiche(e.detail.id); });
+  window.addEventListener("atelier:agent", (e) => { if (e.detail.scroll !== false && !silence) ouvrirFiche(e.detail.id); });
   document.addEventListener("click", (e) => {
     const lienAgent = e.target.closest?.("[data-agent]");
     if (lienAgent) { e.preventDefault(); window.atelierOffice?.showAgent(lienAgent.dataset.agent); return; }

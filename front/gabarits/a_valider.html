@@ -8,8 +8,8 @@
   {{ etat_vide("tray", "Tout est à jour", "Les cadrages et résultats des agents apparaîtront ici pour validation.", "/demande", "Nouvelle demande") }}
 {% elif decisions %}
 <p class="raccourcis">
-  <span class="raccourcis-clavier"><kbd>J</kbd> <kbd>K</kbd> suivant ou précédent · <kbd>V</kbd> valider · <kbd>R</kbd> refuser · <kbd>E</kbd> écarter</span>
-  <span class="raccourcis-geste">Glissez une carte à droite pour valider, à gauche pour refuser.</span>
+  <span class="raccourcis-clavier"><kbd>J</kbd> <kbd>K</kbd> suivant ou précédent · <kbd>R</kbd> refuser · <kbd>E</kbd> écarter</span>
+  <span class="raccourcis-geste">Glissez une carte à gauche pour refuser.</span>
 </p>
 {% endif %}
 <div class="liste">
@@ -21,44 +21,19 @@
       {{ type_badge(carte.f.type) }}
       {% if carte.f.tokens %}<span class="meta">{{ icone("chart-bar") }}{{ nombre(carte.f.tokens) }} tokens</span>{% endif %}
       <span class="meta identifiant">{{ d.identifier }}</span>
-      <a href="/missions/{{ d.id }}" class="meta lien-grille">{{ icone("calendar-blank") }}Voir la fiche</a>
+      <a href="/missions/{{ d.id }}" class="meta lien-grille">{{ icone("calendar-blank") }}Voir la mission</a>
       {% if cartes|length > 1 %}<span class="meta revue-rang">{{ loop.index }} / {{ cartes|length }}</span>{% endif %}
     </header>
     <h2 class="revue-titre">{{ d.title }}</h2>
     {% if carte.document %}<div class="document-apercu">{{ carte.document.text|markdown }}</div>{% elif c and c.payload.detailsMarkdown %}<div class="document-apercu">{{ c.payload.detailsMarkdown|markdown }}</div>{% endif %}
     {% if d.stop_reason %}<p class="commentaire erreur">{{ icone("warning-circle") }}<span>{{ d.stop_reason|raison }}</span></p>{% endif %}
     {% if d.revision_reason %}<p class="commentaire">{{ icone("x-circle") }}<span>Motif de votre refus : {{ d.revision_reason }}</span></p>{% endif %}
-    {% if c and c.kind == "ask_user_questions" %}
-      <form method="post" action="/missions/{{ d.id }}/decision" class="decision-formulaire">
-        <input type="hidden" name="card_id" value="{{ c.id }}"><input type="hidden" name="version" value="{{ d.version }}"><input type="hidden" name="brief_sha256" value="{{ d.brief_sha256 }}"><input type="hidden" name="action" value="answer">
-        {% for q in c.payload.questions %}
-          <div class="champ"><label for="q-{{ q.id }}">{{ q.prompt }}</label>
-            {% if q.answerMode == "single_select" %}<select id="q-{{ q.id }}" name="choix-{{ q.id }}" required><option value="">Choisir…</option>{% for o in q.options %}<option value="{{ o.id }}">{{ o.label }}</option>{% endfor %}</select>
-            {% else %}<textarea id="q-{{ q.id }}" name="texte-{{ q.id }}" rows="3" required></textarea>{% endif %}</div>
-        {% endfor %}
-        <footer class="revue-actions"><button class="btn btn-primaire">{{ icone("check") }}<span>Répondre</span></button></footer>
-      </form>
+    {% if c %}
+      {% with rang = loop.index, retour_vers = "/a-valider" %}{% include "_decision.html" %}{% endwith %}
     {% else %}
     <footer class="revue-actions">
-      {% if c %}
-      <form method="post" action="/missions/{{ d.id }}/decision" class="validation">
-        <input type="hidden" name="card_id" value="{{ c.id }}"><input type="hidden" name="version" value="{{ d.version }}"><input type="hidden" name="brief_sha256" value="{{ d.brief_sha256 }}"><input type="hidden" name="action" value="accept">
-        <button class="btn btn-primaire">{{ icone("check") }}<span>{{ c.payload.acceptLabel or "Valider" }}</span></button>
-      </form>
-      <details class="refus">
-        <summary class="btn btn-secondaire">{{ icone("x") }}<span>{{ c.payload.rejectLabel or "Refuser" }}</span></summary>
-        <form method="post" action="/missions/{{ d.id }}/decision" class="champ">
-          <input type="hidden" name="card_id" value="{{ c.id }}"><input type="hidden" name="version" value="{{ d.version }}"><input type="hidden" name="brief_sha256" value="{{ d.brief_sha256 }}"><input type="hidden" name="action" value="reject">
-          <label for="motif-{{ loop.index }}">Motif du refus</label>
-          <textarea id="motif-{{ loop.index }}" name="motif" required rows="3" placeholder="Ex. ton trop commercial, chiffre sans source…"></textarea>
-          <p class="aide">Obligatoire : il sert à tirer une leçon pour ne pas reproduire l'erreur.</p>
-          <button class="btn btn-danger">Confirmer le refus</button>
-        </form>
-      </details>
-      {% else %}
-      <a href="/missions/{{ d.id }}" class="btn btn-secondaire">{{ icone("calendar-blank") }}<span>Ouvrir la fiche</span></a>
+      <a href="/missions/{{ d.id }}" class="btn btn-secondaire">{{ icone("calendar-blank") }}<span>Ouvrir la mission</span></a>
       {% if d.can_revise %}<a href="/atelier/mission?mission={{ d.id }}" class="btn btn-secondaire" hx-boost="false">Modifier la demande</a>{% endif %}
-      {% endif %}
       <details class="refus ecart">
         <summary class="btn btn-fantome">{{ icone("trash") }}<span>Ne pas utiliser</span></summary>
         <form method="post" action="/missions/{{ d.id }}/fermer" class="champ">

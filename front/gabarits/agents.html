@@ -33,8 +33,9 @@
   <a class="segment" href="/agents"{% if vue == "bureau" %} aria-current="page"{% endif %}><span class="{{ 'segment-actif' if vue == 'bureau' }}">Bureau</span></a>
   <a class="segment" href="/agents?vue=organisation"{% if vue == "organisation" %} aria-current="page"{% endif %}><span class="{{ 'segment-actif' if vue == 'organisation' }}">Organisation</span></a>
 </nav>
+{% if mission_suivie %}<div class="alerte-bloc alerte-info bandeau-mission">{{ icone("info") }}<span>Vous suivez {{ mission_suivie.identifier }} : {{ mission_suivie.title|truncate(70) }}</span><a href="/missions/{{ mission_suivie.id }}" class="pousser">Retour à la mission</a></div>{% endif %}
 {# Le moteur du bureau est chargé sur les deux vues : caché en Organisation, il garde les fiches et la reprise d'état. #}
-<div class="bureau-disposition{{ ' cache' if vue != 'bureau' }}">
+<div class="bureau-disposition{{ ' cache' if vue != 'bureau' }}"{% if agent_suivi %} data-agent-suivi="{{ agent_suivi }}"{% endif %}>
   <section class="pixel-room carte" aria-label="Bureau Pixel Agents relié à Paperclip">
     <div class="room-toolbar"><span id="office-live">Connexion au bureau…</span><div><button id="motion-toggle" type="button" aria-pressed="false">Suspendre les mouvements</button><button id="room-fullscreen" type="button">Agrandir</button></div></div>
     <div id="office-stage"><canvas id="office-canvas" aria-hidden="true"></canvas><div id="office-pins" aria-label="Agents dans le bureau"></div><div id="office-loading" role="status">Installation des bureaux…</div><div id="replay-banner" class="hidden" role="status"><span id="replay-label"></span><button id="replay-stop" type="button">Revenir au direct</button></div></div>

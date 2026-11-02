@@ -15,7 +15,7 @@
   <script src="/statique/agence.js" defer></script>
   {% block scripts %}{% endblock %}
 </head>
-<body hx-boost="{{ 'false' if sans_boost else 'true' }}">
+<body hx-boost="{{ 'false' if sans_boost else 'true' }}" data-mission="{{ detail.id if detail else '' }}">
 {% include "_icones.html" %}
 <input type="checkbox" id="menu" class="menu-bascule" hidden>
 <div class="app">
@@ -45,13 +45,15 @@
 
     <div class="sidebar-pied">
       <div class="usage">
-        {% for libelle, pct, titre in (("Tokens", bandeau.pct_tokens, "Tokens déclarés par la dernière mission mesurée, comparés au plafond par mission"), ("Lancements", bandeau.pct_lancements, "Lancements d'agents de la dernière mission mesurée, comparés au plafond par mission")) %}
-          <div class="usage-compact" title="{{ titre }}{% if bandeau.derniere %} · {{ bandeau.derniere }}{% endif %}. Le quota restant de l'abonnement Codex n'est pas connu.">
-            <span class="usage-libelle">{{ libelle }}</span>
+        {% if bandeau.derniere %}
+        <p class="usage-titre" title="Dernière mission mesurée, comparée au plafond fixé par mission. Le quota restant de l'abonnement Codex n'est pas connu.">Dernière mission · {{ bandeau.derniere }}</p>
+        {% for libelle, pct, valeur in (("Tokens", bandeau.pct_tokens, bandeau.texte_tokens), ("Agents lancés", bandeau.pct_lancements, bandeau.texte_lancements)) %}
+          <div class="usage-ligne">
+            <span class="usage-libelle">{{ libelle }}</span><span class="chiffre">{{ valeur }}</span>
             <span class="jauge{% if pct and pct >= 100 %} jauge-alerte{% elif pct and pct >= 80 %} jauge-attention{% endif %}"><span style="width: {{ [pct or 0, 100]|min }}%"></span></span>
-            <span class="chiffre">{{ pct if pct is not none else "—" }}{% if pct is not none %} %{% endif %}</span>
           </div>
         {% endfor %}
+        {% endif %}
         <div class="usage-bas">
           <span class="usage-disque" title="Espace disque libre">{{ icone("hard-drives") }}{{ "%.1f"|format(bandeau.disque_go)|replace(".", ",") }} Go</span>
           <span class="usage-disque{% if not bandeau.en_ligne %} alerte{% endif %}" title="{{ 'Paperclip connecté' if bandeau.en_ligne else 'Paperclip absent' }}">{{ icone("check-circle" if bandeau.en_ligne else "warning-circle") }}Paperclip</span>
