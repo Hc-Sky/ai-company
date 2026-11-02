@@ -41,6 +41,16 @@
       "path": "marketing/marketing-instagram-curator.md",
       "commit": "b37b5bb33b78f2c1d6567d98e25ca818e3259219",
       "sha256": "bab95910975a95409eca10e28c44cf762cd46f9d8b7d551bcb347ef0f39e68fd"
+    },
+    {
+      "path": "design/design-visual-storyteller.md",
+      "commit": "b37b5bb33b78f2c1d6567d98e25ca818e3259219",
+      "sha256": "f4950c9d65b5d105ec48ebce4b7621154e3bf89871dbbf07af245476930eb4dd"
+    },
+    {
+      "path": "engineering/engineering-data-visualization-engineer.md",
+      "commit": "b37b5bb33b78f2c1d6567d98e25ca818e3259219",
+      "sha256": "0f5b5391f82aa98ca489768d31024f7a5f840a8ee5fe968fe1499ed538948ce5"
     }
   ],
   "installation": "Selected reference files only; no upstream scripts executed; adapted per-mission instructions loaded by Paperclip"

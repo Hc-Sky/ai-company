@@ -47,7 +47,7 @@ L'équipe reste **CMO → producteur → QA**, en séquence, avec les validation
 
 ### Studio visuel
 
-Lots livrés sans embauche : le PDF d'une proposition validée (`coordination/pdf.py`), et les schémas et comparatifs en image (`coordination/visuels.py`) : l'agent écrit un fragment HTML, le superviseur le nettoie et le rend, sans modèle. Sans charte fournie, le style reste neutre. Prochaine embauche : un agent Studio visuel (`design-visual-storyteller`, `engineering-data-visualization-engineer`).
+Lots livrés sans embauche : le PDF d'une proposition validée (`coordination/pdf.py`), et les schémas et comparatifs en image (`coordination/visuels.py`) : l'agent écrit un fragment HTML, le superviseur le nettoie et le rend, sans modèle. Sans charte fournie, le style reste neutre. Agent Studio visuel embauché (`design-visual-storyteller`, `engineering-data-visualization-engineer`), en qualification.
 
 | Vague | Profil | Travail pour nous | Ce qui manque |
 |---|---|---|---|

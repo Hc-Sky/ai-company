@@ -37,7 +37,7 @@ const rooms=[
  {name:'Relation client',col:1,row:19,w:9,h:9,tile:2,color:{h:330,s:18,b:-6,c:-8,colorize:true}},
  {name:'Propositions',col:11,row:19,w:9,h:9,tile:3,color:{h:24,s:24,b:-4,c:-8,colorize:true}},
  {name:'Contenus',col:21,row:19,w:9,h:9,tile:1,color:{h:262,s:18,b:-4,c:-8,colorize:true}},
- {name:'Studio UX',note:'à recruter',col:31,row:19,w:7,h:9,tile:6,color:{h:285,s:18,b:-6,c:-8,colorize:true}},
+ {name:'Studio visuel',col:31,row:19,w:7,h:9,tile:6,color:{h:285,s:18,b:-6,c:-8,colorize:true}},
  {name:'Développement',note:'à recruter',col:39,row:19,w:7,h:9,tile:7,color:{h:222,s:22,b:-24,c:-4,colorize:true}},
 ];
 // Le mur du bas masque la dernière rangée de sol d'une pièce : seuls les passages de portes y restent ouverts.
@@ -45,7 +45,7 @@ function blockHiddenTiles(){
  for(const z of rooms){const r=z.row+z.h-1;for(let c=z.col;c<z.col+z.w;c++)if(!office.tileMap[r+1]||office.tileMap[r+1][c]===0)office.blockedTiles.add(c+','+r);}
  for(const tile of ['15,5','34,5','15,14','30,14'])office.blockedTiles.add(tile);
 }
-const seatsByAgent:Record<string,string>={'CEO IA':'seat-ceo','CMO IA':'seat-cmo','Content Writer IA':'seat-writer','QA et Brand Reviewer':'seat-qa','Recherche concurrentielle IA':'seat-research','Relation client IA':'seat-relation','Propositions IA':'seat-propositions','Contenus IA':'seat-contenus'};
+const seatsByAgent:Record<string,string>={'CEO IA':'seat-ceo','CMO IA':'seat-cmo','Content Writer IA':'seat-writer','QA et Brand Reviewer':'seat-qa','Recherche concurrentielle IA':'seat-research','Relation client IA':'seat-relation','Propositions IA':'seat-propositions','Contenus IA':'seat-contenus','Studio visuel IA':'seat-ux'};
 function layout(){
  const cols=47,rows=29,tiles:number[]=[],tileColors:any[]=[],furniture:any[]=[];
  const wallColor={h:215,s:10,b:-14,c:0,colorize:true};

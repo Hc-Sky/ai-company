@@ -94,6 +94,39 @@
         "Aucune publication",
         "Aucune image fabriquée"
       ]
+    },
+    {
+      "id": "studio-visuel",
+      "nom": "Studio visuel",
+      "statut": "en_qualification",
+      "types": [
+        "analyse",
+        "contenu"
+      ],
+      "quand": "La demande veut d’abord un schéma, un comparatif visuel ou un graphique à partir des sources disponibles : type analyse, visuels au moins 1. Le benchmark reste pour une vraie recherche concurrentielle.",
+      "profil": "agents/metiers/STUDIO_VISUEL.md",
+      "profil_sha256": "0bd1f8f6cd53dfe4bec7a7ceb80b44f87b9965a122538323b419179bc1937203",
+      "amont": [
+        {
+          "chemin": "vendor/agency-agents/design/design-visual-storyteller.md",
+          "sha256": "f4950c9d65b5d105ec48ebce4b7621154e3bf89871dbbf07af245476930eb4dd"
+        },
+        {
+          "chemin": "vendor/agency-agents/engineering/engineering-data-visualization-engineer.md",
+          "sha256": "0f5b5391f82aa98ca489768d31024f7a5f840a8ee5fe968fe1499ed538948ce5"
+        }
+      ],
+      "controles": [
+        "Une seule idée, et un titre qui répond à la question",
+        "Chaque donnée du visuel se retrouve dans une source",
+        "Barres proportionnelles aux valeurs, données absentes marquées Inconnu",
+        "Aucun critère identique partout dans la matrice"
+      ],
+      "limites": [
+        "Schémas, comparatifs, étapes et barres",
+        "Aucune photo ni image générée",
+        "Aucune publication ni envoi"
+      ]
     }
   ]
 }
