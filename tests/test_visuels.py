@@ -63,6 +63,7 @@ class FabricationTests(unittest.TestCase):
         (self.d/'execution/visuel-2.html').write_text('<script>x</script>')
         v.fabriquer(self.job,self.d,{'visuels':2})
         self.assertEqual(self.job['visuels']['images'],[]);self.assertEqual([e['nom'] for e in self.job['visuels']['erreurs']],['visuel-1.html','visuel-2.html'])
+        self.assertIn('leur absence du visuel n’est pas un défaut',v.releve(self.job));self.assertIn('corriger aussi execution/visuel-N.html',v.consignes('WRITER',{'visuels':1}))
         self.assertIn('fichier absent',v.releve(self.job));self.assertIn('est un défaut',v.releve(self.job));self.assertEqual(len(v.erreurs(self.job)),2)
 
     def test_image_alteree_jamais_montree(self):
@@ -80,6 +81,12 @@ class FabricationTests(unittest.TestCase):
         self.assertIn('hauteur non conforme',self.job['visuels']['erreurs'][0]['erreur'])
         self.assertIn('Plateaux',v.releve(self.job))
         v.fabriquer(self.job,self.d,{'visuels':1});self.assertEqual(self.job['visuels']['erreurs'],[]);self.assertFalse((self.d/'execution/visuel-2.png').exists())
+
+
+class CorrectionTests(unittest.TestCase):
+    def test_la_correction_autorise_le_visuel(self):
+        source=Path(v.__file__).parents[1].joinpath('ops/executer-mission.py').read_text()
+        self.assertIn('si le défaut les concerne, les fichiers execution/visuel-N.html',source)
 
 
 class ControleTests(unittest.TestCase):
