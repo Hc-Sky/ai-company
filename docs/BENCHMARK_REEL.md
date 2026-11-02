@@ -1,5 +1,7 @@
 # Premier cas réel — benchmark La Belle Table
 
+> **Historique.** Le service `8011`, son lanceur, son exécuteur et l’export du workflow ont été retirés le 2 novembre 2026 ; ils restent dans l’historique Git. Ce parcours n’est plus rejouable en l’état. Les benchmarks passent par les missions (`8012`), et leurs preuves restent dans `docs/recettes/` et `projects/`.
+
 ## Parcours effectivement préparé
 
 Mission fixe `LBT-BENCHMARK-001`, projet Paperclip La Belle Table — benchmark réel, parent LAB-29. Workflow n8n manuel `LbtBenchmark001A`, nommé « La Belle Table — benchmark réel CMO Writer QA ».

@@ -13,7 +13,7 @@ Ce dépôt est le projet existant de l’utilisateur. Répondre en français, av
 - L’Atelier est une interface locale de préparation et supervision du travail IA, destinée d’abord à quelques responsables. À terme : intégration au CRM/ERP de PY, La Belle Table et Sea Toys. La contextualisation confidentielle de PY reste ultérieure.
 - Portail : quatre pages (Accueil, Mission, Bibliothèque, Équipe), charte dans `interface/shell.css` ; HTML/CSS/JavaScript ; backend Python/FastAPI/Uvicorn/Pydantic sur `127.0.0.1:8012`.
 - Pixel Agents : moteur TypeScript/Canvas 2D, ressources intégrées sous `vendor/pixel-agents/`, adaptateur local `interface/src/office.ts`, assemblage esbuild. Conserver le bureau animé et sa liaison aux événements Paperclip réels.
-- Paperclip `3100` : tâches, agents, interactions et validations. n8n `5678` et superviseur Python déterministe : coordination. Services hérités encore démarrés : RAG `8008`, campagne `8010`, benchmark `8011`, utilisés seulement par des workflows désactivés, des recettes et des contrôles.
+- Paperclip `3100` : tâches, agents, interactions et validations. n8n `5678` et superviseur Python déterministe : coordination. Service hérité encore démarré : RAG `8008`, utilisé seulement par des recettes et des contrôles.
 - Missions : CMO → WRITER ou RESEARCH → QA, séquentiellement, avec validations humaines distinctes et corrections bornées. Exécution par l’adaptateur Codex local.
 - Agency Agents fournit des profils métier versionnés et adaptés ; cela ne donne ni accès, ni outil, ni délégation libre de sous-agents.
 - Ollama `11434` : assistant local `qwen3:4b-instruct`, embeddings `nomic-embed-text`. Qdrant `6333` : recherche sur corpus autorisé.

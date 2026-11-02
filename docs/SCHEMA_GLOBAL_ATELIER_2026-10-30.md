@@ -38,7 +38,7 @@ Précisions du panneau : le trait gris représente un flux fonctionnel actuel ; 
 | Modèles locaux | Ollama ; port 11434 | `qwen3:4b-instruct` pour le chat, `nomic-embed-text` pour les embeddings |
 | Recherche vectorielle | Pipeline Python et Qdrant ; port 6333 | Recherche sur le corpus autorisé |
 | Persistance | SQLite, PostgreSQL et fichiers locaux | Conversations/dossiers ; base n8n (conteneur) et données de référence de Paperclip (PostgreSQL intégré, port 54329) ; originaux/reçus/artefacts |
-| Services hérités | Python, FastAPI ; ports 8008, 8010, 8011 | RAG, campagne et benchmark : démarrés par défaut, utilisés seulement par des workflows désactivés, des recettes et des contrôles. Le portail appelle `rag.catalogues` directement |
+| Service hérité | Python, FastAPI ; port 8008 | RAG : démarré par défaut, utilisé seulement par des recettes et des contrôles. Le portail appelle `rag.catalogues` directement. Campagne 8010 et benchmark 8011 retirés le 2 novembre 2026 |
 | Observabilité | OpenTelemetry, export OTLP HTTP, Phoenix ; port 6006 | Traces RAG et Ollama |
 | Exploitation | Docker Desktop, Docker Compose, scripts macOS | Conteneurs, volumes, démarrage et reprise |
 | Versionnement | Git et GitHub | Code, profils, contrats, règles, tests et documentation |

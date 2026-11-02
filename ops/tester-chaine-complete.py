@@ -253,30 +253,5 @@ def main():
         save()
     print(json.dumps({'status':state['status'],'parent':state['parent_identifier'],'qa':state.get('qa_verdict',{}).get('verdict'),'error':state.get('error')},ensure_ascii=False),flush=True)
 
-def configure_manifest(path):
-    global TEST,OUT,STATE,PRIVATE,INCOMING
-    expected=ROOT/'.runtime/n8n-chain/manifest.json'
-    if Path(path).resolve()!=expected or expected.is_symlink():raise RuntimeError('Manifest hors périmètre')
-    INCOMING=json.loads(expected.read_text())
-    sys.path.insert(0,str(ROOT))
-    from coordination.service import validate_payload
-    validate_payload(INCOMING)
-    TEST='LAB-N8N-CHAINE-001'
-    OUT=CAMPAIGN/'recette-n8n-001'
-    STATE=ROOT/'docs/recettes/n8n-chaine-001.json'
-    PRIVATE=r.PRIVATE/'n8n-chaine-001'
-
 if __name__=='__main__':
-    if '--manifest' in sys.argv:
-        configure_manifest(sys.argv[sys.argv.index('--manifest')+1])
-        sys.path.insert(0,str(ROOT))
-        from observability.tracing import traced,flush,trace_id
-        try:
-            with traced('chain.campaign',{'brief.id':INCOMING['brief_id'],'openinference.span.kind':'CHAIN'},traceparent=os.getenv('CHAIN_TRACEPARENT')) as span:
-                main()
-                if state.get('status')=='STOPPED':
-                    from opentelemetry.trace import Status,StatusCode
-                    span.set_status(Status(StatusCode.ERROR))
-                state['trace_id']=trace_id(span);save()
-        finally:flush()
-    else:main()
+    main()

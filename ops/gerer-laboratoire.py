@@ -19,8 +19,6 @@ from coordination.lifecycle import MAINTENANCE,process_identity,same_process
 
 SERVICES=[('paperclip',3100,'paperclipai run','start-paperclip.command','/api/health'),
           ('rag',8008,'uvicorn rag.service:app','start-rag.command','/health'),
-          ('coordination',8010,'uvicorn coordination.service:app','start-coordination.command','/health'),
-          ('benchmark',8011,'uvicorn coordination.benchmark:app','start-benchmark.command','/health'),
           ('missions',8012,'uvicorn coordination.missions:app','start-missions.command','/health')]
 MACOS=platform.system()=='Darwin'
 # Sous Linux, Ollama et le relais vers l'hôte sont des conteneurs (infra/compose.linux.yaml).
@@ -29,7 +27,7 @@ DOCKER=shutil.which('docker') or '/Applications/Docker.app/Contents/Resources/bi
 COMPANY=instance.load()['company_id']
 OPERATION_LOG=None
 FRIENDLY=False
-SERVICE_LABELS={'paperclip':'Paperclip','rag':'recherche documentaire','coordination':'liaison des campagnes','benchmark':'liaison des benchmarks','missions':'superviseur des missions'}
+SERVICE_LABELS={'paperclip':'Paperclip','rag':'recherche documentaire','missions':'superviseur des missions'}
 
 def progress(message):
     if FRIENDLY:print(message,flush=True)
