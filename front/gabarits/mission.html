@@ -59,6 +59,14 @@
 
   <div class="mission-corps">
     <div class="mission-principal">
+      {% if pdf_etat %}
+      <section class="carte bloc export-pdf">
+        <div><strong>{{ "PDF prêt" if pdf_etat.pret else "Proposition validée" }}</strong>
+          <p class="aide">{% if pdf_etat.pret %}{{ pdf_etat.pages }} page(s), sans note interne ni citation.{% if pdf_etat.a_confirmer %} Projet : {{ pdf_etat.a_confirmer }} élément(s) à confirmer avant envoi.{% endif %}{% else %}Fabriqué depuis la version validée, sans modèle.{% endif %} Rien n'est envoyé.</p></div>
+        {% if pdf_etat.pret %}<a class="btn btn-primaire" href="/missions/{{ d.id }}/pdf" hx-boost="false">{{ icone("download-simple") }}<span>Télécharger le PDF</span></a>
+        {% else %}<form method="post" action="/missions/{{ d.id }}/pdf" hx-boost="false"><button class="btn btn-primaire" type="submit">{{ icone("download-simple") }}<span>Fabriquer le PDF</span></button></form>{% endif %}
+      </section>
+      {% endif %}
       {% if not d.card %}
         {% set doc = d.documents.get("livrable.md") or d.documents.get("cadrage.md") %}
         {% if doc %}<section class="carte bloc"><header class="bloc-entete"><h2>{{ icone("images") }}{{ "Livrable" if d.documents.get("livrable.md") else "Cadrage" }}</h2></header><div class="document-apercu document-grand">{{ doc.text|markdown }}</div></section>{% endif %}

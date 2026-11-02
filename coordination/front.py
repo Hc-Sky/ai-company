@@ -19,7 +19,7 @@ from fastapi.responses import FileResponse,RedirectResponse
 from fastapi.templating import Jinja2Templates
 from starlette.concurrency import run_in_threadpool
 
-from coordination import graphiques,lessons,metiers,portal,tableau,usage
+from coordination import graphiques,lessons,metiers,pdf,portal,tableau,usage
 
 ROOT=Path(__file__).resolve().parents[1]
 STATIC=ROOT/'front/statique'
@@ -247,7 +247,28 @@ def mission(request:Request,iid:str):
     data,erreur=instantane();fiche=tableau.fiche({k:detail[k] for k in ('id','identifier','title','status','label','version','context','team','updated_at','paperclip_url','technical')})
     attente=detail['status'] in {'AWAITING_INFORMATION','AWAITING_LAUNCH','AWAITING_RESULT'}
     vivant=detail['status'] in ACTIFS or (attente and not detail.get('card'))
-    return rendre(request,'mission.html','/calendrier',etat_erreur=erreur,data=data,detail=detail,fiche=fiche,etapes_parcours=tableau.parcours(fiche),vivant=vivant,direct=suivi_direct(detail,data),clos=detail['status'] in CLOS,actif_mission=detail['status'] in {'FRAMING','EXECUTING'})
+    return rendre(request,'mission.html','/calendrier',pdf_etat=pdf.etat(fiche['job']),etat_erreur=erreur,data=data,detail=detail,fiche=fiche,etapes_parcours=tableau.parcours(fiche),vivant=vivant,direct=suivi_direct(detail,data),clos=detail['status'] in CLOS,actif_mission=detail['status'] in {'FRAMING','EXECUTING'})
+
+
+def job_pdf(iid):
+    job=tableau.lire_job(iid)
+    if not pdf.etat(job):raise HTTPException(404,'Aucun PDF possible pour cette mission.')
+    return job
+
+
+@router.post('/missions/{iid}/pdf',dependencies=[Depends(garde)])
+def fabriquer_pdf(iid:str):
+    job=job_pdf(iid);marque=(portal.manager().config()['contexts'].get(job.get('context')) or {}).get('name') or 'L’Atelier'
+    try:recu=pdf.fabriquer(job,marque)
+    except ValueError as exc:return retour('/missions/'+iid,erreur=str(exc))
+    return retour('/missions/'+iid,info='PDF prêt : '+str(recu['pages'])+' page(s). Rien n’a été envoyé.')
+
+
+@router.get('/missions/{iid}/pdf',dependencies=[Depends(garde_lecture)])
+def telecharger_pdf(iid:str):
+    job=job_pdf(iid)
+    if not pdf.etat(job)['pret']:raise HTTPException(404,'PDF pas encore fabriqué.')
+    return FileResponse(pdf.chemin(job),media_type='application/pdf',filename=pdf.nom_fichier(job),headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
 
 
 def suivi_direct(detail,data):

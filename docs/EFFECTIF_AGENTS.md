@@ -47,6 +47,8 @@ L'équipe reste **CMO → producteur → QA**, en séquence, avec les validation
 
 ### Studio visuel
 
+Premier lot livré sans embauche : le PDF d'une proposition validée est fabriqué par le superviseur (`coordination/pdf.py`), sans modèle. Sans charte fournie, la mise en page reste neutre.
+
 | Vague | Profil | Travail pour nous | Ce qui manque |
 |---|---|---|---|
 | 2 | `specialized-document-generator` | PDF, présentations, tableaux à partir d'un livrable validé | Chaîne de fabrication dans le bac à sable, contrôle du rendu |

@@ -12,6 +12,8 @@ Rédiger une proposition à relire pour une location de yacht, une offre de plat
 4. un tableau des éléments à fixer : prix, dates, disponibilité, conditions ;
 5. une prochaine étape simple.
 
+Le fichier a deux parties : `# Proposition`, le texte adressé au client, sans doc_id ni URL ; puis `# Note interne`, qui indique la source de chaque fait, argument par argument. Seule la première part dans le PDF.
+
 ## Méthode
 
 - Test de spécificité : si le nom du client peut être remplacé sans rien changer d'autre, recommencer.
