@@ -1,6 +1,6 @@
 # Effectif des agents : qui embaucher dans Agency Agents
 
-Proposition du 2 novembre 2026, vague 1 validée par l'utilisateur le même jour. **Embauchés : relation client (qualifié sur LAB-104, cas fictif, `docs/recettes/metier-relation-client-104.json`), propositions commerciales et contenus (en qualification)** (`coordination/metiers.json`, `agents/metiers/`). Le reste n'est pas installé. Source : Agency Agents, commit `b37b5bb` du 24 octobre 2026, 283 profils. Le tri repose sur les noms, descriptions et sections de chaque profil ; un profil retenu est relu en entier au moment de son adaptation.
+Proposition du 2 novembre 2026, vague 1 validée par l'utilisateur le même jour. **Embauchés et qualifiés sur un cas fictif : relation client (LAB-104), propositions commerciales (LAB-108), contenus (LAB-109), preuves dans `docs/recettes/metier-*.json`** (`coordination/metiers.json`, `agents/metiers/`). Le reste n'est pas installé. Source : Agency Agents, commit `b37b5bb` du 24 octobre 2026, 283 profils. Le tri repose sur les noms, descriptions et sections de chaque profil ; un profil retenu est relu en entier au moment de son adaptation.
 
 ## Ce qu'une embauche change vraiment
 

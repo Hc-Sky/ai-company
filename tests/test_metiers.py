@@ -62,8 +62,9 @@ class MetiersTests(unittest.TestCase):
 
     def test_le_libelle_dit_le_role_technique_et_le_statut(self):
         lignes={l['id']:l for l in me.charger()['metiers']}
-        self.assertIn('rôle WRITER',me.libelle(lignes['contenus']));self.assertIn('en qualification',me.libelle(lignes['contenus']));self.assertIn('Aucune publication',me.libelle(lignes['contenus']))
-        self.assertNotIn('en qualification',me.libelle(lignes['relation-client']))
+        self.assertIn('rôle WRITER',me.libelle(lignes['contenus']));self.assertIn('Aucune publication',me.libelle(lignes['contenus']))
+        self.assertNotIn('en qualification',me.libelle(lignes['contenus']))
+        self.assertIn('en qualification',me.libelle({**lignes['contenus'],'statut':'en_qualification'}))
 
 
 class AgentsTests(unittest.TestCase):

@@ -1,0 +1,32 @@
+{
+  "mission": "LAB-108",
+  "date": "2026-11-02",
+  "metier": "propositions",
+  "cas": "fictif, déjeuner sur plateaux pour un séminaire de 40 personnes",
+  "parcours": [
+    "CMO",
+    "WRITER",
+    "QA"
+  ],
+  "agent_production": "Propositions IA",
+  "moteur": {
+    "model": "gpt-6.1-sol",
+    "modelReasoningEffort": "low"
+  },
+  "verdict_qa": "PASS",
+  "validation_humaine": "APPROVED",
+  "tokens": 209008,
+  "lecture_qa_caracteres": 8831,
+  "constats": [
+    "Métier retenu seul par le cadrage",
+    "Rédigé par l’agent dédié",
+    "Prix, disponibilité et conditions restés à confirmer",
+    "PDF fabriqué : 2 pages, note interne et citations retirées"
+  ],
+  "limites": [
+    "Un seul cas, fictif",
+    "Texte encore trop prudent pour un client : vocabulaire de contrôle, 8 éléments à confirmer",
+    "Consigne de séparation client et note interne ajoutée après cette mission, pas encore exercée",
+    "Sans charte : mise en page neutre"
+  ]
+}

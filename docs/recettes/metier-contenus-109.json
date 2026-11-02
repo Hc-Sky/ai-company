@@ -1,0 +1,30 @@
+{
+  "mission": "LAB-109",
+  "date": "2026-11-02",
+  "metier": "contenus",
+  "cas": "fictif, calendrier Instagram de 8 posts pour un mois",
+  "parcours": [
+    "CMO",
+    "WRITER",
+    "QA"
+  ],
+  "agent_production": "Contenus IA",
+  "moteur": {
+    "model": "gpt-6.1-sol",
+    "modelReasoningEffort": "low"
+  },
+  "verdict_qa": "PASS",
+  "validation_humaine": "APPROVED",
+  "tokens": 250650,
+  "lecture_qa_caracteres": 10888,
+  "constats": [
+    "Métier retenu seul par le cadrage",
+    "Rédigé par l’agent dédié",
+    "Dates présentées comme éditoriales, sans disponibilité promise",
+    "Voix signalée comme proposition, faute de charte"
+  ],
+  "limites": [
+    "Un seul cas, fictif",
+    "Textes et briefs uniquement : ni image ni publication"
+  ]
+}

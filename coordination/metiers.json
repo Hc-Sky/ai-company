@@ -35,13 +35,13 @@
     {
       "id": "propositions",
       "nom": "Propositions commerciales",
-      "statut": "en_qualification",
+      "statut": "actif",
       "types": [
         "contenu"
       ],
       "quand": "Proposition écrite pour un client précis : location de yacht, plateaux pour séminaire, offre croisée.",
       "profil": "agents/metiers/PROPOSITIONS.md",
-      "profil_sha256": "72c51a8328f02c610c90e3199ffdadfec172af45c74012294b436662c43f061a",
+      "profil_sha256": "41d7efc09d1a7187182791330d73654df0cd7547a19d828c0894d45566e31c57",
       "amont": [
         {
           "chemin": "vendor/agency-agents/sales/sales-proposal-strategist.md",
@@ -65,7 +65,7 @@
     {
       "id": "contenus",
       "nom": "Contenus et Instagram",
-      "statut": "en_qualification",
+      "statut": "actif",
       "types": [
         "contenu"
       ],
