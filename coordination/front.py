@@ -38,11 +38,11 @@ CLOS=FINIS|{'CANCELLED','DEFERRED_BY_USER'}
 # Rôle fonctionnel affiché, comme dans noctua ; le nom technique Paperclip reste visible en info-bulle.
 EQUIPE={'CMO IA':('CMO','Cadre chaque demande et choisit l’équipe',0,'sparkle'),'Content Writer IA':('Rédaction','Produit analyses et contenus',1,'pencil-simple-line'),
         'Recherche concurrentielle IA':('Recherche','Compare et documente les benchmarks',1,'loupe'),'QA et Brand Reviewer':('Contrôle qualité','Vérifie faits, sources et leçons',3,'check-circle'),
-        'Relation client IA':('Relation client','Brouillons de réponse, plaintes, préparation d’arrivée',2,'tray'),'Propositions IA':('Propositions','Propositions écrites pour un client précis',2,'list'),'Contenus IA':('Contenus','Calendrier éditorial, textes de posts, briefs visuels',2,'image-square')}
-ROLES={'CMO IA':'CMO','Content Writer IA':'WRITER','Recherche concurrentielle IA':'RESEARCH','QA et Brand Reviewer':'QA','Relation client IA':'metier:relation-client','Propositions IA':'metier:propositions','Contenus IA':'metier:contenus'}
+        'Relation client IA':('Relation client','Brouillons de réponse, plaintes, préparation d’arrivée',2,'tray'),'Propositions IA':('Propositions','Propositions écrites pour un client précis',2,'list'),'Contenus IA':('Contenus','Calendrier éditorial, textes de posts, briefs visuels',2,'image-square'),'Studio visuel IA':('Studio visuel','Schémas, comparatifs et graphiques en image',2,'images')}
+ROLES={'CMO IA':'CMO','Content Writer IA':'WRITER','Recherche concurrentielle IA':'RESEARCH','QA et Brand Reviewer':'QA','Relation client IA':'metier:relation-client','Propositions IA':'metier:propositions','Contenus IA':'metier:contenus','Studio visuel IA':'metier:studio-visuel'}
 # Présent dans Paperclip et dans le bureau, sans rôle dans le parcours de mission : fiche seulement.
 HORS_PARCOURS={'CEO IA':('CEO','Hors du parcours de mission pour l’instant',0,'pyramide')}
-PRENOMS={'CEO IA':'Alex','CMO IA':'Léa','Content Writer IA':'Iris','Recherche concurrentielle IA':'Noé','QA et Brand Reviewer':'Sam','Relation client IA':'Maya','Propositions IA':'Tom','Contenus IA':'Zoé'}
+PRENOMS={'CEO IA':'Alex','CMO IA':'Léa','Content Writer IA':'Iris','Recherche concurrentielle IA':'Noé','QA et Brand Reviewer':'Sam','Relation client IA':'Maya','Propositions IA':'Tom','Contenus IA':'Zoé','Studio visuel IA':'Lou'}
 NIVEAUX=['Décide','Produit','Métiers','Contrôle et apprend']
 LIMITE_PIECES=12
 ROLES_SAISIE={k:v for k,v in lessons.ROLES.items() if k!='QA'}

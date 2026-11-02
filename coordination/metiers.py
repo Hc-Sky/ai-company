@@ -8,7 +8,7 @@ REGISTRE=ROOT/'coordination/metiers.json'
 CHAMPS={'id','nom','statut','types','quand','profil','profil_sha256','amont','controles','limites'}
 STATUTS={'en_qualification','actif'}
 TYPES={'analyse','contenu'}
-AGENTS={'relation-client':'Relation client IA','propositions':'Propositions IA','contenus':'Contenus IA'}  # Noms des agents Paperclip.
+AGENTS={'relation-client':'Relation client IA','propositions':'Propositions IA','contenus':'Contenus IA','studio-visuel':'Studio visuel IA'}  # Noms des agents Paperclip.
 PLAFOND_PROFIL=2600  # Le profil est relu à chaque appel du producteur : il reste court.
 
 

@@ -33,6 +33,7 @@ class CadrageTests(unittest.TestCase):
     def test_prevus_et_consignes(self):
         self.assertEqual(v.prevus({'visuels':2}),2)
         for mauvais in [{},{'visuels':9},{'visuels':'1'},{'visuels':True},None]:self.assertEqual(v.prevus(mauvais),0)
+        self.assertEqual(v.prevus({'metier':'studio-visuel','visuels':0}),1);self.assertEqual(v.prevus({'metier':'studio-visuel','visuels':2}),2);self.assertEqual(v.prevus({'metier':'contenus'}),0)
         self.assertIn('Champ visuels',v.consignes('CMO'))
         self.assertEqual(v.consignes('WRITER',{'visuels':0}),'');self.assertEqual(v.consignes('QA',{'visuels':1}),'')
         for role in ['WRITER','RESEARCH']:self.assertIn('visuel-1.html (jusqu’à visuel-2.html)',v.consignes(role,{'visuels':2}))
