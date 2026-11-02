@@ -220,6 +220,7 @@ def detail(iid:str):
         if not job:return out
         out['clarifications']=m.dialogue.transcript(job)
         if job['status'] in {'STOPPED_REVIEW_REQUIRED','INTERRUPTED_REQUIRES_REVIEW'}:out['stop_reason']=str(job.get('error') or '')[:300]
+        if job['status']=='REVIEW_REQUIRED':out['stop_reason']=('Le contrôle qualité n’a pas validé après la correction : '+' '.join(str(f) for f in (job.get('qa_verdict') or {}).get('findings',[])))[:400]
         out['reprises']=job.get('reprises',[])
         out['reprise_possible']=(job['status']=='RESULT_REJECTED' and m.reprises_restantes(job,'rework')>0) or (job['status']=='PLAN_REJECTED' and m.reprises_restantes(job,'reframe')>0)
         out['can_revise']=job['status'] in {'PLAN_REJECTED','RESULT_REJECTED','CAPABILITY_UNAVAILABLE','NEEDS_INFORMATION'}
