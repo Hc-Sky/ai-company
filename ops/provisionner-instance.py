@@ -18,6 +18,8 @@ WORKFLOW='infra/workflows/missions-reutilisables.json'
 WORKFLOW_ID='ReusableMissions001'
 CREDENTIAL={'id':'Q8nChainAuth001AB','name':'LAB — coordination campagne locale','type':'httpHeaderAuth'}
 # Mêmes garde-fous que le laboratoire historique : réseau des commandes coupé, aucun contournement du bac à sable.
+# Dans la configuration de base : Paperclip fusionne les PATCH, une surcharge temporaire resterait sinon après la restauration.
+MOTEUR={'model':'gpt-6.1-sol','modelReasoningEffort':'low'}
 EXTRA_ARGS=['--sandbox','workspace-write','-c','approval_policy="never"','-c','sandbox_workspace_write.network_access=false']
 COMPANY_NAME='Atelier'
 PROJECT_NAME='Missions — boîte de réception'
@@ -37,7 +39,7 @@ def api(method,path,body=None):
 def agent_payload(role,name,kind,title,profile,codex,reports_to):
     return {'name':name,'role':kind,'title':title,'reportsTo':reports_to,'adapterType':'codex_local',
             'adapterConfig':{'cwd':str(ROOT/'projects'),'engine':'cli','command':codex,'graceSec':10,'timeoutSec':120,
-                             'extraArgs':EXTRA_ARGS,'dangerouslyBypassApprovalsAndSandbox':False},
+                             'extraArgs':EXTRA_ARGS,'dangerouslyBypassApprovalsAndSandbox':False,**MOTEUR},
             'runtimeConfig':{'heartbeat':{'enabled':False,'intervalSec':0,'wakeOnDemand':False,'maxConcurrentRuns':1}},
             'instructionsBundle':{'entryFile':'AGENTS.md','files':{'AGENTS.md':(ROOT/profile).read_text()}}}
 

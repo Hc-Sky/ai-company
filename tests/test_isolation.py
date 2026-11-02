@@ -29,6 +29,10 @@ class IsolationTests(unittest.TestCase):
         self.assertEqual(args[args.index('--model')+1],'gpt-6.1-sol');self.assertIn('model_reasoning_effort="low"',args)
         self.assertEqual(i.adaptateur()['command'],str(i.WRAPPER));self.assertEqual(i.adaptateur()['model'],'gpt-6.1-sol')
 
+    def test_provisionnement_porte_le_meme_moteur(self):
+        source=(Path(i.__file__).resolve().parents[1]/'ops/provisionner-instance.py').read_text()
+        self.assertIn("MOTEUR={'model':'"+i.MOTEUR['model']+"','modelReasoningEffort':'"+i.MOTEUR['modelReasoningEffort']+"'}",source);self.assertIn('**MOTEUR}',source)
+
     def test_permission_or_resume_overrides_are_refused(self):
         for args in [['--dangerously-bypass-approvals-and-sandbox'],['--add-dir','/tmp'],['--search'],['resume','some-session'],['-c','permissions.lab-mission.network.enabled=true'],['-c','sandbox_workspace_write.network_access=true']]:
             with self.assertRaises(ValueError):i.exec_args(['exec',*args,'-'],self.folder)
