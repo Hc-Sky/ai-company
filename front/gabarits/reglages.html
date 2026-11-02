@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icone %}
+{% block titre %}Réglages{% endblock %}
+{% block sous_titre %}Ce qu'on ne consulte pas tous les jours.{% endblock %}
+{% block contenu %}
+<div class="reglages-grille">
+  <a href="/bibliotheque" class="carte reglage"><span class="reglage-icone">{{ icone("images") }}</span><span><strong>Bibliothèque</strong><p>Vos apports, les rendus des agents et la mémoire de chaque activité.</p></span></a>
+  <a href="/historique" class="carte reglage"><span class="reglage-icone">{{ icone("clock-counter-clockwise") }}</span><span><strong>Historique</strong><p>Toutes les missions, validées, refusées ou fermées.</p></span></a>
+  <a href="/atelier/bibliotheque" class="carte reglage" hx-boost="false"><span class="reglage-icone">{{ icone("sparkle") }}</span><span><strong>Graphe de la bibliothèque</strong><p>Graphe interactif et grande lecture des documents.</p></span></a>
+  <a href="/atelier/mission?nouveau=1" class="carte reglage" hx-boost="false"><span class="reglage-icone">{{ icone("pencil-simple-line") }}</span><span><strong>Assistant et apports</strong><p>Préparer une demande à l'écrit et joindre des fichiers.</p></span></a>
+  <a href="http://127.0.0.1:3100/LAB/inbox/mine" class="carte reglage" target="_blank" rel="noopener" hx-boost="false"><span class="reglage-icone">{{ icone("tray") }}</span><span><strong>Paperclip</strong><p>Tâches, agents et validations natives.</p></span></a>
+</div>
+{% endblock %}

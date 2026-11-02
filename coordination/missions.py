@@ -16,7 +16,7 @@ from uuid import UUID
 from fastapi import FastAPI, Header, HTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from observability.tracing import traced
-from coordination import instance
+from coordination import instance,lessons
 from coordination.lifecycle import local_token,maintenance,process_identity,same_process
 from rag import catalogues
 from coordination import dialogue
@@ -173,6 +173,7 @@ def reconcile(job):
         card=interaction(job,key)
         if card and card['status'] in {'rejected','superseded','cancelled'}:
             job['status']='PLAN_REJECTED' if key=='launch_interaction_id' else 'RESULT_REJECTED';save(job)
+            if card['status']=='rejected':lessons.from_rejection(JOBS.parent/'lessons.sqlite',job,card,key)
             comment(job,'Demande à retravailler. Modifier la description pour préparer une nouvelle version ; aucun rejeu automatique des agents.')
             return None
         if not card or card['status']!='accepted':return None
@@ -250,4 +251,7 @@ def advance(body:dict,x_chain_token:str|None=Header(default=None)):
     with traced('n8n.missions.tick',{'openinference.span.kind':'CHAIN'}):return tick()
 
 from coordination.portal import router as portal_router
+from coordination.front import router as front_router
 app.include_router(portal_router)
+
+app.include_router(front_router)

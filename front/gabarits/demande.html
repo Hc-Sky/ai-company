@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icone %}
+{% block titre %}Nouvelle demande{% endblock %}
+{% block sous_titre %}Dites ce que vous voulez, comme à un collègue. L'équipe s'organise et revient vers vous si besoin.{% endblock %}
+{% block contenu %}
+{% if erreurs %}<div class="alerte-bloc alerte-danger">{{ icone("x-circle") }}<span class="pre">{{ erreurs }}</span></div>{% endif %}
+<form method="post" action="/demande" enctype="multipart/form-data" hx-boost="false" class="carte formulaire demande">
+  <input type="hidden" name="request_id" value="{{ request_id }}">
+  <div class="champ">
+    <label for="description" class="sr">Votre demande</label>
+    <textarea id="description" name="description" rows="9" minlength="15" maxlength="5000" required autofocus placeholder="Par exemple : compare les traiteurs à bord à Cannes, reformule ce message, aide-moi à préparer ma réunion de jeudi…">{{ valeurs.description }}</textarea>
+  </div>
+  <div class="depot">
+    <label class="depot-zone" data-depot>
+      <input type="file" name="pieces" multiple data-pieces aria-label="Joindre des fichiers">
+      <span class="depot-icone">{{ icone("upload-simple") }}</span>
+      <span class="depot-titre">Joindre des fichiers</span>
+      <span class="aide">Glissez-les ici ou cliquez. Textes, tableaux, PDF, images, archives ZIP : 8 Mio par fichier, 12 fichiers au plus.</span>
+    </label>
+    <ul class="pieces-choisies" data-pieces-liste hidden></ul>
+    <label class="case consentement" data-pieces-accord hidden><input type="checkbox" name="non_confidentiel" value="oui"> Ces fichiers sont non confidentiels et autorisés pour ce travail.</label>
+  </div>
+  {% if contextes|length > 1 %}
+  <fieldset class="champ">
+    <legend>Activité</legend>
+    <div class="segments">
+      <label class="segment"><input type="radio" name="contexte" value=""{% if not valeurs.contexte %} checked{% endif %}><span>Automatique</span></label>
+      {% for c in contextes %}<label class="segment"><input type="radio" name="contexte" value="{{ c.id }}"{% if valeurs.contexte == c.id %} checked{% endif %}><span>{{ c.name }}</span></label>{% endfor %}
+    </div>
+  </fieldset>
+  {% endif %}
+  <p class="aide">L'équipe prépare d'abord un cadrage et vous pose ses questions si besoin. Rien n'est produit sans votre accord, rien n'est envoyé ni publié. Le cadrage consomme l'abonnement Codex.</p>
+  <div class="formulaire-pied">
+    <button class="btn btn-primaire">{{ icone("sparkle") }}Envoyer la demande</button>
+  </div>
+</form>
+{% endblock %}

@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icone, statut_mission, nom_contexte %}
+{% set JOURS = ["Lun.", "Mar.", "Mer.", "Jeu.", "Ven.", "Sam.", "Dim."] %}
+{% set MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"] %}
+{% set dimanche = jours[-1].date %}
+{% block titre %}Calendrier{% endblock %}
+{% block largeur %}large{% endblock %}
+{% block sous_titre %}Les missions et le travail des agents, jour par jour.{% endblock %}
+{% block actions %}<a href="/demande" class="btn btn-secondaire">{{ icone("plus") }}<span>Nouvelle demande</span></a>{% endblock %}
+{% block contenu %}
+{% if en_cours %}<div class="alerte-bloc alerte-info">{{ icone("info") }}<span>Travail en cours ({{ en_cours|length }} mission{{ "s" if en_cours|length > 1 }}) : la page se met à jour d'elle-même.</span></div>{% endif %}
+<div class="semaine-entete">
+  <h2>Semaine du {{ lundi.day }}{% if lundi.month != dimanche.month %} {{ MOIS[lundi.month - 1] }}{% endif %} au {{ dimanche.day }} {{ MOIS[dimanche.month - 1] }} {{ dimanche.year }}</h2>
+  <nav class="semaine-nav" aria-label="Changer de semaine">
+    <a href="/calendrier?semaine={{ precedente }}" class="btn-icone" aria-label="Semaine précédente" title="Semaine précédente">{{ icone("caret-left") }}</a>
+    {% if lundi != cette_semaine %}<a href="/calendrier?semaine={{ cette_semaine }}" class="btn btn-secondaire btn-petit">Cette semaine</a>{% endif %}
+    <a href="/calendrier?semaine={{ suivante }}" class="btn-icone" aria-label="Semaine suivante" title="Semaine suivante">{{ icone("caret-right") }}</a>
+  </nav>
+</div>
+<span hx-get="/calendrier?semaine={{ lundi }}" hx-trigger="every 30s" hx-select="#semaine" hx-target="#semaine" hx-swap="outerHTML" hidden></span>
+<div class="semaine" id="semaine">
+{% for jour in jours %}
+  <section class="jour{% if jour.date == aujourdhui %} aujourdhui{% endif %}" style="--i: {{ loop.index0 }}">
+    <header class="jour-entete"><span>{{ JOURS[loop.index0] }}</span><strong>{{ jour.date.day }}</strong></header>
+    <div class="jour-elements">
+    {% for e in jour.elements %}{% set f = e.fiche %}
+      <a href="/missions/{{ f.id }}?semaine={{ lundi }}" class="carte-jour{{ ' attente' if e.dernier_jour and f.status in ('AWAITING_INFORMATION', 'AWAITING_LAUNCH', 'AWAITING_RESULT') }}">
+        <span class="carte-jour-haut"><span class="heure">{{ e.debut.strftime("%H:%M") }}{% if e.fin and e.fin.strftime("%H:%M") != e.debut.strftime("%H:%M") %} – {{ e.fin.strftime("%H:%M") }}{% endif %}</span><span class="carte-jour-id">{{ f.identifier }}</span></span>
+        <span class="carte-jour-titre">{{ f.title }}</span>
+        {% if e.etapes %}<span class="etapes-mini">{% for x in e.etapes %}<span class="etape-mini s-{{ x.statut }}" title="{{ x.titre }}">{{ x.nom }}{% if x.nombre > 1 %} ×{{ x.nombre }}{% endif %}</span>{% endfor %}</span>{% endif %}
+        {% if e.dernier_jour %}{{ statut_mission(f) }}{% endif %}
+      </a>
+    {% else %}
+      <p class="jour-vide">Rien ce jour</p>
+    {% endfor %}
+    </div>
+  </section>
+{% endfor %}
+</div>
+{% if brouillons %}
+<details class="carte strategie section-suite"><summary>{{ icone("pencil-simple-line") }}<span>Brouillons en préparation</span><span class="meta">{{ brouillons|length }}</span></summary>
+  <ul class="liste-compacte brouillons">{% for b in brouillons %}<li><a href="/atelier/mission?dossier={{ b.id }}" hx-boost="false"><span class="liste-texte"><strong>{{ b.title|truncate(90) }}</strong><span class="meta">{{ nom_contexte(contextes, b.context) }}</span></span></a></li>{% endfor %}</ul>
+</details>
+{% endif %}
+{% if detail %}{% set d = detail %}{% set fermer = "/calendrier?semaine=" ~ lundi %}
+<div class="modale" role="dialog" aria-modal="true" aria-labelledby="modale-titre">
+  <a href="{{ fermer }}" class="modale-voile" aria-label="Fermer"></a>
+  <article class="modale-panneau">
+    <header class="modale-entete">
+      <div><h2 id="modale-titre">{{ d.title }}</h2><span class="meta">{{ statut_mission(d) }} {{ d.identifier }} · {{ nom_contexte(contextes, d.context) }}</span></div>
+      <a href="{{ fermer }}" class="btn-icone" aria-label="Fermer">{{ icone("x") }}</a>
+    </header>
+    <div class="modale-corps">
+      <div class="modale-apercu">
+        {% set doc = d.documents.get("livrable.md") or d.documents.get("cadrage.md") %}
+        {% if doc %}<div class="document-apercu document-modale">{{ doc.text|markdown }}</div>
+        {% else %}<div class="apercu-attente">{{ icone("images") }}<span>Aucun document produit pour l'instant.</span></div>{% endif %}
+      </div>
+      <div class="modale-infos">
+        {% if d.card %}<div class="modale-actions"><p class="aide">Une décision vous attend sur cette mission.</p><a href="/a-valider#post-{{ d.identifier }}" class="btn btn-primaire">{{ icone("tray") }}Décider</a></div>{% endif %}
+        {% if d.stop_reason %}<p class="commentaire erreur">{{ icone("warning-circle") }}<span>{{ d.stop_reason|raison }}</span></p>{% endif %}
+        {% if d.revision_reason %}<p class="commentaire">{{ icone("x-circle") }}<span>Motif de votre refus : {{ d.revision_reason }}</span></p>{% endif %}
+        <div><h3>Demande</h3><details class="brief-replie"><summary><div class="brief-apercu">{{ d.description|sans_contexte }}</div><span class="brief-ouvrir">Lire toute la demande</span></summary><div class="revue-texte">{{ d.description|sans_contexte }}</div></details></div>
+        {% if fiche and fiche.etapes %}<div><h3>Avancement</h3>
+          <ol class="chronologie">{% for e in fiche.etapes %}<li class="etape-{{ e.statut }}"><div class="ligne-entete"><strong>{{ e.nom }}</strong></div><span class="meta">{{ (e.fin or e.debut)|date_fr if (e.fin or e.debut) else "à venir" }}</span></li>{% endfor %}</ol></div>{% endif %}
+        {% if fiche and fiche.tokens %}<div><h3>Consommation</h3><dl class="stats-cles"><div><dt>Tokens</dt><dd>{{ nombre(fiche.tokens) }}</dd></div><div><dt>Lancements</dt><dd>{{ fiche.lancements }}</dd></div><div><dt>Temps</dt><dd>{{ fiche.duree_s|duree }}</dd></div></dl></div>{% endif %}
+        {% if d.documents.get("controle-qualite.md") %}<details class="extrait-rejete"><summary>Lire le contrôle qualité</summary><div class="document-apercu">{{ d.documents["controle-qualite.md"].text|markdown }}</div></details>{% endif %}
+        <div class="modale-actions">
+          <a href="{{ d.paperclip_url }}" class="btn btn-secondaire" target="_blank" rel="noopener" hx-boost="false">Ouvrir dans Paperclip</a>
+          {% if d.can_revise %}<a href="/atelier/mission?mission={{ d.id }}" class="btn btn-secondaire" hx-boost="false">Modifier la demande</a>{% endif %}
+          {% if not clos and not actif_mission %}<details class="refus ecart"><summary class="btn btn-fantome">{{ icone("trash") }}<span>Fermer la mission</span></summary><form method="post" action="/missions/{{ d.id }}/fermer" class="champ"><p class="aide">Elle sera annulée dans Paperclip. Ses données restent conservées.</p><button class="btn btn-danger">Confirmer la fermeture</button></form></details>{% endif %}
+        </div>
+      </div>
+    </div>
+  </article>
+</div>
+{% endif %}
+{% endblock %}

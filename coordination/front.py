@@ -1,0 +1,484 @@
+"""Front repris de noctua (gabarits Jinja2, HTMX, style.css), alimenté par le back de L'Atelier.
+
+Chaque page lit les fonctions du portail et les dossiers de mission ; chaque formulaire repasse par leurs contrôles
+serveur. Paperclip reste la source des missions et des validations, le superviseur reste seul à lancer les agents.
+"""
+from datetime import date,datetime,timedelta,timezone
+import json
+from pathlib import Path
+import secrets
+import shutil
+import time
+import urllib.request
+from urllib.parse import parse_qs,urlencode
+from uuid import UUID,uuid4,uuid5
+from zoneinfo import ZoneInfo
+
+from fastapi import APIRouter,Depends,HTTPException,Request
+from fastapi.responses import FileResponse,RedirectResponse
+from fastapi.templating import Jinja2Templates
+from starlette.concurrency import run_in_threadpool
+
+from coordination import graphiques,lessons,portal,tableau,usage
+
+ROOT=Path(__file__).resolve().parents[1]
+STATIC=ROOT/'front/statique'
+COOKIE='atelier_front'
+PARIS=ZoneInfo('Europe/Paris')
+router=APIRouter()
+templates=Jinja2Templates(directory=str(ROOT/'front/gabarits'))
+ENTETES={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'same-origin',
+         # Comme noctua : styles en ligne permis pour les variables CSS des gabarits et les styles injectés par HTMX.
+         'Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"}
+EXTENSIONS={'.css','.js','.woff2','.png','.txt'}
+ATTENTION={'AWAITING_INFORMATION','AWAITING_LAUNCH','AWAITING_RESULT','PLAN_REJECTED','RESULT_REJECTED','REVIEW_REQUIRED','SOURCE_UNAVAILABLE','CAPABILITY_UNAVAILABLE','STOPPED_REVIEW_REQUIRED','INTERRUPTED_REQUIRES_REVIEW','NEEDS_INFORMATION'}
+ACTIFS={'FRAMING','EXECUTING','QUEUED'}
+FINIS={'APPROVED','TECHNICAL_RECIPE_COMPLETE','CLOSED'}
+CLOS=FINIS|{'CANCELLED','DEFERRED_BY_USER'}
+# Rôle fonctionnel affiché, comme dans noctua ; le nom technique Paperclip reste visible en info-bulle.
+EQUIPE={'CMO IA':('Cadrage','Cadre chaque demande et choisit l’équipe',0,'sparkle'),'Content Writer IA':('Rédaction','Produit analyses et contenus',1,'pencil-simple-line'),
+        'Recherche concurrentielle IA':('Recherche','Compare et documente les benchmarks',1,'loupe'),'QA et Brand Reviewer':('Contrôle qualité','Vérifie faits, sources et leçons',2,'check-circle')}
+ROLES={'CMO IA':'CMO','Content Writer IA':'WRITER','Recherche concurrentielle IA':'RESEARCH','QA et Brand Reviewer':'QA'}
+# Présent dans Paperclip et dans le bureau, sans rôle dans le parcours de mission : fiche seulement.
+HORS_PARCOURS={'CEO IA':('Direction','Hors du parcours de mission pour l’instant',0,'pyramide')}
+PRENOMS={'CEO IA':'Alex','CMO IA':'Léa','Content Writer IA':'Iris','Recherche concurrentielle IA':'Noé','QA et Brand Reviewer':'Sam'}
+NIVEAUX=['Décide','Produit','Contrôle et apprend']
+LIMITE_PIECES=12
+ROLES_SAISIE={k:v for k,v in lessons.ROLES.items() if k!='QA'}
+
+
+def date_fr(value):
+    if not value:return '—'
+    moment=datetime.fromisoformat(value.replace('Z','+00:00')) if isinstance(value,str) else value
+    return moment.astimezone(PARIS).strftime('%d/%m/%Y %H:%M')
+
+
+def depuis(value):
+    if not value:return '—'
+    moment=datetime.fromisoformat(value.replace('Z','+00:00')) if isinstance(value,str) else value
+    minutes=int((datetime.now(timezone.utc)-moment).total_seconds()//60)
+    if minutes<1:return 'à l’instant'
+    if minutes<60:return f'il y a {minutes} min'
+    if minutes<2880:return f'il y a {minutes//60} h'
+    return 'le '+date_fr(moment)
+
+
+templates.env.filters.update(date_fr=date_fr,depuis=depuis,markdown=tableau.markdown,duree=tableau.duree,sans_contexte=tableau.sans_contexte,raison=tableau.raison)
+templates.env.globals.update(nombre=graphiques.nombre)
+
+
+def hote(request):
+    origin='http://'+request.headers.get('host','')
+    if origin not in portal.ORIGINS:raise HTTPException(403,'Interface réservée à ce Mac.')
+    return origin
+
+
+def session(request):
+    now=time.time()
+    for key in list(portal.SESSIONS):
+        if portal.SESSIONS[key]<now:portal.SESSIONS.pop(key,None)
+    token=request.cookies.get(COOKIE)
+    if token not in portal.SESSIONS:
+        if len(portal.SESSIONS)>=128:portal.SESSIONS.pop(next(iter(portal.SESSIONS)))
+        token=secrets.token_hex(32)
+    portal.SESSIONS[token]=now+28800
+    return token
+
+
+def garde(request:Request):
+    """Formulaire venu de cette interface : hôte, origine et session vérifiés. Cookie SameSite=Strict."""
+    origin=hote(request)
+    token=request.cookies.get(COOKIE,'')
+    if request.headers.get('origin')!=origin:raise HTTPException(403,'Action attendue depuis cette interface.')
+    if not token or portal.SESSIONS.get(token,0)<time.time():raise HTTPException(403,'Rechargez la page pour reprendre votre session.')
+
+
+def instantane():
+    """État réel, ou état vide avec une erreur lisible si Paperclip ne répond pas."""
+    try:return portal.snapshot(),None
+    except HTTPException as exc:return {'missions':[],'agents':[],'contexts':[],'drafts':[],'capabilities':{'capabilities':[]},'office':{'members':[],'events':[]},'maintenance':False,'lessons_pending':0},exc.detail
+
+
+def plafonds():
+    try:return usage.policy()
+    except (OSError,ValueError):return {}
+
+
+def tous(data):return [m for m in data['missions'] if not m['technical']]
+
+
+def travail(data):
+    """Le travail vivant : ni recettes techniques, ni missions annulées ou écartées (elles restent dans l'historique)."""
+    return [m for m in tous(data) if m['status'] not in {'CANCELLED','DEFERRED_BY_USER'}]
+
+
+def bandeau(data,etat_erreur,liste):
+    missions=travail(data)
+    # Mêmes jauges sur toutes les pages : la dernière mission vivante, jamais une mission annulée.
+    derniere=next((f for f in liste if f['tokens'] is not None and f['status'] not in {'CANCELLED','DEFERRED_BY_USER'}),None)
+    politique=plafonds()
+    plafond_t,plafond_l=politique.get('max_reported_tokens'),politique.get('max_agent_runs')
+    pct=lambda v,m:round(100*v/m) if v is not None and m else None
+    return {'nb_a_valider':sum(m['status'] in ATTENTION for m in missions),'nb_lecons':data.get('lessons_pending',0),'nb_actifs':sum(m['status'] in ACTIFS for m in missions),
+            'en_ligne':etat_erreur is None,'maintenance':data.get('maintenance',False),'disque_go':shutil.disk_usage(ROOT).free/1073741824,
+            'derniere':derniere['identifier'] if derniere else None,'pct_tokens':pct(derniere['tokens'],plafond_t) if derniere else None,'pct_lancements':pct(derniere['lancements'],plafond_l) if derniere else None}
+
+
+def rendre(request,gabarit,actif,etat_erreur=None,data=None,liste=None,**contexte):
+    hote(request)
+    token=session(request)
+    if data is None:data,etat_erreur=instantane()
+    if liste is None:liste=tableau.fiches(travail(data))
+    query=request.query_params
+    contexte.update(request=request,actif=actif,bandeau=bandeau(data,etat_erreur,liste),etat_erreur=etat_erreur,info=query.get('info','')[:300],erreur=query.get('erreur','')[:400],contextes=data.get('contexts',[]))
+    response=templates.TemplateResponse(request,gabarit,contexte)
+    response.set_cookie(COOKIE,token,max_age=28800,httponly=True,samesite='strict',path='/')
+    response.headers.update(ENTETES)
+    return response
+
+
+def retour(chemin,info=None,erreur=None):
+    query={k:v for k,v in (('info',info),('erreur',erreur)) if v}
+    return RedirectResponse(chemin+('?'+urlencode(query) if query else ''),status_code=303)
+
+
+async def champs(request):
+    return parse_qs((await request.body()).decode('utf-8',errors='replace'),keep_blank_values=True)
+
+
+def un(valeurs,nom,defaut=''):return valeurs.get(nom,[defaut])[0]
+
+
+@router.get('/statique/{chemin:path}')
+def statique(chemin:str):
+    base=STATIC.resolve();fichier=(base/chemin).resolve()
+    if base not in fichier.parents or fichier.suffix not in EXTENSIONS or not fichier.is_file():raise HTTPException(404)
+    return FileResponse(fichier,headers={'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff'})
+
+
+def sante(en_ligne):
+    sauvegardes=[p for p in (ROOT/'backups').glob('lab-*') if any(p.iterdir())] if (ROOT/'backups').is_dir() else []
+    derniere=max((p.stat().st_mtime for p in sauvegardes),default=None)
+    try:
+        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open('http://127.0.0.1:11434/api/tags',timeout=.4):ollama=True
+    except OSError:ollama=False
+    return {'paperclip':en_ligne,'ollama':ollama,'sauvegarde':datetime.fromtimestamp(derniere,timezone.utc) if derniere else None}
+
+
+@router.get('/')
+def accueil(request:Request):
+    data,erreur=instantane();rows=travail(data);liste=tableau.fiches(rows);db=portal.lessons_db()
+    maintenant=datetime.now(PARIS);actives=lessons.listing(db,'approved')
+    limite=(maintenant-timedelta(days=maintenant.weekday()+7)).isoformat()
+    a_decider=[f for f in liste if f['status'] in ATTENTION]
+    valides=[f for f in liste if f['status']=='APPROVED']
+    star=valides[0] if valides else None
+    etats=etats_agents(data,liste)
+    return rendre(request,'accueil.html','/',etat_erreur=erreur,data=data,liste=liste,maintenant=maintenant,a_valider=[{**f,'apercu':tableau.apercu(f['job'])} for f in a_decider],en_cours=[f for f in liste if f['status'] in ACTIFS],
+                  lecons=lessons.listing(db,'proposed'),nb_lecons_actives=len(actives),agents=[e for e in etats if e['etat']!='repos'],
+                  bilan=tableau.bilan(liste,maintenant,sum((l.get('decided_at') or '')>=limite for l in actives)),kpi=tableau.indicateurs(liste),g=tableau.graphiques_accueil(liste),
+                  star=star,star_apercu=tableau.apercu(star['job']) if star else None,
+                  prochaines=[{**f,'apercu':tableau.apercu(f['job'])} for f in sorted(liste,key=lambda f:(f['status'] not in ATTENTION,f['status'] not in ACTIFS))[:4]],
+                  sante=sante(erreur is None),brouillons=data.get('drafts',[]))
+
+
+@router.get('/a-valider')
+def a_valider(request:Request):
+    data,erreur=instantane();liste=tableau.fiches(travail(data));cartes=[]
+    for f in liste:
+        if f['status'] not in ATTENTION:continue
+        try:detail=portal.detail(f['id'])
+        except HTTPException:detail=dict(f,documents={},card=None,description='')
+        document=next((detail['documents'][n] for n in ('livrable.md','cadrage.md') if detail.get('documents',{}).get(n)),None)
+        cartes.append({'d':detail,'f':f,'document':document})
+    return rendre(request,'a_valider.html','/a-valider',etat_erreur=erreur,data=data,liste=liste,cartes=cartes,decisions=any(c['d'].get('card') for c in cartes))
+
+
+@router.post('/missions/{iid}/decision',dependencies=[Depends(garde)])
+async def decider(iid:str,request:Request):
+    valeurs=await champs(request);action=un(valeurs,'action');motif=un(valeurs,'motif').strip()
+    if action=='reject' and not motif:return retour('/a-valider',erreur='Le motif du refus est obligatoire : il sert à tirer une leçon.')
+    reponses=[]
+    for nom,contenu in valeurs.items():
+        if nom.startswith('texte-') and contenu[0].strip():reponses.append(portal.Answer(questionId=nom[6:],otherText=contenu[0].strip()))
+        elif nom.startswith('choix-') and contenu[0]:reponses.append(portal.Answer(questionId=nom[6:],optionIds=[contenu[0]]))
+    try:
+        corps=portal.Decision(card_id=un(valeurs,'card_id'),version=int(un(valeurs,'version','0')),brief_sha256=un(valeurs,'brief_sha256'),action=action,answers=reponses,reason=motif)
+        resultat=portal.decision(iid,corps)
+    except HTTPException as exc:return retour('/a-valider',erreur=str(exc.detail))
+    except ValueError:return retour('/a-valider',erreur='Formulaire périmé : actualisez la page.')
+    return retour('/a-valider',info=resultat['message'])
+
+
+def page_calendrier(request,semaine_demandee,detail=None):
+    data,erreur=instantane();liste=tableau.fiches(travail(data));aujourdhui=datetime.now(PARIS).date()
+    cette_semaine=aujourdhui-timedelta(days=aujourdhui.weekday())
+    try:lundi=date.fromisoformat(semaine_demandee) if semaine_demandee else None
+    except ValueError:lundi=None
+    if lundi:lundi-=timedelta(days=lundi.weekday())
+    elif detail:
+        fiche=next((f for f in liste if f['id']==detail['id']),None)
+        lundi=fiche['fin'].date()-timedelta(days=fiche['fin'].weekday()) if fiche and fiche['fin'] else cette_semaine
+    else:lundi=tableau.semaine_active(liste,aujourdhui)
+    fiche=next((f for f in liste if detail and f['id']==detail['id']),None)
+    return rendre(request,'calendrier.html','/calendrier',etat_erreur=erreur,data=data,liste=liste,jours=tableau.semaine(liste,lundi),lundi=lundi,aujourdhui=aujourdhui,cette_semaine=cette_semaine,
+                  precedente=lundi-timedelta(days=7),suivante=lundi+timedelta(days=7),detail=detail,fiche=fiche,en_cours=[f for f in liste if f['status'] in ACTIFS],clos=bool(detail and detail['status'] in CLOS),actif_mission=bool(detail and detail['status'] in {'FRAMING','EXECUTING'}),brouillons=data.get('drafts',[]))
+
+
+@router.get('/calendrier')
+def calendrier(request:Request,semaine:str=''):return page_calendrier(request,semaine)
+
+
+@router.get('/missions')
+def missions(request:Request):return retour('/calendrier')
+
+
+@router.get('/missions/{iid}')
+def mission(request:Request,iid:str,semaine:str=''):
+    try:detail=portal.detail(iid)
+    except HTTPException as exc:return retour('/calendrier',erreur=str(exc.detail))
+    return page_calendrier(request,semaine,detail)
+
+
+@router.post('/missions/{iid}/fermer',dependencies=[Depends(garde)])
+def fermer(iid:str):
+    try:return retour('/a-valider',info=portal.close_mission(iid)['message'])
+    except HTTPException as exc:return retour('/missions/'+iid,erreur=str(exc.detail))
+
+
+@router.get('/livrables')
+def livrables(request:Request,filtre:str='tous'):
+    data,erreur=instantane();liste=tableau.fiches(travail(data));cases=[]
+    for f in liste:
+        vignette=tableau.apercu(f['job'])
+        if vignette:cases.append({'fiche':f,'apercu':vignette,'attente':f['status'] in ATTENTION})
+    cases.sort(key=lambda c:not c['attente'])
+    comptes={'tous':len(cases),'attente':sum(c['attente'] for c in cases),'valides':sum(c['fiche']['status']=='APPROVED' for c in cases)}
+    filtre=filtre if filtre in comptes else 'tous'
+    visibles=[c for c in cases if filtre=='tous' or (filtre=='attente' and c['attente']) or (filtre=='valides' and c['fiche']['status']=='APPROVED')]
+    return rendre(request,'livrables.html','/livrables',etat_erreur=erreur,data=data,liste=liste,cases=visibles,comptes=comptes,filtre=filtre)
+
+
+def etats_agents(data,liste=None,tous=False):
+    liste=tableau.fiches(travail(data)) if liste is None else liste
+    membres={m['agent_id']:m for m in data['office']['members']}
+    parts,traitees,echecs=tableau.jetons_par_role(liste);etats=[]
+    # Seuls les agents du parcours de mission figurent ici ; le CEO Paperclip n'y joue aucun rôle.
+    connus={**EQUIPE,**(HORS_PARCOURS if tous else {})}
+    for agent in (a for a in data['agents'] if a['name'] in connus):
+        nom,role_texte,niveau,icone=connus[agent['name']]
+        role=ROLES.get(agent['name']);membre=membres.get(agent['id'],{})
+        if membre.get('running'):etat='actif'
+        elif membre.get('queued') or membre.get('requests'):etat='attente'
+        else:etat='repos'
+        fait=traitees.get(role,0)
+        cible=(membre.get('missions') or [{}])[0].get('title') if etat=='actif' else None
+        demande=(membre.get('requests') or [{}])[0].get('title') if membre.get('requests') else None
+        derniere=max((e['fin'] for f in liste for e in f['etapes'] if e['fin'] and (e['role']==role or (not e['role'] and e['cle'].startswith(role or '?')))),default=None)
+        etats.append({'id':agent['id'],'nom':nom,'prenom':PRENOMS.get(agent['name']),'role':role_texte,'niveau':niveau,'icone':icone,'etat':etat,'cible':cible,'demande':demande,'requetes':membre.get('requests',[]),
+                      'traitees':fait,'reussite':round(100*(fait-echecs.get(role,0))/fait) if fait else None,'part':parts.get(role),'dernier':derniere,'modele':'Codex','technique':agent['name']})
+    return etats
+
+
+def centres(nombre):
+    """Abscisses des liaisons : les cartes occupent chacune 25 % de la largeur, centrées."""
+    return [50-nombre*12.5+25*(i+.5) for i in range(nombre)]
+
+
+def garde_lecture(request:Request):
+    """Données de la page ouverte : hôte et session vérifiés, jamais depuis une autre origine."""
+    origin=hote(request);token=request.cookies.get(COOKIE,'')
+    if request.headers.get('origin') not in (None,origin):raise HTTPException(403,'Origine du navigateur refusée.')
+    if not token or portal.SESSIONS.get(token,0)<time.time():raise HTTPException(403,'Rechargez la page pour reprendre votre session.')
+
+
+@router.get('/agents')
+def agents(request:Request,vue:str='bureau'):return page_agents(request,None,vue)
+
+
+@router.get('/agents/etat',dependencies=[Depends(garde_lecture)])
+def etat_bureau():
+    """État réel lu par le bureau Pixel Agents toutes les cinq secondes."""
+    return portal.snapshot()
+
+
+@router.get('/agents/{aid}')
+def agent(request:Request,aid:str,vue:str='bureau'):return page_agents(request,aid,vue)
+
+
+@router.get('/agents/{aid}/activite',dependencies=[Depends(garde_lecture)])
+def activite_agent(aid:str):return portal.agent_activity(aid)
+
+
+def page_agents(request,choisi,vue='bureau'):
+    data,erreur=instantane();liste=tableau.fiches(travail(data));etats=etats_agents(data,liste);activite=None
+    fiches=etats_agents(data,liste,tous=True)
+    if choisi and not any(e['id']==choisi for e in fiches):return retour('/agents')
+    if choisi and next(e for e in fiches if e['id']==choisi)['technique'] in HORS_PARCOURS:activite={'items':[],'run':None,'mission':None}
+    elif choisi:
+        try:activite=portal.agent_activity(choisi)
+        except HTTPException as exc:activite={'erreur':exc.detail,'items':[],'run':None,'mission':None}
+    db=portal.lessons_db();proposees=lessons.listing(db,'proposed')
+    erreurs={'id':None,'nom':'Erreurs','role':'Analyse chaque refus et propose une leçon','niveau':2,'icone':'warning-circle','etat':'actif' if any(l['suggestion']=='pending' for l in proposees) else 'attente' if proposees else 'repos','cible':None,'demande':(str(len(proposees))+' leçon(s) à valider') if proposees else None,'requetes':[],'traitees':len(lessons.listing(db,'approved'))+len(proposees),'reussite':None,'part':None,'dernier':None,'modele':'Ollama','technique':'Assistant local Ollama'}
+    etages=[{'nom':nom,'agents':[e for e in [*etats,erreurs] if e['niveau']==i]} for i,nom in enumerate(NIVEAUX)]
+    return rendre(request,'agents.html','/agents',etat_erreur=erreur,data=data,liste=liste,etages=[e for e in etages if e['agents']],etats=etats,choisi=next((e for e in fiches if e['id']==choisi),None),activite=activite,centres=centres,chaines=tableau.chaines(liste),vue='organisation' if vue=='organisation' else 'bureau',sans_boost=True)
+
+
+@router.get('/statistiques')
+def statistiques(request:Request):
+    data,erreur=instantane();liste=tableau.fiches(tous(data));mesurees=[f for f in liste if f['tokens']]
+    politique=plafonds()
+    return rendre(request,'statistiques.html','/statistiques',etat_erreur=erreur,data=data,liste=liste,lignes=liste,kpi=tableau.indicateurs(liste),politique=politique,
+                  total_tokens=sum(f['tokens'] for f in mesurees),total_lancements=sum(f['lancements'] or 0 for f in mesurees),total_duree=sum(f['duree_s'] or 0 for f in mesurees),total_corrections=sum(f['corrections'] for f in liste),nb_mesurees=len(mesurees))
+
+
+@router.get('/lecons')
+def page_lecons(request:Request):
+    db=portal.lessons_db();lessons.start_suggestions(db)
+    proposees=lessons.listing(db,'proposed')
+    return rendre(request,'lecons.html','/lecons',proposees=proposees,actives=lessons.listing(db,'approved'),roles=ROLES_SAISIE,tous_roles=lessons.ROLES,en_attente=any(l['suggestion']=='pending' for l in proposees))
+
+
+def champs_lecon(valeurs):
+    return un(valeurs,'regle'),[r for r in valeurs.get('roles',[]) if r in lessons.ROLES],un(valeurs,'contexte','all')
+
+
+def action_lecon(action):
+    if portal.manager().maintenance():return retour('/lecons',erreur='Le laboratoire est en maintenance.')
+    try:return retour('/lecons',info=action())
+    except lessons.LessonError as exc:return retour('/lecons',erreur=str(exc))
+
+
+def verifier_portee(contexte):
+    if contexte!='all' and contexte not in portal.manager().config()['contexts']:raise lessons.LessonError('Activité inconnue.')
+
+
+@router.post('/lecons',dependencies=[Depends(garde)])
+async def creer_lecon(request:Request):
+    valeurs=await champs(request);regle,roles,contexte=champs_lecon(valeurs)
+    def faire():
+        verifier_portee(contexte);lessons.add_manual(portal.lessons_db(),un(valeurs,'erreur')[:1000],regle,roles,contexte);return 'Leçon enregistrée : elle s’applique dès la prochaine étape de mission.'
+    return action_lecon(faire)
+
+
+@router.post('/lecons/{lid}/valider',dependencies=[Depends(garde)])
+async def valider_lecon(lid:int,request:Request):
+    valeurs=await champs(request);regle,roles,contexte=champs_lecon(valeurs)
+    def faire():
+        verifier_portee(contexte);lessons.approve(portal.lessons_db(),lid,regle,roles,contexte);return 'Leçon validée : elle s’applique dès la prochaine étape de mission.'
+    return action_lecon(faire)
+
+
+@router.post('/lecons/{lid}/refuser',dependencies=[Depends(garde)])
+async def refuser_lecon(lid:int,request:Request):
+    valeurs=await champs(request)
+    return action_lecon(lambda:(lessons.reject(portal.lessons_db(),lid,un(valeurs,'commentaire')[:600]),'Leçon refusée.')[1])
+
+
+@router.post('/lecons/{lid}/retirer',dependencies=[Depends(garde)])
+def retirer_lecon(lid:int):
+    return action_lecon(lambda:(lessons.retire(portal.lessons_db(),lid),'Leçon retirée.')[1])
+
+
+def page_demande(request,request_id,valeurs,erreurs=None):
+    return rendre(request,'demande.html','/demande',request_id=request_id,valeurs=valeurs,erreurs=erreurs)
+
+
+@router.get('/demande')
+def demande(request:Request):return page_demande(request,str(uuid4()),{})
+
+
+@router.get('/brief')
+def ancien_brief():return RedirectResponse('/demande',status_code=307)
+
+
+def deposer_pieces(rid,texte,contexte,pieces,cfg,creer):
+    """Demande avec fichiers : un dossier, ses apports contrôlés, puis le lancement habituel. Rejouable sans doublon."""
+    from coordination import assistant as a,context_inputs as ctx,workspaces as w
+    m=portal.manager();dossier=UUID(rid)
+    recus=m.PRIVATE/'ui-submissions';recus.mkdir(mode=0o700,parents=True,exist_ok=True);recu=recus/(rid+'-dossier.json')
+    if recu.is_file():cid=json.loads(recu.read_text())['dossier']
+    else:
+        titre=' '.join(texte.split())[:120]
+        cid=a.create(contexte,cfg,'mission',titre)['id'];recu.write_text(json.dumps({'dossier':cid}));recu.chmod(0o600)
+    espace=a.detail(cid,cfg)['workspace']
+    if espace['status']=='draft' and not espace['brief']['objective']:
+        # Le cadrage déduira le résultat et le périmètre : la demande reste libre.
+        w.edit(cid,espace['revision'],{'objective':texte,'deliverable':'À déduire de la demande au cadrage.','scope':'À déduire de la demande au cadrage.','constraints':''},cfg)
+    for rang,(nom,contenu) in enumerate(pieces):
+        ctx.add(cid,a.detail(cid,cfg)['workspace']['revision'],str(uuid5(dossier,str(rang)+':'+nom)),nom,contenu,cfg,True)
+    return w.launch(cid,a.detail(cid,cfg)['workspace']['revision'],cfg,creer,recus)['workspace']['mission']
+
+
+@router.post('/demande',dependencies=[Depends(garde)])
+async def deposer(request:Request):
+    """Une demande libre : le cadrage en déduit le travail, l'activité et l'équipe, et pose ses questions si besoin."""
+    from coordination import context_inputs as ctx
+    formulaire=await request.form(max_files=LIMITE_PIECES+1,max_fields=8)
+    texte=str(formulaire.get('description') or '').strip();contexte=str(formulaire.get('contexte') or '')
+    memoire={'description':texte,'contexte':contexte};rid=str(formulaire.get('request_id') or uuid4())
+    pieces=[]
+    for f in formulaire.getlist('pieces'):
+        if isinstance(f,str) or not f.filename:continue
+        contenu=await f.read(ctx.MAX_FILE+1)
+        if len(contenu)>ctx.MAX_FILE:return page_demande(request,rid,memoire,f'{f.filename} dépasse 8 Mio.')
+        pieces.append((f.filename,contenu))
+    probleme=None
+    if len(texte)<15:probleme='Décrivez ce que vous voulez en une phrase ou plus (15 caractères au moins).'
+    elif pieces:
+        cfg=portal.manager().config();activites=[k for k,v in cfg['contexts'].items() if v.get('enabled',True)]
+        if not contexte and len(activites)==1:contexte=activites[0]
+        if not contexte:probleme='Pour joindre des fichiers, choisissez l’activité : les pièces restent rangées dans son dossier.'
+        elif contexte not in activites:probleme='Cette activité n’est pas disponible.'
+        elif formulaire.get('non_confidentiel')!='oui':probleme='Confirmez que ces fichiers sont non confidentiels et autorisés.'
+        elif len(pieces)>LIMITE_PIECES:probleme=f'{LIMITE_PIECES} fichiers au plus par demande.'
+        elif len(texte)>1200:probleme='Avec des fichiers joints, la demande est limitée à 1 200 caractères.'
+    if probleme:return page_demande(request,rid,memoire,probleme)
+    try:
+        if pieces:
+            resultat=await run_in_threadpool(deposer_pieces,rid,texte,contexte,pieces,cfg,lambda valeurs:portal.create(portal.Submission(**valeurs)))
+        else:
+            resultat=portal.create(portal.Submission(request_id=rid,description=texte,context=contexte or None))
+    except HTTPException as exc:return page_demande(request,rid,memoire,str(exc.detail))
+    except (ValueError,OSError) as exc:return page_demande(request,rid,memoire,str(exc) or 'Le dépôt n’est pas confirmé. Vérifiez la liste des missions avant de réessayer.')
+    return retour('/missions/'+resultat['id'],info=resultat.get('message') or 'Demande reçue. Le cadrage démarrera automatiquement.')
+
+
+@router.get('/recherche')
+def recherche(request:Request,q:str=''):
+    m=portal.manager();data,erreur=instantane();liste=tableau.fiches(tous(data));mots=[w for w in m.normalized(q).split() if w];resultats=[]
+    if mots and len(q.strip())>=2:
+        for f in liste:
+            cible=m.normalized(f['title']+' '+f['identifier'])
+            if all(w in cible for w in mots):resultats.append({'genre':'mission','fiche':f,'apercu':tableau.apercu(f['job'])})
+        for statut in ('approved','proposed'):
+            for l in lessons.listing(portal.lessons_db(),statut):
+                if all(w in m.normalized((l['rule'] or '')+' '+l['error']) for w in mots):resultats.append({'genre':'lecon','lecon':l})
+    return rendre(request,'recherche.html','/recherche',etat_erreur=erreur,data=data,liste=liste,q=q,resultats=resultats,trop_court=bool(q.strip()) and len(q.strip())<2,cherche=bool(mots))
+
+
+@router.get('/bibliotheque')
+def bibliotheque(request:Request,contexte:str=''):
+    from coordination import context_inputs,library
+    data,erreur=instantane();cfg=portal.manager().config()
+    disponibles=data.get('contexts') or [{'id':k,'name':v['name']} for k,v in cfg['contexts'].items() if v.get('enabled',True)]
+    choisi=contexte if any(c['id']==contexte for c in disponibles) else (disponibles[0]['id'] if disponibles else '')
+    rayons=[];probleme=None
+    if choisi:
+        try:
+            documents=library.data(choisi,cfg)['documents']
+            for titre,origine,aide in [('Reçu de vous','dossier','Pièces apportées dans vos dossiers.'),('Rendu par les agents','mission','Cadrages, livrables et contrôles.'),('Mémoire','catalogue','Catalogue autorisé de cette activité. Il ne se remplit pas seul.')]:
+                rayons.append({'titre':titre,'aide':aide,'documents':[d for d in documents if d.get('origin')==origine]})
+        except (context_inputs.InputError,OSError,ValueError) as exc:probleme=str(exc)
+    return rendre(request,'bibliotheque.html','/reglages',etat_erreur=erreur,data=data,rayons=rayons,choisi=choisi,disponibles=disponibles,probleme=probleme)
+
+
+@router.get('/historique')
+def historique(request:Request):
+    data,erreur=instantane();liste=tableau.fiches(tous(data))
+    return rendre(request,'historique.html','/reglages',etat_erreur=erreur,data=data,liste=liste,lignes=liste)
+
+
+@router.get('/reglages')
+def reglages(request:Request):
+    return rendre(request,'reglages.html','/reglages')

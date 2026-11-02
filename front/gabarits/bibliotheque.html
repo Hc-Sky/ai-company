@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icone, etat_vide %}
+{% block titre %}Bibliothèque{% endblock %}
+{% block sous_titre %}Ce que vous apportez, ce que rendent les agents et la mémoire de chaque activité.{% endblock %}
+{% block largeur %}large{% endblock %}
+{% block actions %}<a href="/atelier/bibliotheque?context={{ choisi }}" class="btn btn-secondaire" hx-boost="false">Graphe et lecture complète</a>{% endblock %}
+{% block contenu %}
+<div class="segments segments-page">{% for c in disponibles %}<a class="segment" href="/bibliotheque?contexte={{ c.id }}"><span class="{{ 'segment-actif' if c.id == choisi }}">{{ c.name }}</span></a>{% endfor %}</div>
+{% if probleme %}<div class="alerte-bloc alerte-danger">{{ icone("warning-circle") }}<span>{{ probleme }}</span></div>{% endif %}
+{% for rayon in rayons %}
+  <h2 class="section-titre section-suite">{{ rayon.titre }}{% if rayon.documents %} <span class="compteur">{{ rayon.documents|length }}</span>{% endif %}</h2>
+  <p class="compte">{{ rayon.aide }}</p>
+  {% if rayon.documents %}
+    <div class="carte tableau">
+    {% for d in rayon.documents %}
+      <div class="ligne ligne-doc" style="--i: {{ loop.index0 }}"><span class="badge">{{ d.extension or "DOC" }}</span><span class="ligne-doc-nom" title="{{ d.name }}">{{ d.name }}</span>{% if d.url %}<a href="{{ d.url }}" target="_blank" rel="noopener" hx-boost="false" class="aide">Source</a>{% endif %}<span class="meta pousser">{{ d.created[:10] if d.created else "" }}</span></div>
+    {% endfor %}
+    </div>
+  {% else %}{{ etat_vide("images", "Rien dans ce rayon", rayon.aide) }}{% endif %}
+{% endfor %}
+{% endblock %}

@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icone %}
+{% set LIBELLES_ETATS = {"actif": "Au travail", "attente": "En attente", "repos": "Au repos"} %}
+{% block titre %}Les agents{% endblock %}
+{% block sous_titre %}Qui fait quoi dans la chaîne de production, et où en est chacun.{% endblock %}
+{% block largeur %}large{% endblock %}
+{% block scripts %}
+  <script src="/statique/bureau.js" defer></script>
+  <script src="/atelier/assets/office.js" defer></script>
+{% endblock %}
+{% block actions %}
+  {% set nb_actifs = etats|selectattr("etat", "equalto", "actif")|list|length %}
+  <span class="etat-agence {{ 'travail' if nb_actifs else 'repos' }}">{{ icone("arrow-counter-clockwise") }}{{ nb_actifs }} au travail</span>
+{% endblock %}
+{% macro carte(e) %}
+<a href="{{ '/agents/' ~ e.id if e.id else '/lecons' }}" class="agent etat-{{ e.etat }}{{ ' choisi' if choisi and choisi.id == e.id }}" title="{{ e.technique }}">
+  <span class="agent-tete">
+    <span class="agent-avatar">{{ icone(e.icone) }}<i class="agent-pastille" aria-hidden="true"></i></span>
+    <span class="agent-identite"><strong>{{ e.nom }}</strong><span>{{ LIBELLES_ETATS[e.etat] }}</span></span>
+  </span>
+  <span class="agent-role">{{ e.role }}</span>
+  <span class="agent-maintenant">{% if e.cible %}{{ e.cible }}{% elif e.demande %}{{ e.demande }}{% elif e.dernier %}Dernier passage {{ e.dernier|depuis }}{% else %}Pas encore sollicité{% endif %}</span>
+  <span class="agent-chiffres">
+    <span title="Étapes traitées ces 30 derniers jours"><b>{{ e.traitees }}</b> en 30 j</span>
+    {% if e.reussite is not none %}<span title="Part des étapes réussies ces 30 derniers jours"><b>{{ e.reussite }} %</b> ok</span>{% endif %}
+    <span class="agent-modele">{{ e.modele }}</span>
+  </span>
+  {% if e.part %}<span class="agent-jauge" title="Part des tokens déclarés sur 30 jours : {{ e.part }} %"><i style="width: {{ [e.part, 100]|min }}%"></i></span>{% endif %}
+</a>
+{% endmacro %}
+{% block contenu %}
+<nav class="segments segments-page" aria-label="Choisir la vue">
+  <a class="segment" href="/agents"{% if vue == "bureau" %} aria-current="page"{% endif %}><span class="{{ 'segment-actif' if vue == 'bureau' }}">Bureau</span></a>
+  <a class="segment" href="/agents?vue=organisation"{% if vue == "organisation" %} aria-current="page"{% endif %}><span class="{{ 'segment-actif' if vue == 'organisation' }}">Organisation</span></a>
+</nav>
+{# Le moteur du bureau est chargé sur les deux vues : caché en Organisation, il garde les fiches et la reprise d'état. #}
+<div class="bureau-disposition{{ ' cache' if vue != 'bureau' }}">
+  <section class="pixel-room carte" aria-label="Bureau Pixel Agents relié à Paperclip">
+    <div class="room-toolbar"><span id="office-live">Connexion au bureau…</span><div><button id="motion-toggle" type="button" aria-pressed="false">Suspendre les mouvements</button><button id="room-fullscreen" type="button">Agrandir</button></div></div>
+    <div id="office-stage"><canvas id="office-canvas" aria-hidden="true"></canvas><div id="office-pins" aria-label="Agents dans le bureau"></div><div id="office-loading" role="status">Installation des bureaux…</div><div id="replay-banner" class="hidden" role="status"><span id="replay-label"></span><button id="replay-stop" type="button">Revenir au direct</button></div></div>
+    <div class="room-caption"><span>Pixel Agents · états réels de Paperclip, actualisés toutes les 5 s</span><a href="/atelier/pixel/NOTICE.txt" target="_blank" rel="noopener">Crédits du moteur</a></div>
+  </section>
+  <aside class="carte bloc equipe-laterale" aria-label="L'équipe">
+    <header class="bloc-entete"><h2>{{ icone("pyramide") }}L'équipe</h2></header>
+    <span hx-get="/agents" hx-trigger="every 15s" hx-select="#liste-agents" hx-target="#liste-agents" hx-swap="outerHTML" hidden></span>
+    <ul class="liste-agents" id="liste-agents">
+      {% for e in etats %}
+      <li><a href="/agents/{{ e.id }}" data-agent="{{ e.id }}" class="agent-ligne etat-{{ e.etat }}" title="{{ e.technique }}">
+        <span class="agent-avatar">{{ icone(e.icone) }}<i class="agent-pastille" aria-hidden="true"></i></span>
+        <span class="liste-texte"><strong>{{ e.nom }}</strong><span class="meta">{% if e.cible %}{{ e.cible|truncate(46) }}{% elif e.demande %}{{ e.demande|truncate(46) }}{% else %}{{ LIBELLES_ETATS[e.etat] }}{% endif %}</span></span>
+      </a></li>
+      {% endfor %}
+    </ul>
+  </aside>
+</div>
+<div hidden><input type="checkbox" id="include-tests"><div id="office-events"></div><div id="office-summary"></div><div id="assistant-overview"></div><div id="office-agent-detail"></div></div>
+{% if vue == "organisation" %}
+<div class="legende-etats" aria-label="Légende">{% for cle, libelle in LIBELLES_ETATS.items() %}<span class="legende-etat etat-{{ cle }}"><i></i>{{ libelle }}</span>{% endfor %}<span class="legende-etat legende-jauge"><i></i>Part des tokens (30 j)</span></div>
+<span hx-get="/agents?vue=organisation" hx-trigger="every 15s" hx-select="#pyramide" hx-target="#pyramide" hx-swap="outerHTML" hidden></span>
+<section class="pyramide" id="pyramide">
+  {% for etage in etages %}
+    {% if not loop.first %}
+      {% set xs = centres(etage.agents|length) %}
+      <span></span>
+      <svg class="liaison" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M50,0 V20 M{{ xs[0] }},20 H{{ xs[-1] }}" class="liaison-tronc"/>
+        {% for a in etage.agents %}<path d="M{{ xs[loop.index0] }},20 V40" class="liaison-branche {{ a.etat }}"/>{% endfor %}
+      </svg>
+    {% endif %}
+    <span class="etage-nom">{{ etage.nom }}</span>
+    <div class="etage etage-{{ loop.index0 }}" style="--cartes: {{ etage.agents|length }}">{% for a in etage.agents %}{{ carte(a) }}{% endfor %}</div>
+  {% endfor %}
+</section>
+{% endif %}
+<div id="fiche-agent">
+{% if choisi %}{% set e = choisi %}
+<div class="modale modale-agent etat-{{ e.etat }}" role="dialog" aria-modal="true" aria-labelledby="modale-titre" id="detail">
+  <a href="/agents" class="modale-voile" aria-label="Fermer"></a>
+  <article class="modale-panneau">
+    <header class="modale-entete detail-agent-entete">
+      <span class="agent-avatar grand">{{ icone(e.icone) }}<i class="agent-pastille"></i></span>
+      <div><h2 id="modale-titre">{{ e.nom }} <span class="etat-texte">{{ LIBELLES_ETATS[e.etat] }}</span></h2><p>{% if e.prenom %}{{ e.prenom }} · {% endif %}{{ e.role }} · {{ e.technique }}</p></div>
+      <a href="/agents" class="btn-icone" aria-label="Fermer">{{ icone("x") }}</a>
+    </header>
+    <div class="modale-agent-corps">
+      {% for r in e.requetes %}<div class="alerte-bloc alerte-attente">{{ icone("warning-circle") }}<span>Attend votre réponse : <a href="/a-valider">{{ r.title }}</a></span></div>{% endfor %}
+      {% if activite.erreur %}<div class="alerte-bloc alerte-danger">{{ icone("warning-circle") }}<span>{{ activite.erreur }}</span></div>{% endif %}
+      <h3>{{ icone("arrow-counter-clockwise") }}Dernier travail{% if activite.mission %} · <a href="/missions/{{ activite.mission.id }}">{{ activite.mission.identifier }}</a>{% endif %}</h3>
+      {% if activite["items"] %}<ul class="taches-agent">{% for item in activite["items"] %}<li class="activite-{{ item.kind }}">{{ item.text }}</li>{% endfor %}</ul>
+      {% else %}<p class="vide-court">{{ icone("check-circle") }}Rien à montrer pour l'instant.</p>{% endif %}
+    </div>
+  </article>
+</div>
+{% endif %}
+</div>
+<section class="carte bloc chaines">
+  <header class="bloc-entete"><h2>{{ icone("arrow-counter-clockwise") }}Chaînes de production récentes</h2><span class="aide">Chaque mission et ses étapes, de gauche à droite.</span></header>
+  {% if chaines %}
+  <ol class="liste-chaines">
+    {% for c in chaines %}{% set f = c.fiche %}
+    <li class="{{ 'chaine-erreur' if c.erreur }}">
+      <div class="chaine-titre"><a href="/missions/{{ f.id }}"><strong>{{ f.title|truncate(90) }}</strong></a><span class="meta">{{ f.identifier }}{% if f.fin %} · {{ f.fin|date_fr }}{% endif %}{% if f.corrections %} · {{ f.corrections + 1 }} versions{% endif %}</span></div>
+      <div class="chaine-etapes">
+        {% for t in c.etapes %}
+          {% if not loop.first %}<span class="chaine-fleche" aria-hidden="true"></span>{% endif %}
+          <a href="/missions/{{ f.id }}" class="puce-etape s-{{ t.statut }}" title="{{ t.titre }}">{{ t.nom }}{% if t.nombre > 1 %} ×{{ t.nombre }}{% endif %}</a>
+        {% endfor %}
+      </div>
+    </li>
+    {% endfor %}
+  </ol>
+  {% else %}<p class="vide-court">Aucune chaîne pour l'instant : la première partira avec votre première demande.</p>{% endif %}
+</section>
+{% endblock %}

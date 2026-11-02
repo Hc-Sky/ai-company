@@ -4166,6 +4166,8 @@
   window.atelierOffice = { setBubble, replay: replayMission, showAgent: (id) => {
     focus = id;
     showAgent(id);
+  }, clearFocus: () => {
+    focus = null;
   } };
   init();
 })();

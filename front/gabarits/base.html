@@ -1,0 +1,84 @@
+{% from "_macros.html" import icone, lien_nav %}
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fafaf9" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#121110" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
+  <title>{{ self.titre() }} · L'Atelier</title>
+  <link rel="preload" href="/statique/polices/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/statique/style.css">
+  <link rel="icon" type="image/png" sizes="32x32" href="/statique/icones/favicon-32.png">
+  <script src="/statique/htmx.min.js" defer></script>
+  <script src="/statique/agence.js" defer></script>
+  {% block scripts %}{% endblock %}
+</head>
+<body hx-boost="{{ 'false' if sans_boost else 'true' }}">
+{% include "_icones.html" %}
+<input type="checkbox" id="menu" class="menu-bascule" hidden>
+<div class="app">
+  <aside class="sidebar">
+    <a href="/" class="marque">
+      <span class="logo">A</span>
+      <span class="marque-texte"><strong>L'Atelier</strong><span>Agence IA</span></span>
+    </a>
+    <form method="get" action="/recherche" class="recherche-menu" role="search">
+      {{ icone("loupe") }}<input type="search" name="q" placeholder="Rechercher" aria-label="Rechercher dans les missions et les leçons" aria-keyshortcuts="/">
+      <kbd>/</kbd>
+    </form>
+
+    <nav class="nav">
+      <p class="nav-titre">Contenus</p>
+      {{ lien_nav("/", "house", "Accueil", actif) }}
+      {{ lien_nav("/a-valider", "tray", "À valider", actif, bandeau.nb_a_valider) }}
+      {{ lien_nav("/calendrier", "calendar-blank", "Calendrier", actif, bandeau.nb_actifs) }}
+      {{ lien_nav("/livrables", "images", "Livrables", actif) }}
+      {{ lien_nav("/demande", "pencil-simple-line", "Nouvelle demande", actif) }}
+
+      <p class="nav-titre">Suivi</p>
+      {{ lien_nav("/agents", "pyramide", "Agents", actif) }}
+      {{ lien_nav("/statistiques", "chart-bar", "Statistiques", actif) }}
+      {{ lien_nav("/lecons", "sparkle", "Leçons", actif, bandeau.nb_lecons) }}
+    </nav>
+
+    <div class="sidebar-pied">
+      <div class="usage">
+        {% for libelle, pct, titre in (("Tokens", bandeau.pct_tokens, "Tokens déclarés par la dernière mission mesurée, comparés au plafond par mission"), ("Lancements", bandeau.pct_lancements, "Lancements d'agents de la dernière mission mesurée, comparés au plafond par mission")) %}
+          <div class="usage-compact" title="{{ titre }}{% if bandeau.derniere %} · {{ bandeau.derniere }}{% endif %}. Le quota restant de l'abonnement Codex n'est pas connu.">
+            <span class="usage-libelle">{{ libelle }}</span>
+            <span class="jauge{% if pct and pct >= 100 %} jauge-alerte{% elif pct and pct >= 80 %} jauge-attention{% endif %}"><span style="width: {{ [pct or 0, 100]|min }}%"></span></span>
+            <span class="chiffre">{{ pct if pct is not none else "—" }}{% if pct is not none %} %{% endif %}</span>
+          </div>
+        {% endfor %}
+        <div class="usage-bas">
+          <span class="usage-disque" title="Espace disque libre">{{ icone("hard-drives") }}{{ "%.1f"|format(bandeau.disque_go)|replace(".", ",") }} Go</span>
+          <span class="usage-disque{% if not bandeau.en_ligne %} alerte{% endif %}" title="{{ 'Paperclip connecté' if bandeau.en_ligne else 'Paperclip absent' }}">{{ icone("check-circle" if bandeau.en_ligne else "warning-circle") }}Paperclip</span>
+        </div>
+      </div>
+      {{ lien_nav("/reglages", "reglages", "Réglages", actif) }}
+    </div>
+  </aside>
+  <label for="menu" class="voile" aria-hidden="true"></label>
+
+  <div class="principal">
+    <header class="topbar {% block largeur %}{% endblock %}">
+      <label for="menu" class="btn-icone bouton-menu" aria-label="Menu">{{ icone("list") }}</label>
+      <div class="topbar-titre">
+        <h1>{% block titre %}{% endblock %}</h1>
+        <p>{% block sous_titre %}{% endblock %}</p>
+      </div>
+      <div class="topbar-actions">{% block actions %}{% endblock %}</div>
+    </header>
+    <main class="contenu {{ self.largeur() }}">
+      {% if bandeau.maintenance %}<div class="alerte-bloc alerte-attente">{{ icone("warning-circle") }}<span>Laboratoire en maintenance : consultation possible, nouvelles actions suspendues.</span></div>{% endif %}
+      {% if etat_erreur %}<div class="alerte-bloc alerte-danger">{{ icone("warning-circle") }}<span>{{ etat_erreur }}</span></div>{% endif %}
+      {% if info %}<div class="alerte-bloc alerte-succes">{{ icone("check-circle") }}<span>{{ info }}</span></div>{% endif %}
+      {% if erreur %}<div class="alerte-bloc alerte-danger">{{ icone("x-circle") }}<span>{{ erreur }}</span></div>{% endif %}
+      {% block contenu %}{% endblock %}
+    </main>
+  </div>
+</div>
+</body>
+</html>

@@ -35,6 +35,7 @@ class PortalTests(unittest.TestCase):
         self.assertIn('HttpOnly',response.headers['set-cookie']);self.assertIn('SameSite=strict',response.headers['set-cookie'])
         self.assertIn("frame-ancestors 'none'",response.headers['content-security-policy'])
         self.assertEqual(self.client.get('/atelier/assets/secrets.json').status_code,404)
+        self.assertEqual(self.client.get('/atelier/assets/Geist-Variable.woff2').status_code,200)
 
     def test_snapshot_exposes_actual_runs_without_adapter_secrets(self):
         def api(method,path,data=None):
