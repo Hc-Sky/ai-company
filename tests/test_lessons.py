@@ -151,7 +151,7 @@ class TravailReprisTests(unittest.TestCase):
                 redaction=w.instructions(job,'WRITER_REPRISE_1');controle=w.instructions(job,'QA_REPRISE_1');correction=w.instructions(job,'WRITER_REPRISE_1_FIX');cadrage=w.instructions(job,'CMO_REPRISE_1')
             self.assertIn('Plus court, un tableau',redaction);self.assertIn('Citer chaque source',redaction);self.assertIn('Réécrire execution/livrable.md',redaction)
             self.assertIn('Plus court, un tableau',controle);self.assertIn('vérifier aussi que le livrable y répond',controle)
-            self.assertIn('controle-qualite.md',correction);self.assertIn('Plus court, un tableau',cadrage)
+            self.assertIn('Traiter les défauts',correction);self.assertIn('Plus court, un tableau',cadrage)
             self.assertEqual(job['lessons_applied']['WRITER_REPRISE_1'],[lid])
 
     def test_reprise_revient_a_une_nouvelle_validation(self):

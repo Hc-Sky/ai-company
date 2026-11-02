@@ -73,7 +73,7 @@ def guidance(job,folder,role,key=None):
     data=bound(job,folder)
     if data is None:return ''
     if role=='CMO':
-        return '\n## Capacités disponibles\nLire capacites.json. Choisir le type selon le résultat demandé, pas selon le nom du contexte. '+\
+        return '\n## Capacités disponibles\nChoisir le type selon le résultat demandé, pas selon le nom du contexte. '+\
             'Les types actifs sont : '+', '.join(r['id']+' ('+r['description']+' ; équipe '+ ' → '.join(r['team'])+')' for r in data['capabilities'] if r['status']=='active')+'. '+\
             'Le champ team doit recopier exactement l’équipe du parcours choisi dans capacites.json. '+\
             'Si le résultat demandé nécessite une capacité absente ou prévue, ne pas le remplacer silencieusement par du texte. '+\

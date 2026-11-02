@@ -1,0 +1,8 @@
+{
+  "mode": "cible",
+  "extraits_cadrage": 10,
+  "extraits_production": 14,
+  "extraits_reprise": 6,
+  "longueur_max_document": 16000,
+  "longueur_max_differences": 6000
+}
