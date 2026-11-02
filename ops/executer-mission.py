@@ -199,7 +199,7 @@ Produire uniquement execution/livrable.md, en français, selon le cadrage accept
 Partir de la version refusée, donnée ci-dessus. Ne rouvrir une source que si le motif demande un fait absent du dossier. Réécrire execution/livrable.md pour répondre précisément au motif du refus, y compris s’il demande un autre format ou une autre longueur, dans le périmètre du cadrage accepté. Écrire execution/corrections.md : ce qui a changé et pourquoi. Ne modifier ni le cadrage ni les preuves. Ne pas rédiger de verdict QA.
 '''
     if stage=='WRITER_REVISION' or stage.endswith('_FIX') and role=='WRITER':return text+'''
-Traiter les défauts listés ci-dessus. Une seule correction autorisée : modifier execution/livrable.md pour traiter les défauts signalés et écrire execution/corrections.md. Ne modifier ni le cadrage ni les preuves.
+Traiter les défauts listés ci-dessus. Une seule correction autorisée : modifier execution/livrable.md et, si le défaut les concerne, les fichiers execution/visuel-N.html, pour traiter les défauts signalés, et écrire execution/corrections.md. Ne modifier ni le cadrage ni les preuves.
 '''
     return text+'''
 Si un motif de refus figure ci-dessus, vérifier aussi que le livrable y répond : sinon, c’est un défaut. Contrôle indépendant : vérifier les faits importants contre les sources originales citées, les calculs, les références, les limites et le respect du cadrage. Ouvrir chaque source à vérifier, sans limite s’il le faut : la vérification prime sur l’économie. Le superviseur vérifie seul les empreintes des sources. Ne rien modifier dans les fichiers amont.

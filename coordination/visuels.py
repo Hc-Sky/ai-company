@@ -32,7 +32,7 @@ h1,h2,h3{font-family:Georgia,serif;font-weight:400;color:#1f3a4d;line-height:1.2
 CONSIGNE='''
 ## Visuels à produire : NOMBRE
 En plus de execution/livrable.md, écrire execution/visuel-1.html (jusqu’à visuel-NOMBRE.html). Ils font partie de la production, même si une consigne plus bas ne cite que livrable.md. Le superviseur en fait une image de 1200 px de large : ne lancer aucun rendu.
-Le visuel se comprend seul : une seule idée, peu de mots, sans paragraphe. Sources et réserves longues vont dans livrable.md. livrable.md devient un récap de 150 mots au plus, sans lien vers le visuel : l’interface l’affiche au-dessus. Mêmes faits et mêmes sources que le livrable ; ne jamais inventer un chiffre. Si le refus ou les défauts concernent le visuel, le corriger.
+Le visuel se comprend seul : une seule idée, peu de mots, sans paragraphe. Sources et réserves longues vont dans livrable.md. livrable.md devient un récap de 150 mots au plus, sans lien vers le visuel : l’interface l’affiche au-dessus. Mêmes faits et mêmes sources que le livrable ; ne jamais inventer un chiffre. Si le refus ou les défauts concernent le visuel, corriger aussi execution/visuel-N.html : c’est permis même si la consigne de correction plus bas ne cite que livrable.md. Citer les sources du visuel par doc_id seul, les URL restent dans livrable.md.
 Fragment HTML seul. Balises permises : h1 h2 h3 p div span ul ol li table thead tbody tr th td strong b em small br. Attributs permis : class, colspan, rowspan, et style pour --v ou --colonnes seulement. Une image, un lien, un script, une balise style ou un commentaire font refuser le visuel.
 Composants :
 <h1 class="v-titre">…</h1><p class="v-sous-titre">…</p>
@@ -183,4 +183,4 @@ def releve(job):
     bloc='\n## Visuels à contrôler (images vues seulement par l’humain)\n'
     for image in donnees['images']:bloc+=image['nom']+f" : rendu sans débordement, {image['largeur']}×{image['hauteur']} px. Texte affiché : "+donnees['textes'].get(image['nom'],'')[:2500]+'\n'
     for erreur in donnees['erreurs']:bloc+=erreur['nom']+' : non rendu, '+erreur['erreur']+'. Un visuel prévu et non rendu est un défaut.\n'
-    return bloc+'Vérifier les faits et les chiffres de ces visuels comme ceux du livrable.\n'
+    return bloc+'Vérifier les faits et les chiffres de ces visuels comme ceux du livrable. Un visuel cite ses sources par doc_id seul : les URL sont dans livrable.md, leur absence du visuel n’est pas un défaut.\n'
