@@ -1,5 +1,7 @@
 # Brief n8n → CMO → Writer → QA
 
+> **Historique.** Le service `8010`, son lanceur et l’export du workflow ont été retirés le 2 novembre 2026 ; ils restent dans l’historique Git. Cette recette n’est plus rejouable en l’état, et ses preuves restent dans `docs/recettes/`.
+
 Le workflow **LAB — brief n8n vers CMO Writer QA (recette contrôlée)** est importé dans n8n, sans publication ni planification. Identifiant : `Q8nChainDemo001AB`.
 
 Cette recette reprend exactement le brief fictif et la stratégie déjà approuvée. Elle ne constitue pas une autorisation d’exécuter automatiquement de nouvelles campagnes métier. Son identifiant fixe est `d5964cb1-45c9-457f-a6c7-32c7ef30d415`. Les deux documents autorisés sont DEMO-001 et DEMO-002 ; leurs versions, empreintes et extraits sont vérifiés à nouveau côté service avant tout lancement.

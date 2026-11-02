@@ -10,7 +10,7 @@
 html,body,button,input,select,textarea{font-family:var(--type);-webkit-font-smoothing:antialiased}
 html{font-size:15px}
 body,body.studio{margin:0;color:var(--ink);background:var(--bg);padding-left:var(--rail-width);min-height:100vh;box-sizing:border-box}
-h1,h2,h3,body.studio h1,.bureau-heading h1{font-family:var(--type);color:var(--ink);letter-spacing:-.008em;font-style:normal}
+h1,h2,h3,body.studio h1{font-family:var(--type);color:var(--ink);letter-spacing:-.008em;font-style:normal}
 :focus-visible{outline:2px solid var(--sea);outline-offset:2px}
 a{color:inherit}
 .hidden{display:none!important}
@@ -18,7 +18,7 @@ a{color:inherit}
 /* Barre latérale */
 .atelier-shell{position:fixed;inset:0 auto 0 0;width:var(--rail-width);z-index:30;box-sizing:border-box;display:flex;flex-direction:column;gap:14px;padding:16px 10px;background:var(--sidebar);border-right:1px solid var(--line);color:var(--ink)}
 .shell-brand{display:flex;align-items:center;gap:8px;padding:2px 8px;font-weight:600;font-size:15px;color:var(--ink);text-decoration:none}
-.shell-mark{display:none}
+
 .shell-new,.atelier-shell #new-request{display:block;box-sizing:border-box;width:100%;text-align:center;background:var(--action);color:#fff;border:0;border-radius:8px;padding:7px 10px;font-size:14px;font-weight:500;text-decoration:none;cursor:pointer;box-shadow:none}
 .shell-new:hover,.atelier-shell #new-request:hover{background:#0068d9}
 .atelier-shell nav{display:flex;flex-direction:column;gap:1px;flex:1;min-height:0}
@@ -109,13 +109,9 @@ a.table-row:hover{background:#f5f5f7}
 body.work-list .work-board,body:not(.work-list) .mission-table{display:none}
 
 /* Équipe */
-#team-view .full-grid,#capabilities-view .full-grid{padding:0 var(--gutter) 28px;display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+
 #team-view .view-link,#capabilities-view .view-link{margin:0 var(--gutter) 16px;display:inline-block}
-.agent-card,.capability-card{background:#f5f5f7;border:0;border-radius:12px;box-shadow:none;padding:14px}
-.agent-card .avatar{background:#e5e5ea;color:var(--ink);border-radius:50%}
-.agent-card h3{font-size:15px;font-weight:600;margin:0}
-.agent-card small,.agent-state{font-size:13px;color:var(--muted)}
-.agent-card .secondary{background:none;border:1px solid var(--line);border-radius:6px;color:var(--ink);font-size:14px}
+.capability-card{background:#f5f5f7;border:0;border-radius:12px;box-shadow:none;padding:14px}
 
 /* Page mission */
 .mission-crumbs{padding:18px var(--gutter) 0;font-size:14px;color:var(--muted)}
@@ -195,11 +191,11 @@ body.mode-linked #chat-form,body.mode-linked .context-picker{display:none}
 body.mode-linked #messages{max-height:40vh;overflow:auto;font-size:14px}
 
 /* Bibliothèque */
-.library-sidebar{left:var(--rail-width);top:0;background:#fff;border-right:1px solid var(--line);padding-top:18px}
+
 .library-main{margin-left:228px;min-height:100vh}
-.sidebar-title,.dossier-label{font-size:14px;font-weight:600;color:var(--ink);letter-spacing:0;text-transform:none}
+
 .document-card{border-radius:8px;box-shadow:none}
-.folder-button.selected{background:var(--selected);color:var(--ink)}
+
 body.graph-expanded .atelier-shell{display:none}
 body.graph-expanded{padding-left:0}
 
@@ -216,7 +212,7 @@ body.graph-expanded{padding-left:0}
   .atelier-shell nav .nav{width:auto;white-space:nowrap}
   .shell-new,.atelier-shell #new-request{width:auto;margin-left:auto;padding:7px 10px;font-size:14px}
   .shell-actions{display:none}
-  .library-sidebar{position:static;width:auto;left:0;border-right:0;border-bottom:1px solid var(--line)}
+
   .library-main{margin-left:0}
   .page-head{flex-wrap:wrap}
   .journey{font-size:12px}
@@ -444,7 +440,7 @@ body.mode-draft #messages{flex:0 1 auto;min-height:150px}
 body.studio #office-canvas{image-rendering:auto}
 
 /* Bibliothèque : une seule colonne, la liste d'abord */
-.library-sidebar{display:none}
+
 .library-main,body .library-main{margin-left:0;padding:0 var(--gutter) 40px;max-width:1180px;min-height:0}
 .library-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;padding:32px 0 16px;margin:0}
 .library-heading h1{font-size:28px;font-weight:700;letter-spacing:-.02em;margin:0;color:var(--ink)}

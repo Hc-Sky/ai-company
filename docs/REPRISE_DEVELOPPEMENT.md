@@ -46,7 +46,9 @@ Fusionné dans `main` (PR n° 1) : sauvegarde couvrant `.runtime/assistant`, Pyt
 
 **Priorité décidée par l’utilisateur (30 octobre) : un portail propre et compréhensible avant toute mission.** Première passe faite, restes et décisions : [AUDIT_INTERFACE_2026-10-30.md](AUDIT_INTERFACE_2026-10-30.md).
 
-**Remodelage (fusionné dans `main`, PR n° 3 et 4) :** page Mission unique et assistant lisant les documents livrés. Restent : réponses sur l’activité, correction ciblée d’un résultat, alerte de décision, coût en clair, retrait des services 8010 et 8011, nettoyage du CSS mort.
+**Remodelage (fusionné dans `main`, PR n° 3 et 4) :** page Mission unique et assistant lisant les documents livrés. Restent : réponses sur l’activité, correction ciblée d’un résultat, alerte de décision, coût en clair.
+
+**Nettoyage (2 novembre) :** services 8010 et 8011 retirés (code, lanceurs, exports de workflows, tests) et CSS mort supprimé, avec rendu comparé dans Chrome. Les workflows `Q8nChainDemo001AB` et `LbtBenchmark001A` restent désactivés dans la base n8n et visent des ports fermés. RAG 8008 reste démarré.
 
 **Finitions (fusionnées dans `main`, PR n° 5 et 6) :** Bureau Pixel Agents en pyramide (`layout()` de `interface/src/office.ts`) : Direction, Cadrage, puis Recherche, Rédaction, Qualité ; Studio UX et Développement vides, marqués « à recruter ». La pyramide est un plan : les missions restent séquentielles et la hiérarchie Paperclip sans effet. Au repos, cycle décoratif (`atRest`) : poste, pas dans sa pièce, salle de pause avec « z z » ; travail, relais, demandes et relectures passent avant. Retour sur Équipe : positions, cycle et fiche ouverte restaurés depuis `sessionStorage`, le temps de l'onglet. Bibliothèque en trois rayons : Reçu de vous (apports), Rendu par les agents (cadrage, livrable, contrôle, état de contrôle affiché), Mémoire (catalogue autorisé, qui ne se remplit pas seul). Joindre un fichier reste sur la page de mission, dossier en brouillon seulement.
 
