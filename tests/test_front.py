@@ -130,9 +130,9 @@ class FrontTests(unittest.TestCase):
             page=self.client.get('/agents/'+ceo['id']);self.assertEqual(page.status_code,200);self.assertIn('Hors du parcours',page.text);self.assertIn('Alex',page.text)
 
     def test_agent_metier_dans_l_organigramme_avec_ses_propres_chiffres(self):
-        donnees={**SNAP,'agents':[*SNAP['agents'],{'id':'metier-1','name':'Relation client IA','status':'paused','role':'general','title':'t','live_runs':[]}],'office':{**SNAP['office'],'members':[*SNAP['office']['members'],{'agent_id':'metier-1','running':True,'queued':False,'missions':[],'requests':[]}]}}
-        etat=next(e for e in f.etats_agents(donnees) if e['technique']=='Relation client IA')
-        self.assertEqual((etat['nom'],etat['niveau'],etat['etat'],etat['qualification']),('Relation client',2,'actif',True))
+        donnees={**SNAP,'agents':[*SNAP['agents'],{'id':'metier-1','name':'Contenus IA','status':'paused','role':'general','title':'t','live_runs':[]}],'office':{**SNAP['office'],'members':[*SNAP['office']['members'],{'agent_id':'metier-1','running':True,'queued':False,'missions':[],'requests':[]}]}}
+        etat=next(e for e in f.etats_agents(donnees) if e['technique']=='Contenus IA')
+        self.assertEqual((etat['nom'],etat['niveau'],etat['etat'],etat['qualification']),('Contenus',2,'actif',True))
         self.assertEqual(tableau.role_compte({'metier':'contenus','role':'WRITER','cle':'WRITER'}),'metier:contenus')
         self.assertEqual(tableau.role_compte({'metier':None,'role':'WRITER','cle':'WRITER'}),'WRITER')
 

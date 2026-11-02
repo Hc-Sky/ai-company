@@ -22,7 +22,6 @@ class MetiersTests(unittest.TestCase):
             texte=(me.ROOT/ligne['profil']).read_text()
             self.assertLessEqual(len(texte.encode()),me.PLAFOND_PROFIL)
             self.assertIn('Ce métier ne donne aucun accès',texte);self.assertIn('## Limites',texte)
-            self.assertEqual(ligne['statut'],'en_qualification')
 
     def test_manifeste_amont_couvre_chaque_profil(self):
         fichiers={f['path']:f['sha256'] for f in json.loads((me.ROOT/'vendor/agency-agents/MANIFEST.json').read_text())['files']}
@@ -62,8 +61,9 @@ class MetiersTests(unittest.TestCase):
         self.assertEqual(me.consignes(self.job,self.dossier,'WRITER',{**CADRAGE,'metier':''}),'')
 
     def test_le_libelle_dit_le_role_technique_et_le_statut(self):
-        ligne=me.charger()['metiers'][0]
-        self.assertIn('rôle WRITER',me.libelle(ligne));self.assertIn('en qualification',me.libelle(ligne));self.assertIn('Aucun envoi',me.libelle(ligne))
+        lignes={l['id']:l for l in me.charger()['metiers']}
+        self.assertIn('rôle WRITER',me.libelle(lignes['contenus']));self.assertIn('en qualification',me.libelle(lignes['contenus']));self.assertIn('Aucune publication',me.libelle(lignes['contenus']))
+        self.assertNotIn('en qualification',me.libelle(lignes['relation-client']))
 
 
 class AgentsTests(unittest.TestCase):
