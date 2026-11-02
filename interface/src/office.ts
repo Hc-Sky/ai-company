@@ -29,6 +29,7 @@ async function assets(){
 // Plan du bureau en pyramide : la Direction, le Cadrage, puis les équipes à la base. Les pièces sans agent restent vides.
 const rooms=[
  {name:'Direction',col:17,row:1,w:14,h:8,tile:5,color:{h:18,s:34,b:-22,c:-6,colorize:true}},
+ {name:'Métiers',col:32,row:1,w:14,h:8,tile:2,color:{h:330,s:18,b:-6,c:-8,colorize:true}},
  {name:'Cadrage',col:9,row:10,w:20,h:8,tile:1,color:{h:34,s:30,b:2,c:-10,colorize:true}},
  {name:'Salle de pause',col:30,row:10,w:9,h:8,tile:1,color:{h:172,s:22,b:-14,c:-8,colorize:true}},
  {name:'Recherche',col:1,row:19,w:11,h:9,tile:3,color:{h:205,s:26,b:-4,c:-8,colorize:true}},
@@ -43,11 +44,11 @@ function blockHiddenTiles(){
  for(const c of [12,24,34,40])office.blockedTiles.add(c+',26');
  office.blockedTiles.add('29,14');
 }
-const seatsByAgent:Record<string,string>={'CEO IA':'seat-ceo','CMO IA':'seat-cmo','Content Writer IA':'seat-writer','QA et Brand Reviewer':'seat-qa','Recherche concurrentielle IA':'seat-research'};
+const seatsByAgent:Record<string,string>={'CEO IA':'seat-ceo','CMO IA':'seat-cmo','Content Writer IA':'seat-writer','QA et Brand Reviewer':'seat-qa','Recherche concurrentielle IA':'seat-research','Relation client IA':'seat-relation','Propositions IA':'seat-propositions','Contenus IA':'seat-contenus'};
 function layout(){
  const cols=47,rows=29,tiles:number[]=[],tileColors:any[]=[],furniture:any[]=[];
  const wallColor={h:215,s:10,b:-14,c:0,colorize:true};
- const doors=new Set(['23,9','24,9','9,18','10,18','17,18','18,18','27,18','28,18','29,13','29,14','36,18','37,18','12,25','12,26','24,25','24,26','34,25','34,26','40,25','40,26']);
+ const doors=new Set(['23,9','24,9','34,9','35,9','9,18','10,18','17,18','18,18','27,18','28,18','29,13','29,14','36,18','37,18','12,25','12,26','24,25','24,26','34,25','34,26','40,25','40,26']);
  const inside=(c:number,r:number)=>doors.has(c+','+r)||rooms.some(z=>c>=z.col&&c<z.col+z.w&&r>=z.row&&r<z.row+z.h);
  for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
   const room=rooms.find(z=>c>=z.col&&c<z.col+z.w&&r>=z.row&&r<z.row+z.h);
@@ -60,6 +61,8 @@ function layout(){
  const desk=(col:number,row:number,seat:string)=>{put('DESK_FRONT',col,row);put('PC_BACK',col+1,row-1);put('WOODEN_CHAIR_BACK',col+1,row+1,seat);};
  // Direction : le sommet, bibliothèque et coin salon.
  put('DOUBLE_BOOKSHELF',18,1);put('LARGE_PAINTING',23,1);put('CLOCK',27,1);put('BOOKSHELF',28,1);desk(23,4,'seat-ceo');put('COFFEE_TABLE',18,5);put('SOFA_FRONT',18,7);put('LARGE_PLANT',28,5);put('PLANT',17,3);
+ // Métiers : un poste par agent métier, reliés à la salle de pause.
+ put('BOOKSHELF',32,1);put('LARGE_PAINTING',36,1);put('CLOCK',41,1);put('BOOKSHELF',43,1);desk(33,4,'seat-relation');desk(38,4,'seat-propositions');desk(42,4,'seat-contenus');put('PLANT_2',32,7);put('PLANT',45,6);
  // Cadrage : tableau, table de réunion et poste.
  put('WHITEBOARD',13,10);put('SMALL_PAINTING',18,10);put('BOOKSHELF',26,10);put('TABLE_FRONT',13,12);put('WOODEN_CHAIR_SIDE',12,13);put('WOODEN_CHAIR_SIDE',16,13);desk(22,13,'seat-cmo');put('PLANT_2',19,11);put('BIN',9,11);
  // Salle de pause : canapés, tables basses, café.

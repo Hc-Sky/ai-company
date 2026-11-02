@@ -1433,9 +1433,5 @@ a.resultat:hover { border-color: var(--bordure-forte); box-shadow: var(--ombre-h
 .reprise-formulaire textarea { width: 100%; box-sizing: border-box; }
 .reprise-motif { background: var(--accent-doux); color: var(--texte); margin: 0 0 12px; }
 
-/* Métiers embauchés (vue Organisation) */
-.metiers { margin-top: 24px; }
-.metiers-liste { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin: 12px 0 0; padding: 0; list-style: none; }
-.metier { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 14px 16px; }
-.metier p { margin: 0; font-size: 13px; }
+.agent-qualification { align-self: flex-start; margin-top: 6px; }
 .metier-mission { margin: 10px 0 0; text-align: center; }

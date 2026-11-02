@@ -66,6 +66,19 @@ class MetiersTests(unittest.TestCase):
         self.assertIn('rôle WRITER',me.libelle(ligne));self.assertIn('en qualification',me.libelle(ligne));self.assertIn('Aucun envoi',me.libelle(ligne))
 
 
+class AgentsTests(unittest.TestCase):
+    def test_seul_un_agent_approuve_et_en_pause_prend_le_siege(self):
+        agent=lambda **c:{'id':'a1','name':'Relation client IA','status':'paused','adapterType':'codex_local',**c}
+        self.assertEqual(me.agent_id('relation-client',[agent()]),'a1')
+        for autre in [[],[agent(status='pending_approval')],[agent(status='idle')],[agent(adapterType='process')],[agent(name='Autre')]]:
+            self.assertIsNone(me.agent_id('relation-client',autre))
+        self.assertEqual(set(me.AGENTS),{l['id'] for l in me.charger()['metiers']})
+
+    def test_le_script_passe_par_l_embauche_native(self):
+        source=(me.ROOT/'ops/embaucher-metiers.py').read_text()
+        self.assertIn('/agent-hires',source);self.assertNotIn('requireBoardApprovalForNewAgents',source);self.assertNotIn('/approve',source)
+
+
 class PlanTests(unittest.TestCase):
     def setUp(self):
         tmp=TemporaryDirectory();self.addCleanup(tmp.cleanup);self.dossier=Path(tmp.name)

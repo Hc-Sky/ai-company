@@ -129,7 +129,8 @@ def snapshot():
                 jobs.pop(issue['id'],None);rows.append(public_job(issue,{'status':'UNREADABLE'}))
     from coordination.office import project
     # L'agent d'essai local reste dans Paperclip, hors de l'équipe affichée.
-    agents=[a for a in agents if a.get('adapterType')!='process']
+    # Une embauche en attente d'approbation n'a ni carte ni poste.
+    agents=[a for a in agents if a.get('adapterType')!='process' and a.get('status')!='pending_approval']
     return {'office':project(rows,jobs,agents,runs,pending),'updated_at':datetime.now(timezone.utc).isoformat(),'maintenance':m.maintenance(),
             'missions':sorted(rows,key=lambda r:r.get('updated_at') or '',reverse=True),
             'drafts':preparing_dossiers(cfg),

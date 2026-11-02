@@ -36,7 +36,7 @@ La production et le contrôle adaptés au parcours ont été vérifiés par test
 
 ## Suite du lot
 
-Depuis le 2 novembre, trois métiers d'Agency Agents sont en qualification dans `coordination/metiers.json` : le cadrage en retient au plus un (champ `metier`), figé dans la mission, affiché sur la carte de lancement et porté par le rôle WRITER, sans accès ni agent supplémentaire. Voir `docs/EFFECTIF_AGENTS.md`.
+Depuis le 2 novembre, trois métiers d'Agency Agents sont en qualification dans `coordination/metiers.json` : le cadrage en retient au plus un (champ `metier`), figé dans la mission, affiché sur la carte de lancement et porté au siège WRITER par un agent Paperclip dédié une fois son embauche approuvée, sans accès supplémentaire. Voir `docs/EFFECTIF_AGENTS.md`.
 
 Le premier spécialiste RESEARCH est qualifié pour le benchmark. D’autres spécialistes, la fabrication de supports et l’interface quotidienne restent à construire. LAB-44 reste en cours après ce premier lot ; le catalogue ne signifie pas que toute la bibliothèque Agency Agents est opérationnelle.
 

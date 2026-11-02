@@ -58,7 +58,7 @@ def apercu(job):
 def fiche(row):
     job=lire_job(row['id']);usage=job.get('usage_summary') or {};etapes=[]
     for cle,step in job.get('steps',{}).items():
-        etapes.append({'cle':cle,'nom':nom_etape(cle),'role':step.get('assigned_role'),'statut':statut_etape(step.get('status')),'debut':quand(step.get('startedAt')),'fin':quand(step.get('finishedAt')),'identifiant':step.get('identifier')})
+        etapes.append({'cle':cle,'nom':nom_etape(cle),'role':step.get('assigned_role'),'metier':step.get('metier'),'statut':statut_etape(step.get('status')),'debut':quand(step.get('startedAt')),'fin':quand(step.get('finishedAt')),'identifiant':step.get('identifier')})
     etapes.sort(key=lambda e:(e['debut'] or datetime.max.replace(tzinfo=timezone.utc)))
     dates=[e['fin'] or e['debut'] for e in etapes if e['fin'] or e['debut']]
     fin=max(dates) if dates else quand(row.get('updated_at'))
@@ -153,17 +153,23 @@ def chaines(liste,limite=8):
     return out
 
 
+def role_compte(e):
+    """Le rôle auquel une étape est comptée : un agent métier a ses propres chiffres, distincts de Rédaction."""
+    if e.get('metier'):return 'metier:'+e['metier']
+    return e['role'] or ('CMO' if e['cle'].startswith('CMO') else 'QA' if e['cle'].startswith('QA') else 'WRITER')
+
+
 def jetons_par_role(liste):
     limite=datetime.now(timezone.utc)-timedelta(days=30);parts={};traitees={};echecs={}
     for f in liste:
         for e in f['etapes']:
-            role=e['role'] or ('CMO' if e['cle'].startswith('CMO') else 'QA' if e['cle'].startswith('QA') else 'WRITER')
+            role=role_compte(e)
             if e['fin'] and e['fin']>=limite:
                 traitees[role]=traitees.get(role,0)+1;echecs[role]=echecs.get(role,0)+(e['statut']=='échec')
         if f['fin'] and f['fin']>=limite:
             for s in f['stades']:
                 cle=s.get('stage','')
-                role=next((e['role'] for e in f['etapes'] if e['cle']==cle and e['role']),None) or ('CMO' if cle.startswith('CMO') else 'QA' if cle.startswith('QA') else 'WRITER')
+                role=next((role_compte(e) for e in f['etapes'] if e['cle']==cle and e['role']),None) or ('CMO' if cle.startswith('CMO') else 'QA' if cle.startswith('QA') else 'WRITER')
                 parts[role]=parts.get(role,0)+(s.get('input_tokens') or 0)+(s.get('output_tokens') or 0)
     total=sum(parts.values()) or 1
     return {r:round(100*v/total) for r,v in parts.items()},traitees,echecs
