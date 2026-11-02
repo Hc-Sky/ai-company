@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icone, statut_mission, nom_contexte, type_badge %}
+{% set d = detail %}
+{% block titre %}{{ d.title|truncate(80) }}{% endblock %}
+{% block sous_titre %}{{ d.identifier }}{% set activite = nom_contexte(contextes, d.context) %}{% if activite %} · {{ activite }}{% endif %}{% endblock %}
+{% block largeur %}large{% endblock %}
+{% block actions %}
+  {% if direct and direct.agent_id %}<a href="/agents?agent={{ direct.agent_id }}&mission={{ d.id }}" class="btn btn-secondaire" hx-boost="false">{{ icone("pyramide") }}<span>Voir l'équipe au travail</span></a>{% else %}<a href="/agents?mission={{ d.id }}" class="btn btn-secondaire" hx-boost="false">{{ icone("pyramide") }}<span>Voir le bureau</span></a>{% endif %}
+{% endblock %}
+{% block contenu %}
+<div id="suivi">
+  {% if vivant %}<span hx-get="{{ request.url.path }}" hx-trigger="every 4s" hx-select="#suivi" hx-target="#suivi" hx-swap="outerHTML" hidden></span>{% endif %}
+  <section class="carte parcours" aria-label="Avancement de la mission">
+    <ol class="parcours-etapes">
+      {% for p in etapes_parcours %}<li class="parcours-etape e-{{ p.etat }}"{% if p.etat in ("en_cours", "attente", "echec", "refuse") %} aria-current="step"{% endif %}><span class="parcours-point">{% if p.etat == "fait" %}{{ icone("check") }}{% elif p.etat in ("echec", "refuse") %}{{ icone("x") }}{% endif %}</span><span class="parcours-nom">{{ p.nom }}</span></li>{% endfor %}
+    </ol>
+  </section>
+
+  {% if d.card %}
+  <section class="carte revue revue-mission" id="post-{{ d.identifier }}">
+    <header class="revue-entete"><span class="statut statut-attente">{{ "Votre réponse est attendue" if d.card.kind == "ask_user_questions" else d.label }}</span>{{ type_badge(fiche.type if fiche) }}</header>
+    {% set document = d.documents.get("livrable.md") if d.status == "AWAITING_RESULT" else d.documents.get("cadrage.md") %}
+    {% if document %}<div class="document-apercu document-grand">{{ document.text|markdown }}</div>{% elif d.card.payload.detailsMarkdown %}<div class="document-apercu document-grand">{{ d.card.payload.detailsMarkdown|markdown }}</div>{% endif %}
+    {% with c = d.card, rang = 0, retour_vers = "/missions/" ~ d.id %}{% include "_decision.html" %}{% endwith %}
+  </section>
+  {% elif direct %}
+  <section class="carte en-cours">
+    <span class="en-cours-signal" aria-hidden="true"></span>
+    <div class="en-cours-texte">
+      <strong>{{ direct.titre }}</strong>
+      {% if direct.action %}<p class="en-cours-action">{{ direct.action }}</p>{% endif %}
+      {% if direct.precision %}<p class="aide">{{ direct.precision }}</p>{% endif %}
+    </div>
+    {% if direct.agent_id %}<a href="/agents?agent={{ direct.agent_id }}&mission={{ d.id }}" class="lien-discret" hx-boost="false">Voir dans le bureau</a>{% endif %}
+  </section>
+  {% elif d.status in ("PLAN_REJECTED", "RESULT_REJECTED") %}
+  <section class="carte en-cours arret">
+    <div class="en-cours-texte"><strong>Votre refus est enregistré.</strong>{% if d.revision_reason %}<p>Motif : {{ d.revision_reason }}</p>{% endif %}<p class="aide">Une leçon est proposée à partir de ce motif. Rien ne repart sans une nouvelle demande de votre part.</p></div>
+    <a href="/lecons" class="btn btn-primaire btn-petit">{{ icone("sparkle") }}Voir la leçon</a>
+    {% if d.can_revise %}<a href="/atelier/mission?mission={{ d.id }}" class="btn btn-secondaire btn-petit" hx-boost="false">Modifier la demande</a>{% endif %}
+  </section>
+  {% elif d.stop_reason %}
+  <section class="carte en-cours arret"><div class="en-cours-texte"><strong>Mission arrêtée.</strong><p>{{ d.stop_reason|raison }}</p></div></section>
+  {% endif %}
+
+  <div class="mission-corps">
+    <div class="mission-principal">
+      {% if not d.card %}
+        {% set doc = d.documents.get("livrable.md") or d.documents.get("cadrage.md") %}
+        {% if doc %}<section class="carte bloc"><header class="bloc-entete"><h2>{{ icone("images") }}{{ "Livrable" if d.documents.get("livrable.md") else "Cadrage" }}</h2></header><div class="document-apercu document-grand">{{ doc.text|markdown }}</div></section>{% endif %}
+      {% endif %}
+      {% if d.documents.get("controle-qualite.md") %}<details class="carte strategie"><summary>{{ icone("check-circle") }}<span>Contrôle qualité</span></summary><div class="document-apercu">{{ d.documents["controle-qualite.md"].text|markdown }}</div></details>{% endif %}
+      {% if d.documents.get("cadrage.md") and d.documents.get("livrable.md") %}<details class="carte strategie"><summary>{{ icone("sparkle") }}<span>Cadrage</span></summary><div class="document-apercu">{{ d.documents["cadrage.md"].text|markdown }}</div></details>{% endif %}
+    </div>
+    <aside class="mission-cote">
+      <section class="carte bloc"><header class="bloc-entete"><h2>{{ icone("pencil-simple-line") }}Demande</h2></header><div class="revue-texte">{{ d.description|sans_contexte|truncate(600) }}</div></section>
+      {% if fiche and fiche.etapes %}<section class="carte bloc"><header class="bloc-entete"><h2>{{ icone("arrow-counter-clockwise") }}Étapes</h2></header>
+        <ol class="chronologie">{% for e in fiche.etapes %}<li class="etape-{{ e.statut }}"><div class="ligne-entete"><strong>{{ e.nom }}</strong></div><span class="meta">{{ (e.fin or e.debut)|date_fr if (e.fin or e.debut) else "à venir" }}</span></li>{% endfor %}</ol></section>{% endif %}
+      {% if fiche and fiche.tokens %}<section class="carte bloc"><header class="bloc-entete"><h2>{{ icone("chart-bar") }}Consommation</h2></header><dl class="stats-cles"><div><dt>Tokens</dt><dd>{{ nombre(fiche.tokens) }}</dd></div><div><dt>Agents lancés</dt><dd>{{ fiche.lancements }}</dd></div><div><dt>Temps</dt><dd>{{ fiche.duree_s|duree }}</dd></div></dl></section>{% endif %}
+      <div class="modale-actions">
+        <a href="{{ d.paperclip_url }}" class="btn btn-secondaire" target="_blank" rel="noopener" hx-boost="false">Ouvrir dans Paperclip</a>
+        {% if not clos and not actif_mission and not d.card %}<details class="refus ecart"><summary class="btn btn-fantome">{{ icone("trash") }}<span>Fermer la mission</span></summary><form method="post" action="/missions/{{ d.id }}/fermer" class="champ"><p class="aide">Elle sera annulée dans Paperclip. Ses données restent conservées.</p><button class="btn btn-danger">Confirmer la fermeture</button></form></details>{% endif %}
+      </div>
+    </aside>
+  </div>
+</div>
+{% endblock %}

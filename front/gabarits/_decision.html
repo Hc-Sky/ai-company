@@ -1,0 +1,37 @@
+{# Carte de décision Paperclip, partagée entre À valider et la page de mission. Attend d, c, rang et retour_vers. #}
+{% from "_macros.html" import icone %}
+{% if c.kind == "ask_user_questions" %}
+  <form method="post" action="/missions/{{ d.id }}/decision" class="decision-formulaire">
+    <input type="hidden" name="card_id" value="{{ c.id }}"><input type="hidden" name="version" value="{{ d.version }}"><input type="hidden" name="brief_sha256" value="{{ d.brief_sha256 }}"><input type="hidden" name="action" value="answer"><input type="hidden" name="retour" value="{{ retour_vers }}">
+    {% for q in c.payload.questions %}
+      <div class="champ"><label for="q-{{ rang }}-{{ q.id }}">{{ q.prompt }}</label>
+        {% if q.answerMode == "single_select" %}<select id="q-{{ rang }}-{{ q.id }}" name="choix-{{ q.id }}" required><option value="">Choisir…</option>{% for o in q.options %}<option value="{{ o.id }}">{{ o.label }}</option>{% endfor %}</select>
+        {% else %}<textarea id="q-{{ rang }}-{{ q.id }}" name="texte-{{ q.id }}" rows="3" required></textarea>{% endif %}</div>
+    {% endfor %}
+    <footer class="revue-actions"><button class="btn btn-primaire">{{ icone("check") }}<span>Répondre</span></button></footer>
+  </form>
+{% else %}
+  <footer class="revue-actions">
+    <form method="post" action="/missions/{{ d.id }}/decision" class="validation">
+      <input type="hidden" name="card_id" value="{{ c.id }}"><input type="hidden" name="version" value="{{ d.version }}"><input type="hidden" name="brief_sha256" value="{{ d.brief_sha256 }}"><input type="hidden" name="action" value="accept"><input type="hidden" name="retour" value="{{ retour_vers }}">
+      <button class="btn btn-primaire">{{ icone("check") }}<span>{{ c.payload.acceptLabel or "Valider" }}</span></button>
+    </form>
+    <details class="refus">
+      <summary class="btn btn-secondaire">{{ icone("x") }}<span>{{ c.payload.rejectLabel or "Refuser" }}</span></summary>
+      <form method="post" action="/missions/{{ d.id }}/decision" class="champ">
+        <input type="hidden" name="card_id" value="{{ c.id }}"><input type="hidden" name="version" value="{{ d.version }}"><input type="hidden" name="brief_sha256" value="{{ d.brief_sha256 }}"><input type="hidden" name="action" value="reject"><input type="hidden" name="retour" value="{{ retour_vers }}">
+        <label for="motif-{{ rang }}">Motif du refus</label>
+        <textarea id="motif-{{ rang }}" name="motif" required rows="3" placeholder="Ex. ton trop commercial, chiffre sans source…"></textarea>
+        <p class="aide">Obligatoire : il sert à tirer une leçon pour ne pas reproduire l'erreur.</p>
+        <button class="btn btn-danger">Confirmer le refus</button>
+      </form>
+    </details>
+    <details class="refus ecart">
+      <summary class="btn btn-fantome">{{ icone("trash") }}<span>Ne pas utiliser</span></summary>
+      <form method="post" action="/missions/{{ d.id }}/fermer" class="champ">
+        <p class="aide">La mission sera fermée dans Paperclip. Ses données restent conservées.</p>
+        <button class="btn btn-danger">Confirmer la fermeture</button>
+      </form>
+    </details>
+  </footer>
+{% endif %}

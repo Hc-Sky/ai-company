@@ -1361,3 +1361,69 @@ a.resultat:hover { border-color: var(--bordure-forte); box-shadow: var(--ombre-h
 .pieces-choisies li { padding: 6px 10px; border-radius: 8px; background: var(--surface-douce); overflow-wrap: anywhere; }
 .consentement { margin-top: 10px; }
 [hidden] { display: none !important; }
+
+/* ---------- Mission en direct ---------- */
+.parcours { margin-bottom: 16px; padding: 18px 22px; }
+.parcours-etapes { display: flex; margin: 0; padding: 0; list-style: none; }
+.parcours-etape { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; gap: 7px; min-width: 0; font-size: 12.5px; color: var(--texte-pale); text-align: center; }
+.parcours-etape:not(:first-child)::before { content: ""; position: absolute; top: 11px; right: 50%; width: 100%; height: 2px; background: var(--bordure); }
+.parcours-etape.e-fait:not(:first-child)::before, .parcours-etape.e-en_cours::before, .parcours-etape.e-attente::before { background: var(--accent); }
+.parcours-point { position: relative; z-index: 1; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--surface); border: 2px solid var(--bordure-forte); color: #fff; }
+.parcours-point .icone { width: 13px; height: 13px; }
+.parcours-nom { font-weight: 500; }
+.e-fait { color: var(--texte-doux); }
+.e-fait .parcours-point { background: var(--accent); border-color: var(--accent); }
+.e-en_cours { color: var(--texte); }
+.e-en_cours .parcours-nom, .e-attente .parcours-nom, .e-echec .parcours-nom, .e-refuse .parcours-nom { font-weight: 650; }
+.e-en_cours .parcours-point { border-color: var(--accent); background: var(--accent-doux); animation: signal 1.6s ease-in-out infinite; }
+.e-en_cours .parcours-point::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.e-attente { color: var(--attente); }
+.e-attente .parcours-point { border-color: var(--attente); background: var(--attente-doux); }
+.e-attente .parcours-point::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--attente); }
+.e-echec, .e-refuse { color: var(--danger); }
+.e-echec .parcours-point, .e-refuse .parcours-point { background: var(--danger); border-color: var(--danger); }
+@keyframes signal { 50% { box-shadow: 0 0 0 6px rgba(113, 60, 245, .16); } }
+.en-cours { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-bottom: 16px; padding: 16px 20px; background: linear-gradient(120deg, var(--accent-doux), var(--surface) 60%); }
+.en-cours.arret { background: var(--surface); }
+.en-cours-signal { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); animation: signal 1.6s ease-in-out infinite; }
+.en-cours-texte { flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 2px; }
+.en-cours-texte strong { font-size: 15px; font-weight: 620; }
+.en-cours-texte p { margin: 0; }
+.en-cours-action { font-size: 14px; color: var(--texte-doux); overflow-wrap: anywhere; }
+.revue-mission { margin-bottom: 16px; }
+.document-grand { max-height: 60dvh; }
+.mission-corps { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
+.mission-principal, .mission-cote { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.mission-cote .revue-texte { font-size: 14px; }
+.mission-cote .chronologie .etape-à_faire::before { background: var(--surface); }
+.mission-corps .document-apercu { margin-bottom: 0; }
+.mission-corps details.strategie { margin-bottom: 0; }
+.mission-corps details.strategie .document-apercu { margin-bottom: 16px; }
+.bandeau-mission a { font-weight: 550; }
+@media (max-width: 1100px) { .mission-corps { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 700px) { .parcours-nom { font-size: 10.5px; } .parcours { padding: 14px 8px; } }
+@media (prefers-reduced-motion: reduce) { .e-en_cours .parcours-point, .en-cours-signal { animation: none; } }
+
+/* ---------- Alertes flottantes et fil d'activité ---------- */
+#alertes { position: fixed; right: 20px; bottom: 20px; z-index: 60; display: flex; flex-direction: column; gap: 8px; width: min(420px, calc(100vw - 40px)); }
+.alerte-flottante { display: flex; align-items: center; gap: 10px; padding: 12px 10px 12px 16px; border: 1px solid var(--bordure-forte); border-left: 3px solid var(--attente); border-radius: var(--rayon); background: var(--surface); box-shadow: var(--ombre-haute); font-size: 13.5px; animation: apparition 260ms var(--transition) both; }
+.alerte-flottante span { flex: 1; min-width: 0; }
+.alerte-flottante strong { font-weight: 650; }
+.alerte-flottante .btn-icone { flex: none; font-size: 18px; line-height: 1; }
+.fil { display: flex; flex-direction: column; gap: 2px; margin: 0 -8px; padding: 0; list-style: none; }
+.fil-ligne a { position: relative; display: flex; align-items: baseline; gap: 10px; padding: 5px 8px 5px 22px; border-radius: 8px; color: var(--texte); font-size: 13px; transition: background var(--transition); }
+.fil-ligne a:hover { background: var(--surface-douce); text-decoration: none; }
+.fil-ligne a::before { content: ""; position: absolute; left: 8px; top: 12px; width: 6px; height: 6px; border-radius: 50%; background: var(--bordure-forte); }
+.t-ok a::before { background: var(--succes); }
+.t-actif a::before { background: var(--accent); }
+.t-erreur a::before { background: var(--danger); }
+.t-attente a::before { background: var(--attente); }
+.fil-heure { flex: none; font-size: 12px; color: var(--texte-pale); font-variant-numeric: tabular-nums; }
+.fil-texte { min-width: 0; }
+.fil-texte .meta { font-size: 12px; color: var(--texte-pale); }
+
+/* ---------- Barre latérale : la dernière mission en clair ---------- */
+.usage-titre { margin: 0 0 8px; font-size: 12px; font-weight: 550; color: var(--texte-doux); }
+.usage-ligne { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 2px 8px; margin-bottom: 8px; font-size: 12.5px; color: var(--texte-doux); }
+.usage-ligne .jauge { grid-column: 1 / -1; margin-top: 2px; }
+.usage-ligne .chiffre { font-size: 12.5px; font-weight: 600; white-space: nowrap; }

@@ -11,8 +11,10 @@ Après comparaison au vrai noctua lancé localement : ses écrans sont repris à
 | Écran noctua | Écran L'Atelier | Données réelles |
 | --- | --- | --- |
 | Accueil | `/` | Bilan de semaine, tokens, temps, corrections, cache, dernier livrable |
-| À valider | `/a-valider` | Document en grand, cartes Paperclip, raccourcis J K V R E |
-| Calendrier | `/calendrier`, `/missions/{id}` | Étapes et missions par jour |
+| À valider | `/a-valider` | Document en grand, cartes Paperclip, raccourcis J K R E. Valider reste un clic : le raccourci V et le geste ont provoqué une validation involontaire sur LAB-92 |
+| Calendrier | `/calendrier` | Étapes et missions par jour |
+| (ajout) Mission en direct | `/missions/{id}` | Avancement, action réelle de l'agent, décision sur place, lien vers le bureau |
+| (ajout) Alertes et fil d'activité | `/direct`, toutes les pages et l'Accueil | Décisions attendues, sans changer de page tout seul ; vrais événements |
 | Aperçu du profil | `/livrables` | Miniatures des documents |
 | Agents | `/agents`, vues Bureau (Pixel Agents) et Organisation | États Paperclip, chaînes de production |
 | Statistiques | `/statistiques` | Usage par mission et plafonds |
@@ -38,7 +40,7 @@ Paperclip, superviseur, Codex et son isolation, cadrage → production → QA, v
 | --- | --- | --- |
 | Visuel (couleurs, Geist, Phosphor, composants) | Repris | Fait |
 | Leçons tirées des rejets | Repris, avec suggestion par Ollama au lieu d'un agent Claude | Fait |
-| Notifications ntfy, plage de silence | À reprendre : couvre l'alerte de décision. Messages sans contenu | Prochain lot, à décider : le service reçoit ces messages |
+| Notifications ntfy, plage de silence | Accord de principe de l'utilisateur, pas tout de suite. Messages sans contenu | Plus tard |
 | Jauge de consommation, pause au seuil | À adapter : `coordination/usage.py` compte les tokens par mission ; le quota Codex par fenêtre reste à vérifier | À faire |
 | Page « À valider » unique, recherche | À reprendre sur les validations Paperclip | À faire |
 | Bilan de la semaine sur l'accueil | À reprendre sur missions, leçons et consommation | À faire |

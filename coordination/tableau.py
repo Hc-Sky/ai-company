@@ -215,3 +215,59 @@ def raison(texte):
     texte=re.sub(r'^\s*\w+(?:Blocked|Error)\s*:\s*','',texte or '')
     if re.search(r'seuil de tokens',texte,re.I):return 'Plafond de tokens atteint : le dernier contrôle qualité n’a pas été lancé. Ce brouillon n’est pas entièrement contrôlé.'
     return texte
+
+
+GROUPES=[('Cadrage',('CMO',)),('Production',('WRITER','RESEARCH')),('Contrôle',('QA',))]
+
+
+def etat_groupe(etapes,prefixes):
+    groupe=[e for e in etapes if e['cle'].startswith(prefixes)]
+    return groupe
+
+
+def parcours(fiche):
+    """Où en est la mission, du dépôt au résultat validé. Lu dans son dossier, jamais estimé."""
+    status=fiche['status'];etapes=fiche['etapes']
+    cadrage=etat_groupe(etapes,('CMO',));production=etat_groupe(etapes,('WRITER','RESEARCH'));controle=etat_groupe(etapes,('QA',))
+    recherche=any(e['role']=='RESEARCH' for e in production)
+    noms=['Reçue','Cadrage','Votre accord','Recherche' if recherche else 'Production','Contrôle','Votre accord','Terminée']
+    position,etat={'QUEUED':(0,'en_cours'),'FRAMING':(1,'en_cours'),'AWAITING_INFORMATION':(1,'attente'),'NEEDS_INFORMATION':(1,'attente'),'AWAITING_LAUNCH':(2,'attente'),'PLAN_REJECTED':(2,'refuse'),'AWAITING_RESULT':(5,'attente'),'RESULT_REJECTED':(5,'refuse'),'CAPABILITY_UNAVAILABLE':(1,'echec'),'SOURCE_UNAVAILABLE':(1,'echec')}.get(status,(None,None))
+    if status=='EXECUTING':
+        position=4 if controle or (production and all(e['statut']=='terminé' for e in production)) else 3;etat='en_cours'
+    elif status in {'APPROVED','TECHNICAL_RECIPE_COMPLETE','CLOSED'}:position,etat=6,'fait'
+    elif position is None:
+        # Mission arrêtée ou fermée : on s'arrête à la dernière étape réellement commencée.
+        position=4 if controle else 3 if production else 1 if cadrage else 0;etat='echec'
+    return [{'nom':nom,'etat':'fait' if i<position else etat if i==position else 'futur'} for i,nom in enumerate(noms)]
+
+
+def action_courante(items):
+    derniere=next((i for i in reversed(items) if i.get('kind') in {'action','message'}),None)
+    if not derniere:return ''
+    phrase=re.split(r'(?<=[.!?:])\s',derniere['text'])[0]
+    return phrase if len(phrase)<=110 else phrase[:109]+'…'
+
+
+def fil(liste,lecons,limite=10):
+    """Journal des vrais événements : étapes des agents, décisions enregistrées, leçons."""
+    lignes=[]
+    for f in liste:
+        for e in f['etapes']:
+            if e['debut']:lignes.append({'quand':e['debut'],'texte':e['nom']+' démarre','ton':'actif','fiche':f})
+            if e['fin'] and e['statut']=='terminé':lignes.append({'quand':e['fin'],'texte':e['nom']+' terminé','ton':'ok','fiche':f})
+            elif e['fin'] and e['statut']=='échec':lignes.append({'quand':e['fin'],'texte':e['nom']+' en échec','ton':'erreur','fiche':f})
+        accepte=quand(f['job'].get('human_accepted_at'))
+        if accepte:lignes.append({'quand':accepte,'texte':'Résultat validé par vous','ton':'ok','fiche':f})
+    for l in lecons:
+        if l.get('created_at'):lignes.append({'quand':quand(l['created_at']),'texte':'Leçon proposée' if l['origin']!='manual' else 'Leçon donnée par vous','ton':'attente','lien':'/lecons','identifiant':l.get('identifier')})
+        if l.get('decided_at') and l['status']=='approved' and l['origin']!='manual':lignes.append({'quand':quand(l['decided_at']),'texte':'Leçon validée par vous','ton':'ok','lien':'/lecons','identifiant':l.get('identifier')})
+    lignes.sort(key=lambda x:x['quand'],reverse=True)
+    return lignes[:limite]
+
+
+def court(valeur):
+    """Grand nombre lisible d'un coup d'œil : 384 629 devient 385 k."""
+    if valeur is None:return '—'
+    if valeur>=1000000:return f'{valeur/1000000:.2f}'.rstrip('0').rstrip('.').replace('.',',')+' M'
+    if valeur>=1000:return f'{round(valeur/1000)} k'
+    return str(valeur)

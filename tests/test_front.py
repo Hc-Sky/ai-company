@@ -178,6 +178,60 @@ class FrontTests(unittest.TestCase):
         with patch.object(p,'agent_activity',return_value={'run':None,'mission':None,'items':[]}):
             self.assertEqual(self.client.get('/agents/'+AID+'/activite').json()['items'],[])
 
+    def test_valider_reste_un_clic_volontaire(self):
+        script=(f.STATIC/'agence.js').read_text()
+        self.assertNotIn('validerAvecDelai',script);self.assertNotIn('requestSubmit()',script.split('data-envoi-auto')[1].split('\n',2)[2])
+        self.assertIn('details.refus[open]',script)
+        self.assertNotIn('<kbd>V</kbd>',self.client.get('/a-valider').text)
+
+    def test_parcours_suit_le_statut_reel(self):
+        moment=tableau.quand('2026-11-02T09:00:00+00:00')
+        def etats(status,etapes=()):
+            return [(e['nom'],e['etat']) for e in tableau.parcours({'status':status,'etapes':list(etapes)})]
+        self.assertEqual(etats('QUEUED')[0],('Reçue','en_cours'))
+        self.assertEqual(etats('FRAMING')[1],('Cadrage','en_cours'))
+        self.assertEqual(etats('AWAITING_LAUNCH')[2],('Votre accord','attente'))
+        redaction={'cle':'WRITER','role':'WRITER','statut':'en_cours','nom':'Rédaction'}
+        self.assertEqual(etats('EXECUTING',[redaction])[3],('Production','en_cours'))
+        self.assertEqual(etats('EXECUTING',[{**redaction,'statut':'terminé'}])[4],('Contrôle','en_cours'))
+        self.assertEqual(etats('EXECUTING',[{**redaction,'role':'RESEARCH'}])[3],('Recherche','en_cours'))
+        self.assertEqual(etats('AWAITING_RESULT')[5],('Votre accord','attente'))
+        self.assertEqual(etats('RESULT_REJECTED')[5],('Votre accord','refuse'))
+        self.assertTrue(all(e=='fait' for _,e in etats('APPROVED')[:-1]))
+        self.assertEqual(etats('STOPPED_REVIEW_REQUIRED',[redaction])[3],('Production','echec'))
+
+    def test_page_de_mission_en_direct(self):
+        page=self.client.get('/missions/'+IID).text
+        self.assertIn('parcours-etape',page);self.assertIn('value="/missions/'+IID+'"',page);self.assertIn('Le livrable',page)
+        self.assertNotIn('hx-trigger="every 4s"',page)
+        cours={**DETAIL,'status':'EXECUTING','card':None,'label':'Production en cours'}
+        vivant={**SNAP,'office':{'members':[{'agent_id':AID,'running':True,'queued':False,'missions':[{'id':IID}],'requests':[]}],'events':[]}}
+        with patch.object(p,'detail',return_value=cours),patch.object(p,'snapshot',return_value=vivant),patch.object(p,'agent_activity',return_value={'items':[{'kind':'action','text':'Lit le menu du site'}],'run':None,'mission':None}):
+            page=self.client.get('/missions/'+IID).text
+        self.assertIn('hx-trigger="every 4s"',page);self.assertIn('Lit le menu du site',page);self.assertIn('Contrôle qualité travaille',page);self.assertIn('/agents?agent='+AID,page)
+        with patch.object(p,'decision',return_value={'message':'ok'}):
+            reponse=self.post('/missions/'+IID+'/decision',card_id=CARD,version='1',brief_sha256=SHA,action='accept',retour='/missions/'+IID)
+            self.assertEqual(reponse.headers['location'].split('?')[0],'/missions/'+IID)
+            externe=self.post('/missions/'+IID+'/decision',card_id=CARD,version='1',brief_sha256=SHA,action='accept',retour='https://ailleurs.example')
+            self.assertEqual(externe.headers['location'].split('?')[0],'/a-valider')
+
+    def test_alertes_directes_et_fil(self):
+        self.assertEqual(TestClient(m.app,base_url='http://127.0.0.1:8012').get('/direct').status_code,403)
+        direct=self.client.get('/direct').json()
+        self.assertEqual(direct['nb_a_valider'],1);self.assertEqual(direct['attentes'][0]['lien'],'/missions/'+IID);self.assertIn('résultat attend',direct['attentes'][0]['texte'])
+        self.assertNotIn('Recette',str(direct))
+        moment=tableau.quand('2026-11-02T09:00:00+00:00')
+        fiche={**MISSION,'job':{'human_accepted_at':'2026-11-02T10:00:00+00:00'},'etapes':[{'nom':'Rédaction','debut':moment,'fin':moment,'statut':'échec'}]}
+        lignes=tableau.fil([fiche],[{'created_at':'2026-11-02T11:00:00+00:00','origin':'result','identifier':'LAB-1','status':'proposed','decided_at':None}])
+        self.assertEqual([l['texte'] for l in lignes[:2]],['Leçon proposée','Résultat validé par vous'])
+        self.assertIn('Rédaction en échec',[l['texte'] for l in lignes])
+        self.assertEqual((tableau.court(384629),tableau.court(1000000),tableau.court(1360000),tableau.court(5)),('385 k','1 M','1,36 M','5'))
+
+    def test_bureau_suit_un_agent_depuis_une_mission(self):
+        page=self.client.get('/agents?agent='+AID+'&mission='+IID).text
+        self.assertIn('data-agent-suivi="'+AID+'"',page);self.assertIn('Retour à la mission',page)
+        self.assertNotIn('data-agent-suivi',self.client.get('/agents?agent=inconnu').text)
+
     def test_ancien_portail_toujours_servi(self):
         self.assertEqual(self.client.get('/atelier').status_code,200)
         self.assertEqual(self.client.get('/atelier/bibliotheque').status_code,200)

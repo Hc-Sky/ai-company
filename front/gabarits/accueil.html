@@ -11,7 +11,7 @@
   {% else %}<span class="etat-agence active">{{ icone("check-circle") }}Agence active</span>{% endif %}
 {% endblock %}
 {% block contenu %}
-<span hx-get="/" hx-trigger="every 60s" hx-select="#accueil-vivant" hx-target="#accueil-vivant" hx-swap="outerHTML" hidden></span>
+<span hx-get="/" hx-trigger="every 20s" hx-select="#accueil-vivant" hx-target="#accueil-vivant" hx-swap="outerHTML" hidden></span>
 <div id="accueil-vivant">
 {% if bilan %}{% set b = bilan %}
 <section class="carte bilan-semaine">
@@ -87,12 +87,22 @@
         <ul class="liste-regles">{% for l in lecons[:3] %}<li><a href="/lecons">{{ (l.rule or l.error)|truncate(110) }}</a></li>{% endfor %}</ul>
       {% else %}<p class="vide-court">{{ icone("check-circle") }}Aucune leçon en attente.</p>{% endif %}
     </section>
+    <section class="carte bloc bloc-fil">
+      <header class="bloc-entete"><h2>{{ icone("arrow-counter-clockwise") }}Fil d'activité</h2></header>
+      {% if activite %}
+        <ol class="fil">
+        {% for l in activite %}
+          <li class="fil-ligne t-{{ l.ton }}"><a href="{{ '/missions/' ~ l.fiche.id if l.fiche else l.lien }}"><span class="fil-heure">{{ l.quand.strftime("%H:%M") if l.quand.date() == maintenant.date() else l.quand.strftime("%d/%m") }}</span><span class="fil-texte">{{ l.texte }}{% set ident = l.fiche.identifier if l.fiche else l.identifiant %}{% if ident %} <span class="meta">{{ ident }}</span>{% endif %}</span></a></li>
+        {% endfor %}
+        </ol>
+      {% else %}<p class="vide-court">L'activité de l'équipe apparaîtra ici.</p>{% endif %}
+    </section>
     {% if star %}{% set s = star %}
     <section class="carte bloc bloc-star">
       <header class="bloc-entete"><h2>{{ icone("sparkle") }}Dernier livrable validé</h2><a href="/missions/{{ s.id }}" class="lien-discret">Ouvrir</a></header>
       <div class="star">
         <div class="star-chiffres">
-          {% if star_apercu %}<a href="/missions/{{ s.id }}" class="star-titre">{{ star_apercu.titre }}</a>{% endif %}
+          {% if star_apercu %}<a href="/missions/{{ s.id }}" class="star-titre">{{ star_apercu.titre if star_apercu.titre != star_apercu.genre else s.title|truncate(90) }}</a>{% endif %}
           <span class="meta">{{ {"analyse": "Analyse", "benchmark": "Benchmark", "contenu": "Contenu"}.get(s.type, "Mission") }} · {{ s.fin.strftime("%d/%m/%Y") if s.fin else "—" }}</span>
           <dl>
             <div><dt>Tokens</dt><dd>{{ nombre(s.tokens) if s.tokens else "—" }}</dd></div>

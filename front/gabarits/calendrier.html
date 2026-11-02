@@ -42,37 +42,4 @@
   <ul class="liste-compacte brouillons">{% for b in brouillons %}<li><a href="/atelier/mission?dossier={{ b.id }}" hx-boost="false"><span class="liste-texte"><strong>{{ b.title|truncate(90) }}</strong><span class="meta">{{ nom_contexte(contextes, b.context) }}</span></span></a></li>{% endfor %}</ul>
 </details>
 {% endif %}
-{% if detail %}{% set d = detail %}{% set fermer = "/calendrier?semaine=" ~ lundi %}
-<div class="modale" role="dialog" aria-modal="true" aria-labelledby="modale-titre">
-  <a href="{{ fermer }}" class="modale-voile" aria-label="Fermer"></a>
-  <article class="modale-panneau">
-    <header class="modale-entete">
-      <div><h2 id="modale-titre">{{ d.title }}</h2><span class="meta">{{ statut_mission(d) }} {{ d.identifier }} · {{ nom_contexte(contextes, d.context) }}</span></div>
-      <a href="{{ fermer }}" class="btn-icone" aria-label="Fermer">{{ icone("x") }}</a>
-    </header>
-    <div class="modale-corps">
-      <div class="modale-apercu">
-        {% set doc = d.documents.get("livrable.md") or d.documents.get("cadrage.md") %}
-        {% if doc %}<div class="document-apercu document-modale">{{ doc.text|markdown }}</div>
-        {% else %}<div class="apercu-attente">{{ icone("images") }}<span>Aucun document produit pour l'instant.</span></div>{% endif %}
-      </div>
-      <div class="modale-infos">
-        {% if d.card %}<div class="modale-actions"><p class="aide">Une décision vous attend sur cette mission.</p><a href="/a-valider#post-{{ d.identifier }}" class="btn btn-primaire">{{ icone("tray") }}Décider</a></div>{% endif %}
-        {% if d.stop_reason %}<p class="commentaire erreur">{{ icone("warning-circle") }}<span>{{ d.stop_reason|raison }}</span></p>{% endif %}
-        {% if d.revision_reason %}<p class="commentaire">{{ icone("x-circle") }}<span>Motif de votre refus : {{ d.revision_reason }}</span></p>{% endif %}
-        <div><h3>Demande</h3><details class="brief-replie"><summary><div class="brief-apercu">{{ d.description|sans_contexte }}</div><span class="brief-ouvrir">Lire toute la demande</span></summary><div class="revue-texte">{{ d.description|sans_contexte }}</div></details></div>
-        {% if fiche and fiche.etapes %}<div><h3>Avancement</h3>
-          <ol class="chronologie">{% for e in fiche.etapes %}<li class="etape-{{ e.statut }}"><div class="ligne-entete"><strong>{{ e.nom }}</strong></div><span class="meta">{{ (e.fin or e.debut)|date_fr if (e.fin or e.debut) else "à venir" }}</span></li>{% endfor %}</ol></div>{% endif %}
-        {% if fiche and fiche.tokens %}<div><h3>Consommation</h3><dl class="stats-cles"><div><dt>Tokens</dt><dd>{{ nombre(fiche.tokens) }}</dd></div><div><dt>Lancements</dt><dd>{{ fiche.lancements }}</dd></div><div><dt>Temps</dt><dd>{{ fiche.duree_s|duree }}</dd></div></dl></div>{% endif %}
-        {% if d.documents.get("controle-qualite.md") %}<details class="extrait-rejete"><summary>Lire le contrôle qualité</summary><div class="document-apercu">{{ d.documents["controle-qualite.md"].text|markdown }}</div></details>{% endif %}
-        <div class="modale-actions">
-          <a href="{{ d.paperclip_url }}" class="btn btn-secondaire" target="_blank" rel="noopener" hx-boost="false">Ouvrir dans Paperclip</a>
-          {% if d.can_revise %}<a href="/atelier/mission?mission={{ d.id }}" class="btn btn-secondaire" hx-boost="false">Modifier la demande</a>{% endif %}
-          {% if not clos and not actif_mission %}<details class="refus ecart"><summary class="btn btn-fantome">{{ icone("trash") }}<span>Fermer la mission</span></summary><form method="post" action="/missions/{{ d.id }}/fermer" class="champ"><p class="aide">Elle sera annulée dans Paperclip. Ses données restent conservées.</p><button class="btn btn-danger">Confirmer la fermeture</button></form></details>{% endif %}
-        </div>
-      </div>
-    </div>
-  </article>
-</div>
-{% endif %}
 {% endblock %}
