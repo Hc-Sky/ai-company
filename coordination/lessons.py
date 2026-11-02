@@ -56,10 +56,10 @@ def from_rejection(path,job,card,key):
     except (sqlite3.Error,OSError,KeyError):pass
 
 
-def from_qa(path,job,findings):
+def from_qa(path,job,findings,tour=''):
     text='\n'.join('- '+str(f) for f in findings)[:1000]
     if not text:return
-    try:propose(path,'qa:'+str(job['issue_id'])+':'+str(job.get('version')),'qa',text,['WRITER','RESEARCH'],job.get('context'),job.get('issue_id'),job.get('identifier'))
+    try:propose(path,'qa:'+str(job['issue_id'])+':'+str(job.get('version'))+(':'+tour if tour else ''),'qa',text,['WRITER','RESEARCH'],job.get('context'),job.get('issue_id'),job.get('identifier'))
     except (sqlite3.Error,OSError,KeyError):pass
 
 

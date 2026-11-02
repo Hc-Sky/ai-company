@@ -38,7 +38,7 @@ def recover(job):
     plans=[]
     for stage,step in job.get('steps',{}).items():
         if step.get('restored_and_paused'):continue
-        role='CMO' if stage.startswith('CMO_CLARIFY_') else {'WRITER_REVISION':'WRITER','QA_RECHECK':'QA'}.get(stage,stage)
+        role='CMO' if stage.startswith(('CMO_CLARIFY_','CMO_REPRISE_')) else 'WRITER' if stage.startswith('WRITER_REPRISE_') else 'QA' if stage.startswith('QA_REPRISE_') else {'WRITER_REVISION':'WRITER','QA_RECHECK':'QA'}.get(stage,stage)
         if role not in AGENTS or step['agent_id']!=AGENTS[role]:raise ValueError('Agent hors périmètre')
         snapshot=m.within(folder/(stage+'-original.json'),m.PRIVATE)
         original=json.loads(snapshot.read_text());aid=step['agent_id'];agent=m.api('GET','/agents/'+aid)

@@ -81,7 +81,7 @@ def _launch(stage,issue,relay_role=None):
         if prior.get('status')!='succeeded' or observed.get('status')!='succeeded' or not prior.get('restored_and_paused'):raise RuntimeError('Étape existante non réutilisable sans revue : '+stage)
         print(stage+' déjà réussi : résultat conservé, aucun nouvel appel modèle.',flush=True)
         return received_child(stage) if relay_role else None
-    role='CMO' if stage.startswith('CMO_CLARIFY_') else 'WRITER' if stage=='WRITER_REVISION' else ('QA' if stage in {'QA_RECHECK','QA_FIXTURE_RECHECK','QA_CADRAGE_FINAL'} else stage)
+    role='CMO' if stage.startswith(('CMO_CLARIFY_','CMO_REPRISE_')) else 'WRITER' if stage=='WRITER_REVISION' or stage.startswith('WRITER_REPRISE_') else ('QA' if stage in {'QA_RECHECK','QA_FIXTURE_RECHECK','QA_CADRAGE_FINAL'} or stage.startswith('QA_REPRISE_') else stage)
     aid=AGENTS[role];agent=r.api('GET','/agents/'+aid)
     if agent['status']!='paused':raise RuntimeError('Agent non disponible pour une exécution contrôlée')
     hb=agent['runtimeConfig']['heartbeat']

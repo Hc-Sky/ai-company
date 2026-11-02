@@ -215,6 +215,26 @@ class FrontTests(unittest.TestCase):
             externe=self.post('/missions/'+IID+'/decision',card_id=CARD,version='1',brief_sha256=SHA,action='accept',retour='https://ailleurs.example')
             self.assertEqual(externe.headers['location'].split('?')[0],'/a-valider')
 
+    def test_reprise_visible_et_relance_a_la_main(self):
+        demande={**DETAIL,'status':'REPRISE_DEMANDEE','label':'Reprise demandée','card':None,'reprises':[{'numero':1,'phase':'rework','motif':'Plus court'}]}
+        with patch.object(p,'detail',return_value=demande):
+            page=self.client.get('/missions/'+IID).text
+        self.assertIn('le travail va reprendre',page);self.assertIn('Plus court',page);self.assertIn('hx-trigger="every 4s"',page)
+        self.assertEqual(tableau.parcours({'status':'REPRISE_DEMANDEE','etapes':[],'reprises':[{'phase':'rework'}]})[3]['etat'],'en_cours')
+        ecrit=lambda cle,statut:{'cle':cle,'statut':statut,'role':'WRITER','debut':tableau.quand('2026-11-02T09:00:00+00:00')}
+        controle={'cle':'QA','statut':'terminé','role':'QA','debut':tableau.quand('2026-11-02T08:00:00+00:00')}
+        self.assertEqual(tableau.parcours({'status':'EXECUTING','etapes':[controle,ecrit('WRITER_REPRISE_1','en_cours')]})[3]['etat'],'en_cours')
+        self.assertEqual(tableau.statut_etape('RUNNING'),'en_cours')
+        self.assertEqual(tableau.nom_etape('WRITER_REPRISE_1'),'Reprise')
+        refuse={**DETAIL,'status':'RESULT_REJECTED','label':'Refusé','card':None,'revision_reason':'Trop long','reprise_possible':True,'can_revise':True}
+        with patch.object(p,'detail',return_value=refuse):
+            page=self.client.get('/missions/'+IID).text
+        self.assertIn('Relancer avec ce motif',page);self.assertIn('>Trop long</textarea>',page)
+        with patch.object(p,'reprendre',return_value={'message':'Reprise demandée.'}) as reprise:
+            self.assertIn('info=',self.post('/missions/'+IID+'/reprendre',motif='Trop long').headers['location'])
+            self.assertEqual(reprise.call_args.args,(IID,'Trop long'))
+        self.assertEqual(TestClient(m.app,base_url='http://127.0.0.1:8012').post('/missions/'+IID+'/reprendre',data={'motif':'x'},headers={'Origin':'http://127.0.0.1:8012'}).status_code,403)
+
     def test_alertes_directes_et_fil(self):
         self.assertEqual(TestClient(m.app,base_url='http://127.0.0.1:8012').get('/direct').status_code,403)
         direct=self.client.get('/direct').json()
