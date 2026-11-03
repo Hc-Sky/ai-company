@@ -71,6 +71,20 @@ class DossierTests(unittest.TestCase):
         self.assertEqual(d.documents_entiers(self.folder,['LBT-MENU']),[])
         texte=self.consignes(self.job,'WRITER');self.assertTrue(self.recherche.called);self.assertNotIn('en entier',texte.split('Dossier préparé')[1].split('Règles')[0] if 'Règles' in texte else '')
 
+    def test_production_et_controle_rendus_dans_la_reponse(self):
+        textes=['Je lis.','<livrable.md>\nRécap\n</livrable.md>\n<visuel-1.html>\n<h1>T</h1>\n</visuel-1.html>\n<visuel-3.html>x</visuel-3.html>\n<autre.md>non</autre.md>']
+        ecrits=self.w.ecrire_blocs(textes,self.folder,{'livrable.md','visuel-1.html','corrections.md'})
+        self.assertEqual(ecrits,{'livrable.md','visuel-1.html'});self.assertEqual((self.folder/'execution/livrable.md').read_text(),'Récap\n')
+        self.assertFalse((self.folder/'execution/visuel-3.html').exists());self.assertFalse((self.folder/'execution/autre.md').exists())
+        self.w.ecrire_blocs(['<verdict-qa.json>{"verdict":"PASS"}</verdict-qa.json>','<verdict-qa.json>{"verdict":"NEEDS_REVISION"}</verdict-qa.json>'],self.folder,{'verdict-qa.json'})
+        self.assertEqual(json.loads((self.folder/'execution/verdict-qa.json').read_text()),{'verdict':'NEEDS_REVISION'})
+        with self.assertRaises(ValueError):self.w.ecrire_blocs(['<verdict-qa.json>[1]</verdict-qa.json>'],self.folder,{'verdict-qa.json'})
+        with patch.object(m,'plan',return_value={'visuels':2,'type':'analyse'}):
+            self.assertEqual(self.w.fichiers_attendus({},'WRITER_REVISION'),{'livrable.md','corrections.md','visuel-1.html','visuel-2.html','web-references-writer_revision.json'})
+        self.assertEqual(self.w.fichiers_attendus({},'QA_RECHECK'),{'controle-qualite.md','verdict-qa.json','web-references-qa_recheck.json'})
+        texte=self.consignes(self.job,'WRITER');self.assertIn('## Format de réponse',texte);self.assertIn('<livrable.md>',texte);self.assertNotIn('Produire uniquement execution/livrable.md',texte)
+        self.assertIn('<verdict-qa.json>',self.consignes(self.job,'QA'))
+
     def test_cadrage_recoit_l_index_et_les_sources_de_l_activite_sans_recherche(self):
         (self.folder/'sources').mkdir(exist_ok=True);(self.folder/'sources/LBT-MENU.md').write_text('Menu de La Belle Table | traiteur\nPlateau de légumes 36 €.')
         (self.folder/'sources/CONC.md').write_text('Concurrent - plateaux\n'+'x'*500)

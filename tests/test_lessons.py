@@ -149,7 +149,7 @@ class TravailReprisTests(unittest.TestCase):
             job={**JOB,'reprises':[{'numero':1,'phase':'rework','motif':'Plus court, un tableau'}]}
             with patch.object(m,'JOBS',Path(tmp)/'jobs'),patch.object(m,'work',return_value=folder),patch.object(m,'plan',return_value={'type':'analyse'}),patch.object(w,'production_role',return_value='WRITER'),patch.object(w.capabilities,'guidance',return_value=''),patch.object(w.professions,'guidance',return_value=''),patch.object(w.dialogue,'transcript',return_value=''):
                 redaction=w.instructions(job,'WRITER_REPRISE_1');controle=w.instructions(job,'QA_REPRISE_1');correction=w.instructions(job,'WRITER_REPRISE_1_FIX');cadrage=w.instructions(job,'CMO_REPRISE_1')
-            self.assertIn('Plus court, un tableau',redaction);self.assertIn('Citer chaque source',redaction);self.assertIn('Réécrire execution/livrable.md',redaction)
+            self.assertIn('Plus court, un tableau',redaction);self.assertIn('Citer chaque source',redaction);self.assertIn('Réécrire le livrable',redaction)
             self.assertIn('Plus court, un tableau',controle);self.assertIn('vérifier aussi que le livrable y répond',controle)
             self.assertIn('Traiter les défauts',correction);self.assertIn('Plus court, un tableau',cadrage)
             self.assertEqual(job['lessons_applied']['WRITER_REPRISE_1'],[lid])
