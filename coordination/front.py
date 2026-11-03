@@ -149,7 +149,8 @@ def rendre(request,gabarit,actif,etat_erreur=None,data=None,liste=None,**context
 
 def retour(chemin,info=None,erreur=None):
     query={k:v for k,v in (('info',info),('erreur',erreur)) if v}
-    return RedirectResponse(chemin+('?'+urlencode(query) if query else ''),status_code=303)
+    # Une adresse qui porte déjà des paramètres (?etape=fin) les garde : le message s'ajoute avec &.
+    return RedirectResponse(chemin+(('&' if '?' in chemin else '?')+urlencode(query) if query else ''),status_code=303)
 
 
 async def champs(request):

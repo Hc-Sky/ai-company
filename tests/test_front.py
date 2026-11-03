@@ -169,6 +169,10 @@ class FrontTests(unittest.TestCase):
             for etape in ['semaine','missions','bien','coince','decisions','fin','inconnue']:
                 page=self.client.get('/bilan/2026-10-26/parcours?etape='+etape);self.assertEqual(page.status_code,200,etape)
             self.assertIn('Adopter la sélection',self.client.get('/bilan/2026-10-26/parcours?etape=decisions').text)
+            fin=self.client.post('/bilan/2026-10-26/decisions',data={'rang':'0'},headers={'Origin':'http://127.0.0.1:8012'},follow_redirects=False)
+            self.assertEqual(fin.status_code,303);self.assertIn('/parcours?etape=fin&info=',fin.headers['location'])
+            self.assertIn('C\'est noté',self.client.get(fin.headers['location']).text)
+            self.assertEqual(f.retour('/bilan',info='x').headers['location'],'/bilan?info=x')
             self.assertNotIn('Nouveau rapport à consulter',self.client.get('/').text);self.assertEqual(self.client.get('/direct').json()['nb_rapport'],0)
             self.assertEqual(self.client.get('/bilan/2026-10-19.pdf').status_code,404)
             self.assertIn('href="/bilan"',self.client.get('/agents?vue=organisation').text)
