@@ -20,7 +20,7 @@
   <span class="btn btn-primaire">Consulter</span>
 </a>
 {% endif %}
-{% if bilan %}{% set b = bilan %}
+{% if bilan and not rapport_nouveau %}{% set b = bilan %}
 <section class="carte bilan-semaine">
   <header><span class="bilan-sur-titre">Bilan de la semaine</span><strong>du {{ b.lundi.strftime("%d/%m") }} au {{ b.dimanche.strftime("%d/%m") }}</strong></header>
   <dl>
