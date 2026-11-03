@@ -43,7 +43,7 @@ class DossierTests(unittest.TestCase):
 
     def test_cadrage_n_ouvre_aucune_source(self):
         texte=self.consignes(self.job,'CMO')
-        self.assertIn('Ne lister ni ouvrir aucun fichier',texte);self.assertIn('en une seule commande',texte);self.assertNotIn('Viser trois commandes',texte)
+        self.assertIn('Ne lister ni ouvrir aucun fichier',texte);self.assertIn('dans une seule commande shell',texte);self.assertIn('devient une hypothèse',texte);self.assertNotIn('Viser trois commandes',texte)
         self.assertIn('Viser trois commandes',self.consignes(self.job,'WRITER'))
 
     def test_cadrage_cherche_dans_tout_le_corpus(self):
