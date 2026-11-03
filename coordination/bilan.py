@@ -163,7 +163,7 @@ def markdown(rapport):
     lignes+=['## Les chiffres','',f"| Missions | Validées | En attente | Arrêtées | Refus | Corrections | Visuels |",'|---|---|---|---|---|---|---|',
              f"| {t['missions']} | {t['validees']} | {t['en_attente']} | {t['arretees']} | {t['refus']} | {t['corrections']} | {t['visuels']} |",'',
              f"Tokens : {t['tokens']:,}".replace(',',' ')+(f", soit {t['tokens_moyens']:,} par mission mesurée".replace(',',' ') if t['tokens_moyens'] else '')+f". Semaine précédente : {rapport['precedent']['tokens']:,}.".replace(',',' ')+f" Temps des agents : {t['minutes_agents']} min.",'']
-    if rapport.get('analyse'):lignes+=['## En bref','',rapport['analyse']['synthese'],'','*Synthèse de l’assistant local, à partir des faits ci-dessous.*','']
+    if (rapport.get('analyse') or {}).get('synthese'):lignes+=['## En bref','',rapport['analyse']['synthese'],'','*Synthèse de l’assistant local, à partir des faits ci-dessous.*','']
     elif rapport.get('analyse_erreur'):lignes+=[rapport['analyse_erreur'],'']
     if rapport.get('points') and rapport['missions']:
         for cle,titre in RUBRIQUES.items():lignes+=[f'## {titre}','',*('- '+p for p in rapport['points'][cle]),'']
