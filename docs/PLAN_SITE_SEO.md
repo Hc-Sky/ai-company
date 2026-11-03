@@ -9,6 +9,23 @@ Proposition du 3 novembre 2026, **à valider avec l'utilisateur avant tout code*
 - Les données de Google Analytics et de Search Console (comptes existants). Aucun outil de mots-clés payant pour l'instant.
 - **Tout se passe dans l'Atelier.** N'importe quel responsable valide un contenu, programme sa mise en ligne, voit en direct si elle a réussi et peut revenir en arrière vite. Personne ne touche GitHub à la main, et le site reste en ligne.
 
+## Le cycle de la semaine, calqué sur noctua
+
+Décision de l'utilisateur du 3 novembre 2026 : une fois le site et son architecture en place, l'agent SEO gère le site exactement comme noctua gère un compte Instagram. Au lieu de publier des posts, il met le site à jour. Tout est automatisé de la même façon.
+
+| Quand | noctua (Instagram) | Atelier (site) | Déjà dans l'Atelier |
+|---|---|---|---|
+| Dimanche 19 h | `agent_analyste` : statistiques des posts, rapport précédent | Analyste SEO : Search Console et Analytics (requêtes, pages, impressions, clics, positions), croisés avec ce qui a été publié et le rapport précédent | Le rapport du dimanche, l'adoption des recommandations |
+| Dimanche 20 h | `agent_veille` : marché et concurrents, mémorisés d'une semaine sur l'autre | Veille SEO : pages et sujets des concurrents, recherches publiques, concurrents mémorisés ; s'inspirer, jamais copier | La recherche web en lecture seule |
+| Dimanche 21 h | `orchestrateur_marketing` : calendrier et briefs | Planificateur SEO : pages à créer, à modifier ou à optimiser (titres, maillage, mises à jour), un brief par page, rattaché au cocon | Le métier SEO en pilote, les missions |
+| Nuit | Visuel, rédacteur | Rédaction des pages ; Lou pour les visuels | Les métiers, les visuels |
+| Avant l'humain | `agent_relecteur` | Contrôle qualité, puis tests automatiques du site | Le contrôle indépendant |
+| Lundi matin | Notification, validation sur téléphone | « Nouveau planning SEO » dans l'Atelier ; chaque page validée sur son aperçu réel, puis programmée | Le parcours du rapport, la validation des missions |
+| Dans la semaine | `agent_publication` à l'heure prévue, jamais de double post | Publication programmée : demande de fusion, tests, déploiement, vérification en direct, retour arrière | Rien : à construire |
+| Après un refus | `agent_erreurs` : une leçon proposée | Identique | Les leçons |
+
+Reste à construire pour ce cycle : les connecteurs Google en lecture seule, la veille et le planificateur hebdomadaires, l'aperçu réel d'une page et la publication programmée avec retour arrière. Ces parties attendent le site, son architecture et les vraies données.
+
 ## Le parcours dans l'Atelier
 
 | Étape | Qui | Ce qui se passe |
