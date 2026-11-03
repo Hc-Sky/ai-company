@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icone, etat_vide %}
+{% block titre %}Bilan de la semaine{% endblock %}
+{% block sous_titre %}Chaque lundi matin : ce qui a été fait, ce qui a marché, ce qui a coincé. Rien ne change sans vous.{% endblock %}
+{% block actions %}
+  {% if rapport %}<a class="btn btn-secondaire" href="/bilan/{{ choisie }}.pdf" hx-boost="false">{{ icone("download-simple") }}<span>PDF</span></a>{% endif %}
+  <form method="post" action="/bilan"><input type="hidden" name="semaine" value="{{ en_cours.isoformat() }}"><button class="btn btn-secondaire" type="submit">{{ icone("arrow-counter-clockwise") }}<span>Semaine en cours</span></button></form>
+{% endblock %}
+{% block contenu %}
+{% if preparation %}<span hx-get="{{ request.url.path }}?semaine={{ choisie }}" hx-trigger="every 5s" hx-select="#bilan" hx-target="#bilan" hx-swap="outerHTML" hidden></span>{% endif %}
+<div id="bilan">
+{% if preparation %}<p class="commentaire">{{ icone("info") }}<span>Bilan en préparation par l'assistant local…</span></p>{% endif %}
+{% if disponibles|length > 1 %}<nav class="segments segments-page" aria-label="Semaines">{% for s in disponibles[:8] %}<a class="segment" href="/bilan?semaine={{ s }}"{% if s == choisie %} aria-current="page"{% endif %}><span class="{{ 'segment-actif' if s == choisie }}">{{ s[8:10] }}/{{ s[5:7] }}</span></a>{% endfor %}</nav>{% endif %}
+{% if rapport %}
+<section class="carte bloc"><div class="document-apercu document-grand">{{ texte|markdown }}</div></section>
+{% else %}
+{{ etat_vide("clock-counter-clockwise", "Pas encore de bilan", "Le premier arrivera lundi matin. Vous pouvez aussi préparer celui de la semaine en cours.", "/", "Accueil") }}
+{% endif %}
+</div>
+{% endblock %}

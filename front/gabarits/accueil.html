@@ -23,6 +23,7 @@
     <div><dt>Étapes des agents</dt><dd>{{ b.etapes }}{% if b.echecs %} <small class="bilan-echecs">· {{ b.echecs }} échec{{ "s" if b.echecs > 1 }}</small>{% endif %}</dd></div>
     <div><dt>Tokens déclarés</dt><dd>{{ nombre(b.tokens) }}</dd></div>
   </dl>
+  <p class="bilan-lien"><a href="/bilan">Lire le bilan complet</a></p>
   {% if b.meilleure %}<p class="bilan-meilleur">{{ icone("sparkle") }}Dernière mission validée : {{ b.meilleure.title|truncate(80) }} — <b>{{ b.meilleure.identifier }}</b></p>{% endif %}
 </section>
 {% endif %}
