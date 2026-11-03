@@ -32,7 +32,7 @@ td.v-oui{background:#e8f4ec}td.v-oui::before{content:"✓ ";font-weight:700;colo
 CONSIGNE='''
 ## Visuels à produire : NOMBRE
 En plus du livrable, rendre chaque visuel dans un bloc <visuel-1.html> (jusqu’à <visuel-NOMBRE.html>) de la réponse finale. Ils font partie de la production, même si une consigne plus bas ne cite que le livrable. Le superviseur en fait une image de 1200 px de large : ne lancer aucun rendu.
-Le visuel se comprend seul : une seule idée, peu de mots, sans paragraphe. Sources et réserves longues vont dans livrable.md. livrable.md devient un récap de 150 mots au plus, sans lien vers le visuel : l’interface l’affiche au-dessus. Mêmes faits et mêmes sources que le livrable ; ne jamais inventer un chiffre. Si le refus ou les défauts concernent le visuel, corriger aussi le visuel, rendu dans son bloc <visuel-N.html> : c’est permis même si la consigne de correction plus bas ne cite que le livrable. Citer les sources du visuel par doc_id seul, les URL restent dans livrable.md.
+Le visuel se comprend seul : une seule idée, peu de mots, sans paragraphe, 2000 px de haut au plus (une dizaine de blocs, pas un document entier). Sources et réserves longues vont dans livrable.md. LIVRABLE Mêmes faits et mêmes sources que le livrable ; ne jamais inventer un chiffre. Si le refus ou les défauts concernent le visuel, corriger aussi le visuel, rendu dans son bloc <visuel-N.html> : c’est permis même si la consigne de correction plus bas ne cite que le livrable. Citer les sources du visuel par doc_id seul, les URL restent dans livrable.md.
 Fragment HTML seul. Balises permises : h1 h2 h3 p div span ul ol li table thead tbody tr th td strong b em small br. Attributs permis : class, colspan, rowspan, et style pour --v ou --colonnes seulement. Une image, un lien, un script, une balise style ou un commentaire font refuser le visuel.
 Composants :
 <h1 class="v-titre">…</h1><p class="v-sous-titre">…</p>
@@ -42,6 +42,9 @@ Cartes : <div class="v-grille" style="--colonnes:3"><div class="v-carte v-accent
 Barres : <div class="v-barre" style="--v:70"><span>Libellé</span><b>Valeur</b></div> (--v de 0 à 100)
 Fin : <p class="v-conclusion">…</p><p class="v-source">Sources : doc_id</p>
 '''
+# Le Studio visuel répond par l'image ; ailleurs le visuel illustre un livrable qui reste complet.
+RECAP='livrable.md devient un récap de 150 mots au plus, sans lien vers le visuel : l’interface l’affiche au-dessus.'
+COMPLET='Le visuel illustre le livrable sans le remplacer : livrable.md reste complet et contient tout ce que demande le cadrage, l’interface affiche le visuel au-dessus.'
 CADRAGE='''
 ## Visuels possibles
 Champ visuels du cadrage : nombre d’images à produire, de 0 à 3. Mettre 1 si la demande réclame un schéma, un comparatif visuel ou moins de texte, ou si une comparaison se lit mieux en image ; sinon 0. Schémas, comparatifs, étapes et barres seulement : aucune photo ni image générée.
@@ -132,7 +135,9 @@ def prevus(cadrage):
 def consignes(role,cadrage=None):
     if role=='CMO':return CADRAGE
     nombre=prevus(cadrage)
-    return CONSIGNE.replace('NOMBRE',str(nombre)) if nombre and role in {'WRITER','RESEARCH'} else ''
+    if not nombre or role not in {'WRITER','RESEARCH'}:return ''
+    livrable=RECAP if (cadrage or {}).get('metier')=='studio-visuel' else COMPLET
+    return CONSIGNE.replace('NOMBRE',str(nombre)).replace('LIVRABLE',livrable)
 
 
 def fabriquer(job,dossier,cadrage):

@@ -131,7 +131,7 @@
     {
       "id": "seo",
       "nom": "SEO",
-      "statut": "en_qualification",
+      "statut": "actif",
       "types": [
         "analyse",
         "contenu"

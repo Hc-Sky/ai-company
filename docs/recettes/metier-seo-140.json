@@ -1,0 +1,39 @@
+{
+ "mission": "LAB-140",
+ "date": "2026-11-03",
+ "metier": "seo",
+ "cas": "fictif, architecture SEO du futur site de La Belle Table : silos, cocon, plan éditorial 3 mois, 2 briefs",
+ "parcours": [
+  "CMO",
+  "WRITER",
+  "QA"
+ ],
+ "agent_production": "SEO IA",
+ "moteur": {
+  "model": "gpt-6.1-sol",
+  "modelReasoningEffort": "low"
+ },
+ "verdict_qa": "PASS",
+ "validation_humaine": "APPROVED après une reprise",
+ "tokens": 250842,
+ "etapes": {
+  "CMO": 25150,
+  "WRITER": 42731,
+  "QA": 20062,
+  "WRITER_REVISION": 33676,
+  "QA_RECHECK": 54965,
+  "WRITER_REPRISE_1": 41923,
+  "QA_REPRISE_1": 32335
+ },
+ "constats": [
+  "Métier SEO retenu seul par le cadrage",
+  "Aucun volume de recherche ni trafic inventé ; besoins Search Console signalés",
+  "Version validée : tableau des pages, maillage avec ancres, 6 articles sur 3 mois, 2 briefs, schéma 1200 × 1127 px"
+ ],
+ "limites": [
+  "Un seul cas, fictif, deux sources seulement",
+  "Premier livrable de 1 081 octets : la consigne des visuels imposait un récap de 150 mots à toute mission avec schéma ; premier visuel de 3 882 px refusé. Corrigé : le récap court est réservé au Studio visuel",
+  "Reprise humaine : « trop concis, il faut être plus précis, et le visuel attendu c'est pas ça du tout »",
+  "Coût gonflé par la correction et la reprise ; non remesuré après correction"
+ ]
+}

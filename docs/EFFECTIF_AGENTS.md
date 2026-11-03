@@ -107,4 +107,4 @@ Le CMO propose le métier, sans appel de modèle supplémentaire ; la carte « L
 
 ## Agent SEO (3 novembre 2026)
 
-Le pilote SEO devient un métier et un agent Paperclip (`SEO IA`, Nina), en qualification : architecture, cocon, plan éditorial et briefs de pages, en documentaire. Le cycle hebdomadaire calqué sur noctua viendra avec le site (voir `docs/PLAN_SITE_SEO.md`).
+Le pilote SEO devient un métier et un agent Paperclip (`SEO IA`, Nina) : architecture, cocon, plan éditorial et briefs de pages, en documentaire. Qualifié sur LAB-140, cas fictif, validé après une reprise (250 842 tokens, `docs/recettes/metier-seo-140.json`). Le premier livrable était un récap de 150 mots : cette règle des visuels ne vaut plus que pour le Studio visuel. Le cycle hebdomadaire calqué sur noctua viendra avec le site (voir `docs/PLAN_SITE_SEO.md`).

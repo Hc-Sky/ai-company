@@ -37,6 +37,9 @@ class CadrageTests(unittest.TestCase):
         self.assertIn('Champ visuels',v.consignes('CMO'))
         self.assertEqual(v.consignes('WRITER',{'visuels':0}),'');self.assertEqual(v.consignes('QA',{'visuels':1}),'')
         for role in ['WRITER','RESEARCH']:self.assertIn('<visuel-1.html> (jusqu’à <visuel-2.html>)',v.consignes(role,{'visuels':2}))
+        # LAB-140 : une analyse avec schéma garde un livrable complet ; seul le Studio visuel répond par un récap.
+        analyse=v.consignes('WRITER',{'visuels':1,'metier':'seo'});self.assertIn('livrable.md reste complet',analyse);self.assertNotIn('150 mots',analyse);self.assertNotIn('LIVRABLE',analyse)
+        self.assertIn('récap de 150 mots au plus',v.consignes('WRITER',{'visuels':0,'metier':'studio-visuel'}))
 
     def test_champ_du_plan(self):
         with TemporaryDirectory() as tmp:
