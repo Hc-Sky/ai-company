@@ -36,7 +36,7 @@ class DossierTests(unittest.TestCase):
 
     def test_production_recoit_son_dossier_sans_relire(self):
         texte=self.consignes(self.job,'WRITER')
-        for repere in ['Dossier préparé','Résume les offres.','La Belle Table livre à bord.','LBT-MENU | Menu','Plateaux de fromages','· https://exemple.test/menu','Viser trois commandes']:self.assertIn(repere,texte)
+        for repere in ['Dossier préparé','Résume les offres.','La Belle Table livre à bord.','LBT-MENU · Menu','Plateaux de fromages','· https://exemple.test/menu','Viser trois commandes']:self.assertIn(repere,texte)
         self.assertNotIn('Lire brief.md',texte)
         self.assertEqual(self.recherche.call_args.args[6],['LBT-MENU']);self.assertEqual(self.recherche.call_args.args[7],14)
         self.assertEqual(self.job['context_pack']['WRITER'],{'mode':'cible','extraits':1,'documents':1,'caracteres':self.job['context_pack']['WRITER']['caracteres'],'entiers':[],'fournis':['LBT-MENU']})
@@ -71,9 +71,15 @@ class DossierTests(unittest.TestCase):
         self.assertEqual(d.documents_entiers(self.folder,['LBT-MENU']),[])
         texte=self.consignes(self.job,'WRITER');self.assertTrue(self.recherche.called);self.assertNotIn('en entier',texte.split('Dossier préparé')[1].split('Règles')[0] if 'Règles' in texte else '')
 
-    def test_cadrage_cherche_dans_tout_le_corpus(self):
-        self.consignes(self.job,'CMO')
-        self.assertIsNone(self.recherche.call_args.args[6]);self.assertEqual(self.recherche.call_args.args[7],10)
+    def test_cadrage_recoit_l_index_et_les_sources_de_l_activite_sans_recherche(self):
+        (self.folder/'sources').mkdir(exist_ok=True);(self.folder/'sources/LBT-MENU.md').write_text('Menu de La Belle Table | traiteur\nPlateau de légumes 36 €.')
+        (self.folder/'sources/CONC.md').write_text('Concurrent - plateaux\n'+'x'*500)
+        (self.folder/'sources-manifest.json').write_text(json.dumps({'documents':[{'doc_id':'CONC','brand':'Concurrent','url':'https://c.test','path':'sources/CONC.md'},{'doc_id':'LBT-MENU','brand':'La Belle Table','url':'https://exemple.test/menu','path':'sources/LBT-MENU.md'}]}))
+        with patch.object(m,'config',return_value={'contexts':{'lbt':{'name':'La Belle Table'}}}):
+            index=d.index_sources(self.folder,'La Belle Table')
+        self.assertEqual([x['doc_id'] for x in index],['LBT-MENU','CONC']);self.assertEqual(index[0]['titre'],'Menu de La Belle Table');self.assertTrue(index[0]['propre'])
+        self.assertIn('LBT-MENU · La Belle Table (activité concernée) · Menu de La Belle Table',d.sources_disponibles(self.folder,'La Belle Table'))
+        self.assertEqual(d.titre_source('Traiteur Bordeaux Canon Plateaux top of page Accueil'),'Traiteur Bordeaux Canon Plateaux')
 
     def test_panne_de_recherche_retombe_sur_la_lecture_complete(self):
         texte=self.consignes(self.job,'WRITER',side_effect=OSError('Qdrant absent'))
