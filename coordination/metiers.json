@@ -98,7 +98,7 @@
     {
       "id": "studio-visuel",
       "nom": "Studio visuel",
-      "statut": "en_qualification",
+      "statut": "actif",
       "types": [
         "analyse",
         "contenu"
