@@ -57,6 +57,12 @@ class BilanTests(unittest.TestCase):
         r['analyse']={'bien':['ancien']};r.pop('points')
         self.assertIn('Les chiffres',b.markdown(r))
 
+    def test_mise_en_forme(self):
+        r=b.construire(LUNDI,LISTE,LECONS,generate=lambda *a,**k:(json.dumps({'synthese':'Une. Deux. Trois.'}),[1,1]))
+        texte=b.markdown(r);self.assertIn('Tokens : 2 000, soit 1 000 par mission mesurée',texte);self.assertIn('Temps des agents : 2 min',texte)
+        self.assertEqual(r['analyse']['synthese'],'Une. Deux.');self.assertNotIn('*Synthèse',texte)
+        self.assertEqual(b._court('un deux trois quatre',12),'un deux…')
+
     def test_points_couteux_et_baisse(self):
         donnees={'missions':[{'identifiant':'LAB-9','code':'APPROVED','corrections':0,'refus':[],'tokens':400000,'arret':'','defauts':[]}],'totaux':{'visuels':0,'tokens':400000}}
         p=b.points(donnees,900000,0)

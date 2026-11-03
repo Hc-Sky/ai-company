@@ -2,6 +2,7 @@
 Le bilan ne change rien tout seul : ses propositions restent à décider par un humain."""
 from datetime import datetime,timedelta,timezone
 import json
+import re
 import os
 from pathlib import Path
 import threading
@@ -82,9 +83,9 @@ def points(donnees,precedent,lecons_en_attente):
     if precedent and t['tokens'] and t['tokens']<precedent:bien.append(f"Moins de tokens que la semaine précédente : {_n(t['tokens'])} contre {_n(precedent)}.")
     for x in m:
         if x['code'] in ARRETS:
-            pas_bien.append(f"{x['identifiant']} arrêtée"+(' : '+x['arret'][:140] if x['arret'] else (' : '+x['defauts'][0][:140] if x['defauts'] else '.')))
+            pas_bien.append(f"{x['identifiant']} arrêtée"+(' : '+_court(x['arret']) if x['arret'] else (' : '+_court(x['defauts'][0]) if x['defauts'] else '.')))
             a_faire.append(f"Fermer ou relancer {x['identifiant']}.")
-        for motif in x['refus']:pas_bien.append(f"{x['identifiant']} refusée : {motif[:140]}")
+        for motif in x['refus']:pas_bien.append(f"{x['identifiant']} refusée : {_court(motif)}")
         if x['code']=='APPROVED' and x['corrections']:pas_bien.append(f"{x['identifiant']} validée après {x['corrections']} correction(s).")
         if x['code'] in ATTENTE:a_faire.append(f"Décider sur {x['identifiant']}, qui vous attend.")
     couteuses=sorted((x for x in m if (x['tokens'] or 0)>SEUIL_TOKENS),key=lambda x:-x['tokens'])
@@ -98,13 +99,20 @@ def points(donnees,precedent,lecons_en_attente):
 def _n(nombre):return f'{nombre:,}'.replace(',',' ')
 
 
+def _court(texte,limite=140):
+    """Coupe à un mot entier, avec des points de suspension."""
+    texte=' '.join(str(texte).split())
+    return texte if len(texte)<=limite else texte[:limite].rsplit(' ',1)[0].rstrip(' ,;:')+'…'
+
+
 def analyser(donnees,generate=None):
     """Deux phrases de l'assistant local, en plus des points fixes ; jamais à leur place."""
     if not donnees['missions']:return None
     if generate is None:
         from coordination.assistant import generate
     brut,_=generate([{'role':'system','content':SYSTEM},{'role':'user','content':resume_pour_analyse(donnees)}],schema=SCHEMA)
-    synthese=' '.join(str(json.loads(brut).get('synthese','')).split())[:500]
+    phrases=re.split(r'(?<=[.!?])\s+',' '.join(str(json.loads(brut).get('synthese','')).split()))
+    synthese=_court(' '.join(phrases[:2]),420)
     return {'synthese':synthese} if synthese else None
 
 
@@ -162,8 +170,8 @@ def markdown(rapport):
     if rapport.get('provisoire'):lignes+=['**Semaine en cours : bilan provisoire.**','']
     lignes+=['## Les chiffres','',f"| Missions | Validées | En attente | Arrêtées | Refus | Corrections | Visuels |",'|---|---|---|---|---|---|---|',
              f"| {t['missions']} | {t['validees']} | {t['en_attente']} | {t['arretees']} | {t['refus']} | {t['corrections']} | {t['visuels']} |",'',
-             f"Tokens : {t['tokens']:,}".replace(',',' ')+(f", soit {t['tokens_moyens']:,} par mission mesurée".replace(',',' ') if t['tokens_moyens'] else '')+f". Semaine précédente : {rapport['precedent']['tokens']:,}.".replace(',',' ')+f" Temps des agents : {t['minutes_agents']} min.",'']
-    if (rapport.get('analyse') or {}).get('synthese'):lignes+=['## En bref','',rapport['analyse']['synthese'],'','*Synthèse de l’assistant local, à partir des faits ci-dessous.*','']
+             f"Tokens : {_n(t['tokens'])}"+(f", soit {_n(t['tokens_moyens'])} par mission mesurée" if t['tokens_moyens'] else '')+f". Semaine précédente : {_n(rapport['precedent']['tokens'])}. Temps des agents : {round(t['minutes_agents'])} min.",'']
+    if (rapport.get('analyse') or {}).get('synthese'):lignes+=['## En bref','',rapport['analyse']['synthese'],'','Synthèse de l’assistant local, à partir des faits ci-dessous.','']
     elif rapport.get('analyse_erreur'):lignes+=[rapport['analyse_erreur'],'']
     if rapport.get('points') and rapport['missions']:
         for cle,titre in RUBRIQUES.items():lignes+=[f'## {titre}','',*('- '+p for p in rapport['points'][cle]),'']
