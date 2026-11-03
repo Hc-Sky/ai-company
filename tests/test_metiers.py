@@ -17,7 +17,7 @@ class MetiersTests(unittest.TestCase):
 
     def test_registre_valide_et_profils_courts(self):
         donnees=me.charger()
-        self.assertEqual({l['id'] for l in donnees['metiers']},{'relation-client','propositions','contenus','studio-visuel'})
+        self.assertEqual({l['id'] for l in donnees['metiers']},{'relation-client','propositions','contenus','studio-visuel','seo'})
         for ligne in donnees['metiers']:
             texte=(me.ROOT/ligne['profil']).read_text()
             self.assertLessEqual(len(texte.encode()),me.PLAFOND_PROFIL)

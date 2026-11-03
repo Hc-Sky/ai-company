@@ -104,3 +104,7 @@ Total : 20 nouveaux profils sur 283 pour 18 métiers : 6 métiers en vague 1 (7 
 5. **Le qualifier** : une mission réelle par métier, validée par un humain, avant de le déclarer actif. L'adaptateur reste Codex local.
 
 Le CMO propose le métier, sans appel de modèle supplémentaire ; la carte « Lancer la mission » l'affiche et l'humain garde la décision.
+
+## Agent SEO (3 novembre 2026)
+
+Le pilote SEO devient un métier et un agent Paperclip (`SEO IA`, Nina), en qualification : architecture, cocon, plan éditorial et briefs de pages, en documentaire. Le cycle hebdomadaire calqué sur noctua viendra avec le site (voir `docs/PLAN_SITE_SEO.md`).

@@ -11,7 +11,7 @@ sys.path.insert(0,str(ROOT))
 from coordination import isolation,metiers,missions as m
 
 BASE={'cwd','engine','command','graceSec','timeoutSec','extraArgs','dangerouslyBypassApprovalsAndSandbox'}
-TITRES={'relation-client':'Métier : relation client et conciergerie','propositions':'Métier : propositions commerciales','contenus':'Métier : contenus et Instagram','studio-visuel':'Métier : studio visuel'}
+TITRES={'relation-client':'Métier : relation client et conciergerie','propositions':'Métier : propositions commerciales','contenus':'Métier : contenus et Instagram','studio-visuel':'Métier : studio visuel','seo':'Métier : SEO'}
 
 
 def main():
