@@ -127,6 +127,35 @@
         "Aucune photo ni image générée",
         "Aucune publication ni envoi"
       ]
+    },
+    {
+      "id": "seo",
+      "nom": "SEO",
+      "statut": "en_qualification",
+      "types": [
+        "analyse",
+        "contenu"
+      ],
+      "quand": "Architecture SEO d’un site, silos sémantiques, cocon, plan éditorial de pages ou d’articles, briefs de pages. Pas d’audit technique ni de chiffres de trafic sans données.",
+      "profil": "agents/metiers/SEO.md",
+      "profil_sha256": "71bbe314eb094df1024ab94189ac1d17cb1f875d93a5762432cb1f51d82d9d31",
+      "amont": [
+        {
+          "chemin": "vendor/agency-agents/marketing/marketing-seo-specialist.md",
+          "sha256": "cfa35eb3626230e1bc96ab3d434b42005b092fd4de8f517efe4a4b3f8fca60d0"
+        }
+      ],
+      "controles": [
+        "Chaque page rattachée à une intention, un silo et une page mère",
+        "Pages existantes observées distinguées des pages proposées",
+        "Aucun volume, trafic ni position sans donnée mesurée",
+        "Pas de page sans information propre vérifiée"
+      ],
+      "limites": [
+        "Plan documentaire",
+        "Pas d’audit technique ni de Search Console pour l’instant",
+        "Aucune publication sur le site"
+      ]
     }
   ]
 }

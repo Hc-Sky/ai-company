@@ -3556,11 +3556,12 @@
     { name: "Recherche", col: 1, row: 10, w: 14, h: 8, tile: 3, color: { h: 205, s: 26, b: -4, c: -8, colorize: true } },
     { name: "R\xE9daction", col: 16, row: 10, w: 14, h: 8, tile: 2, color: { h: 135, s: 16, b: -6, c: -8, colorize: true } },
     { name: "Qualit\xE9", col: 31, row: 10, w: 15, h: 8, tile: 4, color: { h: 45, s: 10, b: 6, c: -12, colorize: true } },
-    { name: "Relation client", col: 1, row: 19, w: 9, h: 9, tile: 2, color: { h: 330, s: 18, b: -6, c: -8, colorize: true } },
-    { name: "Propositions", col: 11, row: 19, w: 9, h: 9, tile: 3, color: { h: 24, s: 24, b: -4, c: -8, colorize: true } },
-    { name: "Contenus", col: 21, row: 19, w: 9, h: 9, tile: 1, color: { h: 262, s: 18, b: -4, c: -8, colorize: true } },
-    { name: "Studio visuel", col: 31, row: 19, w: 7, h: 9, tile: 6, color: { h: 285, s: 18, b: -6, c: -8, colorize: true } },
-    { name: "D\xE9veloppement", note: "\xE0 recruter", col: 39, row: 19, w: 7, h: 9, tile: 7, color: { h: 222, s: 22, b: -24, c: -4, colorize: true } }
+    { name: "Relation client", col: 1, row: 19, w: 7, h: 9, tile: 2, color: { h: 330, s: 18, b: -6, c: -8, colorize: true } },
+    { name: "Propositions", col: 9, row: 19, w: 7, h: 9, tile: 3, color: { h: 24, s: 24, b: -4, c: -8, colorize: true } },
+    { name: "Contenus", col: 17, row: 19, w: 7, h: 9, tile: 1, color: { h: 262, s: 18, b: -4, c: -8, colorize: true } },
+    { name: "SEO", col: 25, row: 19, w: 7, h: 9, tile: 4, color: { h: 150, s: 20, b: -4, c: -8, colorize: true } },
+    { name: "Studio visuel", col: 33, row: 19, w: 7, h: 9, tile: 6, color: { h: 285, s: 18, b: -6, c: -8, colorize: true } },
+    { name: "D\xE9veloppement", note: "\xE0 recruter", col: 41, row: 19, w: 5, h: 9, tile: 7, color: { h: 222, s: 22, b: -24, c: -4, colorize: true } }
   ];
   function blockHiddenTiles() {
     for (const z of rooms) {
@@ -3569,11 +3570,11 @@
     }
     for (const tile of ["15,5", "34,5", "15,14", "30,14"]) office.blockedTiles.add(tile);
   }
-  var seatsByAgent = { "CEO IA": "seat-ceo", "CMO IA": "seat-cmo", "Content Writer IA": "seat-writer", "QA et Brand Reviewer": "seat-qa", "Recherche concurrentielle IA": "seat-research", "Relation client IA": "seat-relation", "Propositions IA": "seat-propositions", "Contenus IA": "seat-contenus", "Studio visuel IA": "seat-ux" };
+  var seatsByAgent = { "CEO IA": "seat-ceo", "CMO IA": "seat-cmo", "Content Writer IA": "seat-writer", "QA et Brand Reviewer": "seat-qa", "Recherche concurrentielle IA": "seat-research", "Relation client IA": "seat-relation", "Propositions IA": "seat-propositions", "Contenus IA": "seat-contenus", "Studio visuel IA": "seat-ux", "SEO IA": "seat-seo" };
   function layout() {
     const cols = 47, rows = 29, tiles = [], tileColors = [], furniture = [];
     const wallColor = { h: 215, s: 10, b: -14, c: 0, colorize: true };
-    const doors = /* @__PURE__ */ new Set(["15,4", "15,5", "34,4", "34,5", "22,9", "23,9", "15,13", "15,14", "30,13", "30,14", "5,18", "6,18", "17,18", "18,18", "24,18", "25,18", "33,18", "34,18", "41,18", "42,18"]);
+    const doors = /* @__PURE__ */ new Set(["15,4", "15,5", "34,4", "34,5", "22,9", "23,9", "15,13", "15,14", "30,13", "30,14", "4,18", "5,18", "12,18", "13,18", "20,18", "21,18", "28,18", "29,18", "36,18", "37,18", "43,18", "44,18"]);
     const inside = (c, r) => doors.has(c + "," + r) || rooms.some((z) => c >= z.col && c < z.col + z.w && r >= z.row && r < z.row + z.h);
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
       const room = rooms.find((z) => c >= z.col && c < z.col + z.w && r >= z.row && r < z.row + z.h);
@@ -3648,24 +3649,28 @@
     put("SMALL_TABLE_FRONT", 32, 13);
     put("PLANT", 44, 12);
     put("BIN", 44, 16);
-    put("BOOKSHELF", 2, 19);
-    put("PLANT", 8, 21);
-    desk(4, 22, "seat-relation");
+    put("BOOKSHELF", 1, 19);
+    put("PLANT", 7, 21);
+    desk(2, 22, "seat-relation");
     put("PLANT_2", 1, 25);
-    put("BOOKSHELF", 12, 19);
-    put("PLANT", 18, 21);
-    desk(14, 22, "seat-propositions");
-    put("CACTUS", 11, 25);
-    put("LARGE_PAINTING", 21, 19);
-    put("PLANT_2", 28, 21);
-    desk(24, 22, "seat-contenus");
-    put("POT", 29, 26);
-    put("LARGE_PAINTING", 35, 19);
-    desk(33, 22, "seat-ux");
-    put("CACTUS", 36, 22);
-    put("PLANT_2", 31, 25);
-    put("BOOKSHELF", 39, 19);
-    desk(42, 22, "seat-dev");
+    put("BOOKSHELF", 9, 19);
+    put("PLANT", 15, 21);
+    desk(10, 22, "seat-propositions");
+    put("CACTUS", 9, 25);
+    put("LARGE_PAINTING", 17, 19);
+    put("PLANT_2", 23, 21);
+    desk(18, 22, "seat-contenus");
+    put("POT", 23, 26);
+    put("BOOKSHELF", 25, 19);
+    put("PLANT", 31, 21);
+    desk(26, 22, "seat-seo");
+    put("CACTUS", 25, 25);
+    put("LARGE_PAINTING", 33, 19);
+    desk(34, 22, "seat-ux");
+    put("PLANT_2", 39, 21);
+    put("POT", 33, 25);
+    put("BOOKSHELF", 41, 19);
+    desk(41, 22, "seat-dev");
     put("PLANT", 45, 20);
     put("POT", 45, 26);
     return { version: 1, cols, rows, tiles, tileColors, furniture };
