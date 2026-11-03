@@ -52,6 +52,11 @@ class BilanTests(unittest.TestCase):
         texte=b.markdown(r)
         for attendu in ['Bilan de la semaine du 26/10/2026 au 01/11/2026','En bref','Ce qui a bien marché','À faire cette semaine','LAB-2, contrôle qualité : URL absente','Leçon 5 : Être concret']:self.assertIn(attendu,texte)
 
+    def test_ancien_format_lisible(self):
+        r=b.construire(LUNDI,LISTE,LECONS,generate=lambda *a,**k:(json.dumps({'synthese':'x'}),[1,1]))
+        r['analyse']={'bien':['ancien']};r.pop('points')
+        self.assertIn('Les chiffres',b.markdown(r))
+
     def test_points_couteux_et_baisse(self):
         donnees={'missions':[{'identifiant':'LAB-9','code':'APPROVED','corrections':0,'refus':[],'tokens':400000,'arret':'','defauts':[]}],'totaux':{'visuels':0,'tokens':400000}}
         p=b.points(donnees,900000,0)
