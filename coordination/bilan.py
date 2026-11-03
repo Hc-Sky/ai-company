@@ -237,6 +237,53 @@ def adopter(lundi,rang,lessons_db):
     return lecon['id']
 
 
+ETAPES=[('semaine','La semaine en bref'),('missions','Où sont partis les tokens'),('bien','Ce qui va'),('coince','Ce qui coince'),('decisions','Vos décisions')]
+STATUTS={'APPROVED':('Validée','check','ok'),'REVIEW_REQUIRED':('Arrêtée','warning-circle','refuse'),'STOPPED_REVIEW_REQUIRED':('Arrêtée','warning-circle','refuse'),
+         'INTERRUPTED_REQUIRES_REVIEW':('Interrompue','warning-circle','refuse'),'CANCELLED':('Fermée','x','neutre'),'RESULT_REJECTED':('Refusée','x-circle','refuse')}
+
+
+def statut(code):
+    """Libellé, icône et ton d'un statut : la couleur n'est jamais seule."""
+    return STATUTS.get(code,('En attente','clock-counter-clockwise','attente') if code in ATTENTE else ('En cours','arrow-counter-clockwise','neutre'))
+
+
+def parcours(rapport):
+    """Ce que le parcours du lundi affiche : chiffres, barres et décisions, tirés du rapport tel quel."""
+    m=rapport['missions'];t=rapport['totaux'];a=rapport.get('analyse') or {};p=rapport.get('points') or {}
+    mesurees=sorted((x for x in m if x['tokens']),key=lambda x:-x['tokens']);maximum=max([x['tokens'] for x in mesurees]+[SEUIL_TOKENS])
+    barres=[{**x,'pct':round(100*x['tokens']/maximum,1),'statut':statut(x['code']),'au_dessus':x['tokens']>SEUIL_TOKENS} for x in mesurees]
+    groupes={}
+    for x in m:groupes.setdefault(statut(x['code']),0);groupes[statut(x['code'])]+=1
+    precedent=(rapport.get('precedent') or {}).get('tokens') or 0;haut=max(t['tokens'],precedent) or 1
+    variation=round(100*(t['tokens']-precedent)/precedent) if precedent else None
+    recos=a.get('recommandations') or []
+    return {'etapes':ETAPES,'chiffres':rapport.get('chiffres_cles') or [],'statuts':[{'libelle':k[0],'icone':k[1],'ton':k[2],'nombre':n} for k,n in groupes.items()],
+            'barres':barres,'seuil_pct':round(100*SEUIL_TOKENS/maximum,1),'seuil':_n(SEUIL_TOKENS),
+            'comparaison':[{'nom':'Cette semaine','valeur':_n(t['tokens']),'pct':round(100*t['tokens']/haut,1),'courant':True},{'nom':'Semaine précédente','valeur':_n(precedent),'pct':round(100*precedent/haut,1),'courant':False}],
+            'variation':variation,'synthese':a.get('synthese',''),'suivi':a.get('suivi_precedent',''),
+            'bien':a.get('ce_qui_marche') or p.get('bien') or [],'coince':a.get('ce_qui_ne_marche_pas') or p.get('pas_bien') or [],
+            'detail':[x for x in m if x['refus'] or x['defauts'] or x['arret']],'lecons':[dict(r,rang=i) for i,r in enumerate(recos) if r['genre']=='lecon'],
+            'actions':[r['texte'] for r in recos if r['genre']=='action']+list(p.get('a_changer') or []),'erreur':rapport.get('analyse_erreur','')}
+
+
+def a_consulter():
+    """Le dernier rapport définitif encore jamais ouvert, ou None."""
+    for semaine in disponibles():
+        rapport=lire(datetime.fromisoformat(semaine).date())
+        if rapport and not rapport.get('provisoire'):return None if rapport.get('vu_le') else rapport
+    return None
+
+
+def marquer_vu(lundi):
+    rapport=lire(lundi)
+    if rapport and not rapport.get('vu_le') and not rapport.get('provisoire'):
+        rapport['vu_le']=datetime.now(timezone.utc).isoformat();ecrire(lundi,rapport)
+
+
+def adopter_plusieurs(lundi,rangs,lessons_db):
+    return [adopter(lundi,rang,lessons_db) for rang in sorted(set(rangs))]
+
+
 def lire(lundi):
     try:return json.loads(chemin(lundi).read_text())
     except (OSError,ValueError):return None

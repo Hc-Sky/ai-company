@@ -93,6 +93,19 @@ class RapportTests(unittest.TestCase):
             self.assertFalse(b.lire(LUNDI)['provisoire'])
             self.assertFalse(b.demarrer(LUNDI,sources=sources))
 
+    def test_parcours_et_consultation(self):
+        b.construire(LUNDI,LISTE,LECONS,appeler=self.appeler,maintenant=datetime(2026,11,3,tzinfo=timezone.utc))
+        p=b.parcours(b.lire(LUNDI))
+        self.assertEqual([x['identifiant'] for x in p['barres']],['LAB-2','LAB-1']);self.assertTrue(p['barres'][0]['au_dessus']);self.assertEqual(p['barres'][0]['pct'],100.0)
+        self.assertEqual(p['barres'][0]['statut'],('Arrêtée','warning-circle','refuse'));self.assertEqual([l['rang'] for l in p['lecons']],[0])
+        self.assertIn('Fermer LAB-2.',p['actions']);self.assertIn('Fermer ou relancer LAB-2.',p['actions'])
+        self.assertEqual(b.a_consulter()['lundi'],'2026-10-26');b.marquer_vu(LUNDI);self.assertIsNone(b.a_consulter())
+        self.assertEqual(b.adopter_plusieurs(LUNDI,[0,0],self.tmp/'l.sqlite'),[1])
+
+    def test_un_provisoire_ne_se_signale_pas(self):
+        b.construire(LUNDI,LISTE,LECONS,appeler=self.appeler,maintenant=datetime(2026,10,27,tzinfo=timezone.utc))
+        self.assertIsNone(b.a_consulter());b.marquer_vu(LUNDI);self.assertNotIn('vu_le',b.lire(LUNDI))
+
     def test_ancien_format_lisible(self):
         r=b.construire(LUNDI,LISTE,LECONS,appeler=self.appeler);r['analyse']={'bien':['ancien']};r.pop('chiffres_cles')
         self.assertIn('Ce qui a bien marché',b.markdown(r))

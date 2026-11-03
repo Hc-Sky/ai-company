@@ -3,6 +3,7 @@
 {% block titre %}Rapport de la semaine{% endblock %}
 {% block sous_titre %}Préparé chaque dimanche à 19 h : ce qui a marché, ce qui a coincé, et des recommandations que vous choisissez d'adopter.{% endblock %}
 {% block actions %}
+  {% if rapport %}<a class="btn btn-primaire" href="/bilan/{{ choisie }}/parcours">{{ icone("chart-bar") }}<span>Parcourir le rapport</span></a>{% endif %}
   {% if rapport %}<a class="btn btn-secondaire" href="/bilan/{{ choisie }}.pdf" hx-boost="false">{{ icone("download-simple") }}<span>PDF</span></a>{% endif %}
   <form method="post" action="/bilan"><input type="hidden" name="semaine" value="{{ en_cours.isoformat() }}"><button class="btn btn-secondaire" type="submit" title="Un appel Codex, environ 30 000 tokens">{{ icone("arrow-counter-clockwise") }}<span>Analyser la semaine en cours</span></button></form>
 {% endblock %}

@@ -13,6 +13,13 @@
 {% block contenu %}
 <span hx-get="/" hx-trigger="every 20s" hx-select="#accueil-vivant" hx-target="#accueil-vivant" hx-swap="outerHTML" hidden></span>
 <div id="accueil-vivant">
+{% if rapport_nouveau %}
+<a class="carte rapport-nouveau" href="/bilan/{{ rapport_nouveau.lundi }}/parcours">
+  <span class="rapport-nouveau-icone">{{ icone("clock-counter-clockwise") }}</span>
+  <span><span class="bilan-sur-titre">Nouveau rapport à consulter</span><strong>Rapport de la semaine du {{ rapport_nouveau.lundi[8:10] }}/{{ rapport_nouveau.lundi[5:7] }}</strong><small>Ce qui va, ce qui coince, et les recommandations à choisir · 2 minutes</small></span>
+  <span class="btn btn-primaire">Consulter</span>
+</a>
+{% endif %}
 {% if bilan %}{% set b = bilan %}
 <section class="carte bilan-semaine">
   <header><span class="bilan-sur-titre">Bilan de la semaine</span><strong>du {{ b.lundi.strftime("%d/%m") }} au {{ b.dimanche.strftime("%d/%m") }}</strong></header>
