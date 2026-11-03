@@ -68,7 +68,7 @@ def _mission(f):
             'type':f.get('type'),'metier':(job.get('metier_selection') or {}).get('nom'),'tokens':f.get('tokens'),'duree_s':f.get('duree_s'),
             'corrections':f.get('corrections',0),'refus':[str(r.get('motif',''))[:300] for r in f.get('reprises') or []],
             'defauts':[str(x)[:300] for x in verdict.get('findings') or []][:4],'visuels':len((job.get('visuels') or {}).get('images',[])),
-            'arret':str(job.get('error') or '')[:300] if f['status'] in ARRETS else ''}
+            'arret':str(job.get('error') or '')[:300] if f['status'] in ARRETS else '','couverture':((job.get('context_pack') or {}).get('couverture') or {}).get('taux')}
 
 
 def faits(liste,lecons,debut,fin):
@@ -97,6 +97,7 @@ def resume_pour_analyse(donnees):
         if x['refus']:ligne+=' ; refus : '+' | '.join(r[:160] for r in x['refus'])
         if x['defauts']:ligne+=' ; défauts du contrôle : '+' | '.join(d[:160] for d in x['defauts'][:2])
         if x['arret']:ligne+=' ; arrêt : '+x['arret'][:160]
+        if x.get('couverture') is not None:ligne+=f" ; sources citées fournies d'avance : {x['couverture']} %"
         lignes.append(ligne)
     return '\n'.join(lignes)[:12000]
 

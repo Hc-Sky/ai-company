@@ -147,6 +147,10 @@ def bloc_controle(job,folder,stage):
     releve_visuels=visuels.releve(job)
     cites,inconnues=dossier.citations(folder,texte)
     bloc+='\n## Relevé du superviseur\nSources du dossier citées : '+(', '.join(cites) or 'aucune')+'.\n'
+    entiers=dossier.documents_entiers(folder,cites);bloc+=dossier.bloc_documents(entiers,'Sources citées, en entier (copie fidèle des originaux)')
+    # Mesure de la recherche : part des sources citées que la production avait reçues d'avance.
+    fournis=set((job.get('context_pack') or {}).get('WRITER',{}).get('fournis',[]))
+    if cites:job.setdefault('context_pack',{})['couverture']={'citees':cites,'fournies':sorted(set(cites)&fournis),'taux':round(100*len(set(cites)&fournis)/len(cites))}
     if inconnues:bloc+='URL citées absentes des manifestes, à vérifier en priorité : '+', '.join(inconnues[:10])+'.\n'
     bloc+=releve_visuels
     if 'REPRISE' in stage:
