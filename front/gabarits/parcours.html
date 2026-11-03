@@ -57,6 +57,7 @@
 
 {% if etape != "fin" %}<footer class="navigation-rapport">
   {% if rang > 0 %}<a class="btn btn-secondaire" href="?etape={{ noms[rang - 1] }}" data-parcours-precedent>← Précédent</a>{% else %}<span></span>{% endif %}
-  {% if rang < noms|length - 1 %}<a class="btn btn-primaire" href="?etape={{ noms[rang + 1] }}" data-parcours-suivant>Suivant →</a>{% endif %}
+  {% if rang < noms|length - 1 %}<a class="btn btn-primaire" href="?etape={{ noms[rang + 1] }}" data-parcours-suivant>Suivant →</a>
+  {% elif not p.lecons or p.lecons|selectattr("adoptee", "none")|list|length == 0 %}<a class="btn btn-primaire" href="?etape=fin" data-parcours-suivant>Terminer</a>{% endif %}
 </footer>{% endif %}
 {% endblock %}
