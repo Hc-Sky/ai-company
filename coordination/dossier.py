@@ -16,6 +16,7 @@ POLITIQUE=ROOT/'coordination/dossier-policy.json'
 CLES={'mode','extraits_cadrage','extraits_production','extraits_reprise','longueur_max_document','longueur_max_differences'}
 REGLE_CIBLEE='''Tout ce qu’il faut pour commencer est dans le « Dossier préparé » ci-dessous. Ne pas lister le dossier ni relire brief.md, CONTEXTE.md, capacites.json, sources-manifest.json ou contexte-rag.json. Ouvrir une source seulement si un fait indispensable manque ou pour vérifier une citation, de préférence par recherche ciblée (rg -n "mot" sources/DOC.md). Viser trois commandes de lecture au plus, puis écrire les fichiers demandés et terminer sans les relire. Une information absente du dossier et introuvable reste inconnue.'''
 REGLE_CONTROLE='''La demande, le contexte et la liste des sources sont dans le « Dossier préparé » ci-dessous : ne pas relire brief.md, CONTEXTE.md ni les manifestes. Ce dossier ne prouve rien : pour chaque fait important du livrable, ouvrir le passage de la source citée et l’y confronter, de préférence par recherche ciblée (rg -n "mot" sources/DOC.md), sans plafond de commandes. Éviter de sortir tout le corpus d’un coup (cat sources/*.md). Un fait dont le passage reste introuvable est un défaut.'''
+REGLE_CADRAGE='''Tout ce qu’il faut pour cadrer est dans le « Dossier préparé » ci-dessous. Le cadrage ne vérifie pas les faits : la production lira les sources. Ne lister ni ouvrir aucun fichier ; choisir les source_ids d’après la liste des sources et les extraits. Écrire les deux fichiers demandés en une seule commande, puis terminer sans les relire. Si une information indispensable manque, la demander dans missing_information plutôt que la chercher.'''
 REGLE_COMPLETE='Lire brief.md, CONTEXTE.md, sources-manifest.json, contexte-rag.json et les sources locales nécessaires.'
 
 
@@ -85,4 +86,4 @@ def preparer(job,folder,cfg,role,reprise,requete,source_ids,clients):
     if contexte:bloc+='\n### Contexte de l’activité\n'+contexte+'\n'
     if liste:bloc+='\n### Sources disponibles dans sources/\n'+liste+'\n'
     bloc+=bloc_extraits(lignes)
-    return REGLE_CONTROLE if role=='QA' else REGLE_CIBLEE,bloc,{'mode':'cible','extraits':len(lignes),'documents':len({e['doc_id'] for e in lignes}),'caracteres':len(bloc)}
+    return {'QA':REGLE_CONTROLE,'CMO':REGLE_CADRAGE}.get(role,REGLE_CIBLEE),bloc,{'mode':'cible','extraits':len(lignes),'documents':len({e['doc_id'] for e in lignes}),'caracteres':len(bloc)}

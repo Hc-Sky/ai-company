@@ -41,6 +41,11 @@ class DossierTests(unittest.TestCase):
         self.assertEqual(self.recherche.call_args.args[6],['LBT-MENU']);self.assertEqual(self.recherche.call_args.args[7],14)
         self.assertEqual(self.job['context_pack']['WRITER'],{'mode':'cible','extraits':1,'documents':1,'caracteres':self.job['context_pack']['WRITER']['caracteres']})
 
+    def test_cadrage_n_ouvre_aucune_source(self):
+        texte=self.consignes(self.job,'CMO')
+        self.assertIn('Ne lister ni ouvrir aucun fichier',texte);self.assertIn('en une seule commande',texte);self.assertNotIn('Viser trois commandes',texte)
+        self.assertIn('Viser trois commandes',self.consignes(self.job,'WRITER'))
+
     def test_cadrage_cherche_dans_tout_le_corpus(self):
         self.consignes(self.job,'CMO')
         self.assertIsNone(self.recherche.call_args.args[6]);self.assertEqual(self.recherche.call_args.args[7],10)
