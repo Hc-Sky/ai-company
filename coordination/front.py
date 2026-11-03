@@ -5,6 +5,7 @@ serveur. Paperclip reste la source des missions et des validations, le supervise
 """
 from datetime import date,datetime,timedelta,timezone
 import json
+import os
 from pathlib import Path
 import secrets
 import shutil
@@ -19,7 +20,7 @@ from fastapi.responses import FileResponse,RedirectResponse
 from fastapi.templating import Jinja2Templates
 from starlette.concurrency import run_in_threadpool
 
-from coordination import graphiques,lessons,metiers,pdf,portal,tableau,usage,visuels
+from coordination import bilan as bilans,graphiques,lessons,metiers,pdf,portal,tableau,usage,visuels
 
 ROOT=Path(__file__).resolve().parents[1]
 STATIC=ROOT/'front/statique'
@@ -390,9 +391,44 @@ def page_agents(request,choisi,vue='bureau',agent_suivi='',mission_suivie=''):
         except HTTPException as exc:activite={'erreur':exc.detail,'items':[],'run':None,'mission':None}
     db=portal.lessons_db();proposees=lessons.listing(db,'proposed')
     erreurs={'id':None,'nom':'Erreurs','role':'Analyse chaque refus et propose une leçon','niveau':3,'icone':'warning-circle','etat':'actif' if any(l['suggestion']=='pending' for l in proposees) else 'attente' if proposees else 'repos','cible':None,'demande':(str(len(proposees))+' leçon(s) à valider') if proposees else None,'requetes':[],'traitees':len(lessons.listing(db,'approved'))+len(proposees),'reussite':None,'part':None,'dernier':None,'modele':'Ollama','technique':'Assistant local Ollama'}
-    etages=[{'nom':nom,'agents':[e for e in [*etats,erreurs] if e['niveau']==i]} for i,nom in enumerate(NIVEAUX)]
+    derniers=bilans.disponibles()
+    bilan_agent={'id':None,'lien':'/bilan','nom':'Bilan','role':'Relit la semaine chaque lundi matin','niveau':3,'icone':'clock-counter-clockwise','etat':'actif' if bilans.en_preparation() else 'repos','cible':None,'demande':None,'requetes':[],'traitees':len(derniers),'reussite':None,'part':None,'dernier':None,'modele':'Ollama','technique':'Assistant local Ollama'}
+    etages=[{'nom':nom,'agents':[e for e in [*etats,erreurs,bilan_agent] if e['niveau']==i]} for i,nom in enumerate(NIVEAUX)]
     equipe={nom:{'role':ligne[0],'prenom':PRENOMS.get(nom)} for nom,ligne in {**EQUIPE,**HORS_PARCOURS}.items()}
     return rendre(request,'agents.html','/agents',equipe=equipe,etat_erreur=erreur,data=data,liste=liste,etages=[e for e in etages if e['agents']],etats=etats,choisi=next((e for e in fiches if e['id']==choisi),None),activite=activite,centres=centres,chaines=tableau.chaines(liste),vue='organisation' if vue=='organisation' else 'bureau',sans_boost=True,agent_suivi=agent_suivi if any(e['id']==agent_suivi for e in fiches) else '',mission_suivie=next((f for f in liste if f['id']==mission_suivie),None))
+
+
+def _lundi(valeur):
+    try:return date.fromisoformat(valeur) if valeur else None
+    except ValueError:return None
+
+
+@router.get('/bilan')
+def page_bilan(request:Request,semaine:str=''):
+    """Le bilan de la semaine : les faits, puis la lecture de l'assistant local. Rien ne change sans vous."""
+    disponibles=bilans.disponibles();choisie=_lundi(semaine) or (date.fromisoformat(disponibles[0]) if disponibles else None)
+    rapport=bilans.lire(choisie) if choisie else None
+    return rendre(request,'bilan.html','/bilan',rapport=rapport,texte=bilans.markdown(rapport) if rapport else '',disponibles=disponibles,choisie=choisie.isoformat() if choisie else '',
+                  en_cours=bilans.semaine_close()+timedelta(days=7),preparation=bilans.en_preparation())
+
+
+@router.post('/bilan',dependencies=[Depends(garde)])
+async def preparer_bilan(request:Request):
+    valeurs=await champs(request);lundi=_lundi(un(valeurs,'semaine'))
+    if not lundi or lundi.weekday()!=0 or lundi>bilans.semaine_close()+timedelta(days=7):return retour('/bilan',erreur='Semaine invalide.')
+    bilans.demarrer(lundi,forcer=True)
+    return retour('/bilan?semaine='+lundi.isoformat(),info='Bilan en préparation : il apparaît dans moins d’une minute.')
+
+
+@router.get('/bilan/{semaine}.pdf',dependencies=[Depends(garde_lecture)])
+def pdf_bilan(semaine:str):
+    lundi=_lundi(semaine);rapport=bilans.lire(lundi) if lundi else None
+    if not rapport:raise HTTPException(404,'Bilan introuvable.')
+    fichier=bilans.chemin(lundi).with_suffix('.pdf')
+    if not fichier.is_file():
+        try:pdf.imprimer(pdf._html(bilans.markdown(rapport),'L’Atelier',0),fichier);pdf.controler(fichier);os.chmod(fichier,0o600)
+        except ValueError as exc:fichier.unlink(missing_ok=True);raise HTTPException(503,str(exc))
+    return FileResponse(fichier,media_type='application/pdf',filename='bilan-'+semaine+'.pdf',headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
 
 
 @router.get('/statistiques')
