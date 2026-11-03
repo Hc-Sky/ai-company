@@ -43,12 +43,19 @@ class BilanTests(unittest.TestCase):
     def test_construire_avec_analyse_et_rendu(self):
         appels=[]
         def generate(messages,schema=None):
-            appels.append(messages[1]['content']);return json.dumps({'bien':['LAB-1 validée du premier coup'],'pas_bien':['LAB-2 arrêtée'],'a_changer':[]}),[1,1]
+            appels.append(messages[1]['content']);return json.dumps({'synthese':'Semaine correcte, LAB-2 à reprendre.'}),[1,1]
         r=b.construire(LUNDI,LISTE,LECONS,generate=generate,maintenant=datetime(2026,11,3,tzinfo=timezone.utc))
         self.assertIn('LAB-2',appels[0]);self.assertIn('URL absente',appels[0]);self.assertFalse(r['provisoire']);self.assertEqual(r['precedent']['tokens'],1000)
-        self.assertEqual(b.lire(LUNDI)['analyse']['bien'],['LAB-1 validée du premier coup']);self.assertEqual(b.disponibles(),['2026-10-26'])
+        self.assertEqual(b.lire(LUNDI)['analyse']['synthese'],'Semaine correcte, LAB-2 à reprendre.');self.assertEqual(b.disponibles(),['2026-10-26'])
+        p=r['points'];self.assertEqual(p['bien'][0],'Validées du premier coup : LAB-1.');self.assertIn('LAB-2 arrêtée : QA bloquée',p['pas_bien'][0]);self.assertIn('LAB-2 refusée : trop long',p['pas_bien'])
+        self.assertIn('Fermer ou relancer LAB-2.',p['a_changer']);self.assertIn('Valider ou refuser 1 leçon(s) proposée(s).',p['a_changer'])
         texte=b.markdown(r)
-        for attendu in ['Bilan de la semaine du 26/10/2026 au 01/11/2026','Ce qui a bien marché','Rien à signaler.','LAB-2, contrôle qualité : URL absente','Leçon 5 : Être concret','à vous de décider']:self.assertIn(attendu,texte)
+        for attendu in ['Bilan de la semaine du 26/10/2026 au 01/11/2026','En bref','Ce qui a bien marché','À faire cette semaine','LAB-2, contrôle qualité : URL absente','Leçon 5 : Être concret']:self.assertIn(attendu,texte)
+
+    def test_points_couteux_et_baisse(self):
+        donnees={'missions':[{'identifiant':'LAB-9','code':'APPROVED','corrections':0,'refus':[],'tokens':400000,'arret':'','defauts':[]}],'totaux':{'visuels':0,'tokens':400000}}
+        p=b.points(donnees,900000,0)
+        self.assertIn('Moins de tokens que la semaine précédente : 400 000 contre 900 000.',p['bien']);self.assertIn('LAB-9 (400 000)',p['pas_bien'][0]);self.assertEqual(p['a_changer'],['Regarder pourquoi LAB-9 a coûté 400 000 tokens.'])
 
     def test_analyse_absente_sans_mission_ou_si_ollama_echoue(self):
         def panne(*a,**k):raise OSError('Ollama absent')

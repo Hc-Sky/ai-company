@@ -12,11 +12,11 @@ DOSSIER=ROOT/'.runtime/bilans'
 PARIS=ZoneInfo('Europe/Paris')
 ARRETS={'REVIEW_REQUIRED','STOPPED_REVIEW_REQUIRED','INTERRUPTED_REQUIRES_REVIEW'}
 ATTENTE={'AWAITING_INFORMATION','AWAITING_LAUNCH','AWAITING_RESULT','PLAN_REJECTED','RESULT_REJECTED'}
-RUBRIQUES={'bien':'Ce qui a bien marché','pas_bien':'Ce qui a coincé','a_changer':'À changer la semaine prochaine'}
-SCHEMA={'type':'object','properties':{k:{'type':'array','items':{'type':'string'},'maxItems':3} for k in RUBRIQUES},'required':list(RUBRIQUES)}
-SYSTEM=('Tu relis le bilan d’une semaine de travail d’agents IA pour une petite entreprise. Réponds en français simple, en JSON. '
-        'Utilise uniquement les faits donnés, sans rien inventer ; cite l’identifiant de mission (LAB-…) d’où vient chaque point. '
-        'Au plus 3 points par rubrique et 25 mots par point. Une proposition ne change rien : l’humain décide.')
+RUBRIQUES={'bien':'Ce qui a bien marché','pas_bien':'Ce qui a coincé','a_changer':'À faire cette semaine'}
+SEUIL_TOKENS=300000  # Au-delà, une mission est jugée coûteuse (référentiel du 2 novembre 2026).
+SCHEMA={'type':'object','properties':{'synthese':{'type':'string'}},'required':['synthese']}
+SYSTEM=('Tu écris la synthèse d’une semaine de travail d’agents IA pour une petite entreprise : deux phrases en français simple, en JSON. '
+        'Dis ce qu’il faut retenir et la priorité de la semaine, uniquement à partir des faits donnés, sans répéter les chiffres un par un ni rien inventer.')
 _en_cours=threading.Lock()
 
 
@@ -73,13 +73,39 @@ def resume_pour_analyse(donnees):
     return '\n'.join(lignes)[:12000]
 
 
+def points(donnees,precedent,lecons_en_attente):
+    """Ce qui a marché, ce qui a coincé et quoi faire : des règles fixes, vérifiables, sans modèle."""
+    m=donnees['missions'];t=donnees['totaux'];bien,pas_bien,a_faire=[],[],[]
+    nettes=[x['identifiant'] for x in m if x['code']=='APPROVED' and not x['corrections'] and not x['refus']]
+    if nettes:bien.append('Validées du premier coup : '+', '.join(nettes)+'.')
+    if t['visuels']:bien.append(f"{t['visuels']} visuel(s) produit(s).")
+    if precedent and t['tokens'] and t['tokens']<precedent:bien.append(f"Moins de tokens que la semaine précédente : {_n(t['tokens'])} contre {_n(precedent)}.")
+    for x in m:
+        if x['code'] in ARRETS:
+            pas_bien.append(f"{x['identifiant']} arrêtée"+(' : '+x['arret'][:140] if x['arret'] else (' : '+x['defauts'][0][:140] if x['defauts'] else '.')))
+            a_faire.append(f"Fermer ou relancer {x['identifiant']}.")
+        for motif in x['refus']:pas_bien.append(f"{x['identifiant']} refusée : {motif[:140]}")
+        if x['code']=='APPROVED' and x['corrections']:pas_bien.append(f"{x['identifiant']} validée après {x['corrections']} correction(s).")
+        if x['code'] in ATTENTE:a_faire.append(f"Décider sur {x['identifiant']}, qui vous attend.")
+    couteuses=sorted((x for x in m if (x['tokens'] or 0)>SEUIL_TOKENS),key=lambda x:-x['tokens'])
+    if couteuses:
+        pas_bien.append('Missions coûteuses (plus de '+_n(SEUIL_TOKENS)+' tokens) : '+', '.join(f"{x['identifiant']} ({_n(x['tokens'])})" for x in couteuses[:4])+'.')
+        a_faire.append(f"Regarder pourquoi {couteuses[0]['identifiant']} a coûté {_n(couteuses[0]['tokens'])} tokens.")
+    if lecons_en_attente:a_faire.append(f"Valider ou refuser {lecons_en_attente} leçon(s) proposée(s).")
+    return {'bien':bien or ['Rien à signaler.'],'pas_bien':pas_bien or ['Rien à signaler.'],'a_changer':a_faire or ['Rien en attente.']}
+
+
+def _n(nombre):return f'{nombre:,}'.replace(',',' ')
+
+
 def analyser(donnees,generate=None):
+    """Deux phrases de l'assistant local, en plus des points fixes ; jamais à leur place."""
     if not donnees['missions']:return None
     if generate is None:
         from coordination.assistant import generate
     brut,_=generate([{'role':'system','content':SYSTEM},{'role':'user','content':resume_pour_analyse(donnees)}],schema=SCHEMA)
-    lecture=json.loads(brut)
-    return {k:[' '.join(str(p).split())[:240] for p in lecture.get(k,[]) if str(p).strip()][:3] for k in RUBRIQUES}
+    synthese=' '.join(str(json.loads(brut).get('synthese','')).split())[:500]
+    return {'synthese':synthese} if synthese else None
 
 
 def chemin(lundi):return DOSSIER/(lundi.isoformat()+'.json')
@@ -90,8 +116,9 @@ def construire(lundi,liste,lecons,generate=None,maintenant=None):
     donnees=faits(liste,lecons,debut,fin)
     try:analyse,erreur=analyser(donnees,generate),''
     except (OSError,ValueError,KeyError,TypeError) as exc:analyse,erreur=None,'Analyse de l’assistant local indisponible : '+str(exc)[:160]
+    precedent=faits(liste,lecons,debut-timedelta(days=7),debut)['totaux']['tokens']
     rapport={'lundi':lundi.isoformat(),'dimanche':(lundi+timedelta(days=6)).isoformat(),'provisoire':maintenant<fin,'genere_le':maintenant.isoformat(),
-             'precedent':{'tokens':faits(liste,lecons,debut-timedelta(days=7),debut)['totaux']['tokens']},**donnees,'analyse':analyse,'analyse_erreur':erreur}
+             'precedent':{'tokens':precedent},**donnees,'points':points(donnees,precedent,sum(l.get('status')=='proposed' for l in lecons)),'analyse':analyse,'analyse_erreur':erreur}
     DOSSIER.mkdir(mode=0o700,parents=True,exist_ok=True)
     provisoire=chemin(lundi).with_suffix('.tmp');provisoire.write_text(json.dumps(rapport,ensure_ascii=False,indent=1));os.chmod(provisoire,0o600);os.replace(provisoire,chemin(lundi))
     chemin(lundi).with_suffix('.pdf').unlink(missing_ok=True)
@@ -136,11 +163,10 @@ def markdown(rapport):
     lignes+=['## Les chiffres','',f"| Missions | Validées | En attente | Arrêtées | Refus | Corrections | Visuels |",'|---|---|---|---|---|---|---|',
              f"| {t['missions']} | {t['validees']} | {t['en_attente']} | {t['arretees']} | {t['refus']} | {t['corrections']} | {t['visuels']} |",'',
              f"Tokens : {t['tokens']:,}".replace(',',' ')+(f", soit {t['tokens_moyens']:,} par mission mesurée".replace(',',' ') if t['tokens_moyens'] else '')+f". Semaine précédente : {rapport['precedent']['tokens']:,}.".replace(',',' ')+f" Temps des agents : {t['minutes_agents']} min.",'']
-    if rapport.get('analyse'):
-        for cle,titre in RUBRIQUES.items():
-            lignes+=[f'## {titre}','',*('- '+p for p in rapport['analyse'][cle] or ['Rien à signaler.']),'']
-        lignes+=['Lecture proposée par l’assistant local à partir des faits ci-dessous. Elle ne change rien : à vous de décider.','']
+    if rapport.get('analyse'):lignes+=['## En bref','',rapport['analyse']['synthese'],'','*Synthèse de l’assistant local, à partir des faits ci-dessous.*','']
     elif rapport.get('analyse_erreur'):lignes+=[rapport['analyse_erreur'],'']
+    if rapport.get('points') and rapport['missions']:
+        for cle,titre in RUBRIQUES.items():lignes+=[f'## {titre}','',*('- '+p for p in rapport['points'][cle]),'']
     if rapport['missions']:
         lignes+=['## Les missions','','| Mission | Statut | Métier | Tokens |','|---|---|---|---|']
         lignes+=[f"| {x['identifiant']} · {x['titre'][:60]} | {x['statut']} | {x['metier'] or '—'} | {x['tokens'] or '—'} |" for x in rapport['missions']]
