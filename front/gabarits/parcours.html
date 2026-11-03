@@ -11,7 +11,7 @@
 <section class="carte etape-rapport">
 {% if etape == "semaine" %}
   <h2>La semaine en bref</h2>
-  <div class="tuiles-rapport">{% for nom, valeur in p.chiffres %}<div class="tuile-rapport"><span>{{ nom }}</span><strong>{{ valeur }}</strong></div>{% endfor %}</div>
+  <div class="tuiles-rapport">{% for nom, valeur in p.chiffres %}{% set principal, _, detail = valeur.partition(" · ") %}<div class="tuile-rapport"><span>{{ nom }}</span><strong>{{ principal }}</strong>{% if detail %}<small>{{ detail }} tokens</small>{% endif %}</div>{% endfor %}</div>
   {% if p.statuts %}<p class="statuts-rapport">{% for s in p.statuts %}<span class="statut statut-{{ s.ton }}">{{ icone(s.icone) }}{{ s.nombre }} {{ s.libelle|lower }}{{ "s" if s.nombre > 1 and not s.libelle.endswith("s") }}</span>{% endfor %}</p>{% endif %}
   {% if p.synthese %}<p class="synthese-rapport">{{ p.synthese }}</p>{% endif %}
   {% if p.suivi %}<div class="encadre-rapport"><strong>Depuis le rapport précédent</strong><p>{{ p.suivi }}</p></div>{% endif %}
@@ -22,7 +22,7 @@
   <div class="barres-rapport" role="img" aria-label="Tokens par mission">
     {% for b in p.barres %}<div class="barre-rapport" title="{{ b.identifiant }} · {{ b.titre }} · {{ '{:,}'.format(b.tokens).replace(',', ' ') }} tokens · {{ b.statut[0] }}">
       <span class="barre-rapport-nom"><b>{{ b.identifiant }}</b><small>{{ b.titre|truncate(46) }}</small></span>
-      <span class="barre-rapport-piste" style="--seuil: {{ p.seuil_pct }}%"><i class="{{ 'au-dessus' if b.au_dessus }}" style="width: {{ [b.pct, 1.5]|max }}%"></i></span>
+      <span class="barre-rapport-piste avec-seuil" style="--seuil: {{ p.seuil_pct }}%"><i class="{{ 'au-dessus' if b.au_dessus }}" style="width: {{ [b.pct, 1.5]|max }}%"></i></span>
       <span class="barre-rapport-valeur">{{ '{:,}'.format(b.tokens).replace(',', ' ') }}<small class="statut-texte statut-{{ b.statut[2] }}">{{ icone(b.statut[1]) }}{{ b.statut[0] }}</small></span>
     </div>{% else %}<p class="aide">Aucune mission mesurée cette semaine.</p>{% endfor %}
   </div>
