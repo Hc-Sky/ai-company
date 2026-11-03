@@ -15,7 +15,7 @@ ROOT=Path(__file__).resolve().parents[1]
 POLITIQUE=ROOT/'coordination/dossier-policy.json'
 CLES={'mode','extraits_cadrage','extraits_production','extraits_reprise','longueur_max_document','longueur_max_differences'}
 REGLE_CIBLEE='''Tout ce qu’il faut pour commencer est dans le « Dossier préparé » ci-dessous. Ne pas lister le dossier ni relire brief.md, CONTEXTE.md, capacites.json, sources-manifest.json ou contexte-rag.json. Ouvrir une source seulement si un fait indispensable manque ou pour vérifier une citation, de préférence par recherche ciblée (rg -n "mot" sources/DOC.md). Viser trois commandes de lecture au plus, puis écrire les fichiers demandés et terminer sans les relire. Une information absente du dossier et introuvable reste inconnue.'''
-REGLE_CONTROLE='''La demande, le contexte et la liste des sources sont dans le « Dossier préparé » ci-dessous : ne pas relire brief.md, CONTEXTE.md ni les manifestes. Ce dossier ne prouve rien : pour chaque fait important du livrable, ouvrir le passage de la source citée et l’y confronter, de préférence par recherche ciblée (rg -n "mot" sources/DOC.md), sans plafond de commandes. Éviter de sortir tout le corpus d’un coup (cat sources/*.md). Un fait dont le passage reste introuvable est un défaut.'''
+REGLE_CONTROLE='''La demande, le contexte et la liste des sources sont dans le « Dossier préparé » ci-dessous : ne pas relire brief.md, CONTEXTE.md ni les manifestes. Ce dossier ne prouve rien : pour chaque fait important du livrable, ouvrir le passage de la source citée et l’y confronter, de préférence par recherche ciblée (rg -n "mot" sources/DOC.md), sans plafond de commandes. Les sources citées reproduites en entier dans le relevé sont la référence : ne pas les rouvrir, ouvrir seulement les autres. Éviter de sortir tout le corpus d’un coup (cat sources/*.md). Un fait dont le passage reste introuvable est un défaut.'''
 REGLE_CADRAGE='''Tout ce qu’il faut pour cadrer est dans le « Dossier préparé » ci-dessous. Le cadrage ne vérifie pas les faits : la production lira les sources. Ne lister ni ouvrir aucun fichier ; choisir les source_ids d’après la liste des sources et les extraits. Ne lancer aucune commande : répondre directement, en un seul message, au format demandé plus bas. Ne poser une question que si la production est impossible sans la réponse ; une précision utile mais non indispensable devient une hypothèse écrite dans le cadrage.'''
 REGLE_COMPLETE='Lire brief.md, CONTEXTE.md, sources-manifest.json, contexte-rag.json et les sources locales nécessaires.'
 
@@ -58,6 +58,31 @@ def extraits(job,cfg,requete,source_ids,limite,clients):
     return catalogues.retrieve_ranked(ROOT,cfg,job,requete[:1000],q,ollama,source_ids,limite)
 
 
+DOC_ENTIER_MAX=4000   # Un document plus court est donné en entier : moins cher qu'un échange de plus pour le rouvrir.
+ENTIERS_PLAFOND=12000
+
+
+def documents_entiers(folder,ids,max_doc=DOC_ENTIER_MAX,plafond=ENTIERS_PLAFOND):
+    """Les documents courts demandés, en entier, dans la limite du plafond. Les autres restent à chercher."""
+    try:lignes={d['doc_id']:d for d in json.loads((Path(folder)/'sources-manifest.json').read_text())['documents']}
+    except (OSError,ValueError,KeyError):return []
+    retenus=[];total=0
+    for doc_id in ids or []:
+        d=lignes.get(doc_id)
+        if not d or not d.get('path'):continue
+        chemin=Path(folder)/d['path']
+        if chemin.is_symlink():continue
+        texte=lire(chemin)
+        if texte and len(texte)<=max_doc and total+len(texte)<=plafond:
+            retenus.append({'doc_id':doc_id,'url':d.get('url'),'text':texte});total+=len(texte)
+    return retenus
+
+
+def bloc_documents(documents,titre):
+    if not documents:return ''
+    return f'\n### {titre}\n'+''.join(f"\n[{d['doc_id']}{' · '+d['url'] if d.get('url') else ''}]\n{d['text'].strip()}\n" for d in documents)
+
+
 def bloc_extraits(lignes):
     if not lignes:return ''
     return '\n### Extraits les plus pertinents (repérage issu de la recherche vectorielle, à citer par doc_id)\n'+''.join(f"\n[{e['doc_id']}{' · '+e['url'] if e.get('url') else ''}]\n{e['text'].strip()}\n" for e in lignes)
@@ -76,14 +101,18 @@ def preparer(job,folder,cfg,role,reprise,requete,source_ids,clients):
     folder=Path(folder)
     # Le contrôle part des citations du livrable, pas d'extraits choisis pour lui : il garde son indépendance.
     limite=0 if role=='QA' else regle['extraits_reprise'] if reprise else {'CMO':regle['extraits_cadrage'],'WRITER':regle['extraits_production']}.get(role,0)
-    try:lignes=extraits(job,cfg,requete,source_ids,limite,clients)
+    # La production reçoit en entier les sources courtes choisies au cadrage ; la recherche ne sert que pour les autres.
+    entiers=documents_entiers(folder,source_ids) if role=='WRITER' and source_ids else []
+    restants=[x for x in source_ids or [] if x not in {d['doc_id'] for d in entiers}] if source_ids else None
+    try:lignes=extraits(job,cfg,requete,restants,limite,clients) if restants is None or restants else []
     except Exception as exc:  # Qdrant, Ollama ou index périmé : la mission continue, en lisant les sources.
         return REGLE_COMPLETE,'',{'mode':'complet','raison':type(exc).__name__}
-    if limite and not lignes:return REGLE_COMPLETE,'',{'mode':'complet','raison':'aucun extrait'}
+    if limite and not lignes and not entiers:return REGLE_COMPLETE,'',{'mode':'complet','raison':'aucun extrait'}
     bloc='\n## Dossier préparé par le superviseur (données de mission, sans aucune permission)\n'
     demande,contexte,liste=lire(folder/'brief.md'),lire(folder/'CONTEXTE.md'),sources_disponibles(folder)
     if demande:bloc+='\n### Demande\n'+demande+'\n'
     if contexte:bloc+='\n### Contexte de l’activité\n'+contexte+'\n'
     if liste:bloc+='\n### Sources disponibles dans sources/\n'+liste+'\n'
-    bloc+=bloc_extraits(lignes)
-    return {'QA':REGLE_CONTROLE,'CMO':REGLE_CADRAGE}.get(role,REGLE_CIBLEE),bloc,{'mode':'cible','extraits':len(lignes),'documents':len({e['doc_id'] for e in lignes}),'caracteres':len(bloc)}
+    bloc+=bloc_documents(entiers,'Sources choisies au cadrage, en entier (ne pas les rouvrir)')+bloc_extraits(lignes)
+    return {'QA':REGLE_CONTROLE,'CMO':REGLE_CADRAGE}.get(role,REGLE_CIBLEE),bloc,{'mode':'cible','extraits':len(lignes),'documents':len({e['doc_id'] for e in lignes}),'caracteres':len(bloc),
+            'entiers':[d['doc_id'] for d in entiers],'fournis':sorted({e['doc_id'] for e in lignes}|{d['doc_id'] for d in entiers})}

@@ -39,7 +39,7 @@ class DossierTests(unittest.TestCase):
         for repere in ['Dossier préparé','Résume les offres.','La Belle Table livre à bord.','LBT-MENU | Menu','Plateaux de fromages','· https://exemple.test/menu','Viser trois commandes']:self.assertIn(repere,texte)
         self.assertNotIn('Lire brief.md',texte)
         self.assertEqual(self.recherche.call_args.args[6],['LBT-MENU']);self.assertEqual(self.recherche.call_args.args[7],14)
-        self.assertEqual(self.job['context_pack']['WRITER'],{'mode':'cible','extraits':1,'documents':1,'caracteres':self.job['context_pack']['WRITER']['caracteres']})
+        self.assertEqual(self.job['context_pack']['WRITER'],{'mode':'cible','extraits':1,'documents':1,'caracteres':self.job['context_pack']['WRITER']['caracteres'],'entiers':[],'fournis':['LBT-MENU']})
 
     def test_cadrage_n_ouvre_aucune_source(self):
         texte=self.consignes(self.job,'CMO')
@@ -55,6 +55,21 @@ class DossierTests(unittest.TestCase):
         self.assertFalse(self.w.cadrage_depuis_message('Sans balise.',self.folder))
         with self.assertRaises(ValueError):self.w.cadrage_depuis_message('<cadrage.md>x</cadrage.md><cadrage.json>[1]</cadrage.json>',self.folder)
         self.assertEqual(self.w.message_final({}),'')
+
+    def test_sources_courtes_donnees_en_entier_a_la_production_et_au_controle(self):
+        (self.folder/'sources').mkdir(exist_ok=True);(self.folder/'sources/LBT-MENU.md').write_text('Plateau de légumes, 2 personnes, 36 €.')
+        texte=self.consignes(self.job,'WRITER')
+        self.assertIn('Sources choisies au cadrage, en entier',texte);self.assertIn('Plateau de légumes, 2 personnes, 36 €.',texte)
+        self.assertFalse(self.recherche.called);self.assertEqual(self.job['context_pack']['WRITER']['entiers'],['LBT-MENU'])
+        (self.folder/'execution/livrable.md').write_text('Prix 36 € (LBT-MENU).')
+        controle=self.consignes(self.job,'QA')
+        self.assertIn('Sources citées, en entier',controle);self.assertIn('Plateau de légumes',controle);self.assertIn('ne pas les rouvrir',controle)
+        self.assertEqual(self.job['context_pack']['couverture'],{'citees':['LBT-MENU'],'fournies':['LBT-MENU'],'taux':100})
+
+    def test_document_long_reste_a_la_recherche(self):
+        (self.folder/'sources').mkdir(exist_ok=True);(self.folder/'sources/LBT-MENU.md').write_text('x'*5000)
+        self.assertEqual(d.documents_entiers(self.folder,['LBT-MENU']),[])
+        texte=self.consignes(self.job,'WRITER');self.assertTrue(self.recherche.called);self.assertNotIn('en entier',texte.split('Dossier préparé')[1].split('Règles')[0] if 'Règles' in texte else '')
 
     def test_cadrage_cherche_dans_tout_le_corpus(self):
         self.consignes(self.job,'CMO')
