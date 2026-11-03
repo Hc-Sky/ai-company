@@ -1,0 +1,37 @@
+{
+  "mission": "LAB-124",
+  "date": "2026-11-03",
+  "metier": "studio-visuel",
+  "cas": "fictif, choix de plateaux pour un déjeuner de 40 personnes avec végétariens",
+  "parcours": [
+    "CMO",
+    "WRITER",
+    "QA"
+  ],
+  "agent_production": "Studio visuel IA",
+  "moteur": {
+    "model": "gpt-6.1-sol",
+    "modelReasoningEffort": "low"
+  },
+  "verdict_qa": "PASS",
+  "validation_humaine": "APPROVED",
+  "tokens": 272891,
+  "visuels": [
+    {
+      "nom": "visuel-1.png",
+      "largeur": 1200,
+      "hauteur": 637
+    }
+  ],
+  "constats": [
+    "Métier retenu seul par le cadrage",
+    "Visuel validé par le contrôle qualité sans correction",
+    "Titre qui répond à la question, un composant principal, récap court"
+  ],
+  "limites": [
+    "Un seul cas, fictif",
+    "Correction d’un visuel pas encore exercée",
+    "Cadrage coûteux, environ 104 000 tokens",
+    "LAB-120, arrêtée sur une contradiction de consignes corrigée, ne compte pas"
+  ]
+}
