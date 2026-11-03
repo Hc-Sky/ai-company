@@ -3,6 +3,7 @@ import fcntl
 import hashlib
 import importlib.util
 import json
+import re
 import os
 from pathlib import Path
 import shutil
@@ -186,7 +187,7 @@ Pour chaque source trouvée par une recherche native et utilisée dans le cadrag
     if 'REPRISE' in stage:text+=bloc_reprise(job)
     if role=='CMO':return text+'''
 Consulter d’abord le contexte et les réponses déjà données. Si un élément indispensable manque, ready=false et missing_information contient une à trois questions ciblées, claires et distinctes. Ne pas redemander une précision déjà fournie ; demander seulement ce qui change réellement le résultat. Ne pas supposer le destinataire, l’objectif ou le format s’ils sont essentiels et inconnus. Une demande suffisamment précise peut être cadrée directement. Une capacité indisponible ne se résout pas en demandant des accès secrets : expliquer la limite.
-Préparer uniquement execution/cadrage.md (maximum 400 mots, français accessible) et execution/cadrage.json. Proposer un objectif précis, les livrables, les limites, les sources nécessaires et l’équipe du parcours dans capacites.json, ou CMO → WRITER → QA pour une mission historique. La demande utilisateur doit être traitée dans le périmètre documentaire pris en charge : analyse, benchmark ou contenu ; pour une demande hors périmètre ou privée sans source autorisée, ready=false et expliquer les informations/capacités manquantes. Ne pas produire le résultat final.
+Ne lancer aucune commande et n’écrire aucun fichier : répondre en un seul message final, qui contient le cadrage (maximum 400 mots, français accessible) entre <cadrage.md> et </cadrage.md>, puis le JSON entre <cadrage.json> et </cadrage.json>. Le superviseur enregistre ces deux blocs dans execution/. Proposer un objectif précis, les livrables, les limites, les sources nécessaires et l’équipe du parcours dans capacites.json, ou CMO → WRITER → QA pour une mission historique. La demande utilisateur doit être traitée dans le périmètre documentaire pris en charge : analyse, benchmark ou contenu ; pour une demande hors périmètre ou privée sans source autorisée, ready=false et expliquer les informations/capacités manquantes. Ne pas produire le résultat final.
 JSON avec exactement : type (analyse, benchmark ou contenu ; indisponible uniquement si capacites.json le prévoit), summary (texte), deliverables (1 à 5 textes ; vide permis si indisponible), source_ids (liste des doc_id nécessaires du manifeste), team (équipe exacte du parcours dans capacites.json ; ["CMO","WRITER","QA"] pour une mission historique sans catalogue ; [] si indisponible), metier (identifiant de la section Métiers disponibles, ou ""), visuels (nombre d’images prévues, 0 à 3), ready (booléen), missing_information (liste de textes, vide si ready=true ou indisponible), publication_authorized=false. Chaque source proposée doit être présente. Aucun champ de commande, URL d'outil ou permission. En cas de capacité indisponible, les règles de la section Capacités disponibles prévalent sur la proposition de mission documentaire : ne pas substituer une prestation différente.
 '''
     text+='\n## Cadrage accepté\n'+(folder/'execution/cadrage.json').read_text()+'\n'
@@ -229,10 +230,40 @@ def run_stage(job,stage,task):
     if any(m.sha(folder/'execution'/name)!=digest for name,digest in before.items()):raise ValueError('QA a modifié un fichier amont')
     if role_etape(stage)!='CMO' and (m.sha(folder/'execution/cadrage.json')!=job['plan_sha256'] or m.sha(folder/'execution/cadrage.md')!=job['plan_markdown_sha256']):raise ValueError('Cadrage accepté modifié')
     if role_etape(stage)=='WRITER':visuels.fabriquer(job,folder,m.plan(job));m.save(job)
+    if role_etape(stage)=='CMO':
+        # Une seule réponse, sans commande : le superviseur écrit les fichiers. Des fichiers écrits par l'agent restent valables.
+        recu=cadrage_depuis_message(message_final(m.api('GET','/heartbeat-runs/'+job['steps'][stage]['run_id'])),folder)
+        if not recu and not (folder/'execution/cadrage.json').exists():raise ValueError('Cadrage absent de la réponse')
     name='cadrage.md' if role_etape(stage)=='CMO' else 'controle-qualite.md' if stage.startswith('QA') else 'livrable.md'
     content=checked_text(folder/'execution'/name)
     m.api('POST','/issues/'+task['id']+'/comments',{'body':content+'\n\nRun réel : '+job['steps'][stage]['run_id']})
     m.comment(job,{'CMO':'Cadrage','WRITER':'Production','QA':'Contrôle qualité'}.get(stage,stage)+' terminé : '+task['identifier']+'.')
+
+BLOC=r'<{0}>\s*(?:```[a-z]*\s*)?(.*?)\s*(?:```\s*)?</{0}>'
+
+
+def message_final(run):
+    """Le dernier message de l'agent, lu dans la sortie JSONL du passage enregistrée par Paperclip."""
+    texte=''
+    for ligne in str((run.get('resultJson') or {}).get('stdout') or '').splitlines():
+        try:evenement=json.loads(ligne)
+        except ValueError:continue
+        element=evenement.get('item') or {}
+        if evenement.get('type')=='item.completed' and element.get('type')=='agent_message':texte=element.get('text') or texte
+    return texte
+
+
+def cadrage_depuis_message(texte,folder):
+    """Écrit cadrage.md et cadrage.json depuis la réponse du cadrage. Rend False si la réponse n'en contient pas."""
+    md=re.search(BLOC.format(re.escape('cadrage.md')),texte,re.S);js=re.search(BLOC.format(re.escape('cadrage.json')),texte,re.S)
+    if not md or not js:return False
+    contenu=md.group(1).strip();donnees=json.loads(js.group(1).strip())
+    if not contenu or len(contenu)>20000 or not isinstance(donnees,dict):raise ValueError('Cadrage reçu hors format')
+    sortie=folder/'execution'
+    if (sortie/'cadrage.md').is_symlink() or (sortie/'cadrage.json').is_symlink():raise ValueError('Cadrage symbolique refusé')
+    (sortie/'cadrage.md').write_text(contenu+'\n');write(sortie/'cadrage.json',donnees)
+    return True
+
 
 def frame(job):
     prepare(job);acquire_web(job);configure(job)

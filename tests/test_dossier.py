@@ -43,8 +43,18 @@ class DossierTests(unittest.TestCase):
 
     def test_cadrage_n_ouvre_aucune_source(self):
         texte=self.consignes(self.job,'CMO')
-        self.assertIn('Ne lister ni ouvrir aucun fichier',texte);self.assertIn('dans une seule commande shell',texte);self.assertIn('devient une hypothèse',texte);self.assertNotIn('Viser trois commandes',texte)
+        self.assertIn('Ne lister ni ouvrir aucun fichier',texte);self.assertIn('Ne lancer aucune commande',texte);self.assertIn('<cadrage.json>',texte);self.assertIn('devient une hypothèse',texte);self.assertNotIn('Viser trois commandes',texte)
         self.assertIn('Viser trois commandes',self.consignes(self.job,'WRITER'))
+
+    def test_cadrage_lu_dans_la_reponse(self):
+        run={'resultJson':{'stdout':'\n'.join(json.dumps(e) for e in [{'type':'item.completed','item':{'type':'agent_message','text':'Je regarde.'}},
+            {'type':'item.completed','item':{'type':'agent_message','text':'<cadrage.md>\n# Cadrage\nTexte\n</cadrage.md>\n<cadrage.json>\n```json\n{"type":"analyse"}\n```\n</cadrage.json>'}}])}}
+        texte=self.w.message_final(run);self.assertTrue(texte.startswith('<cadrage.md>'))
+        self.assertTrue(self.w.cadrage_depuis_message(texte,self.folder))
+        self.assertEqual((self.folder/'execution/cadrage.md').read_text(),'# Cadrage\nTexte\n');self.assertEqual(json.loads((self.folder/'execution/cadrage.json').read_text()),{'type':'analyse'})
+        self.assertFalse(self.w.cadrage_depuis_message('Sans balise.',self.folder))
+        with self.assertRaises(ValueError):self.w.cadrage_depuis_message('<cadrage.md>x</cadrage.md><cadrage.json>[1]</cadrage.json>',self.folder)
+        self.assertEqual(self.w.message_final({}),'')
 
     def test_cadrage_cherche_dans_tout_le_corpus(self):
         self.consignes(self.job,'CMO')
