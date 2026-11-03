@@ -161,7 +161,7 @@ class FrontTests(unittest.TestCase):
         from coordination import bilan
         with TemporaryDirectory() as tmp,patch.object(bilan,'DOSSIER',Path(tmp)):
             page=self.client.get('/bilan');self.assertEqual(page.status_code,200);self.assertIn('Pas encore de bilan',page.text)
-            with patch.object(bilan,'analyser',return_value={'bien':['LAB-1 validée'],'pas_bien':[],'a_changer':[]}):bilan.construire(date(2026,10,26),[],[])
+            with patch.object(bilan,'analyser',return_value=None):bilan.construire(date(2026,10,26),[],[])
             page=self.client.get('/bilan');self.assertIn('Bilan de la semaine du 26/10/2026',page.text);self.assertIn('/bilan/2026-10-26.pdf',page.text)
             self.assertEqual(self.client.get('/bilan/2026-10-19.pdf').status_code,404)
             self.assertIn('href="/bilan"',self.client.get('/agents?vue=organisation').text)

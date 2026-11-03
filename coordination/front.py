@@ -417,7 +417,7 @@ async def preparer_bilan(request:Request):
     valeurs=await champs(request);lundi=_lundi(un(valeurs,'semaine'))
     if not lundi or lundi.weekday()!=0 or lundi>bilans.semaine_close()+timedelta(days=7):return retour('/bilan',erreur='Semaine invalide.')
     bilans.demarrer(lundi,forcer=True)
-    return retour('/bilan?semaine='+lundi.isoformat(),info='Bilan en préparation : il apparaît dans moins d’une minute.')
+    return retour('/bilan',info='Bilan en préparation : il apparaît dans moins d’une minute.')
 
 
 @router.get('/bilan/{semaine}.pdf',dependencies=[Depends(garde_lecture)])
