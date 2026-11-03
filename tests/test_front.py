@@ -164,7 +164,12 @@ class FrontTests(unittest.TestCase):
             analyse={'synthese':'Bonne semaine.','suivi_precedent':'','ce_qui_marche':[],'ce_qui_ne_marche_pas':[],'recommandations':[{'texte':'Citer le doc_id.','genre':'lecon','regle':'Citer le doc_id.','roles':['WRITER'],'adoptee':None},{'texte':'Fermer LAB-1.','genre':'action','regle':'','roles':[],'adoptee':None}]}
             with patch.object(bilan,'analyser',return_value=(analyse,{})):bilan.construire(date(2026,10,26),[],[])
             page=self.client.get('/bilan');self.assertIn('Rapport de la semaine du 26/10/2026',page.text);self.assertIn('/bilan/2026-10-26.pdf',page.text)
-            self.assertIn('/bilan/2026-10-26/adopter',page.text);self.assertIn('À vous d\'agir',page.text)
+            self.assertIn('/bilan/2026-10-26/adopter',page.text);self.assertIn('À vous d\'agir',page.text);self.assertIn('/bilan/2026-10-26/parcours',page.text)
+            self.assertIn('Nouveau rapport à consulter',self.client.get('/').text);self.assertEqual(self.client.get('/direct').json()['nb_rapport'],1)
+            for etape in ['semaine','missions','bien','coince','decisions','fin','inconnue']:
+                page=self.client.get('/bilan/2026-10-26/parcours?etape='+etape);self.assertEqual(page.status_code,200,etape)
+            self.assertIn('Adopter la sélection',self.client.get('/bilan/2026-10-26/parcours?etape=decisions').text)
+            self.assertNotIn('Nouveau rapport à consulter',self.client.get('/').text);self.assertEqual(self.client.get('/direct').json()['nb_rapport'],0)
             self.assertEqual(self.client.get('/bilan/2026-10-19.pdf').status_code,404)
             self.assertIn('href="/bilan"',self.client.get('/agents?vue=organisation').text)
 

@@ -1453,3 +1453,68 @@ a.resultat:hover { border-color: var(--bordure-forte); box-shadow: var(--ombre-h
 .recommandation small { display: block; margin-top: 4px; }
 .recommandation form { flex: 0 0 auto; }
 @media (max-width: 760px) { .recommandation { flex-direction: column; align-items: flex-start; } }
+
+/* Rapport de la semaine : bandeau d'accueil et parcours étape par étape */
+.rapport-nouveau { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; padding: 16px 20px; color: var(--texte); background: linear-gradient(120deg, var(--accent-doux), var(--surface) 70%); border-color: var(--accent-bordure); }
+.rapport-nouveau:hover { text-decoration: none; border-color: var(--accent); }
+.rapport-nouveau > span:nth-child(2) { display: flex; flex: 1; flex-direction: column; gap: 2px; }
+.rapport-nouveau strong { font-size: 16px; }
+.rapport-nouveau small { color: var(--texte-doux); font-size: 13px; }
+.rapport-nouveau-icone { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: var(--accent); color: #fff; }
+.parcours-rapport { display: flex; gap: 6px; margin-bottom: 16px; overflow-x: auto; }
+.parcours-pas { display: flex; flex: 1 0 auto; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 999px; background: var(--surface-douce); color: var(--texte-doux); font-size: 13px; font-weight: 550; white-space: nowrap; }
+.parcours-pas span { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--surface); font-size: 12px; }
+.parcours-pas.fait span { background: var(--succes-doux); color: var(--succes); }
+.parcours-pas.courant { background: var(--accent); color: #fff; }
+.parcours-pas.courant span { background: rgba(255, 255, 255, .22); color: #fff; }
+.parcours-pas:hover { text-decoration: none; }
+.etape-rapport { padding: 28px 30px; min-height: 360px; }
+.etape-rapport h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 18px; font-size: 22px; }
+.tuiles-rapport { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 18px; }
+.tuile-rapport { display: flex; flex-direction: column; gap: 4px; padding: 16px; border-radius: var(--rayon); background: var(--surface-douce); }
+.tuile-rapport span { font-size: 12.5px; color: var(--texte-doux); }
+.tuile-rapport strong { font-size: 24px; font-weight: 650; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.statuts-rapport { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; }
+.statuts-rapport .statut { display: inline-flex; align-items: center; gap: 6px; }
+.statut-neutre { background: var(--surface-douce); color: var(--texte-doux); }
+.synthese-rapport { font-size: 16px; line-height: 1.6; margin: 0 0 16px; }
+.encadre-rapport { padding: 14px 16px; border-left: 3px solid var(--accent); border-radius: 0 var(--rayon) var(--rayon) 0; background: var(--accent-doux); }
+.encadre-rapport p { margin: 4px 0 0; }
+.barres-rapport { display: flex; flex-direction: column; gap: 12px; margin: 16px 0 24px; }
+.barre-rapport { display: grid; grid-template-columns: minmax(120px, 210px) minmax(0, 1fr) auto; align-items: center; gap: 14px; }
+.barre-rapport-nom { display: flex; flex-direction: column; min-width: 0; font-size: 13px; line-height: 1.3; }
+.barre-rapport-nom small { overflow: hidden; color: var(--texte-pale); text-overflow: ellipsis; white-space: nowrap; }
+.barre-rapport-piste { position: relative; height: 14px; }
+.barre-rapport-piste::after { content: ""; position: absolute; top: -4px; bottom: -4px; left: var(--seuil, 200%); border-left: 2px dashed var(--texte-pale); }
+.barre-rapport-piste i { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--accent); }
+.barre-rapport-piste i.au-dessus { background: var(--accent-fonce); }
+.barre-rapport-piste i.precedente { background: var(--bordure-forte); }
+.barre-rapport-valeur { display: flex; flex-direction: column; align-items: flex-end; min-width: 92px; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.statut-texte { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 550; }
+.statut-texte.statut-ok { color: var(--succes); } .statut-texte.statut-refuse { color: var(--danger); } .statut-texte.statut-attente { color: var(--attente); } .statut-texte.statut-neutre { color: var(--texte-pale); }
+.statut-texte .icone { width: 12px; height: 12px; }
+.barres-rapport.compact .barre-rapport-piste { height: 10px; }
+.sous-titre-rapport { margin: 22px 0 8px; font-size: 15px; }
+.sous-titre-rapport .baisse { color: var(--succes); } .sous-titre-rapport .hausse { color: var(--danger); }
+.cartes-rapport { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.cartes-rapport li { display: flex; gap: 12px; padding: 14px 16px; border-radius: var(--rayon); font-size: 14.5px; line-height: 1.5; }
+.cartes-rapport li > .icone { flex: 0 0 auto; margin-top: 2px; }
+.cartes-rapport.bien li { background: var(--succes-doux); } .cartes-rapport.bien li > .icone { color: var(--succes); }
+.cartes-rapport.coince li { background: var(--danger-doux); } .cartes-rapport.coince li > .icone { color: var(--danger); }
+.detail-rapport { margin: 0; padding-left: 18px; font-size: 13.5px; color: var(--texte-doux); line-height: 1.6; }
+.decisions-rapport { display: grid; gap: 10px; }
+.choix-rapport { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; border: 1px solid var(--bordure); border-radius: var(--rayon); cursor: pointer; }
+.choix-rapport:has(input:checked) { border-color: var(--accent); background: var(--accent-doux); }
+.choix-rapport input { width: 18px; height: 18px; margin-top: 2px; accent-color: var(--accent); }
+.choix-rapport span { display: flex; flex-direction: column; gap: 4px; }
+.choix-rapport small { color: var(--texte-doux); }
+.choix-rapport.adoptee { cursor: default; background: var(--surface-douce); }
+.fin-rapport { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 30px 0; text-align: center; }
+.fin-rapport > .icone { width: 42px; height: 42px; color: var(--succes); }
+.navigation-rapport { display: flex; justify-content: space-between; margin-top: 16px; }
+@media (max-width: 760px) {
+  .etape-rapport { padding: 20px 16px; }
+  .barre-rapport { grid-template-columns: minmax(0, 1fr) auto; }
+  .barre-rapport-piste { grid-column: 1 / -1; grid-row: 2; }
+  .rapport-nouveau { flex-wrap: wrap; }
+}

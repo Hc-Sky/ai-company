@@ -128,7 +128,7 @@ def bandeau(data,etat_erreur,liste):
     politique=plafonds()
     plafond_t,plafond_l=politique.get('max_reported_tokens'),politique.get('max_agent_runs')
     pct=lambda v,m:round(100*v/m) if v is not None and m else None
-    return {'nb_a_valider':sum(m['status'] in ATTENTION for m in missions),'nb_lecons':data.get('lessons_pending',0),'nb_actifs':sum(m['status'] in ACTIFS for m in missions),
+    return {'nb_a_valider':sum(m['status'] in ATTENTION for m in missions),'nb_lecons':data.get('lessons_pending',0),'nb_rapport':1 if bilans.a_consulter() else 0,'nb_actifs':sum(m['status'] in ACTIFS for m in missions),
             'en_ligne':etat_erreur is None,'maintenance':data.get('maintenance',False),'disque_go':shutil.disk_usage(ROOT).free/1073741824,
             'derniere':derniere['identifier'] if derniere else None,'pct_tokens':pct(derniere['tokens']-derniere['base_tokens'],plafond_t) if derniere else None,'pct_lancements':pct((derniere['lancements'] or 0)-derniere['base_runs'],plafond_l) if derniere else None,
             'en_reprise':bool(derniere and derniere['base_tokens']),'texte_tokens':tableau.court(derniere['tokens']-derniere['base_tokens'])+' / '+tableau.court(plafond_t) if derniere and plafond_t else '—','texte_lancements':str((derniere['lancements'] or 0)-derniere['base_runs'])+' / '+str(plafond_l) if derniere and plafond_l else '—'}
@@ -184,7 +184,7 @@ def accueil(request:Request):
     valides=[f for f in liste if f['status']=='APPROVED']
     star=valides[0] if valides else None
     etats=etats_agents(data,liste)
-    return rendre(request,'accueil.html','/',etat_erreur=erreur,data=data,liste=liste,maintenant=maintenant,a_valider=[{**f,'apercu':tableau.apercu(f['job'])} for f in a_decider],en_cours=[f for f in liste if f['status'] in ACTIFS],
+    return rendre(request,'accueil.html','/',rapport_nouveau=bilans.a_consulter(),etat_erreur=erreur,data=data,liste=liste,maintenant=maintenant,a_valider=[{**f,'apercu':tableau.apercu(f['job'])} for f in a_decider],en_cours=[f for f in liste if f['status'] in ACTIFS],
                   lecons=lessons.listing(db,'proposed'),nb_lecons_actives=len(actives),activite=tableau.fil(liste,[*lessons.listing(db,'proposed'),*actives]),agents=[e for e in etats if e['etat']!='repos'],
                   bilan=tableau.bilan(liste,maintenant,sum((l.get('decided_at') or '')>=limite for l in actives)),kpi=tableau.indicateurs(liste),g=tableau.graphiques_accueil(liste),
                   star=star,star_apercu=tableau.apercu(star['job']) if star else None,
@@ -306,9 +306,11 @@ def direct():
     quoi={'AWAITING_INFORMATION':'une question vous attend','AWAITING_LAUNCH':'le cadrage attend votre accord','AWAITING_RESULT':'le résultat attend votre accord','RESULT_REJECTED':'refusée : à relancer ou à fermer','PLAN_REJECTED':'refusée : à relancer ou à fermer'}
     for m in travail(data):
         if m['status'] in ATTENTION:attentes.append({'cle':m['id']+':'+m['status']+':'+str(m.get('version')),'mission':m['id'],'identifiant':m['identifier'],'texte':quoi.get(m['status'],'à vérifier'),'lien':'/missions/'+m['id']})
+    nouveau=bilans.a_consulter()
+    if nouveau:attentes.append({'cle':'rapport:'+nouveau['lundi'],'mission':None,'identifiant':'Rapport','texte':'nouveau rapport de la semaine à consulter','lien':'/bilan/'+nouveau['lundi']+'/parcours'})
     lecons=data.get('lessons_pending',0)
     if lecons:attentes.append({'cle':'lecons:'+str(lecons),'mission':None,'identifiant':'Leçons','texte':'une leçon attend votre validation' if lecons==1 else str(lecons)+' leçons attendent votre validation','lien':'/lecons'})
-    return {'en_ligne':erreur is None,'attentes':attentes,'nb_a_valider':sum(m['status'] in ATTENTION for m in travail(data)),'nb_lecons':lecons,'nb_actifs':sum(m['status'] in ACTIFS for m in travail(data))}
+    return {'en_ligne':erreur is None,'attentes':attentes,'nb_a_valider':sum(m['status'] in ATTENTION for m in travail(data)),'nb_lecons':lecons,'nb_actifs':sum(m['status'] in ACTIFS for m in travail(data)),'nb_rapport':1 if nouveau else 0}
 
 
 @router.post('/missions/{iid}/reprendre',dependencies=[Depends(garde)])
@@ -427,6 +429,28 @@ async def adopter_recommandation(request:Request,semaine:str):
     except ValueError as exc:return retour('/bilan',erreur=str(exc))
     if numero is None:return retour('/bilan',erreur='Rapport introuvable.')
     return retour('/bilan',info=f'Recommandation adoptée : leçon {numero}, appliquée dès la prochaine mission. Vous pouvez la retirer dans Leçons.')
+
+
+@router.get('/bilan/{semaine}/parcours')
+def parcours_bilan(request:Request,semaine:str,etape:str='semaine'):
+    """Le rapport du lundi, étape par étape : chiffres, graphiques, puis vos décisions."""
+    lundi=_lundi(semaine);rapport=bilans.lire(lundi) if lundi else None
+    if not rapport:return retour('/bilan',erreur='Rapport introuvable.')
+    noms=[e[0] for e in bilans.ETAPES]
+    if etape not in [*noms,'fin']:etape='semaine'
+    bilans.marquer_vu(lundi)
+    rang=noms.index(etape) if etape in noms else len(noms)
+    return rendre(request,'parcours.html','/bilan',rapport=rapport,p=bilans.parcours(bilans.lire(lundi)),etape=etape,rang=rang,noms=noms,semaine=semaine)
+
+
+@router.post('/bilan/{semaine}/decisions',dependencies=[Depends(garde)])
+async def decisions_bilan(request:Request,semaine:str):
+    valeurs=await champs(request);lundi=_lundi(semaine)
+    try:rangs=[int(v) for v in valeurs.get('rang',[])]
+    except ValueError:return retour(f'/bilan/{semaine}/parcours?etape=decisions',erreur='Choix invalide.')
+    try:numeros=bilans.adopter_plusieurs(lundi,rangs,portal.lessons_db()) if lundi else []
+    except ValueError as exc:return retour(f'/bilan/{semaine}/parcours?etape=decisions',erreur=str(exc))
+    return retour(f'/bilan/{semaine}/parcours?etape=fin',info=(f'{len(numeros)} recommandation(s) adoptée(s) : elles s’appliquent dès la prochaine mission.' if numeros else 'Aucune recommandation adoptée cette semaine.'))
 
 
 @router.get('/bilan/{semaine}.pdf',dependencies=[Depends(garde_lecture)])

@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icone %}
+{% block titre %}Rapport de la semaine{% endblock %}
+{% block sous_titre %}Du {{ rapport.lundi[8:10] }}/{{ rapport.lundi[5:7] }} au {{ rapport.dimanche[8:10] }}/{{ rapport.dimanche[5:7] }}{% if rapport.provisoire %} · provisoire{% endif %} · flèches ← → pour avancer{% endblock %}
+{% block actions %}<a class="btn btn-secondaire" href="/bilan?semaine={{ semaine }}">{{ icone("list") }}<span>Version complète</span></a>{% endblock %}
+{% block contenu %}
+<nav class="parcours-rapport" aria-label="Étapes du rapport">
+  {% for nom, titre in p.etapes %}<a href="?etape={{ nom }}" class="parcours-pas{{ ' fait' if loop.index0 < rang }}{{ ' courant' if nom == etape }}"{% if nom == etape %} aria-current="step"{% endif %}><span>{{ loop.index }}</span>{{ titre }}</a>{% endfor %}
+</nav>
+
+<section class="carte etape-rapport">
+{% if etape == "semaine" %}
+  <h2>La semaine en bref</h2>
+  <div class="tuiles-rapport">{% for nom, valeur in p.chiffres %}<div class="tuile-rapport"><span>{{ nom }}</span><strong>{{ valeur }}</strong></div>{% endfor %}</div>
+  {% if p.statuts %}<p class="statuts-rapport">{% for s in p.statuts %}<span class="statut statut-{{ s.ton }}">{{ icone(s.icone) }}{{ s.nombre }} {{ s.libelle|lower }}{{ "s" if s.nombre > 1 and not s.libelle.endswith("s") }}</span>{% endfor %}</p>{% endif %}
+  {% if p.synthese %}<p class="synthese-rapport">{{ p.synthese }}</p>{% endif %}
+  {% if p.suivi %}<div class="encadre-rapport"><strong>Depuis le rapport précédent</strong><p>{{ p.suivi }}</p></div>{% endif %}
+  {% if p.erreur %}<p class="commentaire">{{ icone("info") }}<span>{{ p.erreur }}</span></p>{% endif %}
+{% elif etape == "missions" %}
+  <h2>Où sont partis les tokens</h2>
+  <p class="aide">Une barre par mission, de la plus coûteuse à la moins coûteuse. Le trait marque {{ p.seuil }} tokens, au-delà duquel une mission est jugée coûteuse.</p>
+  <div class="barres-rapport" role="img" aria-label="Tokens par mission">
+    {% for b in p.barres %}<div class="barre-rapport" title="{{ b.identifiant }} · {{ b.titre }} · {{ '{:,}'.format(b.tokens).replace(',', ' ') }} tokens · {{ b.statut[0] }}">
+      <span class="barre-rapport-nom"><b>{{ b.identifiant }}</b><small>{{ b.titre|truncate(46) }}</small></span>
+      <span class="barre-rapport-piste" style="--seuil: {{ p.seuil_pct }}%"><i class="{{ 'au-dessus' if b.au_dessus }}" style="width: {{ [b.pct, 1.5]|max }}%"></i></span>
+      <span class="barre-rapport-valeur">{{ '{:,}'.format(b.tokens).replace(',', ' ') }}<small class="statut-texte statut-{{ b.statut[2] }}">{{ icone(b.statut[1]) }}{{ b.statut[0] }}</small></span>
+    </div>{% else %}<p class="aide">Aucune mission mesurée cette semaine.</p>{% endfor %}
+  </div>
+  <h3 class="sous-titre-rapport">Comparée à la semaine précédente{% if p.variation is not none %} : <span class="{{ 'baisse' if p.variation < 0 else 'hausse' }}">{{ "↓" if p.variation < 0 else "↑" }} {{ p.variation|abs }} %</span>{% endif %}</h3>
+  <div class="barres-rapport compact">{% for c in p.comparaison %}<div class="barre-rapport"><span class="barre-rapport-nom"><b>{{ c.nom }}</b></span><span class="barre-rapport-piste"><i class="{{ '' if c.courant else 'precedente' }}" style="width: {{ [c.pct, 1.5]|max }}%"></i></span><span class="barre-rapport-valeur">{{ c.valeur }}</span></div>{% endfor %}</div>
+{% elif etape == "bien" %}
+  <h2>{{ icone("check-circle") }} Ce qui va</h2>
+  <ul class="cartes-rapport bien">{% for x in p.bien %}{% set titre, _, detail = x.partition(". ") %}<li>{{ icone("check") }}<span><strong>{{ titre }}{{ "." if detail }}</strong>{% if detail %} {{ detail }}{% endif %}</span></li>{% else %}<li><span>Rien à signaler.</span></li>{% endfor %}</ul>
+{% elif etape == "coince" %}
+  <h2>{{ icone("warning-circle") }} Ce qui coince</h2>
+  <ul class="cartes-rapport coince">{% for x in p.coince %}{% set titre, _, detail = x.partition(". ") %}<li>{{ icone("warning-circle") }}<span><strong>{{ titre }}{{ "." if detail }}</strong>{% if detail %} {{ detail }}{% endif %}</span></li>{% else %}<li><span>Rien à signaler.</span></li>{% endfor %}</ul>
+  {% if p.detail %}<h3 class="sous-titre-rapport">Le détail</h3>
+  <ul class="detail-rapport">{% for x in p.detail %}{% for r in x.refus %}<li><b>{{ x.identifiant }}</b> · votre refus : {{ r }}</li>{% endfor %}{% for d in x.defauts %}<li><b>{{ x.identifiant }}</b> · contrôle qualité : {{ d }}</li>{% endfor %}{% if x.arret %}<li><b>{{ x.identifiant }}</b> · arrêt : {{ x.arret }}</li>{% endif %}{% endfor %}</ul>{% endif %}
+{% elif etape == "decisions" %}
+  <h2>Vos décisions</h2>
+  {% if p.lecons %}
+  <form method="post" action="/bilan/{{ semaine }}/decisions" class="decisions-rapport">
+    <p class="aide">Cochez les règles à appliquer aux agents dès la prochaine mission. Vous pourrez les retirer à tout moment dans Leçons.</p>
+    {% for r in p.lecons %}<label class="choix-rapport{{ ' adoptee' if r.adoptee }}">
+      {% if r.adoptee %}<span class="statut statut-ok">{{ icone("check") }}Adoptée · leçon {{ r.adoptee }}</span>{% else %}<input type="checkbox" name="rang" value="{{ r.rang }}">{% endif %}
+      <span><strong>{{ r.texte }}</strong><small>Règle pour {{ r.roles|join(", ") }} : {{ r.regle }}</small></span>
+    </label>{% endfor %}
+    <footer class="revue-actions"><button class="btn btn-primaire" type="submit">{{ icone("check") }}<span>Adopter la sélection</span></button></footer>
+  </form>
+  {% else %}<p class="aide">Aucune règle proposée cette semaine.</p>{% endif %}
+  {% if p.actions %}<h3 class="sous-titre-rapport">À faire de votre côté</h3><ul class="puces">{% for a in p.actions %}<li>{{ a }}</li>{% endfor %}</ul>{% endif %}
+{% else %}
+  <div class="fin-rapport">{{ icone("check-circle") }}<h2>C'est noté</h2><p>Les règles adoptées s'appliquent dès la prochaine mission. Le prochain rapport arrivera dimanche à 19 h.</p>
+  <p><a class="btn btn-secondaire" href="/lecons">Voir les leçons</a> <a class="btn btn-primaire" href="/">Retour à l'accueil</a></p></div>
+{% endif %}
+</section>
+
+{% if etape != "fin" %}<footer class="navigation-rapport">
+  {% if rang > 0 %}<a class="btn btn-secondaire" href="?etape={{ noms[rang - 1] }}" data-parcours-precedent>← Précédent</a>{% else %}<span></span>{% endif %}
+  {% if rang < noms|length - 1 %}<a class="btn btn-primaire" href="?etape={{ noms[rang + 1] }}" data-parcours-suivant>Suivant →</a>{% endif %}
+</footer>{% endif %}
+{% endblock %}
