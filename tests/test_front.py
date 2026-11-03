@@ -160,9 +160,11 @@ class FrontTests(unittest.TestCase):
         from datetime import date
         from coordination import bilan
         with TemporaryDirectory() as tmp,patch.object(bilan,'DOSSIER',Path(tmp)):
-            page=self.client.get('/bilan');self.assertEqual(page.status_code,200);self.assertIn('Pas encore de bilan',page.text)
-            with patch.object(bilan,'analyser',return_value=None):bilan.construire(date(2026,10,26),[],[])
-            page=self.client.get('/bilan');self.assertIn('Bilan de la semaine du 26/10/2026',page.text);self.assertIn('/bilan/2026-10-26.pdf',page.text)
+            page=self.client.get('/bilan');self.assertEqual(page.status_code,200);self.assertIn('Pas encore de rapport',page.text)
+            analyse={'synthese':'Bonne semaine.','suivi_precedent':'','ce_qui_marche':[],'ce_qui_ne_marche_pas':[],'recommandations':[{'texte':'Citer le doc_id.','genre':'lecon','regle':'Citer le doc_id.','roles':['WRITER'],'adoptee':None},{'texte':'Fermer LAB-1.','genre':'action','regle':'','roles':[],'adoptee':None}]}
+            with patch.object(bilan,'analyser',return_value=(analyse,{})):bilan.construire(date(2026,10,26),[],[])
+            page=self.client.get('/bilan');self.assertIn('Rapport de la semaine du 26/10/2026',page.text);self.assertIn('/bilan/2026-10-26.pdf',page.text)
+            self.assertIn('/bilan/2026-10-26/adopter',page.text);self.assertIn('À vous d\'agir',page.text)
             self.assertEqual(self.client.get('/bilan/2026-10-19.pdf').status_code,404)
             self.assertIn('href="/bilan"',self.client.get('/agents?vue=organisation').text)
 

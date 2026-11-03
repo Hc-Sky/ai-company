@@ -392,7 +392,7 @@ def page_agents(request,choisi,vue='bureau',agent_suivi='',mission_suivie=''):
     db=portal.lessons_db();proposees=lessons.listing(db,'proposed')
     erreurs={'id':None,'nom':'Erreurs','role':'Analyse chaque refus et propose une leçon','niveau':3,'icone':'warning-circle','etat':'actif' if any(l['suggestion']=='pending' for l in proposees) else 'attente' if proposees else 'repos','cible':None,'demande':(str(len(proposees))+' leçon(s) à valider') if proposees else None,'requetes':[],'traitees':len(lessons.listing(db,'approved'))+len(proposees),'reussite':None,'part':None,'dernier':None,'modele':'Ollama','technique':'Assistant local Ollama'}
     derniers=bilans.disponibles()
-    bilan_agent={'id':None,'lien':'/bilan','nom':'Bilan','role':'Relit la semaine chaque lundi matin','niveau':3,'icone':'clock-counter-clockwise','etat':'actif' if bilans.en_preparation() else 'repos','cible':None,'demande':None,'requetes':[],'traitees':len(derniers),'reussite':None,'part':None,'dernier':None,'modele':'Ollama','technique':'Assistant local Ollama'}
+    bilan_agent={'id':None,'lien':'/bilan','nom':'Analyste','role':'Analyse la semaine chaque dimanche à 19 h','niveau':3,'icone':'clock-counter-clockwise','etat':'actif' if bilans.en_preparation() else 'repos','cible':None,'demande':None,'requetes':[],'traitees':len(derniers),'reussite':None,'part':None,'dernier':None,'modele':'Codex','technique':'Analyste hebdomadaire, appel Codex isolé'}
     etages=[{'nom':nom,'agents':[e for e in [*etats,erreurs,bilan_agent] if e['niveau']==i]} for i,nom in enumerate(NIVEAUX)]
     equipe={nom:{'role':ligne[0],'prenom':PRENOMS.get(nom)} for nom,ligne in {**EQUIPE,**HORS_PARCOURS}.items()}
     return rendre(request,'agents.html','/agents',equipe=equipe,etat_erreur=erreur,data=data,liste=liste,etages=[e for e in etages if e['agents']],etats=etats,choisi=next((e for e in fiches if e['id']==choisi),None),activite=activite,centres=centres,chaines=tableau.chaines(liste),vue='organisation' if vue=='organisation' else 'bureau',sans_boost=True,agent_suivi=agent_suivi if any(e['id']==agent_suivi for e in fiches) else '',mission_suivie=next((f for f in liste if f['id']==mission_suivie),None))
@@ -407,8 +407,8 @@ def _lundi(valeur):
 def page_bilan(request:Request,semaine:str=''):
     """Le bilan de la semaine : les faits, puis la lecture de l'assistant local. Rien ne change sans vous."""
     disponibles=bilans.disponibles();choisie=_lundi(semaine) or (date.fromisoformat(disponibles[0]) if disponibles else None)
-    rapport=bilans.lire(choisie) if choisie else None
-    return rendre(request,'bilan.html','/bilan',rapport=rapport,texte=bilans.markdown(rapport) if rapport else '',disponibles=disponibles,choisie=choisie.isoformat() if choisie else '',
+    rapport=bilans.lire(choisie) if choisie else None;avant,apres=bilans.parties(rapport) if rapport else ('','')
+    return rendre(request,'bilan.html','/bilan',rapport=rapport,avant=avant,apres=apres,recos=((rapport or {}).get('analyse') or {}).get('recommandations') or [],disponibles=disponibles,choisie=choisie.isoformat() if choisie else '',
                   en_cours=bilans.semaine_close()+timedelta(days=7),preparation=bilans.en_preparation())
 
 
@@ -418,6 +418,15 @@ async def preparer_bilan(request:Request):
     if not lundi or lundi.weekday()!=0 or lundi>bilans.semaine_close()+timedelta(days=7):return retour('/bilan',erreur='Semaine invalide.')
     bilans.demarrer(lundi,forcer=True)
     return retour('/bilan',info='Bilan en préparation : il apparaît dans moins d’une minute.')
+
+
+@router.post('/bilan/{semaine}/adopter',dependencies=[Depends(garde)])
+async def adopter_recommandation(request:Request,semaine:str):
+    valeurs=await champs(request);lundi=_lundi(semaine)
+    try:numero=bilans.adopter(lundi,int(un(valeurs,'rang') or -1),portal.lessons_db()) if lundi else None
+    except ValueError as exc:return retour('/bilan',erreur=str(exc))
+    if numero is None:return retour('/bilan',erreur='Rapport introuvable.')
+    return retour('/bilan',info=f'Recommandation adoptée : leçon {numero}, appliquée dès la prochaine mission. Vous pouvez la retirer dans Leçons.')
 
 
 @router.get('/bilan/{semaine}.pdf',dependencies=[Depends(garde_lecture)])
