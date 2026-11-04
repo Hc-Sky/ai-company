@@ -48,6 +48,30 @@ def graphe(chemin=None):
     return {'noeuds': noeuds + list(mots.values()), 'liens': liens, 'legende': legende}
 
 
+GENRES_CARTE = {'home': 'accueil', 'pillar': 'mere', 'category': 'mere', 'page': 'fille', 'light': 'fille', 'city': 'page', 'guide': 'article', 'static': 'page'}
+
+
+def arbre(chemin=None):
+    """Le site à construire au format de la carte interactive (front/statique/carte.js) : arborescence par silo, boîtes lisibles,
+    maillage de contenu en liens transversaux (affichés au survol). Pages optionnelles en pointillés, pages du site actuel « existant »."""
+    from coordination import rendus
+    with _db(chemin) as db:
+        silos = [dict(r) for r in db.execute("SELECT id, nom FROM ref_silo WHERE statut='a_construire' ORDER BY id")]
+        pages = [dict(r) for r in db.execute("SELECT * FROM ref_page WHERE statut='a_construire' ORDER BY route")]
+        actuelles = {r[0] for r in db.execute('SELECT route FROM ref_audit_page')}
+        liens = db.execute("SELECT DISTINCT depart, arrivee, ancre FROM ref_lien WHERE portee='contenu' AND source='architecture'").fetchall()
+    ident = {p['route']: f'p{i}' for i, p in enumerate(pages)}
+    noeuds = [{'id': ident[p['route']], 'titre': (p['titre'] or p['route'])[:80], 'parent': ident.get(p['parent']), 'groupe': p['silo'] if p['silo'] in {s['id'] for s in silos} else None,
+               'genre': GENRES_CARTE.get(p['type'], 'page'), 'statut': 'existant' if p['route'] in actuelles else 'conditionnel' if p['optionnelle'] else 'propose',
+               'url': p['route'], 'detail': ' · '.join(x for x in [('mot-clé : ' + p['mot_cle']) if p['mot_cle'] else '', f"{p['volume']} recherches/mois" if p['volume'] is not None else '', ('H1 : ' + p['h1']) if p['h1'] else ''] if x)[:300]}
+              for p in pages]
+    parents = {n['id']: n['parent'] for n in noeuds}
+    transversaux = [{'de': ident[a], 'vers': ident[b], 'ancre': (ancre or '')[:80]} for a, b, ancre in liens
+                    if a in ident and b in ident and parents.get(ident[b]) != ident[a] and parents.get(ident[a]) != ident[b]]
+    carte = {'titre': 'Architecture du site à construire', 'groupes': [{'id': s['id'], 'nom': s['nom']} for s in silos], 'noeuds': noeuds, 'liens': transversaux}
+    return {'donnees': carte, 'lignes': rendus.lignes(carte)}
+
+
 def _qdrant(url, donnees=None):
     requete = urllib.request.Request(url, data=json.dumps(donnees).encode() if donnees is not None else None, method='POST' if donnees is not None else 'GET',
                                      headers={'Content-Type': 'application/json'})
@@ -65,6 +89,42 @@ def _vecteurs(modele):
             return points
 
 
+def tsne(matrice, perplexite=30.0, iterations=750, graine=7):
+    """t-SNE exact (van der Maaten, 2008), en numpy : les voisins de sens restent voisins sur la carte, les groupes se séparent.
+    Initialisation par ACP pour garder la structure globale ; exagération précoce sur les 250 premières itérations."""
+    n = len(matrice)
+    x = matrice - matrice.mean(axis=0)
+    u, s, vt = numpy.linalg.svd(x, full_matrices=False)
+    x = x @ vt[:50].T
+    somme = (x ** 2).sum(axis=1)
+    distances = numpy.maximum(somme[:, None] + somme[None, :] - 2 * x @ x.T, 0)
+    cible = numpy.log(perplexite);p = numpy.zeros((n, n))
+    for i in range(n):
+        d = numpy.delete(distances[i], i);beta, bas, haut = 1.0, 0.0, numpy.inf
+        for _ in range(60):
+            e = numpy.exp(-(d - d.min()) * beta);somme_e = e.sum();h = numpy.log(somme_e) + beta * (d - d.min()) @ e / somme_e
+            if abs(h - cible) < 1e-4:
+                break
+            if h > cible:
+                bas = beta;beta = beta * 2 if haut == numpy.inf else (beta + haut) / 2
+            else:
+                haut = beta;beta = (beta + bas) / 2
+        p[i, numpy.arange(n) != i] = e / somme_e
+    p = numpy.maximum((p + p.T) / (2 * n), 1e-12)
+    y = (x[:, :2] / numpy.std(x[:, 0]) * 1e-4).astype(float)
+    vitesse = numpy.zeros_like(y);gain = numpy.ones_like(y);pas = max(n / 12, 50)
+    for t in range(iterations):
+        exageration = 12.0 if t < 250 else 1.0;elan = 0.5 if t < 250 else 0.8
+        sy = (y ** 2).sum(axis=1);num = 1 / (1 + numpy.maximum(sy[:, None] + sy[None, :] - 2 * y @ y.T, 0));numpy.fill_diagonal(num, 0)
+        q = numpy.maximum(num / num.sum(), 1e-12)
+        pq = (exageration * p - q) * num
+        gradient = 4 * ((numpy.diag(pq.sum(axis=1)) - pq) @ y)
+        gain = numpy.where(numpy.sign(gradient) != numpy.sign(vitesse), gain + 0.2, gain * 0.8).clip(0.01)
+        vitesse = elan * vitesse - pas * gain * gradient
+        y = y + vitesse;y -= y.mean(axis=0)
+    return y
+
+
 def carte_vecteurs(modele=None, chemin=None):
     """Projection 2D des fiches et pages hors de leur silo sémantique. Rend aussi la part de variance conservée."""
     modele = modele or recherche.modele_actif(chemin)
@@ -74,22 +134,43 @@ def carte_vecteurs(modele=None, chemin=None):
     if not points:
         return {'erreur': 'index vide : lancer ops/importer-cerveau.py'}
     with _db(chemin) as db:
-        pages = {r['route']: dict(r) for r in db.execute("SELECT route, titre, silo, statut FROM ref_page")}
+        pages = {r['route']: dict(r) for r in db.execute("SELECT route, titre, silo, statut, type FROM ref_page")}
         noms_silos = {r['id']: r['nom'] for r in db.execute('SELECT id, nom FROM ref_silo')}
     matrice = numpy.array([p['vector'] for p in points], dtype=float)
     matrice /= numpy.linalg.norm(matrice, axis=1, keepdims=True)
-    centre = matrice - matrice.mean(axis=0)
-    _, valeurs, axes = numpy.linalg.svd(centre, full_matrices=False)
-    plan = centre @ axes[:2].T
-    variance = float((valeurs[:2] ** 2).sum() / (valeurs ** 2).sum())
+    plan = tsne(matrice)
+    # Une projection propre aux pages : quand on ne regarde qu'elles, les 1 300 autres fiches ne doivent pas les tasser.
+    rang_pages = [i for i, p in enumerate(points) if p['payload']['genre'] == 'page']
+    plan_pages = dict(zip(rang_pages, tsne(matrice[rang_pages], perplexite=15.0)))
     hors_silo = cohesion_silos(modele, pages, noms_silos, chemin)
     sortie = []
-    for p, (x, y) in zip(points, plan):
+    for i, (p, (x, y)) in enumerate(zip(points, plan)):
         fiche, genre = p['payload']['fiche'], p['payload']['genre']
+        px, py = plan_pages.get(i, (None, None))
         page = pages.get(p['payload']['entite']) if genre == 'page' else None
-        sortie.append({'fiche': fiche, 'genre': genre, 'x': round(float(x), 4), 'y': round(float(y), 4), 'nom': (page or {}).get('titre') or p['payload']['entite'],
-                       'silo': (page or {}).get('silo'), 'statut': (page or {}).get('statut')})
-    return {'modele': modele, 'points': sortie, 'variance_2d': round(100 * variance, 1), 'hors_silo': sorted(hors_silo, key=lambda h: -h['ecart'])}
+        sortie.append({'fiche': fiche, 'genre': genre, 'x': round(float(x), 3), 'y': round(float(y), 3),
+                       'px': None if px is None else round(float(px), 3), 'py': None if py is None else round(float(py), 3), 'nom': (page or {}).get('titre') or p['payload']['entite'],
+                       'route': p['payload']['entite'] if genre == 'page' else None, 'silo': (page or {}).get('silo'), 'statut': (page or {}).get('statut'),
+                       'type': (page or {}).get('type')})
+    return {'modele': modele, 'projection': 't-SNE', 'points': sortie, 'hors_silo': sorted(hors_silo, key=lambda h: -h['ecart'])}
+
+
+def carte_en_cache(chemin=None):
+    """La carte se calcule en une trentaine de secondes : gardée sur disque tant que l'index et le référentiel ne changent pas."""
+    modele = recherche.modele_actif(chemin)
+    with _db(chemin) as db:
+        trace = db.execute('SELECT empreinte FROM ref_index WHERE modele=?', (modele or '',)).fetchone()
+    if not trace:
+        return carte_vecteurs(modele, chemin)
+    fichier = cerveau.DOSSIER / f"carte-{recherche.collection(modele)}-{trace[0]}.json"
+    if fichier.is_file():
+        return json.loads(fichier.read_text())
+    carte = carte_vecteurs(modele, chemin)
+    if 'erreur' not in carte:
+        for ancien in cerveau.DOSSIER.glob('carte-*.json'):
+            ancien.unlink()
+        fichier.write_text(json.dumps(carte, ensure_ascii=False))
+    return carte
 
 
 def cohesion_silos(modele, pages, noms_silos, chemin=None):

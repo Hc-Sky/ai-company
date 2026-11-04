@@ -410,16 +410,18 @@ def _lundi(valeur):
     except ValueError:return None
 
 
-_VECTEURS={}
-
-
 @router.get('/cerveau')
 def page_cerveau(request:Request,vue:str='graphe'):
     """Voir le cerveau SEO : graphe façon Obsidian, carte des vecteurs, contrôles « carré »."""
     from coordination import visualisation
     try:controles=visualisation.controles();erreur_cerveau=None
     except Exception as exc:controles=[];erreur_cerveau=type(exc).__name__+' : '+str(exc)[:200]
-    return rendre(request,'cerveau.html','/cerveau',controles=controles,erreur_cerveau=erreur_cerveau,vue=vue if vue in {'graphe','vecteurs','controles'} else 'graphe',
+    vue=vue if vue in {'graphe','reseau','vecteurs','controles'} else 'graphe'
+    arbre=None
+    if vue=='graphe':
+        try:arbre=visualisation.arbre()
+        except Exception as exc:erreur_cerveau=type(exc).__name__+' : '+str(exc)[:200]
+    return rendre(request,'cerveau.html','/cerveau',controles=controles,erreur_cerveau=erreur_cerveau,vue=vue,arbre=arbre,
                   carre=bool(controles) and all(c['etat']!='attention' for c in controles))
 
 
@@ -432,12 +434,8 @@ def cerveau_graphe():
 @router.get('/cerveau/vecteurs.json')
 def cerveau_vecteurs():
     """La carte demande une vectorisation des pages : gardée en mémoire tant que l'index ne change pas."""
-    from coordination import recherche,visualisation
-    with __import__('coordination.cerveau',fromlist=['x']).connecter() as db:
-        trace=db.execute('SELECT empreinte FROM ref_index WHERE modele=?',(recherche.modele_actif() or '',)).fetchone()
-    cle=trace[0] if trace else None
-    if cle not in _VECTEURS:_VECTEURS.clear();_VECTEURS[cle]=visualisation.carte_vecteurs()
-    return JSONResponse(_VECTEURS[cle],headers={'Cache-Control':'no-store'})
+    from coordination import visualisation
+    return JSONResponse(visualisation.carte_en_cache(),headers={'Cache-Control':'no-store'})
 
 
 @router.get('/cerveau/page.json')
