@@ -11,10 +11,10 @@ from markupsafe import Markup
 
 from coordination.graphiques import nombre
 
-TYPES = {'barres', 'camembert', 'courbe', 'tableau'}
+TYPES = {'barres', 'camembert', 'courbe', 'tableau', 'chiffres', 'nuage'}
 MAX_GRAPHIQUES = 4
 MAX_SERIES = 6
-MAX_CATEGORIES = {'barres': 16, 'camembert': 12, 'courbe': 36, 'tableau': 30}
+MAX_CATEGORIES = {'barres': 16, 'camembert': 12, 'courbe': 36, 'tableau': 30, 'chiffres': 6, 'nuage': 30}
 PARTS_CAMEMBERT = 6
 L = 640
 
@@ -66,13 +66,28 @@ def valider(donnees):
                 raise GraphiqueRefuse(f'« {titre} » : un camembert a une seule série de parts connues et positives')
         if g['type'] == 'courbe' and len(categories) < 2:
             raise GraphiqueRefuse(f'« {titre} » : une courbe demande au moins deux points')
+        if g['type'] == 'chiffres' and len(propres) != 1:
+            raise GraphiqueRefuse(f'« {titre} » : des chiffres clés ont une seule série de valeurs')
+        if g['type'] == 'nuage':
+            if len(propres) != 2:
+                raise GraphiqueRefuse(f'« {titre} » : un nuage a deux séries, l’axe horizontal puis l’axe vertical')
+            if sum(x is not None and y is not None for x, y in zip(*(s['valeurs'] for s in propres))) < 2:
+                raise GraphiqueRefuse(f'« {titre} » : un nuage demande au moins deux points connus sur les deux axes')
+        attendu = len(categories) if g['type'] == 'chiffres' else 2 if g['type'] == 'nuage' else 0
+        unites = g.get('unites') or []
+        if not isinstance(unites, list) or (unites and len(unites) != attendu):
+            raise GraphiqueRefuse(f'« {titre} » : unites contient une unité par ' + ('chiffre' if g['type'] == 'chiffres' else 'axe'))
+        details = g.get('details') or []
+        if g['type'] != 'chiffres' and details or not isinstance(details, list) or (details and len(details) != len(categories)):
+            raise GraphiqueRefuse(f'« {titre} » : details contient un texte court par chiffre clé')
         if g['type'] != 'tableau' and all(v is None for s in propres for v in s['valeurs']):
             raise GraphiqueRefuse(f'« {titre} » : aucune valeur connue')
         sources = g.get('sources') or []
         if not isinstance(sources, list) or len(sources) > 6 or any(not isinstance(x, str) or not x.replace('-', '').replace('_', '').replace('.', '').isalnum() or len(x) > 64 for x in sources):
             raise GraphiqueRefuse(f'« {titre} » : sources invalides')
         sortie.append({'titre': titre, 'type': g['type'], 'unite': _texte(g.get('unite'), 16, 'unité'), 'categories': categories,
-                       'series': propres, 'sources': list(dict.fromkeys(sources)), 'note': _texte(g.get('note'), 300, 'note')})
+                       'series': propres, 'sources': list(dict.fromkeys(sources)), 'note': _texte(g.get('note'), 300, 'note'),
+                       'unites': [_texte(u, 16, 'unité') for u in unites], 'details': [_texte(d, 80, 'détail') for d in details]})
     return {'graphiques': sortie}
 
 
@@ -222,11 +237,52 @@ def camembert(g):
     return _svg(g['titre'], max(240, 34 + len(parts) * 32), p)
 
 
+def _unite(g, i):
+    return (g['unites'][i] if g['unites'] else '') or g['unite']
+
+
+def chiffres(g):
+    """Cartes de chiffres clés : un nombre lisible d'un coup d'œil, son libellé et un détail court."""
+    valeurs = g['series'][0]['valeurs']
+    cartes = []
+    for i, libelle in enumerate(g['categories']):
+        v = valeurs[i]
+        cartes.append(f'<div class="chiffre-carte"><span class="chiffre-valeur{" inconnu" if v is None else ""}">{escape(_format(v, _decimales([v]), _unite(g, i)))}</span>'
+                      f'<span class="chiffre-libelle">{escape(libelle)}</span>' + (f'<span class="chiffre-detail">{escape(g["details"][i])}</span>' if g['details'] and g['details'][i] else '') + '</div>')
+    return f'<div class="chiffres-grille" style="--colonnes: {min(len(cartes), 3)}">' + ''.join(cartes) + '</div>'
+
+
+def nuage(g):
+    """Nuage de points : la relation entre deux mesures, un axe chacune, points nommés quand ils sont peu nombreux."""
+    sx, sy = g['series'];ux, uy = (g['unites'] + ['', ''])[:2] if g['unites'] else ('', '')
+    points = [(c, x, y) for c, x, y in zip(g['categories'], sx['valeurs'], sy['valeurs']) if x is not None and y is not None]
+    tx, ty = _echelle(min(p[1] for p in points), max(p[1] for p in points)), _echelle(min(p[2] for p in points), max(p[2] for p in points))
+    dx, dy = _decimales([p[1] for p in points]), _decimales([p[2] for p in points])
+    gauche, droite, haut, bas = 64, L - 24, 14, 232
+    x = lambda v: gauche + (v - tx[0]) / (tx[-1] - tx[0]) * (droite - gauche)
+    y = lambda v: bas - (v - ty[0]) / (ty[-1] - ty[0]) * (bas - haut)
+    p = []
+    for t in tx:
+        p.append(f'<line x1="{x(t):.1f}" x2="{x(t):.1f}" y1="{haut}" y2="{bas}" class="{"g-base" if t == 0 else "g-grille"}"/>'
+                 f'<text x="{x(t):.1f}" y="{bas + 16}" text-anchor="middle" class="g-axe">{escape(_format(t, _decimales(tx)))}</text>')
+    for t in ty:
+        p.append(f'<line x1="{gauche}" x2="{droite}" y1="{y(t):.1f}" y2="{y(t):.1f}" class="{"g-base" if t == 0 else "g-grille"}"/>'
+                 f'<text x="{gauche - 8}" y="{y(t) + 4:.1f}" text-anchor="end" class="g-axe">{escape(_format(t, _decimales(ty)))}</text>')
+    p.append(f'<text x="{(gauche + droite) / 2:.1f}" y="{bas + 38}" text-anchor="middle" class="g-titre-axe">{escape(sx["nom"] + (" (" + ux + ")" if ux else ""))}</text>'
+             f'<text x="16" y="{(haut + bas) / 2:.1f}" text-anchor="middle" transform="rotate(-90 16 {(haut + bas) / 2:.1f})" class="g-titre-axe">{escape(sy["nom"] + (" (" + uy + ")" if uy else ""))}</text>')
+    for c, vx, vy in points:
+        info = f'{c} : {sx["nom"]} {_format(vx, dx, ux)} ; {sy["nom"]} {_format(vy, dy, uy)}'
+        a_droite = x(vx) < gauche + 0.72 * (droite - gauche)  # près du bord droit, le nom passe à gauche du point
+        etiquette = (f'<text x="{x(vx) + (9 if a_droite else -9):.1f}" y="{y(vy) + 4:.1f}" text-anchor="{"start" if a_droite else "end"}" class="g-axe">{escape(_coupe(c, 18))}</text>') if len(points) <= 12 else ''
+        p.append(_marque(info, f'<circle cx="{x(vx):.1f}" cy="{y(vy):.1f}" r="5" class="g-point-serie gs1"/>' + etiquette))
+    return _svg(g['titre'], bas + 48, p)
+
+
 def dessiner(g):
-    """Le SVG d'un graphique, prêt à afficher. Tout texte de l'agent est échappé."""
+    """Le dessin d'un graphique, prêt à afficher. Tout texte de l'agent est échappé."""
     if g['type'] == 'tableau':
         return Markup('')
-    return Markup({'barres': barres, 'courbe': courbe, 'camembert': camembert}[g['type']](g))
+    return Markup({'barres': barres, 'courbe': courbe, 'camembert': camembert, 'chiffres': chiffres, 'nuage': nuage}[g['type']](g))
 
 
 def legende(g):
@@ -238,6 +294,13 @@ def table(g):
     """La même information en table (vue accessible, et forme principale du type « tableau »)."""
     dec = _decimales([v for s in g['series'] for v in s['valeurs'] if v is not None] or [0])
     entetes = [s['nom'] for s in g['series']]
+    if g['type'] == 'chiffres':
+        lignes = [[cat, _format(g['series'][0]['valeurs'][i], _decimales([g['series'][0]['valeurs'][i]]), _unite(g, i))] + ([g['details'][i]] if g['details'] else []) for i, cat in enumerate(g['categories'])]
+        return {'entetes': entetes + (['Détail'] if g['details'] else []), 'lignes': lignes}
+    if g['type'] == 'nuage':
+        unites = (g['unites'] + ['', ''])[:2] if g['unites'] else ['', '']
+        decs = [_decimales([v for v in s['valeurs'] if v is not None] or [0]) for s in g['series']]
+        return {'entetes': entetes, 'lignes': [[cat] + [_format(s['valeurs'][i], decs[k], unites[k]) for k, s in enumerate(g['series'])] for i, cat in enumerate(g['categories'])]}
     lignes = [[cat] + [_format(s['valeurs'][i], dec, g['unite']) for s in g['series']] for i, cat in enumerate(g['categories'])]
     return {'entetes': entetes, 'lignes': lignes}
 
