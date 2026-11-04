@@ -60,7 +60,8 @@ def valider(donnees):
         for s in series:
             if not isinstance(s, dict) or not isinstance(s.get('valeurs'), list) or len(s['valeurs']) != len(categories):
                 raise GraphiqueRefuse(f'« {titre} » : chaque série a une valeur par catégorie (null si inconnue)')
-            propres.append({'nom': _texte(s.get('nom'), 60, 'nom de série') or titre, 'valeurs': [_valeur(v, titre) for v in s['valeurs']]})
+            propres.append({'nom': _texte(s.get('nom'), 60, 'nom de série') or titre, 'valeurs': [_valeur(v, titre) for v in s['valeurs']],
+                            'unite': _texte(s.get('unite'), 16, 'unité de série')})
         if g['type'] == 'camembert':
             if len(propres) != 1 or any(v is None or v < 0 for v in propres[0]['valeurs']) or not sum(propres[0]['valeurs']):
                 raise GraphiqueRefuse(f'« {titre} » : un camembert a une seule série de parts connues et positives')
@@ -95,6 +96,11 @@ def valider(donnees):
 
 def _decimales(valeurs):
     return 0 if all(float(v).is_integer() for v in valeurs if v is not None) else (1 if all(round(v, 1) == v for v in valeurs if v is not None) else 2)
+
+
+def _us(g, s):
+    """Unité d'une série : la sienne si elle en a une, sinon celle du graphique."""
+    return s.get('unite') or g['unite']
 
 
 def _format(v, dec, unite=''):
@@ -155,13 +161,13 @@ def barres(g):
         p.append(f'<text x="{gauche - 10}" y="{y0 + bloc / 2 + 4:.1f}" text-anchor="end" class="g-etiquette">{escape(_coupe(cat, 22))}</text>')
         for k, s in enumerate(g['series']):
             v = s['valeurs'][i];y = y0 + k * (epaisseur + ecart)
-            info = cat + (' — ' + s['nom'] if n > 1 else '') + ' : ' + _format(v, dec, g['unite'])
+            info = cat + (' — ' + s['nom'] if n > 1 else '') + ' : ' + _format(v, dec, _us(g, s))
             if v is None:
                 p.append(_marque(info, f'<text x="{x(0) + 6:.1f}" y="{y + epaisseur - 3:.1f}" class="g-inconnu">inconnu</text>'))
                 continue
             fin = x(v);texte_x = fin + 6 if v >= 0 else fin - 6
             p.append(_marque(info, f'<path d="{_barre_h(x(0), fin, y, epaisseur)}" class="gs{k + 1}"/>'
-                                   f'<text x="{texte_x:.1f}" y="{y + epaisseur - 3:.1f}" text-anchor="{"start" if v >= 0 else "end"}" class="g-valeur">{escape(_format(v, dec, g["unite"]))}</text>'))
+                                   f'<text x="{texte_x:.1f}" y="{y + epaisseur - 3:.1f}" text-anchor="{"start" if v >= 0 else "end"}" class="g-valeur">{escape(_format(v, dec, _us(g, s)))}</text>'))
     return _svg(g['titre'], bas + 24, p)
 
 
@@ -196,7 +202,7 @@ def courbe(g):
     # Une colonne de survol par point : réticule et valeurs de toutes les séries.
     largeur = (droite - gauche) / (n - 1)
     for i, cat in enumerate(g['categories']):
-        info = cat + ' : ' + ' ; '.join((s['nom'] + ' ' if len(g['series']) > 1 else '') + _format(s['valeurs'][i], dec, g['unite']) for s in g['series'])
+        info = cat + ' : ' + ' ; '.join((s['nom'] + ' ' if len(g['series']) > 1 else '') + _format(s['valeurs'][i], dec, _us(g, s)) for s in g['series'])
         p.append(_marque(info, f'<rect x="{x(i) - largeur / 2:.1f}" y="{haut}" width="{largeur:.1f}" height="{bas - haut}" class="g-zone"/>'
                                f'<line x1="{x(i):.1f}" x2="{x(i):.1f}" y1="{haut}" y2="{bas}" class="g-reticule"/>', 'g-marque g-colonne'))
     return _svg(g['titre'], bas + 28, p)
@@ -301,7 +307,8 @@ def table(g):
         unites = (g['unites'] + ['', ''])[:2] if g['unites'] else ['', '']
         decs = [_decimales([v for v in s['valeurs'] if v is not None] or [0]) for s in g['series']]
         return {'entetes': entetes, 'lignes': [[cat] + [_format(s['valeurs'][i], decs[k], unites[k]) for k, s in enumerate(g['series'])] for i, cat in enumerate(g['categories'])]}
-    lignes = [[cat] + [_format(s['valeurs'][i], dec, g['unite']) for s in g['series']] for i, cat in enumerate(g['categories'])]
+    decs = [_decimales([v for v in s['valeurs'] if v is not None] or [0]) for s in g['series']]
+    lignes = [[cat] + [_format(s['valeurs'][i], decs[k], _us(g, s)) for k, s in enumerate(g['series'])] for i, cat in enumerate(g['categories'])]
     return {'entetes': entetes, 'lignes': lignes}
 
 

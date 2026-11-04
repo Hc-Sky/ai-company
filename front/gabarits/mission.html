@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import icone, statut_mission, nom_contexte, type_badge, visuels_mission %}
+{% from "_macros.html" import icone, statut_mission, nom_contexte, type_badge, visuels_mission, livrable_mission %}
 {% set d = detail %}
 {% block titre %}{{ d.title|truncate(80) }}{% endblock %}
 {% block sous_titre %}{{ d.identifier }}{% set activite = nom_contexte(contextes, d.context) %}{% if activite %} · {{ activite }}{% endif %}{% endblock %}
@@ -22,8 +22,8 @@
     <header class="revue-entete"><span class="statut statut-attente">{{ "Votre réponse est attendue" if d.card.kind == "ask_user_questions" else d.label }}</span>{{ type_badge(fiche.type if fiche) }}{% if d.reprises %}<span class="meta">Nouvelle version · reprise {{ d.reprises|length }}</span>{% endif %}</header>
     {% if d.reprises %}<p class="commentaire reprise-motif">{{ icone("info") }}<span>Votre dernier motif : {{ d.reprises[-1].motif }}</span></p>{% endif %}
     {% set document = d.documents.get("livrable.md") if d.status == "AWAITING_RESULT" else d.documents.get("cadrage.md") %}
-    {% if d.status == "AWAITING_RESULT" %}{{ visuels_mission(d) }}{% endif %}
-    {% if document %}<div class="document-apercu document-grand">{{ document.text|markdown }}</div>{% elif d.card.payload.detailsMarkdown %}<div class="document-apercu document-grand">{{ d.card.payload.detailsMarkdown|markdown }}</div>{% endif %}
+    {% if d.status == "AWAITING_RESULT" and document %}{{ livrable_mission(d, document.text, "document-grand") }}
+    {% elif document %}<div class="document-apercu document-grand">{{ document.text|markdown }}</div>{% elif d.card.payload.detailsMarkdown %}<div class="document-apercu document-grand">{{ d.card.payload.detailsMarkdown|markdown }}</div>{% endif %}
     {% with c = d.card, rang = 0, retour_vers = "/missions/" ~ d.id %}{% include "_decision.html" %}{% endwith %}
   </section>
   {% elif direct %}
@@ -77,7 +77,7 @@
       {% endif %}
       {% if not d.card %}
         {% set doc = d.documents.get("livrable.md") or d.documents.get("cadrage.md") %}
-        {% if doc %}<section class="carte bloc"><header class="bloc-entete"><h2>{{ icone("images") }}{{ "Livrable" if d.documents.get("livrable.md") else "Cadrage" }}</h2></header>{{ visuels_mission(d) }}<div class="document-apercu document-grand">{{ doc.text|markdown }}</div></section>{% endif %}
+        {% if doc %}<section class="carte bloc"><header class="bloc-entete"><h2>{{ icone("images") }}{{ "Livrable" if d.documents.get("livrable.md") else "Cadrage" }}</h2></header>{% if d.documents.get("livrable.md") %}{{ livrable_mission(d, doc.text, "document-grand") }}{% else %}<div class="document-apercu document-grand">{{ doc.text|markdown }}</div>{% endif %}</section>{% endif %}
       {% endif %}
       {% if d.documents.get("controle-qualite.md") %}<details class="carte strategie"><summary>{{ icone("check-circle") }}<span>Contrôle qualité</span></summary><div class="document-apercu">{{ d.documents["controle-qualite.md"].text|markdown }}</div></details>{% endif %}
       {% if d.documents.get("cadrage.md") and d.documents.get("livrable.md") %}<details class="carte strategie"><summary>{{ icone("sparkle") }}<span>Cadrage</span></summary><div class="document-apercu">{{ d.documents["cadrage.md"].text|markdown }}</div></details>{% endif %}

@@ -35,7 +35,7 @@ Format : {"titre":"…","groupes":[{"id":"…","nom":"…"}],"noeuds":[{"id":"�
 - parent dessine la hiérarchie (absent pour la racine). liens : liens transversaux seulement (maillage interne), sans répéter les liens parent-enfant ; ancre = texte du lien proposé.
 - groupe : silo ou famille, 6 au plus pour rester lisible. genre : accueil, mere, fille, article, page, etape ou element. statut : existant (observé dans les sources), propose ou conditionnel (dépend d’une information manquante).
 - titre court (80 caractères), detail en une ou deux phrases, url facultative (chemin proposé), sources par doc_id. Mêmes faits que le livrable, rien d’inventé.
-'''
+PLACEMENT'''
 CONSIGNE_GRAPHIQUES='''
 ## Graphiques à produire
 En plus du livrable, rendre les graphiques dans un bloc <graphiques.json> de la réponse finale. L’Atelier les dessine : ne rien dessiner, aucun HTML. Chaque chiffre vient d’une source citée ; une valeur inconnue vaut null et s’affiche « inconnu », jamais 0 ni une estimation présentée comme un fait. Si le refus ou les défauts concernent un graphique, le rendre corrigé dans ce bloc.
@@ -47,8 +47,13 @@ Format : {"graphiques":[{"titre":"…","type":"…","unite":"€","categories":[
 - courbe : une évolution dans le temps, catégories dans l’ordre (36 au plus).
 - camembert : les parts d’un tout, une seule série positive, 6 parts au plus (le reste est regroupé en « Autres »).
 - tableau : quand les valeurs exactes comptent plus que leur forme.
-- une valeur par catégorie dans chaque série ; unite facultative (€, %, h, kg…) ; note facultative pour une réserve courte.
+- une valeur par catégorie dans chaque série ; unite facultative (€, %, h, kg…) pour tout le graphique, ou par série quand les colonnes diffèrent ("series":[{"nom":"Prix","unite":"€",…},{"nom":"Personnes",…}]) ; note facultative pour une réserve courte.
+PLACEMENT'''
+
+
+PLACEMENT='''Le livrable est un document que les rendus illustrent : un titre (#), une synthèse de 3 à 5 lignes, puis une partie (##) par question, chacune avec son rendu, enfin les limites et la suite. Placer chaque rendu dans livrable.md à l’endroit où il sert, seul sur sa ligne : [[graphique-1]] à [[graphique-4]] dans l’ordre du bloc <graphiques.json>, [[carte]], [[visuel-1]]. Une phrase avant dit ce qu’il montre, une à trois après l’interprètent ; ne pas recopier ses chiffres en liste.
 '''
+CONSIGNE=CONSIGNE.replace('PLACEMENT',PLACEMENT);CONSIGNE_GRAPHIQUES=CONSIGNE_GRAPHIQUES.replace('PLACEMENT','')
 
 
 class RenduRefuse(ValueError):
@@ -73,7 +78,8 @@ def consignes(role,cadrage=None):
     if role=='CMO':return CADRAGE
     if role not in {'WRITER','RESEARCH'}:return ''
     choisis=prevus(cadrage)
-    return (CONSIGNE if 'carte' in choisis else '')+(CONSIGNE_GRAPHIQUES if 'graphiques' in choisis else '')
+    texte=(CONSIGNE.replace(PLACEMENT,'') if 'carte' in choisis else '')+(CONSIGNE_GRAPHIQUES if 'graphiques' in choisis else '')
+    return texte+PLACEMENT if texte else ''
 
 
 def _texte(valeur,maximum,nom,requis=False):
@@ -210,3 +216,26 @@ def releve(job,dossier):
         bloc+=texte[:6000]+'\n'
     for erreur in donnees['erreurs']:bloc+=erreur['nom']+' : refusé, '+erreur['erreur']+'. Un rendu prévu et refusé est un défaut.\n'
     return bloc+'Vérifier que chaque rendu concorde avec le livrable et ses sources : tout chiffre d’un graphique doit figurer dans une source citée. Les rendus citent leurs sources par doc_id seul : leur URL est dans livrable.md.\n'
+
+
+# Placement dans le texte : l'agent écrit [[graphique-1]], [[carte]] ou [[visuel-1]] seul sur sa ligne.
+REPERE=re.compile(r'^[ \t]*\[\[(graphique-[1-9]|carte|visuel-[1-3])\]\][ \t]*$',re.M)
+
+
+def decouper(texte):
+    """Rend la suite des morceaux du livrable : ('texte', markdown) et ('rendu', repère). Un repère inconnu est ignoré à l'affichage."""
+    morceaux,debut=[],0
+    for t in REPERE.finditer(texte or ''):
+        if texte[debut:t.start()].strip():morceaux.append(('texte',texte[debut:t.start()]))
+        morceaux.append(('rendu',t.group(1)));debut=t.end()
+    if (texte or '')[debut:].strip():morceaux.append(('texte',texte[debut:]))
+    return morceaux
+
+
+def places(texte):
+    return {cle for genre,cle in decouper(texte) if genre=='rendu'}
+
+
+def sans_reperes(texte):
+    """Le texte sans les repères, pour le contrôle et les vues qui n'insèrent pas les rendus."""
+    return REPERE.sub('',texte or '')

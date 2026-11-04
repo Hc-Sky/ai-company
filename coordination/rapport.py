@@ -33,6 +33,7 @@ h3,h4,h5,h6{font-family:Georgia,serif;color:#1f3a4d;line-height:1.25;break-after
 p{margin:0 0 9px}ul,ol{margin:0 0 11px;padding-left:18px}li{margin-bottom:3px}
 table{width:100%;border-collapse:collapse;margin:8px 0 14px;font-size:9.5pt;break-inside:avoid}th{text-align:left;color:#1f3a4d;border-bottom:1.5px solid #1f3a4d;padding:5px 7px}td{border-bottom:1px solid #dfe3e6;padding:5px 7px;vertical-align:top}
 a{color:#1f3a4d}
+.chapeau{font-size:12pt;line-height:1.6;color:#1f2937;margin:0 0 18px;padding:12px 16px;border-left:3px solid #1f3a4d;background:#f6f4f1}.chapeau p:last-child{margin:0}
 .partie{break-before:page}.partie>h2{font:400 19pt Georgia,serif;color:#1f3a4d;margin:0 0 14px}
 figure{margin:0 0 16px;break-inside:avoid}figcaption{font-weight:600;margin-bottom:6px;color:#23272b}figcaption .unite{font-weight:400;color:#6b7379}
 figure .note{font-size:9pt;color:#6b7379;margin-top:4px}
@@ -165,23 +166,39 @@ def html(job,dossier,marque,titre):
     titre,corps_texte=titre_rapport(texte,titre)
     try:cadrage=json.loads((dossier/'execution/cadrage.json').read_text())
     except (OSError,ValueError):cadrage={}
-    corps,entrees=_ancres(str(tableau.markdown(corps_texte)))
-    if not entrees:corps,entrees='<h3 id="section-1">Synthèse</h3>'+corps,[{'id':'section-1','texte':'Synthèse','niveau':1}]
-    if not any(e['niveau']==1 for e in entrees):entrees=[{**e,'niveau':1} for e in entrees]  # titre principal passé en couverture
-    parties=[]
+    # Les rendus, prêts à placer : dans le texte s'il les appelle ([[graphique-1]], [[carte]], [[visuel-1]]), sinon en fin de rapport.
+    figures={}
     donnees_graphiques=[]
     for fait in (job.get('rendus') or {}).get('faits',[]):
         if fait['type']=='graphiques':donnees_graphiques+=(rendus._lire(job,dossier,fait) or {}).get('graphiques',[])
-    if donnees_graphiques:parties.append(('Chiffres et graphiques',''.join(_figure_graphique(g) for g in donnees_graphiques)))
-    for c in rendus.affichables(job,dossier):
+    for i,g in enumerate(donnees_graphiques,1):figures[f'graphique-{i}']=_figure_graphique(g)
+    cartes=rendus.affichables(job,dossier)
+    for c in cartes[:1]:
         groupes=''.join(f'<span><i style="background:{SERIES[i] if i<len(SERIES) else "#a8a29e"}"></i>{escape(g["nom"])}</span>' for i,g in enumerate(c['donnees']['groupes']))
+        figures['carte']=f'<figure class="carte-pdf"><figcaption>{escape(c["donnees"]["titre"])}</figcaption><p class="legende">{groupes}</p>{carte_svg(c["donnees"])}</figure>'
+    for i,v in enumerate(visuels.affichables(job,dossier),1):
+        figures[f'visuel-{i}']=f'<figure class="visuel"><img alt="Visuel {i}" src="data:image/png;base64,{base64.b64encode((dossier/"execution"/v["nom"]).read_bytes()).decode()}"></figure>'
+    morceaux=[]
+    for genre,cle in rendus.decouper(corps_texte):
+        morceaux.append(str(tableau.markdown(cle)) if genre=='texte' else figures.get(cle,''))
+    places=rendus.places(corps_texte)
+    corps=''.join(morceaux)
+    # Le texte qui ouvre le livrable avant tout titre devient le chapeau du rapport.
+    entete=re.match(r'((?:<p>.*?</p>\s*)+)',corps,re.S)
+    if entete:corps='<div class="chapeau">'+entete.group(1)+'</div>'+corps[entete.end():]
+    corps,entrees=_ancres(corps)
+    if not entrees:corps,entrees='<h3 id="section-1">Synthèse</h3>'+corps,[{'id':'section-1','texte':'Synthèse','niveau':1}]
+    if not any(e['niveau']==1 for e in entrees):entrees=[{**e,'niveau':1} for e in entrees]  # titre principal passé en couverture
+    parties=[]
+    libres=[figures[k] for k in figures if k.startswith('graphique-') and k not in places]
+    if libres:parties.append(('Chiffres et graphiques',''.join(libres)))
+    for c in cartes[:1]:
         liste='<table><tr><th>Page</th><th>Rôle</th><th>Statut</th><th>Chemin</th></tr>'+''.join(f'<tr><td style="padding-left:{7+l["niveau"]*12}px">{escape(l["titre"])}</td><td>{escape(GENRES[l["genre"]])}</td><td>{escape(STATUTS[l["statut"]])}</td><td>{escape(l["url"])}</td></tr>' for l in c['lignes'])+'</table>'
         noms={n['id']:n['titre'] for n in c['donnees']['noeuds']}
         liens=('<h4>Liens transversaux</h4><table><tr><th>De</th><th>Vers</th><th>Ancre</th></tr>'+''.join(f'<tr><td>{escape(noms[l["de"]])}</td><td>{escape(noms[l["vers"]])}</td><td>{escape(l["ancre"])}</td></tr>' for l in c['donnees']['liens'])+'</table>') if c['donnees']['liens'] else ''
-        parties.append((c['donnees']['titre'],f'<figure class="carte-pdf"><p class="legende">{groupes}</p>{carte_svg(c["donnees"])}</figure><h4>La carte en liste</h4>{liste}{liens}'))
-    images=[]
-    for v in visuels.affichables(job,dossier):
-        chemin=dossier/'execution'/v['nom'];images.append(f'<figure class="visuel"><img alt="Visuel" src="data:image/png;base64,{base64.b64encode(chemin.read_bytes()).decode()}"></figure>')
+        # La carte placée dans le texte garde son détail en annexe ; non placée, elle ouvre sa propre partie.
+        parties.append(((c['donnees']['titre'] if 'carte' not in places else 'Annexe : la carte en liste'),('' if 'carte' in places else figures['carte'])+f'<h4>La carte en liste</h4>{liste}{liens}'))
+    images=[figures[k] for k in figures if k.startswith('visuel-') and k not in places]
     if images:parties.append(('Visuels',''.join(images)))
     sources=_sources(dossier,texte)
     if sources:parties.append(('Sources','<ol class="sources">'+''.join(f'<li><strong>{escape(s["id"])}</strong>'+(f' · {escape(s["marque"])}' if s['marque'] else '')+(f' · consultée le {escape(s["date"])}' if s['date'] else '')+(f'<br><span class="url">{escape(s["url"])}</span>' if s['url'] else '')+'</li>' for s in sources)+'</ol>'))

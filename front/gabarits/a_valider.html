@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import icone, etat_vide, statut_mission, nom_contexte, type_badge, visuels_mission %}
+{% from "_macros.html" import icone, etat_vide, statut_mission, nom_contexte, type_badge, visuels_mission, livrable_mission %}
 {% block titre %}À valider{% endblock %}
 {% block sous_titre %}Relisez chaque cadrage et chaque résultat. Rien n'avance sans votre accord.{% endblock %}
 {% block actions %}<a href="/demande" class="btn btn-primaire">{{ icone("plus") }}<span>Nouvelle demande</span></a>{% endblock %}
@@ -25,8 +25,8 @@
       {% if cartes|length > 1 %}<span class="meta revue-rang">{{ loop.index }} / {{ cartes|length }}</span>{% endif %}
     </header>
     <h2 class="revue-titre">{{ d.title }}</h2>
-    {% if d.status == "AWAITING_RESULT" %}{{ visuels_mission(d) }}{% endif %}
-    {% if carte.document %}<div class="document-apercu">{{ carte.document.text|markdown }}</div>{% elif c and c.payload.detailsMarkdown %}<div class="document-apercu">{{ c.payload.detailsMarkdown|markdown }}</div>{% endif %}
+    {% if d.status == "AWAITING_RESULT" and carte.document %}{{ livrable_mission(d, carte.document.text) }}
+    {% elif carte.document %}<div class="document-apercu">{{ carte.document.text|markdown }}</div>{% elif c and c.payload.detailsMarkdown %}<div class="document-apercu">{{ c.payload.detailsMarkdown|markdown }}</div>{% endif %}
     {% if d.stop_reason %}<p class="commentaire erreur">{{ icone("warning-circle") }}<span>{{ d.stop_reason|raison }}</span></p>{% endif %}
     {% if d.revision_reason %}<p class="commentaire">{{ icone("x-circle") }}<span>Motif de votre refus : {{ d.revision_reason }}</span></p>{% endif %}
     {% if c %}

@@ -42,16 +42,17 @@
 {% if t %}<span class="badge">{{ {"analyse": "Analyse", "benchmark": "Benchmark", "contenu": "Contenu"}.get(t, t) }}</span>{% endif %}
 {%- endmacro %}
 
-{% macro visuels_mission(d) -%}
-{% if d.visuels %}<div class="medias visuels-mission {{ 'medias-1' if d.visuels|length == 1 else 'medias-carrousel' }}">{% for v in d.visuels %}<a class="lien-media" href="/missions/{{ d.id }}/visuels/{{ v.nom }}" target="_blank" rel="noopener" hx-boost="false"><img src="/missions/{{ d.id }}/visuels/{{ v.nom }}" alt="Visuel {{ loop.index }} de {{ d.identifier }}" width="{{ v.largeur }}" height="{{ v.hauteur }}" loading="lazy"></a>{% endfor %}</div>{% endif %}
-{% for e in d.visuels_erreurs or [] %}<p class="commentaire erreur">{{ icone("warning-circle") }}<span>{{ e.nom }} n'a pas pu être rendu : {{ e.erreur }}.</span></p>{% endfor %}
-{% for c in d.cartes or [] %}<figure class="carte-rendu" data-carte>
+{% macro figure_carte(c) -%}
+<figure class="carte-rendu" data-carte>
   <script type="application/json" class="carte-donnees">{{ c.donnees|tojson }}</script>
   <figcaption class="carte-titre">{{ icone("pyramide") }}<span>{{ c.donnees.titre }}</span><span class="meta">{{ c.donnees.noeuds|length }} éléments · {{ c.donnees.liens|length }} liens</span></figcaption>
   <details class="carte-liste"><summary>Voir en liste</summary><ul>{% for l in c.lignes %}<li style="--niveau: {{ l.niveau }}"><strong>{{ l.titre }}</strong> <span class="meta">{{ {"accueil": "Accueil", "mere": "Page mère", "fille": "Page fille", "article": "Article", "page": "Page", "etape": "Étape", "element": "Élément"}[l.genre] }} · {{ {"existant": "existant", "propose": "proposé", "conditionnel": "conditionnel"}[l.statut] }}{% if l.groupe_nom %} · {{ l.groupe_nom }}{% endif %}{% if l.url %} · {{ l.url }}{% endif %}</span>{% if l.detail %}<span class="carte-liste-detail">{{ l.detail }}</span>{% endif %}</li>{% endfor %}</ul>
   {% if c.donnees.liens %}<p class="meta">Liens transversaux</p><ul>{% set noms = {} %}{% for n in c.donnees.noeuds %}{% set _ = noms.update({n.id: n.titre}) %}{% endfor %}{% for l in c.donnees.liens %}<li>{{ noms[l.de] }} → {{ noms[l.vers] }}{% if l.ancre %} <span class="meta">« {{ l.ancre }} »</span>{% endif %}</li>{% endfor %}</ul>{% endif %}</details>
-</figure>{% endfor %}
-{% for g in d.graphiques or [] %}<figure class="graphique-mission" data-graphique>
+</figure>
+{%- endmacro %}
+
+{% macro figure_graphique(g) -%}
+<figure class="graphique-mission" data-graphique>
   <figcaption class="graphique-titre"><span>{{ g.titre }}</span>{% if g.unite %}<span class="meta">en {{ g.unite }}</span>{% endif %}</figcaption>
   {% if g.legende %}<p class="graphique-legende">{% for nom in g.legende %}<span><i class="gs{{ loop.index }}"></i>{{ nom }}</span>{% endfor %}</p>{% endif %}
   {% if g.type != "tableau" %}<div class="graphique-zone">{{ g.svg }}<div class="graphique-bulle" hidden></div></div>{% endif %}
@@ -59,6 +60,25 @@
     <div class="tableau-defilant"><table><thead><tr><th scope="col"></th>{% for e in g.table.entetes %}<th scope="col">{{ e }}</th>{% endfor %}</tr></thead>
     <tbody>{% for l in g.table.lignes %}<tr><th scope="row">{{ l[0] }}</th>{% for c in l[1:] %}<td{% if c == "inconnu" %} class="inconnu"{% endif %}>{{ c }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div></details>
   {% if g.note or g.sources %}<p class="graphique-note meta">{% if g.note %}{{ g.note }}{% endif %}{% if g.note and g.sources %} · {% endif %}{% if g.sources %}Sources : {{ g.sources|join(", ") }}{% endif %}</p>{% endif %}
-</figure>{% endfor %}
+</figure>
+{%- endmacro %}
+
+{% macro image_visuel(d, v, rang) -%}
+<div class="medias visuels-mission medias-1"><a class="lien-media" href="/missions/{{ d.id }}/visuels/{{ v.nom }}" target="_blank" rel="noopener" hx-boost="false"><img src="/missions/{{ d.id }}/visuels/{{ v.nom }}" alt="Visuel {{ rang }} de {{ d.identifier }}" width="{{ v.largeur }}" height="{{ v.hauteur }}" loading="lazy"></a></div>
+{%- endmacro %}
+
+{# Rendus non placés dans le texte : affichés au-dessus du livrable, comme avant. #}
+{% macro visuels_mission(d, deja=[]) -%}
+{% set libres = [] %}{% for v in d.visuels or [] %}{% if ("visuel-" ~ loop.index) not in deja %}{% set _ = libres.append(v) %}{% endif %}{% endfor %}
+{% if libres %}<div class="medias visuels-mission {{ 'medias-1' if libres|length == 1 else 'medias-carrousel' }}">{% for v in libres %}<a class="lien-media" href="/missions/{{ d.id }}/visuels/{{ v.nom }}" target="_blank" rel="noopener" hx-boost="false"><img src="/missions/{{ d.id }}/visuels/{{ v.nom }}" alt="Visuel {{ loop.index }} de {{ d.identifier }}" width="{{ v.largeur }}" height="{{ v.hauteur }}" loading="lazy"></a>{% endfor %}</div>{% endif %}
+{% for e in d.visuels_erreurs or [] %}<p class="commentaire erreur">{{ icone("warning-circle") }}<span>{{ e.nom }} n'a pas pu être rendu : {{ e.erreur }}.</span></p>{% endfor %}
+{% if "carte" not in deja %}{% for c in d.cartes or [] %}{{ figure_carte(c) }}{% endfor %}{% endif %}
+{% for g in d.graphiques or [] %}{% if ("graphique-" ~ loop.index) not in deja %}{{ figure_graphique(g) }}{% endif %}{% endfor %}
 {% for e in d.cartes_erreurs or [] %}<p class="commentaire erreur">{{ icone("warning-circle") }}<span>{{ "La carte" if e.type == "carte" else "Les graphiques" }} n'{{ "a" if e.type == "carte" else "ont" }} pas pu être dessiné{{ "e" if e.type == "carte" else "s" }} : {{ e.erreur }}.</span></p>{% endfor %}
+{%- endmacro %}
+
+{# Le livrable avec ses rendus placés là où le texte les appelle ([[graphique-1]], [[carte]], [[visuel-1]]). #}
+{% macro livrable_mission(d, texte, classe="") -%}
+{% set deja = places(texte) %}{{ visuels_mission(d, deja) }}
+<div class="document-apercu {{ classe }}">{% for genre, cle in decouper(texte) %}{% if genre == "texte" %}{{ cle|markdown }}{% elif cle == "carte" %}{% for c in d.cartes or [] %}{{ figure_carte(c) }}{% endfor %}{% elif cle.startswith("graphique-") %}{% set g = (d.graphiques or [])[cle[10:]|int - 1] if (d.graphiques or [])|length >= cle[10:]|int else none %}{% if g %}{{ figure_graphique(g) }}{% endif %}{% else %}{% set v = (d.visuels or [])[cle[7:]|int - 1] if (d.visuels or [])|length >= cle[7:]|int else none %}{% if v %}{{ image_visuel(d, v, cle[7:]) }}{% endif %}{% endif %}{% endfor %}</div>
 {%- endmacro %}

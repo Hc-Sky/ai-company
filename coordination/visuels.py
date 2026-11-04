@@ -136,7 +136,8 @@ def consignes(role,cadrage=None):
     if role=='CMO':return CADRAGE
     nombre=prevus(cadrage)
     if not nombre or role not in {'WRITER','RESEARCH'}:return ''
-    livrable=RECAP if (cadrage or {}).get('metier')=='studio-visuel' else COMPLET
+    # Le récap court ne vaut que si l'image est tout le résultat : avec des graphiques ou une carte, le livrable est un document.
+    livrable=RECAP if (cadrage or {}).get('metier')=='studio-visuel' and not (cadrage or {}).get('rendus') else COMPLET
     return CONSIGNE.replace('NOMBRE',str(nombre)).replace('LIVRABLE',livrable)
 
 
