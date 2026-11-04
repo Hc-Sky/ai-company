@@ -1560,3 +1560,4 @@ a.resultat:hover { border-color: var(--bordure-forte); box-shadow: var(--ombre-h
 .carte-rendu.agrandie .carte-liste { display: none; }
 body.carte-plein-ecran { overflow: hidden; }
 @media (max-width: 640px) { .carte-scene { height: 60vh; min-height: 320px; } .carte-legende small { margin-left: 0; } }
+.carte-bulle .carte-url { display: inline-block; margin-top: 4px; padding: 1px 6px; border-radius: 6px; background: var(--surface-douce); color: var(--texte-doux); font-size: 12px; }
