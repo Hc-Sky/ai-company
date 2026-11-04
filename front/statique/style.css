@@ -1600,3 +1600,11 @@ body.carte-plein-ecran { overflow: hidden; }
 .graphique-donnees thead th { color: var(--texte-doux); font-weight: 600; }
 .graphique-donnees td.inconnu { color: var(--texte-pale); font-style: italic; }
 .graphique-note { margin: 8px 0 0; }
+.g-titre-axe { font-size: 12px; font-weight: 600; fill: var(--texte-doux); }
+.chiffres-grille { display: grid; grid-template-columns: repeat(var(--colonnes, 3), minmax(0, 1fr)); gap: 10px; }
+.chiffre-carte { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border: 1px solid var(--bordure); border-radius: var(--rayon); background: var(--surface-douce); min-width: 0; }
+.chiffre-valeur { font-size: 28px; font-weight: 700; line-height: 1.15; color: var(--texte); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.chiffre-valeur.inconnu { font-size: 20px; font-weight: 600; font-style: italic; color: var(--texte-pale); }
+.chiffre-libelle { font-size: 14px; font-weight: 600; color: var(--texte); }
+.chiffre-detail { font-size: 13px; color: var(--texte-doux); }
+@media (max-width: 640px) { .chiffres-grille { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

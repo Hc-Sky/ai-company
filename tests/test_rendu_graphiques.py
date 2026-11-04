@@ -50,6 +50,26 @@ class DessinTests(unittest.TestCase):
         self.assertEqual([s['nom'] for s in rg.legende(deux)],['A','B'])
 
 
+class NouvellesFormesTests(unittest.TestCase):
+    def test_chiffres_cles(self):
+        g=rg.valider({'graphiques':[{'titre':'À retenir','type':'chiffres','categories':['Prix d’entrée','Écart'],'series':[{'valeurs':[36,None]}],'unites':['€','€'],'details':['pour 2','<b>inconnu</b>']}]})['graphiques'][0]
+        html=str(rg.dessiner(g));self.assertIn('36\u202f€',html);self.assertIn('chiffre-valeur inconnu',html);self.assertIn('&lt;b&gt;',html)
+        self.assertEqual(rg.table(g)['lignes'][0],['Prix d’entrée','36\u202f€','pour 2'])
+        for mauvais in [{'unites':['€']},{'details':['a']},{'series':[{'valeurs':[1,2]},{'valeurs':[1,2]}]}]:
+            with self.assertRaises(rg.GraphiqueRefuse):rg.valider({'graphiques':[dict({'titre':'t','type':'chiffres','categories':['a','b'],'series':[{'valeurs':[1,2]}]},**mauvais)]})
+
+    def test_nuage_de_points(self):
+        base={'titre':'Prix et taille','type':'nuage','categories':['P2','P4','P8'],'series':[{'nom':'Personnes','valeurs':[2,4,8]},{'nom':'Prix','valeurs':[97.5,101.25,None]}],'unites':['','€']}
+        g=rg.valider({'graphiques':[base]})['graphiques'][0];svg=str(rg.dessiner(g))
+        self.assertEqual(svg.count('<circle'),2);self.assertIn('Prix (€)',svg);self.assertIn('P4 : Personnes 4 ; Prix 101,25\u202f€',svg)
+        for mauvais in [{'series':[{'valeurs':[1,2,3]}]},{'series':[{'valeurs':[1,None,3]},{'valeurs':[None,2,None]}]},{'unites':['€']},{'details':['a','b','c']}]:
+            with self.assertRaises(rg.GraphiqueRefuse):rg.valider({'graphiques':[dict(base,**mauvais)]})
+
+    def test_la_consigne_fait_varier_les_formes(self):
+        texte=r.consignes('WRITER',{'rendus':['graphiques']})
+        for mot in ['chiffres :','nuage :','varier','Préférer des chiffres clés à des barres toutes égales']:self.assertIn(mot,texte)
+
+
 class RendusTests(unittest.TestCase):
     def test_cadrage_et_consignes(self):
         self.assertEqual(r.valider_cadrage(['carte','graphiques']),['carte','graphiques'])

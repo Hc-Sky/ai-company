@@ -1,6 +1,6 @@
 """Rendus de mission choisis au cadrage. L'agent fournit des données, l'Atelier les dessine : aucun code d'agent n'est affiché.
 
-Carte interactive (arborescence, cocon sémantique, parcours, organisation) et graphiques (barres, camembert, courbe, tableau).
+Carte interactive (arborescence, cocon sémantique, parcours, organisation) et graphiques (chiffres clés, barres, nuage, courbe, camembert, tableau).
 """
 from hashlib import sha256
 import json
@@ -24,7 +24,7 @@ CADRAGE='''
 ## Rendus possibles
 Champ rendus du cadrage : liste des rendus utiles au lecteur, [] si le texte suffit. Choisir selon la mission, jamais par habitude.
 - "carte" : carte interactive dessinée par l’Atelier (zoom, déplacement, survol) pour une structure : architecture de site, cocon sémantique, arborescence, parcours, organisation.
-- "graphiques" : barres, camembert, courbe ou tableau, dessinés par l’Atelier, seulement si la mission compare ou suit des chiffres présents dans les sources. Jamais pour des chiffres à inventer.
+- "graphiques" : chiffres clés, barres, nuage de points, courbe, camembert ou tableau, dessinés par l’Atelier, seulement si la mission compare ou suit des chiffres présents dans les sources. Jamais pour des chiffres à inventer.
 Le champ visuels reste réservé aux images courtes qui se lisent en quelques secondes (post, comparatif simple, Studio visuel). Une architecture, un cocon ou un plan prend une carte, pas une image.
 '''
 CONSIGNE='''
@@ -39,9 +39,14 @@ Format : {"titre":"…","groupes":[{"id":"…","nom":"…"}],"noeuds":[{"id":"�
 CONSIGNE_GRAPHIQUES='''
 ## Graphiques à produire
 En plus du livrable, rendre les graphiques dans un bloc <graphiques.json> de la réponse finale. L’Atelier les dessine : ne rien dessiner, aucun HTML. Chaque chiffre vient d’une source citée ; une valeur inconnue vaut null et s’affiche « inconnu », jamais 0 ni une estimation présentée comme un fait. Si le refus ou les défauts concernent un graphique, le rendre corrigé dans ce bloc.
-Format : {"graphiques":[{"titre":"…","type":"barres|camembert|courbe|tableau","unite":"€","categories":["…"],"series":[{"nom":"…","valeurs":[12,null]}],"sources":["DOC-ID"],"note":"…"}]}
-- 4 graphiques au plus, chacun pour une question précise ; le titre dit ce que le lecteur doit voir.
-- barres : comparer des quantités entre catégories (16 au plus, 6 séries au plus). courbe : une évolution dans le temps, catégories dans l’ordre (36 au plus). camembert : les parts d’un tout, une seule série positive, 6 parts au plus (le reste est regroupé en « Autres »). tableau : quand les valeurs exactes comptent plus que leur forme.
+Format : {"graphiques":[{"titre":"…","type":"…","unite":"€","categories":["…"],"series":[{"nom":"…","valeurs":[12,null]}],"sources":["DOC-ID"],"note":"…"}]}
+- 4 graphiques au plus, chacun pour une question précise ; le titre dit ce que le lecteur doit voir. Choisir la forme selon la question, et varier : deux graphiques ne répètent pas la même forme pour la même information.
+- chiffres : 1 à 6 nombres à retenir (prix d’entrée, écart, total), une série ; "unites" (une par chiffre) et "details" (un texte court par chiffre) facultatifs. Préférer des chiffres clés à des barres toutes égales.
+- barres : comparer des quantités entre catégories (16 au plus, 6 séries au plus).
+- nuage : la relation entre deux mesures (par exemple prix et nombre de personnes) ; exactement deux séries, l’axe horizontal puis l’axe vertical, une catégorie par point ; "unites" : [unité horizontale, unité verticale].
+- courbe : une évolution dans le temps, catégories dans l’ordre (36 au plus).
+- camembert : les parts d’un tout, une seule série positive, 6 parts au plus (le reste est regroupé en « Autres »).
+- tableau : quand les valeurs exactes comptent plus que leur forme.
 - une valeur par catégorie dans chaque série ; unite facultative (€, %, h, kg…) ; note facultative pour une réserve courte.
 '''
 
