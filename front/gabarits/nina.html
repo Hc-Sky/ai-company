@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icone %}
+{% block titre %}Demander à Nina{% endblock %}
+{% block sous_titre %}Experte SEO de La Belle Table · réponses tirées du cerveau SEO, chiffres vérifiés{% endblock %}
+{% block contenu %}
+<div id="nina">
+  {% if en_cours %}<span hx-get="/nina" hx-trigger="every 4s" hx-select="#nina" hx-target="#nina" hx-swap="outerHTML" hidden></span>{% endif %}
+  <section class="carte bloc nina-question">
+    <form method="post" action="/nina" hx-boost="false">
+      <label for="question-nina"><strong>Votre question</strong></label>
+      <textarea id="question-nina" name="question" rows="3" required minlength="8" maxlength="1500" placeholder="Ex. : quels mots-clés placer sur la page plateaux de fromage, et où ?"{% if en_cours %} disabled{% endif %}></textarea>
+      <div class="nina-actions">
+        <p class="aide">Nina lit l'architecture, les mots-clés Semrush, la concurrence et l'audit du site actuel. Search Console, Analytics et le catalogue ne sont pas encore branchés : elle le dira plutôt que d'inventer.</p>
+        <button class="btn btn-primaire" type="submit"{% if en_cours %} disabled{% endif %}>{{ icone("loupe") }}<span>{{ "Nina répond…" if en_cours else "Demander" }}</span></button>
+      </div>
+    </form>
+  </section>
+  {% for e in echanges %}
+  <article class="carte bloc nina-echange">
+    <header class="nina-entete"><strong>{{ e.question }}</strong>
+      <span class="meta">{% if e.statut == "en_cours" %}Nina consulte le cerveau…{% elif e.statut == "echec" %}Échec{% else %}{{ "{:,}".format(e.tokens).replace(",", " ") }} tokens{% endif %}</span></header>
+    {% if e.statut == "fait" %}
+      <div class="document-apercu">{{ e.reponse|markdown }}</div>
+      {% if e.chiffres_non_retrouves %}<p class="commentaire erreur">{{ icone("warning-circle") }}<span>Chiffres absents des données consultées, à vérifier : {{ e.chiffres_non_retrouves|join(", ") }}.</span></p>
+      {% else %}<p class="commentaire nina-verifie">{{ icone("check-circle") }}<span>Tous les chiffres de la réponse figurent dans les données consultées.</span></p>{% endif %}
+      {% if e.manquantes %}<p class="aide"><strong>Données manquantes :</strong> {{ e.manquantes|join(" · ") }}</p>{% endif %}
+      <details class="nina-details"><summary>Sources et outils consultés</summary>
+        {% if e.sources %}<ul>{% for s in e.sources %}<li>{{ s }}</li>{% endfor %}</ul>{% endif %}
+        <p class="meta">Outils : {% for a in e.appels %}{{ a.outil }}{% if a.parametres %} ({{ a.parametres.values()|join(", ") }}){% endif %}{% if not loop.last %} · {% endif %}{% endfor %}</p>
+      </details>
+    {% elif e.statut == "echec" %}<p class="commentaire erreur">{{ icone("warning-circle") }}<span>{{ e.erreur }}</span></p>{% endif %}
+  </article>
+  {% endfor %}
+</div>
+{% endblock %}

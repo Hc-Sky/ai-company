@@ -1646,3 +1646,11 @@ body.carte-plein-ecran { overflow: hidden; }
 .site-liens { margin-top: 22px; padding-top: 12px; border-top: 1px solid #e6e2dc; font: 13px Arial, sans-serif; }
 .site-liens p { margin: 0 0 6px; font-weight: 700; color: #6b7379; text-transform: uppercase; letter-spacing: .04em; font-size: 11px; }
 .site-liens ul { margin: 0; padding-left: 18px; } .site-lien { color: #1f3a4d; text-decoration: underline; } .site-vers { color: #8a847e; }
+
+/* Demander à Nina */
+.nina-question textarea { width: 100%; margin: 8px 0; padding: 10px 12px; border: 1px solid var(--bordure-forte); border-radius: var(--rayon); background: var(--surface); color: var(--texte); font: inherit; resize: vertical; }
+.nina-actions { display: flex; gap: 14px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
+.nina-actions .aide { flex: 1 1 320px; margin: 0; }
+.nina-entete { display: flex; gap: 10px; align-items: baseline; justify-content: space-between; flex-wrap: wrap; margin-bottom: 8px; }
+.nina-verifie .icone { color: var(--succes); }
+.nina-details { margin-top: 8px; font-size: 14px; } .nina-details summary { cursor: pointer; color: var(--texte-doux); font-weight: 600; }

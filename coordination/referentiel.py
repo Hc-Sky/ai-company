@@ -19,18 +19,19 @@ BOUTIQUE = 'https://order-catering.com/'
 # Ordre de confiance des volumes et KD : mesure Keyword Overview, puis le classeur (déjà arbitré), puis les exports bruts.
 PRIORITE = ['Keyword Overview', 'Classeur', 'Keyword Strategy Builder', 'Keyword Gap', 'Organic Research']
 
+TABLE_DECISION = "CREATE TABLE IF NOT EXISTS decision(id INTEGER PRIMARY KEY, genre TEXT NOT NULL, cle TEXT NOT NULL, valeur TEXT NOT NULL, decide_le TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', UNIQUE(genre, cle))"
 SCHEMA = '''
 DROP TABLE IF EXISTS ref_silo; DROP TABLE IF EXISTS ref_page; DROP TABLE IF EXISTS ref_lien; DROP TABLE IF EXISTS ref_mot_cle;
 DROP TABLE IF EXISTS ref_mesure; DROP TABLE IF EXISTS ref_placement; DROP TABLE IF EXISTS ref_conflit; DROP TABLE IF EXISTS ref_concurrent;
 DROP TABLE IF EXISTS ref_position; DROP TABLE IF EXISTS ref_page_concurrente; DROP TABLE IF EXISTS ref_serp; DROP TABLE IF EXISTS ref_audit_page;
-DROP TABLE IF EXISTS ref_audit_probleme; DROP TABLE IF EXISTS ref_regle; DROP TABLE IF EXISTS ref_gabarit; DROP TABLE IF EXISTS ref_anomalie;
+DROP TABLE IF EXISTS ref_audit_probleme; DROP TABLE IF EXISTS ref_redirection; DROP TABLE IF EXISTS ref_regle; DROP TABLE IF EXISTS ref_gabarit; DROP TABLE IF EXISTS ref_anomalie;
 CREATE TABLE ref_silo(id TEXT PRIMARY KEY, nom TEXT NOT NULL, pilier TEXT, statut TEXT NOT NULL);
 CREATE TABLE ref_page(route TEXT PRIMARY KEY, titre TEXT, type TEXT, gabarit TEXT, parent TEXT, silo TEXT, statut TEXT NOT NULL, optionnelle INTEGER NOT NULL DEFAULT 0,
   mot_cle TEXT, volume INTEGER, kd REAL, niveau TEXT, porte TEXT, phase TEXT, h1 TEXT, bouton TEXT, ancienne_route TEXT, provenance TEXT NOT NULL);
 CREATE TABLE ref_lien(depart TEXT NOT NULL, arrivee TEXT NOT NULL, ancre TEXT, emplacement TEXT, portee TEXT NOT NULL, source TEXT NOT NULL, provenance TEXT NOT NULL);
 CREATE TABLE ref_mot_cle(cle TEXT PRIMARY KEY, texte TEXT NOT NULL, volume INTEGER, kd REAL, cpc REAL, intention TEXT, source_retenue TEXT, nb_sources INTEGER NOT NULL, pertinence TEXT, motif TEXT);
 CREATE TABLE ref_mesure(cle TEXT NOT NULL, texte TEXT NOT NULL, source TEXT NOT NULL, volume INTEGER, kd REAL, cpc REAL, intention TEXT, date TEXT, detail TEXT, provenance TEXT NOT NULL);
-CREATE TABLE ref_placement(cle TEXT NOT NULL, route TEXT NOT NULL, emplacement TEXT NOT NULL, page_propre TEXT, source TEXT NOT NULL, provenance TEXT NOT NULL);
+CREATE TABLE ref_placement(cle TEXT NOT NULL, route TEXT NOT NULL, emplacement TEXT NOT NULL, page_propre TEXT, source TEXT NOT NULL, provenance TEXT NOT NULL, statut TEXT NOT NULL DEFAULT 'actif', motif TEXT);
 CREATE TABLE ref_conflit(entite TEXT NOT NULL, cle TEXT NOT NULL, champ TEXT NOT NULL, retenu TEXT, valeurs TEXT NOT NULL);
 CREATE TABLE ref_concurrent(domaine TEXT PRIMARY KEY, type TEXT, mots_cles INTEGER, trafic INTEGER, autorite INTEGER, date TEXT, provenance TEXT NOT NULL);
 CREATE TABLE ref_position(domaine TEXT NOT NULL, cle TEXT NOT NULL, texte TEXT NOT NULL, position INTEGER, volume INTEGER, url TEXT, trafic REAL, kd REAL, source TEXT NOT NULL, provenance TEXT NOT NULL);
@@ -38,10 +39,24 @@ CREATE TABLE ref_page_concurrente(domaine TEXT NOT NULL, url TEXT NOT NULL, mots
 CREATE TABLE ref_serp(cle TEXT NOT NULL, texte TEXT NOT NULL, rang INTEGER, domaine TEXT, provenance TEXT NOT NULL);
 CREATE TABLE ref_audit_page(url TEXT PRIMARY KEY, route TEXT, titre TEXT, statut_http TEXT, profondeur TEXT, liens_entrants TEXT, liens_sortants TEXT, description TEXT, provenance TEXT NOT NULL);
 CREATE TABLE ref_audit_probleme(url TEXT NOT NULL, probleme TEXT NOT NULL, valeur TEXT NOT NULL, provenance TEXT NOT NULL);
+CREATE TABLE ref_redirection(ancienne TEXT PRIMARY KEY, nouvelle TEXT NOT NULL, decide_le TEXT NOT NULL);
 CREATE TABLE ref_regle(id INTEGER PRIMARY KEY, section TEXT NOT NULL, texte TEXT NOT NULL, provenance TEXT NOT NULL);
 CREATE TABLE ref_gabarit(nom TEXT PRIMARY KEY, pages TEXT, blocs TEXT NOT NULL, provenance TEXT NOT NULL);
 CREATE TABLE ref_anomalie(genre TEXT NOT NULL, cle TEXT NOT NULL, detail TEXT NOT NULL);
 '''
+
+
+def decider(genre, cle_decision, valeur, note='', chemin=cerveau.BASE):
+    """Enregistre une décision de l'utilisateur. Elle survit aux reconstructions et s'applique à chacune."""
+    from datetime import date
+    with cerveau.connecter(chemin) as db:
+        db.execute(TABLE_DECISION)
+        db.execute('INSERT INTO decision(genre, cle, valeur, decide_le, note) VALUES(?,?,?,?,?) ON CONFLICT(genre, cle) DO UPDATE SET valeur=excluded.valeur, decide_le=excluded.decide_le, note=excluded.note',
+                   (genre, cle_decision, json.dumps(valeur, ensure_ascii=False), date.today().isoformat(), note))
+
+
+def decisions(db, genre):
+    return {r['cle']: (json.loads(r['valeur']), r['decide_le']) for r in db.execute('SELECT cle, valeur, decide_le FROM decision WHERE genre=?', (genre,))}
 
 
 def cle(texte):
@@ -118,7 +133,7 @@ def document(db, nom):
 def construire(chemin=cerveau.BASE):
     """Reconstruit tout le référentiel. Rend un bilan chiffré ; rien de la couche brute n'est modifié."""
     with cerveau.connecter(chemin) as db:
-        db.executescript(SCHEMA)
+        db.executescript(SCHEMA);db.execute(TABLE_DECISION)
         bilan = {};ABSENTES.clear()
         architecture, prov_json = document(db, 'site-architecture.json')
         architecture = json.loads(architecture)
@@ -129,6 +144,7 @@ def construire(chemin=cerveau.BASE):
         _concurrence(db, bilan)
         _audit(db, bilan)
         _regles(db, bilan)
+        _redirections(db)
         _controles(db, bilan)
         bilan['sources_absentes'] = sorted(set(ABSENTES))
         return bilan
@@ -237,7 +253,7 @@ def _mots_cles(db, bilan):
         positions = ', '.join(f'{d} {k[d]}' for d in ['toutetbon.fr', 'firmin-traiteur.com', 'tableauxparis.com', 'giry-traiteur.com'] if k.get(d) not in ('', '0'))
         _mesure(mesures, k['mot_cle'], 'Keyword Gap', nombre(k.get('volume_fr')), nombre(k.get('kd'), False), nombre(k.get('cpc_usd'), False), date='2026-10-28', detail='concurrents : ' + positions, prov=k['_prov'])
     db.executemany('INSERT INTO ref_mesure VALUES(?,?,?,?,?,?,?,?,?,?)', mesures)
-    db.executemany('INSERT INTO ref_placement VALUES(?,?,?,?,?,?)', placements)
+    db.executemany('INSERT INTO ref_placement(cle, route, emplacement, page_propre, source, provenance) VALUES(?,?,?,?,?,?)', placements)
     # Une fiche par mot-clé : la valeur de la source la plus fiable ; tout écart de volume ou de KD est consigné.
     par_cle = defaultdict(list)
     for m in mesures:
@@ -262,8 +278,9 @@ def _mots_cles(db, bilan):
         f = db.execute('SELECT texte, volume, kd FROM ref_mot_cle WHERE cle=?', (cle(titre),)).fetchone()
         if f:
             db.execute('UPDATE ref_page SET mot_cle=?, volume=?, kd=? WHERE route=?', (f['texte'], f['volume'], f['kd'], r))
-            db.execute('INSERT INTO ref_placement VALUES(?,?,?,?,?,?)', (cle(titre), r, 'principal (rapproché par le titre)', None, 'Rapprochement titre', json.dumps([])))
+            db.execute('INSERT INTO ref_placement(cle, route, emplacement, page_propre, source, provenance) VALUES(?,?,?,?,?,?)', (cle(titre), r, 'principal (rapproché par le titre)', None, 'Rapprochement titre', json.dumps([])))
             rapprochees += 1
+    _appliquer_page_dediee(db)
     _pertinence(db)
     bilan['mots_cles'] = {'fiches': len(fiches), 'mesures': len(mesures), 'placements': len(placements), 'conflits': len(conflits), 'pages_rapprochees_par_titre': rapprochees,
                           'pertinence': dict(db.execute('SELECT pertinence, count(*) FROM ref_mot_cle GROUP BY pertinence').fetchall())}
@@ -308,6 +325,21 @@ def pertinence(cle_mot, place):
     return 'hors_sujet', 'aucun mot du métier'
 
 
+def _appliquer_page_dediee(db):
+    """Décision du 4 novembre 2026 : quand un mot-clé a sa page dédiée, il en est le principal ; ses autres placements (H2,
+    FAQ…) sur d'autres pages sont marqués « remplacés », pas supprimés. La page parente garde un lien vers la page dédiée."""
+    if not decisions(db, 'regle').get('page_dediee_prime', (False,))[0]:
+        return
+    dediees = defaultdict(set)
+    for k, r in db.execute("SELECT cle, route FROM ref_placement WHERE emplacement LIKE 'principal%'"):
+        dediees[k].add(r)
+    for k, routes in dediees.items():
+        if len(routes) == 1:
+            dediee = next(iter(routes))
+            db.execute("UPDATE ref_placement SET statut='remplace', motif=? WHERE cle=? AND route!=? AND emplacement NOT LIKE 'principal%'",
+                       ('page dédiée ' + dediee, k, dediee))
+
+
 def _pertinence(db):
     places = {k for (k,) in db.execute('SELECT DISTINCT cle FROM ref_placement')}
     db.executemany('UPDATE ref_mot_cle SET pertinence=?, motif=? WHERE cle=?', [(*pertinence(k, k in places), k) for (k,) in db.execute('SELECT cle FROM ref_mot_cle').fetchall()])
@@ -343,6 +375,10 @@ def _audit(db, bilan):
                 problemes.append((p['Page URL'], colonne, valeur, json.dumps([p['_prov']])))
     db.executemany('INSERT INTO ref_audit_probleme VALUES(?,?,?,?)', problemes)
     bilan['audit'] = {'pages': db.execute('SELECT count(*) FROM ref_audit_page').fetchone()[0], 'problemes': len(problemes)}
+
+
+def _redirections(db):
+    db.executemany('INSERT INTO ref_redirection VALUES(?,?,?)', [(route(a), v, d) for a, (v, d) in decisions(db, 'redirection').items()])
 
 
 def _regles(db, bilan):

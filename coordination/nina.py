@@ -1,0 +1,251 @@
+"""« Demander à Nina » : une question SEO, une réponse sourcée sur le cerveau, sans le circuit d'une mission.
+
+1. Un aiguillage déterministe choisit les outils SEO utiles (pages, mots-clés, silos et intentions repérés dans la question).
+2. Leurs résultats forment un dossier borné ; un seul appel Codex isolé (même moteur et même fermeture que l'analyste du lundi) rédige.
+3. Si Nina juge qu'il lui manque un résultat, elle peut demander jusqu'à trois outils de plus, une seule fois.
+4. Chaque nombre de la réponse est recherché dans le dossier : ce qui n'y figure pas est signalé.
+Rien n'est publié ; aucune donnée ne quitte la machine hors de l'appel au moteur.
+"""
+from datetime import datetime, timezone
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import threading
+import uuid
+
+from coordination import cerveau, outils_seo as o
+from coordination.referentiel import cle
+
+ROOT = Path(__file__).resolve().parents[1]
+TRAVAIL = cerveau.DOSSIER / 'nina'
+PROFIL = ROOT / 'agents/metiers/SEO.md'
+MAX_APPELS, MAX_PAR_RESULTAT, MAX_DOSSIER = 8, 12000, 32000
+DATES = 'Architecture (site-architecture.json) du 3 novembre 2026 ; classeur, exports Semrush et audit du site actuel des 27 et 28 octobre 2026.'
+ABSENTES = 'Search Console, Google Analytics, catalogue produits (prix, compositions), suivi de position : non encore branchés.'
+SCHEMA = {'type': 'object', 'additionalProperties': False, 'required': ['reponse', 'sources', 'donnees_manquantes', 'outils_supplementaires'],
+          'properties': {'reponse': {'type': 'string'}, 'sources': {'type': 'array', 'items': {'type': 'string'}},
+                         'donnees_manquantes': {'type': 'array', 'items': {'type': 'string'}},
+                         'outils_supplementaires': {'type': 'array', 'items': {'type': 'object', 'additionalProperties': False, 'required': ['outil', 'parametres_json'],
+                                                                                'properties': {'outil': {'type': 'string'}, 'parametres_json': {'type': 'string'}}}}}}
+TABLE = '''CREATE TABLE IF NOT EXISTS nina_echange(id TEXT PRIMARY KEY, question TEXT NOT NULL, statut TEXT NOT NULL, reponse TEXT, sources TEXT, manquantes TEXT,
+  appels TEXT, chiffres_non_retrouves TEXT, usage TEXT, debut TEXT NOT NULL, fin TEXT, erreur TEXT)'''
+VERROU = threading.Lock()
+
+# Intentions repérées par mots (question normalisée) → outils à appeler.
+INTENTIONS = [
+    (r'orphelin', [('orphelines', {})]), (r'profondeur|nombre de clics|clics depuis', [('profondeur', {})]),
+    (r'pagerank|force des liens|jus|plus de liens', [('pagerank', {})]), (r'hors silo|entre silos|entre deux silos|inter silo', [('liens_hors_silo', {})]),
+    (r'maillage|regle|gabarit|lien', [('regles', {})]), (r'cannibal|meme mot cle|doublon', [('cannibalisation', {})]),
+    (r'concurren|tout bon|toutetbon|firmin|giry|tableaux paris', [('concurrents', {}), ('concurrent_sans_page', {'limite': 25})]),
+    (r'audit|technique|erreur|probleme|site actuel', [('audit_site', {})]), (r'redirection|301|ancien site|migration', [('redirections_a_prevoir', {})]),
+    (r'sans page|opportunit|manque|nouveau mot|nouvelles pages|creer des pages|idee', [('mots_cles_sans_page', {'limite': 25})]),
+    (r'pilier', [('pages', {'type_page': 'pillar'})]), (r'vision|long terme|plus tard|futur', [('pages', {'statut': 'vision'})]),
+    (r'phase 1', [('pages', {'phase': 'Phase 1'})]), (r'phase 2', [('pages', {'phase': 'Phase 2'})]),
+    (r'blog|article|guide', [('pages', {'type_page': 'guide'}), ('mots_cles_sans_page', {'intention': 'Informational', 'limite': 20})]),
+    (r'\bsilo', [('silos', {})]), (r'accueil|home', [('plan_page', {'route': '/'})]),
+]
+DOMAINES = {'tout bon': 'toutetbon.fr', 'toutetbon': 'toutetbon.fr', 'firmin': 'firmin-traiteur.com', 'giry': 'giry-traiteur.com', 'tableaux paris': 'tableauxparis.com'}
+
+
+def connecter():
+    db = cerveau.connecter();db.execute(TABLE);return db
+
+
+def aiguiller(question, chemin=None):
+    """Les appels d'outils utiles à la question, sans modèle : entités citées puis intentions."""
+    q = cle(question)
+    appels = []
+
+    def ajouter(outil, parametres):
+        if (outil, parametres) not in appels and len(appels) < MAX_APPELS:
+            appels.append((outil, parametres))
+    for r in re.findall(r'/[a-z0-9][a-z0-9\-/]*', question.lower()):
+        ajouter('plan_page', {'route': r})
+    with cerveau.connecter(chemin or cerveau.BASE) as db:
+        pages = db.execute('SELECT route, titre, mot_cle FROM ref_page').fetchall()
+        silos = db.execute('SELECT id, nom FROM ref_silo').fetchall()
+        mots = [r[0] for r in db.execute("SELECT cle FROM ref_mot_cle WHERE pertinence != 'hors_sujet' AND instr(cle, ' ') > 0")]
+    # Pages citées par leur titre ou leur mot-clé : les plus longues correspondances d'abord.
+    citees = sorted({(len(c), p['route']) for p in pages for c in (cle(p['titre']), cle(p['mot_cle'])) if len(c.split()) >= 2 and f' {c} ' in f' {q} '}, reverse=True)
+    for _, r in citees[:3]:
+        ajouter('plan_page', {'route': r})
+    for texte in re.findall(r'[«"“]\s*([^»"”]+?)\s*[»"”]', question):
+        ajouter('mot_cle', {'texte': texte})
+    for c in sorted((m for m in mots if f' {m} ' in f' {q} '), key=len, reverse=True)[:3]:
+        ajouter('mot_cle', {'texte': c})
+    for s in silos:
+        if cle(s['nom']) in q or (len(s['id']) > 4 and s['id'] in q):
+            ajouter('pages', {'silo': s['id']})
+    for nom, domaine in DOMAINES.items():
+        if nom in q:
+            ajouter('concurrent_sans_page', {'domaine': domaine, 'limite': 25});ajouter('pages_concurrentes', {'domaine': domaine})
+    for motif, outils in INTENTIONS:
+        if re.search(motif, q):
+            for outil, parametres in outils:
+                ajouter(outil, parametres)
+    if not appels:
+        ajouter('silos', {});ajouter('pages', {'type_page': 'pillar'});ajouter('mots_cles_sans_page', {'limite': 15})
+    return appels
+
+
+def executer(appels, chemin=None):
+    """Exécute les outils ; chaque résultat est borné pour garder le dossier lisible et économe."""
+    resultats = []
+    for outil, parametres in appels:
+        if outil not in o.OUTILS:
+            resultats.append({'outil': outil, 'parametres': parametres, 'resultat': {'erreur': 'outil inconnu'}});continue
+        try:
+            sortie = o.OUTILS[outil][0](**parametres, **({'chemin': chemin} if chemin else {}))
+        except (TypeError, ValueError) as exc:
+            sortie = {'erreur': str(exc)}
+        texte = json.dumps(sortie, ensure_ascii=False, default=str)
+        resultats.append({'outil': outil, 'parametres': parametres, 'resultat': texte if len(texte) <= MAX_PAR_RESULTAT else texte[:MAX_PAR_RESULTAT] + ' …[tronqué]'})
+    return resultats
+
+
+def dossier(resultats):
+    texte = '\n\n'.join(f"### {r['outil']}({json.dumps(r['parametres'], ensure_ascii=False)})\n{r['resultat'] if isinstance(r['resultat'], str) else json.dumps(r['resultat'], ensure_ascii=False)}" for r in resultats)
+    return texte[:MAX_DOSSIER]
+
+
+def consigne(question, texte_dossier, deuxieme_tour=False):
+    profil = PROFIL.read_text() if PROFIL.is_file() else ''
+    catalogue = '\n'.join(f'- {nom} : {desc}' for nom, (_, desc) in o.OUTILS.items())
+    return f'''Tu es Nina, experte SEO de La Belle Table (traiteur haut de gamme, de Monaco à Saint-Tropez). Tu réponds à une question du responsable.
+
+{profil}
+
+## Règles de réponse
+- Réponds uniquement à partir du dossier ci-dessous : ce sont les résultats exacts des outils sur le cerveau SEO (architecture validée, données Semrush, audit du site actuel).
+- N'écris aucun chiffre (volume, KD, position, trafic, nombre de pages) qui ne figure pas dans le dossier. Pas d'estimation présentée comme un fait.
+- Dates des données : {DATES}
+- Distingue le site à construire (statut a_construire), la vision long terme (statut vision) et le site actuel (audit).
+- Les recommandations sont des hypothèses argumentées ; dis ce qui demanderait une donnée absente. Données absentes : {ABSENTES}
+- Cite tes sources dans « sources » : outil et élément (route, mot-clé, domaine).
+- Réponse en français, en Markdown, structurée et concise (350 mots au plus), d'abord la réponse directe, puis le détail utile.
+- {"Deuxième tour : réponds maintenant avec ce dossier, outils_supplementaires doit être vide." if deuxieme_tour else "S'il manque un résultat qu'un outil du catalogue fournirait, demande-le dans outils_supplementaires (3 au plus, parametres_json en JSON) et réponds au mieux en attendant."}
+
+## Catalogue des outils
+{catalogue}
+
+## Question
+{question}
+
+## Dossier
+{texte_dossier}
+'''
+
+
+def appeler_codex(texte):
+    """Un appel isolé : aucun réseau, aucune écriture hors d'un dossier jetable, réponse au format imposé."""
+    from coordination import bilan, isolation
+    TRAVAIL.mkdir(mode=0o700, parents=True, exist_ok=True);dossier_travail = TRAVAIL / uuid.uuid4().hex;dossier_travail.mkdir(mode=0o700)
+    try:
+        schema = dossier_travail / 'schema.json';schema.write_text(json.dumps(SCHEMA));sortie = dossier_travail / 'reponse.json'
+        fin = subprocess.run(bilan.args_codex(dossier_travail, schema, sortie), input=texte, capture_output=True, text=True, timeout=600, env=isolation.clean_environment(os.environ))
+        usage = {}
+        for ligne in fin.stdout.splitlines():
+            try:
+                evenement = json.loads(ligne)
+            except ValueError:
+                continue
+            if evenement.get('type') == 'turn.completed':
+                usage = evenement.get('usage') or {}
+        if fin.returncode != 0 or not sortie.is_file():
+            raise ValueError('réponse Codex interrompue')
+        return json.loads(sortie.read_text()), usage
+    finally:
+        shutil.rmtree(dossier_travail, ignore_errors=True)
+
+
+NOMBRE = re.compile(r'(?<![\w/])\d[\d \xa0 ]*(?:[.,]\d+)?')
+
+
+def chiffres_non_retrouves(reponse, texte_dossier):
+    """Les nombres de la réponse absents du dossier (écritures « 1 300 », « 1300 », « 1300.0 » comprises)."""
+    present = set()
+    for n in NOMBRE.findall(texte_dossier):
+        brut = re.sub(r'[ \xa0 ]', '', n).replace(',', '.')
+        present.add(brut);present.add(brut.split('.')[0] if brut.endswith('.0') else brut)
+    manquants = []
+    for n in NOMBRE.findall(reponse):
+        brut = re.sub(r'[ \xa0 ]', '', n).replace(',', '.').rstrip('.')
+        if len(brut.replace('.', '')) < 2:
+            continue  # les petits entiers (1 à 9) servent à numéroter et compter : non vérifiés
+        if brut not in present and brut + '.0' not in present:
+            manquants.append(n.strip())
+    return sorted(set(manquants))
+
+
+def repondre(question, appeler=None, chemin=None):
+    """La réponse complète, vérifiée. Rend aussi les appels faits et la consommation cumulée."""
+    appeler = appeler or appeler_codex
+    appels = aiguiller(question, chemin)
+    resultats = executer(appels, chemin)
+    brut, usage = appeler(consigne(question, dossier(resultats)))
+    supplementaires = []
+    for demande in brut.get('outils_supplementaires', [])[:3]:
+        try:
+            parametres = json.loads(demande.get('parametres_json') or '{}')
+        except ValueError:
+            parametres = {}
+        if demande.get('outil') in o.OUTILS and isinstance(parametres, dict) and (demande['outil'], parametres) not in appels:
+            supplementaires.append((demande['outil'], parametres))
+    if supplementaires:
+        appels += supplementaires;resultats += executer(supplementaires, chemin)
+        brut, usage2 = appeler(consigne(question, dossier(resultats), deuxieme_tour=True))
+        usage = {k: (usage.get(k) or 0) + (usage2.get(k) or 0) for k in set(usage) | set(usage2)}
+    texte_dossier = dossier(resultats)
+    return {'reponse': brut.get('reponse', '').strip(), 'sources': brut.get('sources', [])[:20], 'manquantes': brut.get('donnees_manquantes', [])[:10],
+            'appels': [{'outil': a, 'parametres': p} for a, p in appels], 'chiffres_non_retrouves': chiffres_non_retrouves(brut.get('reponse', ''), texte_dossier), 'usage': usage}
+
+
+def demander(question, appeler=None):
+    """Enregistre la question et lance la réponse en arrière-plan ; une question à la fois, pour ménager le quota."""
+    question = ' '.join(str(question or '').split())[:1500]
+    if len(question) < 8:
+        raise ValueError('Posez une question complète (8 caractères au moins).')
+    with connecter() as db:
+        if db.execute("SELECT 1 FROM nina_echange WHERE statut='en_cours'").fetchone():
+            raise ValueError('Nina répond déjà à une question : réessayez dans un instant.')
+        ident = uuid.uuid4().hex[:12]
+        db.execute("INSERT INTO nina_echange(id, question, statut, debut) VALUES(?,?,?,?)", (ident, question, 'en_cours', datetime.now(timezone.utc).isoformat()))
+    threading.Thread(target=_traiter, args=(ident, question, appeler), daemon=True).start()
+    return ident
+
+
+def _traiter(ident, question, appeler):
+    with VERROU:
+        try:
+            r = repondre(question, appeler)
+            valeurs = ('fait', r['reponse'], json.dumps(r['sources'], ensure_ascii=False), json.dumps(r['manquantes'], ensure_ascii=False), json.dumps(r['appels'], ensure_ascii=False),
+                       json.dumps(r['chiffres_non_retrouves'], ensure_ascii=False), json.dumps(r['usage']), None)
+        except Exception as exc:  # l'erreur est montrée telle quelle, la question reste
+            valeurs = ('echec', None, None, None, None, None, None, type(exc).__name__ + ' : ' + str(exc)[:300])
+        with connecter() as db:
+            db.execute('UPDATE nina_echange SET statut=?, reponse=?, sources=?, manquantes=?, appels=?, chiffres_non_retrouves=?, usage=?, erreur=?, fin=? WHERE id=?',
+                       (*valeurs, datetime.now(timezone.utc).isoformat(), ident))
+
+
+def echanges(limite=30):
+    with connecter() as db:
+        lignes = [dict(r) for r in db.execute('SELECT * FROM nina_echange ORDER BY debut DESC LIMIT ?', (limite,))]
+    for l in lignes:
+        for champ in ('sources', 'manquantes', 'appels', 'chiffres_non_retrouves', 'usage'):
+            l[champ] = json.loads(l[champ]) if l.get(champ) else ([] if champ != 'usage' else {})
+        u = l['usage'];l['tokens'] = (u.get('input_tokens') or 0) + (u.get('output_tokens') or 0)
+    return lignes
+
+
+def reprendre_interrompues(minutes=15):
+    """Une question « en cours » depuis plus de 15 minutes sans traitement actif a perdu son processus (redémarrage du portail)."""
+    if VERROU.locked():
+        return
+    limite = datetime.now(timezone.utc).timestamp() - minutes * 60
+    with connecter() as db:
+        for ident, debut in db.execute("SELECT id, debut FROM nina_echange WHERE statut='en_cours'").fetchall():
+            if datetime.fromisoformat(debut).timestamp() < limite:
+                db.execute("UPDATE nina_echange SET statut='echec', erreur='Interrompue : le portail a redémarré pendant la réponse.' WHERE id=?", (ident,))

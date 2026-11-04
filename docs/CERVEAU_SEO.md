@@ -13,6 +13,12 @@ Proposition du 4 novembre 2026, **à discuter avant tout import**. Phase 3 de `d
   - **Graphe :** profondeur de clic, orphelines, PageRank interne, liens hors silo, avec à part les exceptions prévues par les gabarits.
   - **Couverture :** `ops/evaluer-cerveau.py` vérifie les 34 questions de référence, toutes couvertes (34/34).
   - **Constats :** cannibalisations entre pages dédiées du JSON et H2 du classeur ; une seule entorse au maillage (`/contact/` vers `/zones-livrees/`, dans le classeur) ; trois redirections à décider (`/contact-us/`, `/gallery/`, `/en/`).
+- **Décisions de l'utilisateur, persistantes** (table `decision`, appliquées à chaque reconstruction) : une page dédiée prime sur les placements du même mot-clé ailleurs (53 marqués « remplacés », aucune cannibalisation restante) ; redirections `/contact-us/` vers `/contact/`, `/gallery/` vers `/galerie/`, `/en/` vers `/en/yacht-provisioning/`.
+- **Demander à Nina, livré** (`coordination/nina.py`, page `/nina`) :
+  - un aiguillage sans modèle choisit les outils (pages, mots-clés, silos, concurrents et intentions repérés) ;
+  - un seul appel Codex isolé, celui de l'analyste du lundi, rédige à partir du dossier borné, avec un second tour d'outils au plus ;
+  - chaque nombre de la réponse est recherché dans le dossier.
+  Première réponse réelle : 22 456 tokens, tous les chiffres retrouvés.
 - **Décision de l'utilisateur :** limiter l'usage des PDF. Les règles de maillage seront transcrites une fois en règles structurées et validées. Le wireframe ne servira qu'à compléter le classeur sur ce qui y manque.
 
 ## Ce que la recherche du 4 novembre change
