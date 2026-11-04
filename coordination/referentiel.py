@@ -28,7 +28,7 @@ CREATE TABLE ref_silo(id TEXT PRIMARY KEY, nom TEXT NOT NULL, pilier TEXT, statu
 CREATE TABLE ref_page(route TEXT PRIMARY KEY, titre TEXT, type TEXT, gabarit TEXT, parent TEXT, silo TEXT, statut TEXT NOT NULL, optionnelle INTEGER NOT NULL DEFAULT 0,
   mot_cle TEXT, volume INTEGER, kd REAL, niveau TEXT, porte TEXT, phase TEXT, h1 TEXT, bouton TEXT, ancienne_route TEXT, provenance TEXT NOT NULL);
 CREATE TABLE ref_lien(depart TEXT NOT NULL, arrivee TEXT NOT NULL, ancre TEXT, emplacement TEXT, portee TEXT NOT NULL, source TEXT NOT NULL, provenance TEXT NOT NULL);
-CREATE TABLE ref_mot_cle(cle TEXT PRIMARY KEY, texte TEXT NOT NULL, volume INTEGER, kd REAL, cpc REAL, intention TEXT, source_retenue TEXT, nb_sources INTEGER NOT NULL);
+CREATE TABLE ref_mot_cle(cle TEXT PRIMARY KEY, texte TEXT NOT NULL, volume INTEGER, kd REAL, cpc REAL, intention TEXT, source_retenue TEXT, nb_sources INTEGER NOT NULL, pertinence TEXT, motif TEXT);
 CREATE TABLE ref_mesure(cle TEXT NOT NULL, texte TEXT NOT NULL, source TEXT NOT NULL, volume INTEGER, kd REAL, cpc REAL, intention TEXT, date TEXT, detail TEXT, provenance TEXT NOT NULL);
 CREATE TABLE ref_placement(cle TEXT NOT NULL, route TEXT NOT NULL, emplacement TEXT NOT NULL, page_propre TEXT, source TEXT NOT NULL, provenance TEXT NOT NULL);
 CREATE TABLE ref_conflit(entite TEXT NOT NULL, cle TEXT NOT NULL, champ TEXT NOT NULL, retenu TEXT, valeurs TEXT NOT NULL);
@@ -254,7 +254,7 @@ def _mots_cles(db, bilan):
             if champ in ('volume', 'kd') and len(distinctes) > 1:
                 conflits.append(('mot_cle', k, champ, str(valeurs[0][1]), json.dumps(sorted({f'{s} : {v}' for s, v in valeurs}), ensure_ascii=False)))
         fiches.append((k, texte, choix['volume'][1], choix['kd'][1], choix['cpc'][1], choix['intention'][1], choix['volume'][0], len({m[2] for m in ms})))
-    db.executemany('INSERT INTO ref_mot_cle VALUES(?,?,?,?,?,?,?,?)', fiches)
+    db.executemany('INSERT INTO ref_mot_cle VALUES(?,?,?,?,?,?,?,?,NULL,NULL)', fiches)
     db.executemany('INSERT INTO ref_conflit VALUES(?,?,?,?,?)', conflits)
     # Pages du JSON sans mot-clé du classeur : rapprochement exact de leur titre avec un mot-clé connu.
     rapprochees = 0
@@ -264,7 +264,53 @@ def _mots_cles(db, bilan):
             db.execute('UPDATE ref_page SET mot_cle=?, volume=?, kd=? WHERE route=?', (f['texte'], f['volume'], f['kd'], r))
             db.execute('INSERT INTO ref_placement VALUES(?,?,?,?,?,?)', (cle(titre), r, 'principal (rapproché par le titre)', None, 'Rapprochement titre', json.dumps([])))
             rapprochees += 1
-    bilan['mots_cles'] = {'fiches': len(fiches), 'mesures': len(mesures), 'placements': len(placements), 'conflits': len(conflits), 'pages_rapprochees_par_titre': rapprochees}
+    _pertinence(db)
+    bilan['mots_cles'] = {'fiches': len(fiches), 'mesures': len(mesures), 'placements': len(placements), 'conflits': len(conflits), 'pages_rapprochees_par_titre': rapprochees,
+                          'pertinence': dict(db.execute('SELECT pertinence, count(*) FROM ref_mot_cle GROUP BY pertinence').fetchall())}
+
+
+# Pertinence, règles validées par l'utilisateur le 4 novembre 2026 : placé (a une page), pertinent (vocabulaire des silos ou
+# de la zone), hors sujet probable (restaurant, recette, enseigne, marque concurrente, ville hors zone). Rien n'est supprimé.
+# Mots forts : ils signent le métier. Mots généraux : utiles en complément, insuffisants seuls (« plat préparé », « livraison à domicile »).
+VOCABULAIRE = set('''traiteur traiteurs plateau plateaux apero aperitif aperitifs aperitive dinatoire dinatoires buffet buffets brunch cocktail cocktails planche planches
+charcuterie fromage fromages verrine verrines amuse canape canapes mignardise mignardises four fours patisserie seminaire mariage mariages anniversaire bapteme communion
+noel reveillon yacht yachts yachting catering provisioning bateau reception receptions evenement evenementiel gastronomique luxe dejeunatoire finger coffret coffrets'''.split())
+GENERAL = set('''livraison livre livrer repas dejeuner cuisine plat plats menu menus devis tarif tarifs prix commande commander food box assiette assiettes froid froide
+chef evenements soiree fete fetes dessert desserts entreprise entreprises bord'''.split())
+ZONE = set('''monaco nice cannes antibes tropez menton juan golfe villefranche beaulieu eze ail mougins grasse frejus raphael maxime ramatuelle cagnes laurent
+valbonne sophia mandelieu theoule vence roquebrune beausoleil turbie villeneuve loubet biot cannet riviera azur'''.split())
+HORS_ZONE = '''paris lyon nantes reims narbonne bordeaux marseille toulouse lille strasbourg montpellier rennes grenoble toulon nimes dijon angers tours metz nancy rouen caen brest
+perpignan avignon limoges rochelle bourges havre aix villeurbanne amiens orleans mulhouse besancon poitiers pau bayonne biarritz annecy chambery clermont'''.split()
+HORS_SUJET = {**{v: 'ville hors zone' for v in HORS_ZONE}, 'restaurant': 'restaurant', 'restaurants': 'restaurant', 'recette': 'recette', 'recettes': 'recette',
+              'volonte': 'buffet à volonté', 'avis': 'avis', 'leclerc': 'enseigne', 'carrefour': 'enseigne', 'auchan': 'enseigne', 'lidl': 'enseigne', 'picard': 'enseigne',
+              'intermarche': 'enseigne', 'metro': 'enseigne', 'boucherie': 'commerce', 'boulangerie': 'commerce', 'firmin': 'marque concurrente', 'giry': 'marque concurrente',
+              'toutetbon': 'marque concurrente'}
+EXPRESSIONS_HORS_SUJET = {'tout est bon': 'marque concurrente', 'tout bon': 'marque concurrente', 'tableaux paris': 'marque concurrente', 'grand buffet': 'restaurant', 'grands buffets': 'restaurant'}
+
+
+def pertinence(cle_mot, place):
+    """(niveau, motif). Une page dans l'architecture prime : un mot-clé placé est toujours retenu."""
+    if place:
+        return 'place', 'a une page dans l’architecture'
+    mots = set(cle_mot.split())
+    for expression, motif in EXPRESSIONS_HORS_SUJET.items():
+        if expression in cle_mot:
+            return 'hors_sujet', motif
+    for mot in sorted(mots):
+        if mot in HORS_SUJET:
+            return 'hors_sujet', HORS_SUJET[mot]
+    if mots & ZONE:
+        return 'pertinent', 'zone livrée'
+    if mots & VOCABULAIRE:
+        return 'pertinent', 'vocabulaire du métier'
+    if mots & GENERAL:
+        return 'hors_sujet', 'vocabulaire trop général'
+    return 'hors_sujet', 'aucun mot du métier'
+
+
+def _pertinence(db):
+    places = {k for (k,) in db.execute('SELECT DISTINCT cle FROM ref_placement')}
+    db.executemany('UPDATE ref_mot_cle SET pertinence=?, motif=? WHERE cle=?', [(*pertinence(k, k in places), k) for (k,) in db.execute('SELECT cle FROM ref_mot_cle').fetchall()])
 
 
 def _concurrence(db, bilan):
