@@ -45,6 +45,9 @@
     const g = new ForceGraph(canevas)
       .graphData({ nodes: donnees.noeuds.map(n => ({ ...n })), links: donnees.liens.map(l => ({ ...l })) })
       .nodeId("id").backgroundColor("rgba(0,0,0,0)").nodeRelSize(1).nodeVal(n => rayon(n) ** 2)
+      // Le survol et la sélection changent le dessin sans toucher aux données : sans cela, le graphe cesse de redessiner
+      // dès que la mise en page se fige, et le survol semble « s'arrêter » au bout de quelques secondes.
+      .autoPauseRedraw(false)
       .nodeVisibility(visible)
       .linkVisibility(l => couches[l.genre] && visible(extremite(l.source)) && visible(extremite(l.target)))
       .linkColor(l => { const a = actif(); if (a && (l.source.id === a || l.target.id === a)) return jeton("--accent"); return alpha(jeton("--texte-pale").startsWith("#") ? jeton("--texte-pale") : "#a8a29e", a ? 0.08 : (l.genre === "parent" ? 0.45 : 0.18)); })
