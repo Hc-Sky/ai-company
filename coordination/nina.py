@@ -87,7 +87,9 @@ def aiguiller(question, chemin=None):
             for outil, parametres in outils:
                 ajouter(outil, parametres)
     if not appels:
-        ajouter('silos', {});ajouter('pages', {'type_page': 'pillar'});ajouter('mots_cles_sans_page', {'limite': 15})
+        ajouter('silos', {});ajouter('pages', {'type_page': 'pillar'})
+    # Toujours, en dernier : la recherche dans les fiches rattrape les formulations approximatives.
+    ajouter('rechercher', {'question': question, 'limite': 8})
     return appels
 
 

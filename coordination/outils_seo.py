@@ -271,6 +271,12 @@ def ancres_vers(route, chemin=None):
         return _lignes(db, "SELECT ancre, count(*) AS fois FROM ref_lien WHERE arrivee=? GROUP BY ancre ORDER BY fois DESC", normaliser_route(route))
 
 
+def rechercher(question, limite=8, genre=None, chemin=None):
+    """Recherche dans les fiches (pages, mots-clés, règles, gabarits, pages concurrentes) par mots et par sens."""
+    from coordination import recherche
+    return recherche.rechercher(question, limite=limite, genre=genre, chemin=chemin)
+
+
 # Catalogue des outils, pour l'agent : nom, description en français, paramètres.
 OUTILS = {
     'trouver_page': (trouver_page, 'Retrouver une page par son URL, son titre ou un mot-clé approchant.'),
@@ -291,6 +297,7 @@ OUTILS = {
     'pagerank': (pagerank, 'Pages qui concentrent la force des liens internes.'),
     'liens_hors_silo': (liens_hors_silo, 'Liens de contenu qui traversent deux silos, contraires à la règle.'),
     'ancres_vers': (ancres_vers, "Ancres utilisées vers une page et leur répétition."),
+    'rechercher': (rechercher, 'Recherche libre dans les fiches du cerveau (formulation approximative, sujet, règle) ; genre facultatif : page, mot_cle, regle, gabarit, page_concurrente.'),
 }
 
 
