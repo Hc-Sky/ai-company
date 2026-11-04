@@ -72,4 +72,17 @@ class FabricationTests(unittest.TestCase):
             r.fabriquer(job,tmp,{'rendus':[]});self.assertNotIn('rendus',job)
 
 
+
+
+
+class SuperviseurTests(unittest.TestCase):
+    def test_aucune_variable_ne_masque_un_module(self):
+        # LAB-144 : une variable locale « rendus » masquait le module et coupait la mission après la production.
+        import ast
+        source=(Path(__file__).resolve().parents[1]/'ops/executer-mission.py').read_text();arbre=ast.parse(source)
+        modules={a.asname or a.name for n in arbre.body if isinstance(n,(ast.Import,ast.ImportFrom)) for a in n.names}
+        for fonction in [n for n in ast.walk(arbre) if isinstance(n,ast.FunctionDef)]:
+            locales={c.id for c in ast.walk(fonction) if isinstance(c,ast.Name) and isinstance(c.ctx,ast.Store)}|{a.arg for a in fonction.args.args}
+            self.assertFalse(locales&modules,f'{fonction.name} masque {locales&modules}')
+
 if __name__=='__main__':unittest.main()

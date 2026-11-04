@@ -233,8 +233,8 @@ def run_stage(job,stage,task):
     # Une seule réponse : les fichiers rendus entre balises sont écrits par le superviseur. Ceux écrits par l'agent restent valables.
     try:run=m.api('GET','/heartbeat-runs/'+job['steps'][stage]['run_id'])
     except (KeyError,OSError,ValueError):run={}
-    rendus=sorted(ecrire_blocs(messages_agent(run),folder,fichiers_attendus(job,stage)))
-    if stage in job.get('steps',{}):job['steps'][stage]['fichiers_rendus']=rendus;m.save(job)
+    ecrits=sorted(ecrire_blocs(messages_agent(run),folder,fichiers_attendus(job,stage)))
+    if stage in job.get('steps',{}):job['steps'][stage]['fichiers_rendus']=ecrits;m.save(job)
     references=folder/'execution'/('web-references-'+stage.lower()+'.json')
     if references.exists():
         data=json.loads(checked_text(references))
@@ -376,10 +376,10 @@ def presenter_resultat(job,writer,qa,result,cle,entete):
     job['status']='AWAITING_RESULT'
 
 def archiver(job,numero,noms):
-    dossier=m.work(job)/'execution'/('reprise-'+str(numero));dossier.mkdir(exist_ok=True)
+    cible=m.work(job)/'execution'/('reprise-'+str(numero));cible.mkdir(exist_ok=True)
     for nom in noms:
         source=m.work(job)/'execution'/nom
-        if source.is_file():shutil.copyfile(source,dossier/nom)
+        if source.is_file():shutil.copyfile(source,cible/nom)
 
 def rework(job):
     """Résultat refusé : la production repart avec le motif et les leçons, sans refaire le cadrage accepté."""
