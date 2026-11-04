@@ -34,6 +34,18 @@ p{margin:0 0 9px}ul,ol{margin:0 0 11px;padding-left:18px}li{margin-bottom:3px}
 table{width:100%;border-collapse:collapse;margin:8px 0 14px;font-size:9.5pt;break-inside:avoid}th{text-align:left;color:#1f3a4d;border-bottom:1.5px solid #1f3a4d;padding:5px 7px}td{border-bottom:1px solid #dfe3e6;padding:5px 7px;vertical-align:top}
 a{color:#1f3a4d}
 .chapeau{font-size:12pt;line-height:1.6;color:#1f2937;margin:0 0 18px;padding:12px 16px;border-left:3px solid #1f3a4d;background:#f6f4f1}.chapeau p:last-child{margin:0}
+.etiquette{margin:10px 0 4px;font-size:8.5pt;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#8a847e}
+.article-pdf{break-inside:auto}
+.serp{max-width:150mm;padding:9px 12px;border:1px solid #e6e9eb;border-radius:6px;font-family:Arial,Helvetica,sans-serif;break-inside:avoid}.serp-site{display:flex;align-items:center;gap:8px;margin-bottom:3px}
+.serp-icone{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#f1f3f4;color:#4d5156;font-size:9pt;font-weight:700}.serp-site>span:last-child{display:flex;flex-direction:column;line-height:1.2}
+.serp-nom{font-size:10pt;color:#202124}.serp-url{font-size:8.5pt;color:#4d5156}.serp-titre{margin:2px 0;font-size:14pt;color:#1a0dab}.serp-description{margin:0;font-size:10pt;color:#4d5156}
+.controles{list-style:none;padding:0;margin:8px 0;font-size:9pt;columns:2;column-gap:8mm}.controles li{break-inside:avoid;margin-bottom:3px}.controles b{display:inline-block;width:12px}.c-ok b{color:#15803d}.c-attention b{color:#a16207}.c-non b{color:#c2334a}
+.site-apercu{border:1px solid #d6d3d1;border-radius:6px;overflow:hidden}.site-entete{display:flex;justify-content:space-between;padding:6px 12px;border-bottom:1px solid #e6e2dc;background:#f8f5f0;font-size:8.5pt}
+.site-marque{font:600 9pt Georgia,serif;letter-spacing:.08em;text-transform:uppercase;color:#1f3a4d}.site-domaine{color:#8a847e}
+.site-page{padding:12px 16px 16px;font:10.5pt/1.6 Georgia,serif}.site-fil{margin:0 0 6px;font:8.5pt Arial,sans-serif;color:#8a847e}.site-h1{margin:0 0 8px;font:400 19pt/1.2 Georgia,serif;color:#1f3a4d}
+.site-chapeau{font-size:12pt;color:#4b5563}.site-image{padding:14px;margin:0 0 12px;border-radius:4px;background:#f1ede6;color:#6b7379;font:9pt Arial,sans-serif;text-align:center}
+.site-corps h3,.site-corps h4{font:400 14pt Georgia,serif;color:#1f3a4d;margin:14px 0 6px}.site-action span{display:inline-block;padding:6px 14px;border-radius:999px;background:#1f3a4d;color:#fff;font:600 9.5pt Arial,sans-serif}
+.site-liens{margin-top:12px;padding-top:8px;border-top:1px solid #e6e2dc;font:9pt Arial,sans-serif}.site-liens p{margin:0 0 4px;font-weight:700;color:#6b7379}.site-lien{color:#1f3a4d;text-decoration:underline}.site-vers{color:#8a847e}
 .partie{break-before:page}.partie>h2{font:400 19pt Georgia,serif;color:#1f3a4d;margin:0 0 14px}
 figure{margin:0 0 16px;break-inside:avoid}figcaption{font-weight:600;margin-bottom:6px;color:#23272b}figcaption .unite{font-weight:400;color:#6b7379}
 figure .note{font-size:9pt;color:#6b7379;margin-top:4px}
@@ -176,17 +188,26 @@ def html(job,dossier,marque,titre):
     for c in cartes[:1]:
         groupes=''.join(f'<span><i style="background:{SERIES[i] if i<len(SERIES) else "#a8a29e"}"></i>{escape(g["nom"])}</span>' for i,g in enumerate(c['donnees']['groupes']))
         figures['carte']=f'<figure class="carte-pdf"><figcaption>{escape(c["donnees"]["titre"])}</figcaption><p class="legende">{groupes}</p>{carte_svg(c["donnees"])}</figure>'
+    articles=rendus.articles(job,dossier,marque)
+    for i,a in enumerate(articles,1):
+        etats={'ok':('✓','conforme'),'attention':('!','à revoir'),'non':('✕','non conforme')}
+        controles=''.join(f'<li class="c-{c["etat"]}"><b>{etats[c["etat"]][0]}</b> <strong>{escape(c["libelle"])}</strong> · {etats[c["etat"]][1]} · {escape(c["detail"])}</li>' for c in a['controles'])
+        figures[f'article-{i}']=(f'<figure class="article-pdf"><figcaption>{escape("Article" if a["genre"]=="article" else "Page")} : {escape(a["h1"])} <span class="unite">/{escape(a["slug"])}/</span></figcaption>'
+                                 f'<p class="etiquette">Dans Google</p>{a["serp"]}<ul class="controles">{controles}</ul><p class="etiquette">La page (mise en page provisoire)</p>{a["page"]}</figure>')
     for i,v in enumerate(visuels.affichables(job,dossier),1):
         figures[f'visuel-{i}']=f'<figure class="visuel"><img alt="Visuel {i}" src="data:image/png;base64,{base64.b64encode((dossier/"execution"/v["nom"]).read_bytes()).decode()}"></figure>'
-    morceaux=[]
+    # Les rendus sont posés après la numérotation des titres : les intertitres d'un article n'entrent pas dans le sommaire.
+    morceaux,poses=[],[]
     for genre,cle in rendus.decouper(corps_texte):
-        morceaux.append(str(tableau.markdown(cle)) if genre=='texte' else figures.get(cle,''))
+        if genre=='texte':morceaux.append(str(tableau.markdown(cle)))
+        else:poses.append(figures.get(cle,''));morceaux.append(f'\x00{len(poses)-1}\x00')
     places=rendus.places(corps_texte)
     corps=''.join(morceaux)
     # Le texte qui ouvre le livrable avant tout titre devient le chapeau du rapport.
     entete=re.match(r'((?:<p>.*?</p>\s*)+)',corps,re.S)
     if entete:corps='<div class="chapeau">'+entete.group(1)+'</div>'+corps[entete.end():]
     corps,entrees=_ancres(corps)
+    corps=re.sub('\x00(\\d+)\x00',lambda t:poses[int(t.group(1))],corps)
     if not entrees:corps,entrees='<h3 id="section-1">Synthèse</h3>'+corps,[{'id':'section-1','texte':'Synthèse','niveau':1}]
     if not any(e['niveau']==1 for e in entrees):entrees=[{**e,'niveau':1} for e in entrees]  # titre principal passé en couverture
     parties=[]
@@ -198,6 +219,8 @@ def html(job,dossier,marque,titre):
         liens=('<h4>Liens transversaux</h4><table><tr><th>De</th><th>Vers</th><th>Ancre</th></tr>'+''.join(f'<tr><td>{escape(noms[l["de"]])}</td><td>{escape(noms[l["vers"]])}</td><td>{escape(l["ancre"])}</td></tr>' for l in c['donnees']['liens'])+'</table>') if c['donnees']['liens'] else ''
         # La carte placée dans le texte garde son détail en annexe ; non placée, elle ouvre sa propre partie.
         parties.append(((c['donnees']['titre'] if 'carte' not in places else 'Annexe : la carte en liste'),('' if 'carte' in places else figures['carte'])+f'<h4>La carte en liste</h4>{liste}{liens}'))
+    libres=[figures[k] for k in figures if k.startswith('article-') and k not in places]
+    if libres:parties.append(('Articles',''.join(libres)))
     images=[figures[k] for k in figures if k.startswith('visuel-') and k not in places]
     if images:parties.append(('Visuels',''.join(images)))
     sources=_sources(dossier,texte)

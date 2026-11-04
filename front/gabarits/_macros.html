@@ -67,6 +67,16 @@
 <div class="medias visuels-mission medias-1"><a class="lien-media" href="/missions/{{ d.id }}/visuels/{{ v.nom }}" target="_blank" rel="noopener" hx-boost="false"><img src="/missions/{{ d.id }}/visuels/{{ v.nom }}" alt="Visuel {{ rang }} de {{ d.identifier }}" width="{{ v.largeur }}" height="{{ v.hauteur }}" loading="lazy"></a></div>
 {%- endmacro %}
 
+{% macro figure_article(a) -%}
+<figure class="article-apercu">
+  <figcaption class="article-titre"><span class="badge">{{ "Article" if a.genre == "article" else "Page" }}</span><span>{{ a.h1 }}</span><span class="meta">/{{ a.slug }}/</span></figcaption>
+  <p class="article-etiquette">Dans Google</p>{{ a.serp }}
+  <ul class="controles-seo">{% for c in a.controles %}<li class="controle-{{ c.etat }}">{{ icone("check-circle" if c.etat == "ok" else ("warning-circle" if c.etat == "attention" else "x-circle")) }}<strong>{{ c.libelle }}</strong><span>{{ {"ok": "conforme", "attention": "à revoir", "non": "non conforme"}[c.etat] }} · {{ c.detail }}</span></li>{% endfor %}</ul>
+  <details class="article-page"><summary>Voir la page</summary><p class="aide">Mise en page provisoire : le gabarit du vrai site la remplacera. Rien n'est publié.</p>{{ a.page }}</details>
+  {% if a.sources %}<p class="meta">Sources : {{ a.sources|join(", ") }}</p>{% endif %}
+</figure>
+{%- endmacro %}
+
 {# Rendus non placés dans le texte : affichés au-dessus du livrable, comme avant. #}
 {% macro visuels_mission(d, deja=[]) -%}
 {% set libres = [] %}{% for v in d.visuels or [] %}{% if ("visuel-" ~ loop.index) not in deja %}{% set _ = libres.append(v) %}{% endif %}{% endfor %}
@@ -74,11 +84,12 @@
 {% for e in d.visuels_erreurs or [] %}<p class="commentaire erreur">{{ icone("warning-circle") }}<span>{{ e.nom }} n'a pas pu être rendu : {{ e.erreur }}.</span></p>{% endfor %}
 {% if "carte" not in deja %}{% for c in d.cartes or [] %}{{ figure_carte(c) }}{% endfor %}{% endif %}
 {% for g in d.graphiques or [] %}{% if ("graphique-" ~ loop.index) not in deja %}{{ figure_graphique(g) }}{% endif %}{% endfor %}
-{% for e in d.cartes_erreurs or [] %}<p class="commentaire erreur">{{ icone("warning-circle") }}<span>{{ "La carte" if e.type == "carte" else "Les graphiques" }} n'{{ "a" if e.type == "carte" else "ont" }} pas pu être dessiné{{ "e" if e.type == "carte" else "s" }} : {{ e.erreur }}.</span></p>{% endfor %}
+{% for a in d.articles or [] %}{% if ("article-" ~ loop.index) not in deja %}{{ figure_article(a) }}{% endif %}{% endfor %}
+{% for e in d.cartes_erreurs or [] %}<p class="commentaire erreur">{{ icone("warning-circle") }}<span>{{ {"carte": "La carte n'a pas pu être dessinée", "graphiques": "Les graphiques n'ont pas pu être dessinés", "article": "Les articles n'ont pas pu être affichés"}.get(e.type, "Un rendu n'a pas pu être affiché") }} : {{ e.erreur }}.</span></p>{% endfor %}
 {%- endmacro %}
 
 {# Le livrable avec ses rendus placés là où le texte les appelle ([[graphique-1]], [[carte]], [[visuel-1]]). #}
 {% macro livrable_mission(d, texte, classe="") -%}
 {% set deja = places(texte) %}{{ visuels_mission(d, deja) }}
-<div class="document-apercu {{ classe }}">{% for genre, cle in decouper(texte) %}{% if genre == "texte" %}{{ cle|markdown }}{% elif cle == "carte" %}{% for c in d.cartes or [] %}{{ figure_carte(c) }}{% endfor %}{% elif cle.startswith("graphique-") %}{% set g = (d.graphiques or [])[cle[10:]|int - 1] if (d.graphiques or [])|length >= cle[10:]|int else none %}{% if g %}{{ figure_graphique(g) }}{% endif %}{% else %}{% set v = (d.visuels or [])[cle[7:]|int - 1] if (d.visuels or [])|length >= cle[7:]|int else none %}{% if v %}{{ image_visuel(d, v, cle[7:]) }}{% endif %}{% endif %}{% endfor %}</div>
+<div class="document-apercu {{ classe }}">{% for genre, cle in decouper(texte) %}{% if genre == "texte" %}{{ cle|markdown }}{% elif cle == "carte" %}{% for c in d.cartes or [] %}{{ figure_carte(c) }}{% endfor %}{% elif cle.startswith("graphique-") %}{% set g = (d.graphiques or [])[cle[10:]|int - 1] if (d.graphiques or [])|length >= cle[10:]|int else none %}{% if g %}{{ figure_graphique(g) }}{% endif %}{% elif cle.startswith("article-") %}{% set a = (d.articles or [])[cle[8:]|int - 1] if (d.articles or [])|length >= cle[8:]|int else none %}{% if a %}{{ figure_article(a) }}{% endif %}{% else %}{% set v = (d.visuels or [])[cle[7:]|int - 1] if (d.visuels or [])|length >= cle[7:]|int else none %}{% if v %}{{ image_visuel(d, v, cle[7:]) }}{% endif %}{% endif %}{% endfor %}</div>
 {%- endmacro %}

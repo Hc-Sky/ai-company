@@ -33,7 +33,7 @@ Reste à construire pour ce cycle : les connecteurs Google en lecture seule, la 
 | 1. Plan du mois | Agent SEO | Propose les pages et articles du mois, rattachés au cocon, avec la donnée Search Console qui les justifie |
 | 2. Validation du plan | Responsable | Garde, retire ou modifie des sujets |
 | 3. Rédaction | Agent SEO, Lou pour les visuels | Écrit chaque page dans le format du site (Markdown ou MDX avec ses métadonnées) |
-| 4. Aperçu | Superviseur | Construit la page et la montre telle qu'elle sera en ligne |
+| 4. Aperçu | Superviseur | Construit la page et la montre telle qu'elle sera en ligne. Déjà fait en mise en page provisoire (rendu « article » : résultat Google, contrôles SEO, page) ; à brancher sur le gabarit du vrai site |
 | 5. Validation et date | Responsable | Valide, refuse avec un motif ou programme la mise en ligne |
 | 6. Publication | Superviseur, jamais l'agent | À l'heure dite : branche, demande de fusion, tests automatiques, fusion si tout est vert, déploiement |
 | 7. Suivi en direct | Superviseur | Déploiement terminé, page accessible, sitemap à jour : succès ou échec affiché dans l'Atelier |
