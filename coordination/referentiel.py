@@ -1,0 +1,340 @@
+"""Cerveau SEO, couche 2 : le référentiel lean, reconstruit entièrement depuis la couche brute, sans modèle.
+
+Règles validées par l'utilisateur le 4 novembre 2026 :
+- site-architecture.json fait référence pour le site à construire (pages, gabarits, liens) ;
+- le classeur apporte les données SEO (mot-clé, volume, KD, H1, bouton, phase) et la vision long terme (pages absentes du JSON) ;
+- une page déplacée entre les deux versions suit le JSON ; SITE-ARCHITECTURE.md donne les règles et les gabarits ;
+- aucune valeur n'est écrasée : chaque mesure garde sa source, les écarts vont dans ref_conflit.
+Chaque ligne garde sa provenance : fichier, onglet, numéro de ligne de la couche brute.
+"""
+from collections import defaultdict
+import json
+import re
+import unicodedata
+from urllib.parse import urlparse
+
+from coordination import cerveau
+
+BOUTIQUE = 'https://order-catering.com/'
+# Ordre de confiance des volumes et KD : mesure Keyword Overview, puis le classeur (déjà arbitré), puis les exports bruts.
+PRIORITE = ['Keyword Overview', 'Classeur', 'Keyword Strategy Builder', 'Keyword Gap', 'Organic Research']
+
+SCHEMA = '''
+DROP TABLE IF EXISTS ref_silo; DROP TABLE IF EXISTS ref_page; DROP TABLE IF EXISTS ref_lien; DROP TABLE IF EXISTS ref_mot_cle;
+DROP TABLE IF EXISTS ref_mesure; DROP TABLE IF EXISTS ref_placement; DROP TABLE IF EXISTS ref_conflit; DROP TABLE IF EXISTS ref_concurrent;
+DROP TABLE IF EXISTS ref_position; DROP TABLE IF EXISTS ref_page_concurrente; DROP TABLE IF EXISTS ref_serp; DROP TABLE IF EXISTS ref_audit_page;
+DROP TABLE IF EXISTS ref_audit_probleme; DROP TABLE IF EXISTS ref_regle; DROP TABLE IF EXISTS ref_gabarit; DROP TABLE IF EXISTS ref_anomalie;
+CREATE TABLE ref_silo(id TEXT PRIMARY KEY, nom TEXT NOT NULL, pilier TEXT, statut TEXT NOT NULL);
+CREATE TABLE ref_page(route TEXT PRIMARY KEY, titre TEXT, type TEXT, gabarit TEXT, parent TEXT, silo TEXT, statut TEXT NOT NULL, optionnelle INTEGER NOT NULL DEFAULT 0,
+  mot_cle TEXT, volume INTEGER, kd REAL, niveau TEXT, porte TEXT, phase TEXT, h1 TEXT, bouton TEXT, ancienne_route TEXT, provenance TEXT NOT NULL);
+CREATE TABLE ref_lien(depart TEXT NOT NULL, arrivee TEXT NOT NULL, ancre TEXT, emplacement TEXT, portee TEXT NOT NULL, source TEXT NOT NULL, provenance TEXT NOT NULL);
+CREATE TABLE ref_mot_cle(cle TEXT PRIMARY KEY, texte TEXT NOT NULL, volume INTEGER, kd REAL, cpc REAL, intention TEXT, source_retenue TEXT, nb_sources INTEGER NOT NULL);
+CREATE TABLE ref_mesure(cle TEXT NOT NULL, texte TEXT NOT NULL, source TEXT NOT NULL, volume INTEGER, kd REAL, cpc REAL, intention TEXT, date TEXT, detail TEXT, provenance TEXT NOT NULL);
+CREATE TABLE ref_placement(cle TEXT NOT NULL, route TEXT NOT NULL, emplacement TEXT NOT NULL, page_propre TEXT, source TEXT NOT NULL, provenance TEXT NOT NULL);
+CREATE TABLE ref_conflit(entite TEXT NOT NULL, cle TEXT NOT NULL, champ TEXT NOT NULL, retenu TEXT, valeurs TEXT NOT NULL);
+CREATE TABLE ref_concurrent(domaine TEXT PRIMARY KEY, type TEXT, mots_cles INTEGER, trafic INTEGER, autorite INTEGER, date TEXT, provenance TEXT NOT NULL);
+CREATE TABLE ref_position(domaine TEXT NOT NULL, cle TEXT NOT NULL, texte TEXT NOT NULL, position INTEGER, volume INTEGER, url TEXT, trafic REAL, kd REAL, source TEXT NOT NULL, provenance TEXT NOT NULL);
+CREATE TABLE ref_page_concurrente(domaine TEXT NOT NULL, url TEXT NOT NULL, mots_cles INTEGER, trafic REAL, part REAL, provenance TEXT NOT NULL);
+CREATE TABLE ref_serp(cle TEXT NOT NULL, texte TEXT NOT NULL, rang INTEGER, domaine TEXT, provenance TEXT NOT NULL);
+CREATE TABLE ref_audit_page(url TEXT PRIMARY KEY, route TEXT, titre TEXT, statut_http TEXT, profondeur TEXT, liens_entrants TEXT, liens_sortants TEXT, description TEXT, provenance TEXT NOT NULL);
+CREATE TABLE ref_audit_probleme(url TEXT NOT NULL, probleme TEXT NOT NULL, valeur TEXT NOT NULL, provenance TEXT NOT NULL);
+CREATE TABLE ref_regle(id INTEGER PRIMARY KEY, section TEXT NOT NULL, texte TEXT NOT NULL, provenance TEXT NOT NULL);
+CREATE TABLE ref_gabarit(nom TEXT PRIMARY KEY, pages TEXT, blocs TEXT NOT NULL, provenance TEXT NOT NULL);
+CREATE TABLE ref_anomalie(genre TEXT NOT NULL, cle TEXT NOT NULL, detail TEXT NOT NULL);
+'''
+
+
+def cle(texte):
+    """Clé de rapprochement : minuscules, sans accents, apostrophes et espaces unifiés. « Planche Apéro » = « planche apero »."""
+    t = re.sub(r"[’'‘`´]", ' ', str(texte or ''))  # « traiteur d’entreprise » = « traiteur d entreprise »
+    t = unicodedata.normalize('NFKD', t).encode('ascii', 'ignore').decode().lower()
+    return ' '.join(re.sub(r"[^a-z0-9]+", ' ', t).split())
+
+
+def route(valeur):
+    """Chemin normalisé : /segment/…/ en minuscules ; une URL complète devient son chemin."""
+    v = str(valeur or '').strip()
+    if not v:
+        return ''
+    if v.startswith('@shop'):
+        return BOUTIQUE  # notation du classeur pour la boutique externe
+    if v.startswith('http'):
+        v = urlparse(v).path or '/'
+    v = '/' + v.strip('/').lower() + '/' if v.strip('/') else '/'
+    return v
+
+
+def nombre(valeur, entier=True):
+    v = str(valeur or '').replace(' ', '').replace('\xa0', '').replace(' ', '').replace(',', '.')
+    if v in {'', '-', 'n/a', 'na'}:
+        return None
+    try:
+        x = float(v)
+    except ValueError:
+        return None
+    return int(round(x)) if entier else x
+
+
+def _dernier(db, nom):
+    ligne = db.execute('SELECT id FROM fichier_source WHERE nom=? ORDER BY id DESC LIMIT 1', (nom,)).fetchone()
+    if not ligne:
+        raise cerveau.ImportRefuse('source absente de la couche brute : ' + nom)
+    return ligne['id']
+
+
+def table(db, nom, onglet='csv'):
+    """Les lignes d'un onglet, en dictionnaires, avec leur provenance (f<id>:<onglet>:<ligne>)."""
+    fid = _dernier(db, nom)
+    lignes = db.execute('SELECT numero, cellules FROM ligne_brute WHERE fichier_id=? AND onglet=? ORDER BY numero', (fid, onglet)).fetchall()
+    entete = json.loads(lignes[0]['cellules'])
+    sortie = []
+    for l in lignes[1:]:
+        cellules = json.loads(l['cellules'])
+        if not any(c.strip() for c in cellules):
+            continue
+        d = dict(zip(entete, cellules + [''] * (len(entete) - len(cellules))))
+        d['_prov'] = f'f{fid}:{onglet}:{l["numero"]}'
+        sortie.append(d)
+    return sortie
+
+
+ABSENTES = []
+
+
+def facultative(db, nom, onglet='csv'):
+    """Une source utile mais pas indispensable : absente, elle est signalée dans le bilan au lieu de bloquer."""
+    try:
+        return table(db, nom, onglet)
+    except cerveau.ImportRefuse:
+        ABSENTES.append(nom)
+        return []
+
+
+def document(db, nom):
+    fid = _dernier(db, nom)
+    return db.execute("SELECT texte FROM document_brut WHERE fichier_id=? AND partie='texte'", (fid,)).fetchone()['texte'], f'f{fid}'
+
+
+def construire(chemin=cerveau.BASE):
+    """Reconstruit tout le référentiel. Rend un bilan chiffré ; rien de la couche brute n'est modifié."""
+    with cerveau.connecter(chemin) as db:
+        db.executescript(SCHEMA)
+        bilan = {};ABSENTES.clear()
+        architecture, prov_json = document(db, 'site-architecture.json')
+        architecture = json.loads(architecture)
+        pages_x = table(db, 'LBT_plan_du_site_data.xlsx', 'Pages')
+        _pages(db, architecture, prov_json, pages_x, bilan)
+        _liens(db, architecture, prov_json, bilan)
+        _mots_cles(db, bilan)
+        _concurrence(db, bilan)
+        _audit(db, bilan)
+        _regles(db, bilan)
+        _controles(db, bilan)
+        bilan['sources_absentes'] = sorted(set(ABSENTES))
+        return bilan
+
+
+def _pages(db, architecture, prov_json, pages_x, bilan):
+    json_pages = {route(p['route']): p for p in architecture['pages']}
+    xlsx = {route(p['URL']): p for p in pages_x if p.get('URL')}
+    derniers = defaultdict(list)
+    for r in json_pages:
+        derniers[r.rstrip('/').split('/')[-1]].append(r)
+    deplacees = {}
+    for r in set(xlsx) - set(json_pages):
+        candidats = derniers.get(r.rstrip('/').split('/')[-1], [])
+        # Déplacée seulement si la cible n'existe pas déjà dans le classeur (sinon ce sont deux pages distinctes).
+        if len(candidats) == 1 and r != '/' and candidats[0] not in xlsx:
+            deplacees[r] = candidats[0]
+    # Silos : les identifiants du JSON, nommés par leur pilier ; ceux du classeur seul deviennent des silos « vision ».
+    silos = {}
+    for p in architecture['pages']:
+        if p.get('type') == 'pillar' and p.get('silo'):
+            silos[p['silo']] = (p['title'], route(p['route']), 'a_construire')
+    nom_vers_id = {}
+    for r, p in xlsx.items():
+        if p.get('Niveau') == 'Pilier' and p.get('Silo'):
+            cible = json_pages.get(r) or json_pages.get(deplacees.get(r, ''))
+            nom_vers_id[p['Silo']] = cible['silo'] if cible and cible.get('silo') else cle(p['Silo']).replace(' ', '-')
+            silos.setdefault(nom_vers_id[p['Silo']], (p['Silo'], r, 'vision'))
+    for r, p in xlsx.items():
+        # Seules les pages de la vision créent des silos : celles du JSON gardent le silo du JSON.
+        if r in json_pages or r in deplacees:
+            continue
+        if p.get('Silo') and p['Silo'] not in nom_vers_id:
+            nom_vers_id[p['Silo']] = cle(p['Silo']).replace(' ', '-')
+            silos.setdefault(nom_vers_id[p['Silo']], (p['Silo'], None, 'vision'))
+    db.executemany('INSERT INTO ref_silo VALUES(?,?,?,?)', [(i, n, pil, st) for i, (n, pil, st) in sorted(silos.items())])
+
+    def donnees_classeur(p):
+        return {'mot_cle': p.get('Mot-clé principal') or None, 'volume': nombre(p.get('Volume/mois')), 'kd': nombre(p.get('KD'), False), 'niveau': p.get('Niveau') or None,
+                'porte': p.get('Porte') or None, 'phase': p.get('Phase') or None, 'h1': p.get('H1 proposé') or None, 'bouton': p.get('Bouton principal') or None}
+    inverse = {v: k for k, v in deplacees.items()}
+    lignes = []
+    for r, p in json_pages.items():
+        x = xlsx.get(r) or xlsx.get(inverse.get(r, ''))
+        d = donnees_classeur(x) if x else {}
+        prov = [prov_json + ':pages:' + r] + ([x['_prov']] if x else [])
+        lignes.append((r, p.get('title'), p.get('type'), p.get('template'), route(p['parent']) if p.get('parent') else None, p.get('silo'), 'a_construire', 1 if p.get('optional') else 0,
+                       d.get('mot_cle'), d.get('volume'), d.get('kd'), d.get('niveau'), d.get('porte'), d.get('phase'), d.get('h1'), d.get('bouton'), inverse.get(r), json.dumps(prov)))
+    for r, x in xlsx.items():
+        if r in json_pages or r in deplacees:
+            continue
+        d = donnees_classeur(x)
+        lignes.append((r, x.get('Mot-clé principal'), None, None, route(x.get('Page parente')) or None, nom_vers_id.get(x.get('Silo')), 'vision', 0,
+                       d['mot_cle'], d['volume'], d['kd'], d['niveau'], d['porte'], d['phase'], d['h1'], d['bouton'], None, json.dumps([x['_prov']])))
+    db.executemany('INSERT INTO ref_page VALUES(' + ','.join('?' * 18) + ')', lignes)
+    bilan['pages'] = {'a_construire': len(json_pages), 'vision': sum(l[6] == 'vision' for l in lignes), 'deplacees': deplacees}
+
+
+def _liens(db, architecture, prov_json, bilan):
+    lignes = []
+    for p in architecture['pages']:
+        for l in p.get('links', []):
+            lignes.append((route(p['route']), route(l['to']) if not str(l['to']).startswith('http') else l['to'], l.get('anchor'), l.get('where'), 'contenu', 'architecture', prov_json + ':pages:' + p['route']))
+    g = architecture['global']
+    for item in g.get('header', []):
+        cibles = item['dropdown'] if isinstance(item.get('dropdown'), list) else [item['to']] if item.get('to') else []
+        for t in cibles:
+            lignes.append(('*', t if str(t).startswith('http') else route(t), item['label'], 'En-tête', 'global', 'architecture', prov_json + ':global:header'))
+    for groupe, cibles in g.get('footer', {}).items():
+        for t in cibles:
+            if isinstance(t, str) and (t.startswith('/') or t.startswith('http')):
+                lignes.append(('*', route(t) if t.startswith('/') else t, None, 'Pied de page › ' + groupe, 'global', 'architecture', prov_json + ':global:footer'))
+    # Les liens du classeur ne sont gardés que pour les pages de la vision, absentes du JSON.
+    vision = {r for (r,) in db.execute("SELECT route FROM ref_page WHERE statut='vision'")}
+    for l in table(db, 'LBT_plan_du_site_data.xlsx', 'Liens'):
+        a, b = route(l['URL départ']), route(l['URL arrivée'])
+        if a in vision or b in vision:
+            lignes.append((a, b, l.get('Texte du lien'), l.get('Emplacement'), 'global' if l.get('Sur toutes les pages') == 'oui' else 'contenu', 'classeur', l['_prov']))
+    db.executemany('INSERT INTO ref_lien VALUES(?,?,?,?,?,?,?)', lignes)
+    bilan['liens'] = dict(db.execute('SELECT source || \' › \' || portee, count(*) FROM ref_lien GROUP BY 1').fetchall())
+
+
+def _mesure(lignes, texte, source, volume=None, kd=None, cpc=None, intention=None, date=None, detail=None, prov=''):
+    if cle(texte):
+        lignes.append((cle(texte), texte.strip(), source, volume, kd, cpc, intention or None, date, detail, json.dumps([prov])))
+
+
+def _mots_cles(db, bilan):
+    mesures, placements = [], []
+    for k in facultative(db, 'KeywordOverview_mesures_MCP_echantillon.csv'):
+        _mesure(mesures, k['keyword'], 'Keyword Overview', nombre(k['search_volume']), nombre(k['kd'], False), date=k.get('date_capture'), detail=k.get('note'), prov=k['_prov'])
+    for p in table(db, 'LBT_plan_du_site_data.xlsx', 'Pages'):
+        if p.get('Mot-clé principal'):
+            _mesure(mesures, p['Mot-clé principal'], 'Classeur', nombre(p.get('Volume/mois')), nombre(p.get('KD'), False), detail='mot-clé principal de ' + route(p['URL']), prov=p['_prov'])
+            placements.append((cle(p['Mot-clé principal']), route(p['URL']), 'principal', None, 'Classeur › Pages', json.dumps([p['_prov']])))
+    for k in table(db, 'LBT_plan_du_site_data.xlsx', 'Mots-clés intégrés'):
+        _mesure(mesures, k['Mot-clé'], 'Classeur', nombre(k.get('Volume/mois')), nombre(k.get('KD'), False), detail='intégré à ' + route(k.get("Page qui l'accueille (URL)")), prov=k['_prov'])
+        placements.append((cle(k['Mot-clé']), route(k.get("Page qui l'accueille (URL)")), k.get('Placement') or 'non précisé', route(k.get('URL sans page propre')) or None, 'Classeur › Mots-clés intégrés', json.dumps([k['_prov']])))
+    for k in table(db, 'LBT_plan_du_site_data.xlsx', 'Haut de gamme'):
+        _mesure(mesures, k['Mot-clé'], 'Classeur', nombre(k.get('Volume/mois')), nombre(k.get('KD'), False), detail='décision : ' + k.get('Décision', '') + ' (source ' + k.get('Source', '') + ')', prov=k['_prov'])
+    for nom in ['KSB_plateaux_aperitifs_2026-10-28.csv', 'KSB_traiteur_entreprise_2026-10-28.csv', 'KSB_yacht_catering_2026-10-28.csv']:
+        for k in facultative(db, nom):
+            _mesure(mesures, k['Keyword'], 'Keyword Strategy Builder', nombre(k.get('Volume')), nombre(k.get('Keyword Difficulty'), False), nombre(k.get('CPC (USD)'), False), k.get('Intent'), '2026-10-28',
+                    'sujet : ' + k.get('Topic', '') + ' › page : ' + k.get('Page', '') + ' (' + k.get('Page type', '') + ')', k['_prov'])
+    for k in facultative(db, 'KeywordGap_5_domaines_top20_EXTRAIT.csv'):
+        positions = ', '.join(f'{d} {k[d]}' for d in ['toutetbon.fr', 'firmin-traiteur.com', 'tableauxparis.com', 'giry-traiteur.com'] if k.get(d) not in ('', '0'))
+        _mesure(mesures, k['mot_cle'], 'Keyword Gap', nombre(k.get('volume_fr')), nombre(k.get('kd'), False), nombre(k.get('cpc_usd'), False), date='2026-10-28', detail='concurrents : ' + positions, prov=k['_prov'])
+    db.executemany('INSERT INTO ref_mesure VALUES(?,?,?,?,?,?,?,?,?,?)', mesures)
+    db.executemany('INSERT INTO ref_placement VALUES(?,?,?,?,?,?)', placements)
+    # Une fiche par mot-clé : la valeur de la source la plus fiable ; tout écart de volume ou de KD est consigné.
+    par_cle = defaultdict(list)
+    for m in mesures:
+        par_cle[m[0]].append(m)
+    fiches, conflits = [], []
+    for k, ms in par_cle.items():
+        ms.sort(key=lambda m: PRIORITE.index(m[2]))
+        texte = next((m[1] for m in ms if m[2] == 'Classeur'), ms[0][1])
+        choix = {}
+        for champ, i in [('volume', 3), ('kd', 4), ('cpc', 5), ('intention', 6)]:
+            valeurs = [(m[2], m[i]) for m in ms if m[i] not in (None, '')]
+            choix[champ] = valeurs[0] if valeurs else (None, None)
+            distinctes = {v for _, v in valeurs}
+            if champ in ('volume', 'kd') and len(distinctes) > 1:
+                conflits.append(('mot_cle', k, champ, str(valeurs[0][1]), json.dumps(sorted({f'{s} : {v}' for s, v in valeurs}), ensure_ascii=False)))
+        fiches.append((k, texte, choix['volume'][1], choix['kd'][1], choix['cpc'][1], choix['intention'][1], choix['volume'][0], len({m[2] for m in ms})))
+    db.executemany('INSERT INTO ref_mot_cle VALUES(?,?,?,?,?,?,?,?)', fiches)
+    db.executemany('INSERT INTO ref_conflit VALUES(?,?,?,?,?)', conflits)
+    # Pages du JSON sans mot-clé du classeur : rapprochement exact de leur titre avec un mot-clé connu.
+    rapprochees = 0
+    for r, titre in db.execute("SELECT route, titre FROM ref_page WHERE statut='a_construire' AND mot_cle IS NULL").fetchall():
+        f = db.execute('SELECT texte, volume, kd FROM ref_mot_cle WHERE cle=?', (cle(titre),)).fetchone()
+        if f:
+            db.execute('UPDATE ref_page SET mot_cle=?, volume=?, kd=? WHERE route=?', (f['texte'], f['volume'], f['kd'], r))
+            db.execute('INSERT INTO ref_placement VALUES(?,?,?,?,?,?)', (cle(titre), r, 'principal (rapproché par le titre)', None, 'Rapprochement titre', json.dumps([])))
+            rapprochees += 1
+    bilan['mots_cles'] = {'fiches': len(fiches), 'mesures': len(mesures), 'placements': len(placements), 'conflits': len(conflits), 'pages_rapprochees_par_titre': rapprochees}
+
+
+def _concurrence(db, bilan):
+    db.executemany('INSERT INTO ref_concurrent VALUES(?,?,?,?,?,?,?)', [(c['domaine'], c.get('type'), nombre(c.get('mots_cles_fr')), nombre(c.get('trafic_organique_fr_estime')), nombre(c.get('authority_score')), c.get('date_capture'), json.dumps([c['_prov']]))
+                                                                       for c in facultative(db, 'domaines_comparaison_metrics_fr.csv')])
+    positions = []
+    for nom, domaine in [('OrganicResearch_positions_Firmin_top100_fr.csv', 'firmin-traiteur.com'), ('OrganicResearch_positions_Giry_fr.csv', 'giry-traiteur.com'),
+                         ('OrganicResearch_positions_TableauxParis_top100_fr.csv', 'tableauxparis.com'), ('OrganicResearch_positions_ToutEtBon_top100_fr.csv', 'toutetbon.fr')]:
+        for p in facultative(db, nom):
+            positions.append((domaine, cle(p['Keyword']), p['Keyword'], nombre(p.get('Position')), nombre(p.get('Search Volume')), p.get('Url'), nombre(p.get('Traffic'), False), nombre(p.get('Keyword Difficulty'), False), 'Organic Research', json.dumps([p['_prov']])))
+    db.executemany('INSERT INTO ref_position VALUES(?,?,?,?,?,?,?,?,?,?)', positions)
+    pages = []
+    for nom, domaine in [('OrganicResearch_pages_Firmin_top70_fr.csv', 'firmin-traiteur.com'), ('OrganicResearch_pages_Giry_top70_fr.csv', 'giry-traiteur.com'),
+                         ('OrganicResearch_pages_TableauxParis_top70_fr.csv', 'tableauxparis.com'), ('OrganicResearch_pages_ToutEtBon_top70_fr.csv', 'toutetbon.fr')]:
+        for p in facultative(db, nom):
+            pages.append((domaine, p['Url'], nombre(p.get('Number of Keywords')), nombre(p.get('Traffic'), False), nombre(p.get('Traffic (%)'), False), json.dumps([p['_prov']])))
+    db.executemany('INSERT INTO ref_page_concurrente VALUES(?,?,?,?,?,?)', pages)
+    db.executemany('INSERT INTO ref_serp VALUES(?,?,?,?,?)', [(cle(s['mot_cle']), s['mot_cle'], nombre(s.get('rang')), s.get('domaine'), json.dumps([s['_prov']])) for s in facultative(db, 'SERP_domaines_extraits_top10.csv')])
+    bilan['concurrence'] = {'domaines': len(facultative(db, 'domaines_comparaison_metrics_fr.csv')), 'positions': len(positions), 'pages': len(pages)}
+
+
+def _audit(db, bilan):
+    db.executemany('INSERT INTO ref_audit_page VALUES(?,?,?,?,?,?,?,?,?)', [
+        (p['Page URL'], route(p['Page URL']), p.get('Page Title'), p.get('HTTP Status Code'), p.get('Crawl Depth'), p.get('Incoming Internal Links'), p.get('Outgoing Internal Links'), p.get('Description'), json.dumps([p['_prov']]))
+        for p in facultative(db, 'SiteAudit_pages_2026-10-27.csv')])
+    problemes = []
+    for p in facultative(db, 'SiteAudit_mega_export_2026-10-27.csv'):
+        for colonne, valeur in p.items():
+            if colonne not in ('Page URL', '_prov') and valeur not in ('', '0', '-'):
+                problemes.append((p['Page URL'], colonne, valeur, json.dumps([p['_prov']])))
+    db.executemany('INSERT INTO ref_audit_probleme VALUES(?,?,?,?)', problemes)
+    bilan['audit'] = {'pages': db.execute('SELECT count(*) FROM ref_audit_page').fetchone()[0], 'problemes': len(problemes)}
+
+
+def _regles(db, bilan):
+    try:
+        texte, prov = document(db, 'SITE-ARCHITECTURE.md')
+    except cerveau.ImportRefuse:
+        ABSENTES.append('SITE-ARCHITECTURE.md');bilan['regles'] = {'regles': 0, 'gabarits': 0};return
+    sections = re.split(r'^## ', texte, flags=re.M)
+    regles, gabarits = [], []
+    for s in sections[1:]:
+        titre, _, corps = s.partition('\n')
+        if titre.startswith('1.') or titre.startswith('2.'):
+            for ligne in corps.splitlines():
+                if ligne.startswith('- ') or ligne.startswith('**'):
+                    regles.append((titre.strip(), ligne.lstrip('- ').strip(), prov + ':' + titre.strip()))
+        if titre.startswith('3.'):
+            for ligne in corps.splitlines():
+                cellules = [c.strip() for c in ligne.strip().strip('|').split('|')]
+                if len(cellules) == 3 and cellules[0] not in ('Gabarit', '---') and not set(cellules[0]) <= {'-', ' '}:
+                    gabarits.append((cellules[0], cellules[1], cellules[2], prov + ':' + titre.strip()))
+    db.executemany('INSERT INTO ref_regle(section, texte, provenance) VALUES(?,?,?)', regles)
+    db.executemany('INSERT OR REPLACE INTO ref_gabarit VALUES(?,?,?,?)', gabarits)
+    bilan['regles'] = {'regles': len(regles), 'gabarits': len(gabarits)}
+
+
+def _controles(db, bilan):
+    """Ce qui mérite un regard humain : jamais corrigé en silence."""
+    anomalies = []
+    pages = {r for (r,) in db.execute('SELECT route FROM ref_page')}
+    for (r,) in db.execute("SELECT route FROM ref_page WHERE statut='a_construire' AND mot_cle IS NULL AND type NOT IN ('static','home')"):
+        anomalies.append(('page sans mot-clé', r, 'aucun mot-clé dans le classeur ni de titre identique à un mot-clé Semrush'))
+    for (a, b) in db.execute("SELECT DISTINCT depart, arrivee FROM ref_lien WHERE arrivee LIKE '/%'"):
+        if b not in pages:
+            anomalies.append(('lien vers une page inconnue', b, 'depuis ' + a))
+    for (r, p) in db.execute('SELECT route, parent FROM ref_page WHERE parent IS NOT NULL'):
+        if p not in pages:
+            anomalies.append(('parent inconnu', r, 'parent ' + p))
+    for (k, n) in db.execute("SELECT cle, count(DISTINCT route) FROM ref_placement WHERE emplacement LIKE 'principal%' GROUP BY cle HAVING count(DISTINCT route) > 1"):
+        anomalies.append(('même mot-clé principal sur plusieurs pages', k, str(n) + ' pages'))
+    db.executemany('INSERT INTO ref_anomalie VALUES(?,?,?)', anomalies)
+    bilan['anomalies'] = dict(db.execute('SELECT genre, count(*) FROM ref_anomalie GROUP BY genre').fetchall())
