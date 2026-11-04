@@ -46,6 +46,29 @@ La mémoire est **mesurée** sur une liste de questions SEO de référence, cons
 
 Les phases 0 et 1 avancent en parallèle de la réception des données.
 
+## La boucle SEO, reprise d'un système éprouvé
+
+Source : la vidéo de Jon Volio sur son système d'agents SEO, août 2026, transcription fournie par l'utilisateur. Elle rejoint la recherche : les données et les calculs d'abord, l'IA pour trancher et écrire.
+
+- **Collecte :** Search Console, sitemap, inspection d'URL et, plus tard, la fiche Google Business. Tout est stocké dans le cerveau.
+- **Détecteurs sans IA, chaque lundi :** opportunités (positions 8 à 20), baisses, requêtes nouvelles et perdues, cannibalisation, problèmes d'indexation. L'IA n'intervient que pour arbitrer, par exemple sur une cannibalisation.
+- **Mesure à 7, 14 et 21 jours** de chaque modification publiée, relue automatiquement dans le rapport du lundi. Sans cette mesure, aucune modification ne prouve rien.
+- **Brief SEO figé** avant toute écriture : intention, appel à l'action unique, sources vérifiées, liens internes, longueur. Un agent contradicteur (Sam) le conteste jusqu'à ce qu'il tienne.
+- **Production en cinq temps :** écriture, passe de style pour retirer les tics d'écriture IA, vérification des sources, données structurées (JSON-LD), relecture éditoriale. La marque guide chaque étape.
+- **Publication :** signal d'indexation (IndexNow, demande Search Console), puis entrée dans la mesure J+7, J+14, J+21.
+- **Dossier de marque :** construit à partir de ce qu'on sait déjà. On ne pose jamais une question dont on a la réponse.
+- **Barème d'autonomie :**
+
+| Niveau | Exemples | Autonomie |
+|---|---|---|
+| Observer | collecter, lire, comparer, rapporter | Automatique |
+| Réparer | relancer une collecte, resynchroniser | Automatique, journalisé |
+| Proposer | brief, page, title, méta | Validé par l'utilisateur |
+| Changements larges | navigation, données structurées globales, promesses sensibles | Plan validé, puis exécution |
+| Détruire | supprimer ou rediriger une page | Toujours par l'utilisateur |
+
+- **Plus tard :** avis Google relevés toutes les 6 heures ; réponse proposée pour 4 et 5 étoiles, alerte immédiate pour 1 à 3 étoiles.
+
 ## Garde-fous
 
 - Les données et clés restent hors Git (`.runtime/`). Les exports sont des sources, jamais des autorisations.

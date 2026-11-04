@@ -2,6 +2,36 @@
 
 Proposition du 4 novembre 2026, **à discuter avant tout import**. Phase 3 de `docs/FEUILLE_DE_ROUTE_SEO_LBT.md`. Inventaire des données : `.runtime/lbt/INVENTAIRE.md`.
 
+## Ce que la recherche du 4 novembre change
+
+La recherche approfondie (rapport hors Git : `reports/Mémoire et RAG pour données SEO.md`) confirme les quatre couches et tranche cinq points :
+
+1. **La mémoire est une base qu'on interroge, pas un RAG.** Sur des questions de filtre, de comptage ou d'absence, un RAG vectoriel obtient 0 % de réponses exactes, contre 55 % pour une requête sur la base suivie d'une rédaction par le modèle (TAG, mesuré). Nina appelle une dizaine d'**outils SQL nommés**, par exemple `plan_mots_cles_page(url)`, `pages_sans_mot_cle_principal(silo)`, `mots_cles_concurrents_sans_page()`, `pages_orphelines()` et `problemes_audit(url)`. Le serveur calcule, le modèle rédige : chaque nombre cité vient d'une ligne.
+2. **Pas de GraphRAG ni de LightRAG.** Le graphe existe déjà dans les colonnes. Il est calculé depuis SQLite : orphelines, profondeur, PageRank interne, liens hors silo.
+3. **Recherche lexicale dans SQLite (FTS5)**, avec suppression des accents (`remove_diacritics 2`) et racinisation Snowball française faite en Python. Un index `trigram` couvre les URL et les fautes de frappe. **Qdrant n'est qu'une copie jetable**, reconstructible ; la fusion entre lexical et vecteurs se fait en Python.
+4. **Modèle d'embeddings choisi sur nos questions** : `nomic-embed-text` (actuel), `bge-m3`, `qwen3-embedding:0.6b` et `embeddinggemma-2:270m`. Un reranker n'est ajouté que si le banc d'essai le justifie (Ollama n'en propose pas).
+5. **PDF Figma lus par la géométrie** (PyMuPDF, chaque texte rattaché à sa carte), avec un contrôle « caractères extraits = caractères rattachés ». **Dépôt du site lu depuis le HTML construit**, pour les titles, metas, H1, liens et JSON-LD ; Graphify ne sert qu'en option, en `--code-only`.
+
+**Visualisation :** graphe force-graph (Canvas) dans la bibliothèque, onglet Visualize de Qdrant pour une première vue des vecteurs, export Obsidian en lecture seule.
+
+**Ordre de mise en œuvre :**
+
+| Étape | Contenu |
+|---|---|
+| 0 | Questions de référence |
+| 1 | Couche brute avec rapport d'import |
+| 2 | Référentiel et table des conflits |
+| 3 | Outils SQL et graphe |
+| 4 | PDF Figma |
+| 5 | Fiches, FTS5, Qdrant et banc d'essai des modèles |
+| 6 | Inventaire du site |
+| 7 | Visualisation |
+| 8 | Search Console, GA4 et catalogue |
+
+Les étapes 1 à 3, sans aucun vecteur, devraient déjà répondre à la plupart des questions.
+
+**Évaluation :** 60 à 100 questions de référence, chacune avec sa route attendue (SQL, texte, mixte ou refus) et les lignes qui la justifient. Avec 50 questions, un taux de 80 % a une marge d'environ ±11 points.
+
 ## Les trois exigences
 
 1. **Ne perdre aucune donnée :** chaque ligne de chaque fichier est conservée telle quelle, avec sa provenance. Tout le reste en découle et peut être reconstruit.
