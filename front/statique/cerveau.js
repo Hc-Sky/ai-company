@@ -194,7 +194,23 @@
     }
   }
 
+  // Plein écran : la section entière (filtres, vue, légende) ; Échap ou le même bouton pour sortir.
+  function pleinEcran(section) {
+    const bouton = section.querySelector("[data-plein-ecran]");
+    if (!bouton || bouton.dataset.pret) return; bouton.dataset.pret = "1";
+    const maj = () => { const actif = document.fullscreenElement === section || section.classList.contains("plein-ecran");
+      bouton.textContent = actif ? "↙" : "⛶"; bouton.setAttribute("aria-label", actif ? "Quitter le plein écran" : "Plein écran"); bouton.title = bouton.getAttribute("aria-label"); };
+    bouton.addEventListener("click", () => {
+      if (section.requestFullscreen && document.fullscreenEnabled) {
+        if (document.fullscreenElement === section) document.exitFullscreen(); else section.requestFullscreen();
+      } else { section.classList.toggle("plein-ecran"); document.body.classList.toggle("carte-plein-ecran", section.classList.contains("plein-ecran")); maj(); }
+    });
+    document.addEventListener("fullscreenchange", maj);
+    section.addEventListener("keydown", e => { if (e.key === "Escape" && section.classList.contains("plein-ecran")) { section.classList.remove("plein-ecran"); document.body.classList.remove("carte-plein-ecran"); maj(); } });
+  }
+
   function tout() {
+    document.querySelectorAll("[data-cerveau-graphe], [data-cerveau-vecteurs]").forEach(pleinEcran);
     document.querySelectorAll("[data-cerveau-graphe]").forEach(s => reseau(s).catch(e => { s.querySelector("[data-canevas]").textContent = "Réseau indisponible : " + e.message; }));
     document.querySelectorAll("[data-cerveau-vecteurs]").forEach(s => carte(s).catch(e => { s.querySelector("[data-chargement]").textContent = "Carte indisponible : " + e.message; }));
   }
