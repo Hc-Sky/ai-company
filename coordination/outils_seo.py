@@ -277,6 +277,21 @@ def rechercher(question, limite=8, genre=None, chemin=None):
     return recherche.rechercher(question, limite=limite, genre=genre, chemin=chemin)
 
 
+def performances_google(jours=28, chemin=None):
+    """Search Console : détecteurs du lundi sur les derniers jours disponibles, ou l'état de la connexion si rien n'est branché."""
+    from coordination import google_seo
+    etat = google_seo.etat(chemin)
+    if not etat['lignes']:
+        return {'erreur': 'Search Console non branchée : aucune donnée de clics, impressions ou positions', 'etat': etat}
+    return {'etat': etat, **google_seo.detecteurs(jours=jours, chemin=chemin)}
+
+
+def mesures_modifications(chemin=None):
+    """Chaque page publiée ou modifiée, mesurée à J+7, J+14 et J+21 contre la semaine d'avant."""
+    from coordination import google_seo
+    return google_seo.mesurer_modifications(chemin)
+
+
 # Catalogue des outils, pour l'agent : nom, description en français, paramètres.
 OUTILS = {
     'trouver_page': (trouver_page, 'Retrouver une page par son URL, son titre ou un mot-clé approchant.'),
@@ -297,6 +312,8 @@ OUTILS = {
     'pagerank': (pagerank, 'Pages qui concentrent la force des liens internes.'),
     'liens_hors_silo': (liens_hors_silo, 'Liens de contenu qui traversent deux silos, contraires à la règle.'),
     'ancres_vers': (ancres_vers, "Ancres utilisées vers une page et leur répétition."),
+    'performances_google': (performances_google, 'Search Console : opportunités (positions 8 à 20), baisses, requêtes nouvelles ou perdues, cannibalisation réelle, pages du plan jamais vues.'),
+    'mesures_modifications': (mesures_modifications, 'Effet de chaque modification publiée à J+7, J+14 et J+21.'),
     'rechercher': (rechercher, 'Recherche libre dans les fiches du cerveau (formulation approximative, sujet, règle) ; genre facultatif : page, mot_cle, regle, gabarit, page_concurrente.'),
 }
 

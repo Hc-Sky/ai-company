@@ -41,3 +41,8 @@ typing_extensions==4.16.0
 urllib3==2.8.0
 uvicorn==0.54.0
 snowballstemmer==3.0.1
+google-auth==2.60.0
+cryptography==50.0.2
+pyasn1==0.6.5
+pyasn1_modules==0.4.2
+cffi==2.1.1

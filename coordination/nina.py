@@ -46,6 +46,8 @@ INTENTIONS = [
     (r'phase 1', [('pages', {'phase': 'Phase 1'})]), (r'phase 2', [('pages', {'phase': 'Phase 2'})]),
     (r'blog|article|guide', [('pages', {'type_page': 'guide'}), ('mots_cles_sans_page', {'intention': 'Informational', 'limite': 20})]),
     (r'\bsilo', [('silos', {})]), (r'accueil|home', [('plan_page', {'route': '/'})]),
+    (r'clic|impression|position|trafic|search console|google|visibilite|performance|baisse|progress', [('performances_google', {})]),
+    (r'mesure|effet|resultat de|depuis la publication|modification', [('mesures_modifications', {})]),
 ]
 DOMAINES = {'tout bon': 'toutetbon.fr', 'toutetbon': 'toutetbon.fr', 'firmin': 'firmin-traiteur.com', 'giry': 'giry-traiteur.com', 'tableaux paris': 'tableauxparis.com'}
 
@@ -113,6 +115,16 @@ def dossier(resultats):
     return texte[:MAX_DOSSIER]
 
 
+def donnees_absentes():
+    """Ce qui manque vraiment, au moment de la question : Search Console disparaît de la liste dès qu'elle a des données."""
+    from coordination import google_seo
+    try:
+        branchee = bool(google_seo.etat()['lignes'])
+    except Exception:
+        branchee = False
+    return ('' if branchee else 'Search Console, Google Analytics, ') + 'catalogue produits (prix, compositions), suivi de position : non encore branchés.'
+
+
 def consigne(question, texte_dossier, deuxieme_tour=False):
     profil = PROFIL.read_text() if PROFIL.is_file() else ''
     catalogue = '\n'.join(f'- {nom} : {desc}' for nom, (_, desc) in o.OUTILS.items())
@@ -125,7 +137,7 @@ def consigne(question, texte_dossier, deuxieme_tour=False):
 - N'écris aucun chiffre (volume, KD, position, trafic, nombre de pages) qui ne figure pas dans le dossier. Pas d'estimation présentée comme un fait.
 - Dates des données : {DATES}
 - Distingue le site à construire (statut a_construire), la vision long terme (statut vision) et le site actuel (audit).
-- Les recommandations sont des hypothèses argumentées ; dis ce qui demanderait une donnée absente. Données absentes : {ABSENTES}
+- Les recommandations sont des hypothèses argumentées ; dis ce qui demanderait une donnée absente. Données absentes : {donnees_absentes()}
 - Cite tes sources dans « sources » : outil et élément (route, mot-clé, domaine).
 - Réponse en français, en Markdown, structurée et concise (350 mots au plus), d'abord la réponse directe, puis le détail utile.
 - {"Deuxième tour : réponds maintenant avec ce dossier, outils_supplementaires doit être vide." if deuxieme_tour else "S'il manque un résultat qu'un outil du catalogue fournirait, demande-le dans outils_supplementaires (3 au plus, parametres_json en JSON) et réponds au mieux en attendant."}

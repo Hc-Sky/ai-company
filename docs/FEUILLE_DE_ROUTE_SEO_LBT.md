@@ -36,7 +36,7 @@ La mémoire est **mesurée** sur une liste de questions SEO de référence, cons
 | Phase | Contenu | Fini quand |
 |---|---|---|
 | 0. Préparer | FileVault, sauvegarde hors machine, sauvegarde complète puis archivage du laboratoire, nouveau projet Paperclip | Mac chiffré et sauvegardé ; l'Atelier n'affiche plus rien du laboratoire |
-| 1. Accès Google | Compte de service en lecture seule sur Search Console et GA4, clé hors Git, test de lecture | Une requête Search Console et une requête GA4 répondent |
+| 1. Accès Google | Compte de service en lecture seule sur Search Console et GA4, clé hors Git, test de lecture. **Connecteur prêt et testé sur des réponses simulées** (`coordination/google_seo.py`, `ops/google-seo.py`, guide `docs/ACCES_GOOGLE.md`) ; en attente des accès de l'entreprise | Une requête Search Console et une requête GA4 répondent |
 | 2. Inventaire | Chaque fichier : format, contenu, qualité, doublons, contradictions (par exemple catalogue contre maquette) | Inventaire validé par l'utilisateur |
 | 3. Mémoire | Référentiel, recherche dans les textes, graphe ; questions de référence | Au moins 80 % de bonnes sources sur les questions de référence ; graphe validé |
 | 4. Expert SEO | « Demander à Nina » : une question, une recherche ciblée, un appel Codex isolé, une réponse sourcée (environ 20 000 tokens, sans le circuit complet d'une mission) | Réponses justes sur les questions de référence |

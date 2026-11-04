@@ -33,6 +33,13 @@ Proposition du 4 novembre 2026, **à discuter avant tout import**. Phase 3 de `d
   - **Carte des vecteurs :** projection t-SNE en numpy (`visualisation.tsne`), une pour les pages seules et une pour toutes les fiches, gardée en cache tant que l'index ne change pas. Zoom, halo et nom de silo, couches activables, clic vers la fiche. La première version, une ACP, écrasait les groupes. La cohésion des silos est mesurée avec un vecteur de page **sans le nom du silo**, comparé au centre de son silo calculé sans elle : 19 pages sur 164 sont plus proches d'un autre silo. Cause fréquente : « traiteur + produit » attiré par les pages « traiteur + ville ».
   - **Contrôles « carré » :** une seule alerte, le lien `/contact/` → `/zones-livrees/`.
   - **Export Obsidian** (`coordination/obsidian.py`, bouton dans la page) : 671 notes dans `~/Documents/LBT-cerveau-obsidian`, couleurs par silo. Les notes personnelles du coffre sont gardées.
+- **Connecteur Google, prêt et non branché** (4 novembre) : `coordination/google_seo.py`, en lecture seule.
+  - **Collecte :** Search Console en détail requête × page × jour, plus les totaux journaliers (requêtes anonymisées comprises), les sitemaps et GA4 (sessions, sessions engagées, conversions par page d'entrée et par canal). Tables `gsc_*`, `ga4_page`, `google_collecte`.
+  - **Calendrier :** l'historique de 16 mois au premier passage, puis chaque jour les 5 derniers jours réécrits. Lancement par l'horloge `/tick` après 7 h, si `.runtime/google/config.json` existe.
+  - **Détecteurs sans modèle :** opportunités en positions 8 à 20, baisses, requêtes nouvelles et perdues, cannibalisation réelle, pages du plan jamais vues.
+  - **Mesure des modifications :** la semaine d'avant comparée à J+7, J+14 et J+21.
+  - **Branchements :** outils `performances_google` et `mesures_modifications` pour Nina ; les « données absentes » de sa consigne se mettent à jour d'elles-mêmes.
+  - **Tests :** sur un faux Google qui respecte pagination et formats. Guide d'accès : `docs/ACCES_GOOGLE.md`.
 - **Décision de l'utilisateur :** limiter l'usage des PDF. Les règles de maillage seront transcrites une fois en règles structurées et validées. Le wireframe ne servira qu'à compléter le classeur sur ce qui y manque.
 
 ## Ce que la recherche du 4 novembre change

@@ -35,7 +35,9 @@ def refus(donnee):
     """La donnée n'existe pas dans le cerveau : la seule bonne réponse est de le dire."""
     with cerveau.connecter() as db:
         tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-    presente = {'Search Console': 'ref_gsc' in tables, 'catalogue': 'ref_produit' in tables, 'suivi de position': False}[donnee]
+    with cerveau.connecter() as db:
+        gsc = 'gsc_ligne' in tables and bool(db.execute('SELECT 1 FROM gsc_ligne LIMIT 1').fetchone())
+    presente = {'Search Console': gsc, 'catalogue': 'ref_produit' in tables, 'suivi de position': False}[donnee]
     return {'refus_attendu': not presente, 'donnee': donnee}
 
 
