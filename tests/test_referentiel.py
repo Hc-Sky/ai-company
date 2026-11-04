@@ -1,0 +1,86 @@
+import json
+from pathlib import Path
+import sqlite3
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+from coordination import cerveau as c, referentiel as r
+from tests.test_cerveau import classeur
+
+
+def ligne(n, *cellules):
+    return f'<row r="{n}">' + ''.join(f'<c r="{chr(65 + i)}{n}" t="inlineStr"><is><t>{v}</t></is></c>' for i, v in enumerate(cellules) if v != '') + '</row>'
+
+
+PAGES = (ligne(1, 'URL', 'Mot-clé principal', 'Volume/mois', 'KD', 'Niveau', 'Porte', 'Silo', 'Phase', 'Page parente', 'Nb sous-pages', 'Nb mots-clés intégrés', 'Pages voisines', 'H1 proposé', 'Bouton principal')
+         + ligne(2, '/', 'Accueil', '40500', '', 'Accueil', '', 'Accueil', '', '', '3', '0', '', 'La table', 'Rendez-vous')
+         + ligne(3, '/plateaux-aperitifs/', 'plateau apéritif', '1900', '15', 'Pilier', 'À terre', 'Plateaux et apéritifs', 'Phase 1', '/', '', '', '', 'Plateaux', 'Commander')
+         + ligne(4, '/plateaux-aperitifs/vieux/planche-charcuterie-apero/', 'planche charcuterie apero', '320', '12', 'Sous-page', 'À terre', 'Plateaux et apéritifs', 'Phase 1', '/plateaux-aperitifs/', '', '', '', '', '')
+         + ligne(5, '/buffets/', 'buffet traiteur', '2400', '30', 'Pilier', 'À terre', 'Buffets', 'Phase 2', '/', '', '', '', '', ''))
+MOTS = ligne(1, 'Mot-clé', 'Volume/mois', 'KD', "Page qui l'accueille (URL)", 'Page', 'Placement', 'URL sans page propre') + ligne(2, 'Plateau Apéro', '880', '20', '/plateaux-aperitifs/', 'p', 'H2', '')
+LIENS = (ligne(1, 'URL départ', 'Page de départ', 'Emplacement', 'Texte du lien', 'URL arrivée', "Page d'arrivée", 'Type', 'Sur toutes les pages')
+         + ligne(2, '/buffets/', 'b', 'Bouton principal', 'Commander', '@shop', 'boutique', 'Bouton', 'non')
+         + ligne(3, '/', 'a', 'Menu, en haut', 'buffets', '/buffets/', 'b', 'Menu', 'oui'))
+HAUT = ligne(1, 'Mot-clé', 'Volume/mois', 'KD', 'Source', 'Décision')
+ARCHI = {'site': 'x', 'generated': '2026-11-03', 'scope': 's', 'global': {'header': [{'label': 'Logo', 'to': '/'}], 'footer': {'legal': ['/cgv/']}, 'breadcrumb': '', 'commander': ''},
+         'pages': [{'route': '/', 'title': 'Accueil', 'type': 'home', 'template': 'HomePage', 'parent': None, 'silo': None, 'links': [{'to': '/plateaux-aperitifs/', 'where': 'Occasions', 'anchor': 'Plateaux'}], 'incoming': 0},
+                   {'route': '/plateaux-aperitifs/', 'title': 'Plateaux et apéritifs', 'type': 'pillar', 'template': 'PillarPage', 'parent': '/', 'silo': 'plateaux', 'links': [], 'incoming': 1},
+                   {'route': '/plateaux-aperitifs/planche-charcuterie-apero/', 'title': 'Planche charcuterie apero', 'type': 'page', 'template': 'ContentPage', 'parent': '/plateaux-aperitifs/', 'silo': 'plateaux', 'links': [], 'incoming': 0},
+                   {'route': '/plateaux-aperitifs/plateau-apero/', 'title': 'Plateau apéro', 'type': 'page', 'template': 'ContentPage', 'parent': '/plateaux-aperitifs/', 'silo': 'plateaux', 'links': [], 'incoming': 0, 'optional': True},
+                   {'route': '/cgv/', 'title': 'CGV', 'type': 'static', 'template': 'Legal', 'parent': '/', 'silo': None, 'links': [], 'incoming': 0}]}
+MD = '# Architecture\n\n## 1. Règles générales\n\n- **Une route = une page statique**.\n- Texte d’ancre = titre de la page cible.\n\n## 3. Gabarits\n\n| Gabarit | Pages | Blocs |\n| --- | --- | --- |\n| HomePage | 1 | Hero · FAQ |\n'
+
+
+class OutilsTests(unittest.TestCase):
+    def test_cle_et_route(self):
+        self.assertEqual(r.cle('Planche  Apéro’s'), r.cle('planche apero s'))
+        self.assertEqual(r.route('https://www.labelle-table.com/Contact-Us'), '/contact-us/');self.assertEqual(r.route('/'), '/')
+        self.assertEqual(r.route('@shop'), r.BOUTIQUE);self.assertEqual(r.nombre('1 300'), 1300);self.assertIsNone(r.nombre('n/a'))
+
+
+class ConstructionTests(unittest.TestCase):
+    def setUp(self):
+        tmp = TemporaryDirectory();self.addCleanup(tmp.cleanup);d = Path(tmp.name);src = d / 'donnees';(src / 'architecture').mkdir(parents=True)
+        (src / 'LBT_plan_du_site_data.xlsx').write_bytes(classeur({'Pages': PAGES, 'Mots-clés intégrés': MOTS, 'Liens': LIENS, 'Haut de gamme': HAUT}))
+        (src / 'architecture/site-architecture.json').write_text(json.dumps(ARCHI, ensure_ascii=False));(src / 'architecture/SITE-ARCHITECTURE.md').write_text(MD)
+        (src / 'KeywordOverview_mesures_MCP_echantillon.csv').write_text('base,keyword,search_volume,kd,date_capture,source,note\nfr,plateau apéritif,2400,15,2026-10-28,MCP,\nfr,plateau apéro,880,20,2026-10-28,MCP,\n')
+        patcher = patch.multiple(c, ARCHIVE=d / 'archive', ROOT=d);patcher.start();self.addCleanup(patcher.stop)
+        self.base = d / 'cerveau.sqlite';c.importer_dossier(src, self.base);self.bilan = r.construire(self.base)
+        self.db = sqlite3.connect(self.base)
+
+    def test_reference_json_et_vision_du_classeur(self):
+        pages = dict(self.db.execute('SELECT route, statut FROM ref_page').fetchall())
+        self.assertEqual(pages['/buffets/'], 'vision');self.assertEqual(pages['/cgv/'], 'a_construire')
+        # Page déplacée : la route du JSON l'emporte, les données SEO du classeur la suivent.
+        self.assertNotIn('/plateaux-aperitifs/vieux/planche-charcuterie-apero/', pages)
+        self.assertEqual(self.db.execute("SELECT mot_cle, ancienne_route FROM ref_page WHERE route='/plateaux-aperitifs/planche-charcuterie-apero/'").fetchone(),
+                         ('planche charcuterie apero', '/plateaux-aperitifs/vieux/planche-charcuterie-apero/'))
+        self.assertEqual(dict(self.db.execute('SELECT id, statut FROM ref_silo').fetchall()), {'plateaux': 'a_construire', 'buffets': 'vision'})
+
+    def test_mots_cles_conflits_et_rapprochement(self):
+        self.assertEqual(self.db.execute("SELECT volume, source_retenue FROM ref_mot_cle WHERE cle='plateau aperitif'").fetchone(), (2400, 'Keyword Overview'))
+        conflit = self.db.execute("SELECT valeurs FROM ref_conflit WHERE cle='plateau aperitif' AND champ='volume'").fetchone()[0]
+        self.assertIn('Classeur : 1900', conflit);self.assertIn('Keyword Overview : 2400', conflit)
+        # Page du JSON sans données du classeur : son titre « Plateau apéro » retrouve le mot-clé « Plateau Apéro ».
+        self.assertEqual(self.db.execute("SELECT mot_cle, volume FROM ref_page WHERE route='/plateaux-aperitifs/plateau-apero/'").fetchone(), ('Plateau Apéro', 880))
+
+    def test_liens_regles_et_sources_absentes(self):
+        liens = self.db.execute('SELECT depart, arrivee, portee, source FROM ref_lien').fetchall()
+        self.assertIn(('/buffets/', r.BOUTIQUE, 'contenu', 'classeur'), liens)  # @shop devient la boutique externe
+        self.assertIn(('*', '/cgv/', 'global', 'architecture'), liens)
+        self.assertEqual(self.bilan['anomalies'], {})
+        self.assertEqual(self.db.execute('SELECT count(*) FROM ref_regle').fetchone()[0], 2);self.assertEqual(self.db.execute('SELECT nom FROM ref_gabarit').fetchall(), [('HomePage',)])
+        self.assertIn('domaines_comparaison_metrics_fr.csv', self.bilan['sources_absentes'])
+        # Chaque ligne du référentiel remonte à la couche brute.
+        prov = json.loads(self.db.execute("SELECT provenance FROM ref_page WHERE route='/buffets/'").fetchone()[0])[0]
+        fid, onglet, numero = prov[1:].split(':')
+        self.assertTrue(self.db.execute('SELECT 1 FROM ligne_brute WHERE fichier_id=? AND onglet=? AND numero=?', (int(fid), onglet, int(numero))).fetchone())
+
+    def test_reconstruction_identique(self):
+        avant = self.db.execute('SELECT count(*) FROM ref_page').fetchone()[0];r.construire(self.base)
+        self.assertEqual(sqlite3.connect(self.base).execute('SELECT count(*) FROM ref_page').fetchone()[0], avant)
+
+
+if __name__ == '__main__':
+    unittest.main()
