@@ -216,6 +216,10 @@ def detail(iid:str):
         if job and job.get('visuels'):
             from coordination import visuels
             out['visuels'],out['visuels_erreurs']=visuels.affichables(job,m.work(job)),visuels.erreurs(job)
+        out['cartes'],out['cartes_erreurs']=[],[]
+        if job and job.get('rendus'):
+            from coordination import rendus
+            out['cartes'],out['cartes_erreurs']=rendus.affichables(job,m.work(job)),rendus.erreurs(job)
         out.update(description=issue.get('description',''),brief_sha256=m.fingerprint(issue),card=None,documents={},steps=[],usage=None)
         if not job:return out
         out['clarifications']=m.dialogue.transcript(job)

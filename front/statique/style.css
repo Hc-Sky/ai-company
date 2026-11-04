@@ -1522,3 +1522,41 @@ a.resultat:hover { border-color: var(--bordure-forte); box-shadow: var(--ombre-h
   .barre-rapport-piste { grid-column: 1 / -1; grid-row: 2; }
   .rapport-nouveau { flex-wrap: wrap; }
 }
+
+/* Carte interactive d'une mission (front/statique/carte.js) */
+.carte-rendu { margin: 0 0 16px; border: 1px solid var(--bordure); border-radius: var(--rayon-grand); background: var(--surface); overflow: hidden; }
+.carte-titre { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 12px 14px; border-bottom: 1px solid var(--bordure); font-weight: 600; }
+.carte-titre .meta { margin-left: auto; font-weight: 400; }
+.carte-scene { position: relative; height: min(68vh, 620px); min-height: 360px; background: var(--surface-douce); background-image: radial-gradient(var(--bordure) 1px, transparent 1px); background-size: 22px 22px; touch-action: none; }
+.carte-scene svg { display: block; width: 100%; height: 100%; cursor: grab; outline: none; }
+.carte-scene svg:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.carte-scene.glisse svg { cursor: grabbing; }
+.carte-noeud { cursor: pointer; outline: none; }
+.carte-noeud:focus-visible rect:first-child { stroke: var(--accent); stroke-width: 2.5; }
+.carte-outils { position: absolute; top: 10px; right: 10px; display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; max-width: calc(100% - 20px); }
+.carte-bouton { min-width: 34px; height: 34px; padding: 0 8px; border: 1px solid var(--bordure); border-radius: 8px; background: var(--verre); color: var(--texte); font: inherit; font-size: 14px; cursor: pointer; box-shadow: var(--ombre); }
+.carte-bouton:hover { background: var(--accent-survol); }
+.carte-bouton:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.carte-bascule { font-size: 12px; font-weight: 600; }
+.carte-bascule[aria-pressed="false"] { color: var(--texte-pale); }
+.carte-bulle { position: absolute; z-index: 2; max-width: min(340px, calc(100% - 16px)); padding: 10px 12px; border: 1px solid var(--bordure); border-radius: var(--rayon); background: var(--surface); box-shadow: var(--ombre-haute); font-size: 13px; pointer-events: none; }
+.carte-bulle strong { display: block; margin-bottom: 2px; }
+.carte-bulle .meta { display: block; }
+.carte-bulle p { margin: 6px 0; color: var(--texte); }
+.carte-bulle ul { margin: 6px 0; padding-left: 16px; color: var(--texte-doux); }
+.carte-legende { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 10px 14px; border-top: 1px solid var(--bordure); font-size: 13px; color: var(--texte-doux); }
+.carte-legende span { display: inline-flex; align-items: center; gap: 6px; }
+.carte-legende i { width: 10px; height: 10px; border-radius: 3px; }
+.carte-legende .legende-trait i { width: 18px; height: 0; border-radius: 0; border-top: 2px dashed var(--texte-pale); }
+.carte-legende .legende-lien i { border-top-color: var(--accent); }
+.carte-legende small { margin-left: auto; color: var(--texte-pale); }
+.carte-liste { padding: 10px 14px; border-top: 1px solid var(--bordure); font-size: 14px; }
+.carte-liste summary { cursor: pointer; color: var(--texte-doux); font-weight: 600; }
+.carte-liste ul { list-style: none; margin: 8px 0; padding: 0; }
+.carte-liste li { padding: 4px 0 4px calc(var(--niveau, 0) * 18px); }
+.carte-liste-detail { display: block; color: var(--texte-doux); }
+.carte-rendu.agrandie { position: fixed; inset: 12px; z-index: 50; margin: 0; display: flex; flex-direction: column; box-shadow: var(--ombre-haute); }
+.carte-rendu.agrandie .carte-scene { flex: 1; height: auto; }
+.carte-rendu.agrandie .carte-liste { display: none; }
+body.carte-plein-ecran { overflow: hidden; }
+@media (max-width: 640px) { .carte-scene { height: 60vh; min-height: 320px; } .carte-legende small { margin-left: 0; } }

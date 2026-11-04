@@ -13,6 +13,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="/statique/icones/favicon-32.png">
   <script src="/statique/htmx.min.js" defer></script>
   <script src="/statique/agence.js" defer></script>
+  <script src="/statique/carte.js" defer></script>
   {% block scripts %}{% endblock %}
 </head>
 <body hx-boost="{{ 'false' if sans_boost else 'true' }}" data-mission="{{ detail.id if detail else '' }}">

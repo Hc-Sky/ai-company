@@ -12,7 +12,7 @@ import sys
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
-from coordination import missions as m,lessons,dossier,metiers,visuels
+from coordination import missions as m,lessons,dossier,metiers,rendus,visuels
 from coordination.lifecycle import maintenance
 from observability.tracing import traced,trace_id,flush
 from rag.common import clients
@@ -152,7 +152,7 @@ def bloc_controle(job,folder,stage):
     fournis=set((job.get('context_pack') or {}).get('WRITER',{}).get('fournis',[]))
     if cites:job.setdefault('context_pack',{})['couverture']={'citees':cites,'fournies':sorted(set(cites)&fournis),'taux':round(100*len(set(cites)&fournis)/len(cites))}
     if inconnues:bloc+='URL citées absentes des manifestes, à vérifier en priorité : '+', '.join(inconnues[:10])+'.\n'
-    bloc+=releve_visuels
+    bloc+=releve_visuels+rendus.releve(job,folder)
     if 'REPRISE' in stage:
         numero=job['reprises'][-1]['numero']
         ecart=dossier.differences(dossier.lire(folder/'execution'/('reprise-'+str(numero))/'livrable.md'),texte,regle['longueur_max_differences'])
@@ -188,6 +188,7 @@ Pour chaque source trouvée par une recherche native et utilisée dans le cadrag
     text+=professions.guidance(job,folder,selected_role)
     text+=metiers.consignes(job,folder,selected_role,None if role=='CMO' else m.plan(job))
     text+=visuels.consignes(selected_role,None if role=='CMO' else m.plan(job))
+    text+=rendus.consignes(selected_role,None if role=='CMO' else m.plan(job))
     if 'REPRISE' in stage:text+=bloc_reprise(job)
     if role!='CMO':text+='''
 ## Format de réponse
@@ -196,7 +197,7 @@ Ne lancer aucune commande pour écrire : chaque fichier demandé se rend dans la
     if role=='CMO':return text+'''
 Consulter d’abord le contexte et les réponses déjà données. Si un élément indispensable manque, ready=false et missing_information contient une à trois questions ciblées, claires et distinctes. Ne pas redemander une précision déjà fournie ; demander seulement ce qui change réellement le résultat. Ne pas supposer le destinataire, l’objectif ou le format s’ils sont essentiels et inconnus. Une demande suffisamment précise peut être cadrée directement. Une capacité indisponible ne se résout pas en demandant des accès secrets : expliquer la limite.
 Ne lancer aucune commande et n’écrire aucun fichier : répondre en un seul message final, qui contient le cadrage (maximum 400 mots, français accessible) entre <cadrage.md> et </cadrage.md>, puis le JSON entre <cadrage.json> et </cadrage.json>. Le superviseur enregistre ces deux blocs dans execution/. Proposer un objectif précis, les livrables, les limites, les sources nécessaires et l’équipe du parcours dans capacites.json, ou CMO → WRITER → QA pour une mission historique. La demande utilisateur doit être traitée dans le périmètre documentaire pris en charge : analyse, benchmark ou contenu ; pour une demande hors périmètre ou privée sans source autorisée, ready=false et expliquer les informations/capacités manquantes. Ne pas produire le résultat final.
-JSON avec exactement : type (analyse, benchmark ou contenu ; indisponible uniquement si capacites.json le prévoit), summary (texte), deliverables (1 à 5 textes ; vide permis si indisponible), source_ids (liste des doc_id nécessaires du manifeste), team (équipe exacte du parcours dans capacites.json ; ["CMO","WRITER","QA"] pour une mission historique sans catalogue ; [] si indisponible), metier (identifiant de la section Métiers disponibles, ou ""), visuels (nombre d’images prévues, 0 à 3), ready (booléen), missing_information (liste de textes, vide si ready=true ou indisponible), publication_authorized=false. Chaque source proposée doit être présente. Aucun champ de commande, URL d'outil ou permission. En cas de capacité indisponible, les règles de la section Capacités disponibles prévalent sur la proposition de mission documentaire : ne pas substituer une prestation différente.
+JSON avec exactement : type (analyse, benchmark ou contenu ; indisponible uniquement si capacites.json le prévoit), summary (texte), deliverables (1 à 5 textes ; vide permis si indisponible), source_ids (liste des doc_id nécessaires du manifeste), team (équipe exacte du parcours dans capacites.json ; ["CMO","WRITER","QA"] pour une mission historique sans catalogue ; [] si indisponible), metier (identifiant de la section Métiers disponibles, ou ""), visuels (nombre d’images courtes prévues, 0 à 3), rendus (liste des rendus choisis dans Rendus possibles, [] sinon), ready (booléen), missing_information (liste de textes, vide si ready=true ou indisponible), publication_authorized=false. Chaque source proposée doit être présente. Aucun champ de commande, URL d'outil ou permission. En cas de capacité indisponible, les règles de la section Capacités disponibles prévalent sur la proposition de mission documentaire : ne pas substituer une prestation différente.
 '''
     text+='\n## Cadrage accepté\n'+(folder/'execution/cadrage.json').read_text()+'\n'
     if role=='WRITER' and stage!='WRITER':text+=bloc_production(job,folder,stage)
@@ -208,7 +209,7 @@ Rendre uniquement le livrable, dans un bloc <livrable.md> de la réponse finale,
 Partir de la version refusée, donnée ci-dessus. Ne rouvrir une source que si le motif demande un fait absent du dossier. Réécrire le livrable, rendu dans un bloc <livrable.md>, pour répondre précisément au motif du refus, y compris s’il demande un autre format ou une autre longueur, dans le périmètre du cadrage accepté. Écrire execution/corrections.md : ce qui a changé et pourquoi. Ne modifier ni le cadrage ni les preuves. Ne pas rédiger de verdict QA.
 '''
     if stage=='WRITER_REVISION' or stage.endswith('_FIX') and role=='WRITER':return text+'''
-Traiter les défauts listés ci-dessus. Une seule correction autorisée : rendre le livrable corrigé dans un bloc <livrable.md> et, si le défaut les concerne, les visuels dans leurs blocs <visuel-N.html>, puis la liste des corrections dans un bloc <corrections.md>. Ne modifier ni le cadrage ni les preuves.
+Traiter les défauts listés ci-dessus. Une seule correction autorisée : rendre le livrable corrigé dans un bloc <livrable.md> et, si le défaut les concerne, les visuels dans leurs blocs <visuel-N.html> et la carte dans son bloc <carte.json>, puis la liste des corrections dans un bloc <corrections.md>. Ne modifier ni le cadrage ni les preuves.
 '''
     return text+'''
 Si un motif de refus figure ci-dessus, vérifier aussi que le livrable y répond : sinon, c’est un défaut. Contrôle indépendant : vérifier les faits importants contre les sources originales citées, les calculs, les références, les limites et le respect du cadrage. Ouvrir chaque source à vérifier, sans limite s’il le faut : la vérification prime sur l’économie. Le superviseur vérifie seul les empreintes des sources. Ne rien modifier dans les fichiers amont.
@@ -242,7 +243,7 @@ def run_stage(job,stage,task):
     check_inputs(job)
     if any(m.sha(folder/'execution'/name)!=digest for name,digest in before.items()):raise ValueError('QA a modifié un fichier amont')
     if role_etape(stage)!='CMO' and (m.sha(folder/'execution/cadrage.json')!=job['plan_sha256'] or m.sha(folder/'execution/cadrage.md')!=job['plan_markdown_sha256']):raise ValueError('Cadrage accepté modifié')
-    if role_etape(stage)=='WRITER':visuels.fabriquer(job,folder,m.plan(job));m.save(job)
+    if role_etape(stage)=='WRITER':visuels.fabriquer(job,folder,m.plan(job));rendus.fabriquer(job,folder,m.plan(job));m.save(job)
     if role_etape(stage)=='CMO' and not (folder/'execution/cadrage.json').exists():raise ValueError('Cadrage absent de la réponse')
     name='cadrage.md' if role_etape(stage)=='CMO' else 'controle-qualite.md' if stage.startswith('QA') else 'livrable.md'
     content=checked_text(folder/'execution'/name)
@@ -272,9 +273,9 @@ def fichiers_attendus(job,stage):
     role=role_etape(stage);noms={'web-references-'+stage.lower()+'.json'}
     if role=='CMO':return noms|{'cadrage.md','cadrage.json'}
     if role=='QA':return noms|{'controle-qualite.md','verdict-qa.json'}
-    try:prevus=visuels.prevus(m.plan(job))
-    except (OSError,ValueError,KeyError,TypeError):prevus=0  # Cadrage illisible : le contrôle habituel le signalera.
-    return noms|{'livrable.md','corrections.md'}|{f'visuel-{n}.html' for n in range(1,prevus+1)}
+    try:plan=m.plan(job);prevus=visuels.prevus(plan);cartes=rendus.fichiers(plan)
+    except (OSError,ValueError,KeyError,TypeError):prevus,cartes=0,set()  # Cadrage illisible : le contrôle habituel le signalera.
+    return noms|{'livrable.md','corrections.md'}|cartes|{f'visuel-{n}.html' for n in range(1,prevus+1)}
 
 
 def ecrire_blocs(textes,folder,noms):
@@ -333,6 +334,7 @@ def present_plan(job,task,cle='launch'):
     route=('\n\nParcours : '+row['name']+'. Équipe : '+' → '.join(p['team'])+'. Limites : '+' ; '.join(row['limitations'])+'.') if row else ''
     if metier:route+='\n\n'+metiers.libelle(metier)
     if visuels.prevus(p):route+='\n\nVisuels prévus : '+str(visuels.prevus(p))+' image(s), schéma ou comparatif, fabriquées par le superviseur.'
+    if rendus.prevus(p):route+='\n\nRendus prévus : '+', '.join(rendus.CATALOGUE[r] for r in rendus.prevus(p))+', dessinés par l’Atelier à partir des données de l’agent.'
     job['launch_interaction_id']=m.confirm(job,cle,'Lancer la mission avec ce cadrage ?',checked_text(folder/'execution/cadrage.md')+route+f'\n\nÉquipe : cadrage CMO, production, contrôle indépendant. Production et QA demandent deux lancements agents. Il reste {remaining} lancements dans le plafond de cette version, clarifications comprises. Une correction avec nouveau contrôle demande deux lancements supplémentaires et reste soumise aux compteurs disponibles. Validation finale distincte. Aucune action extérieure.', 'Lancer la mission','Revoir le cadrage')
     job['status']='AWAITING_LAUNCH'
 
