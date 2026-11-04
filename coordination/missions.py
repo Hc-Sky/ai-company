@@ -272,6 +272,9 @@ def advance(body:dict,x_chain_token:str|None=Header(default=None)):
     if body!={}:raise HTTPException(422,'Aucun paramètre de commande accepté')
     from coordination import bilan
     bilan.demarrer()  # Bilan de la semaine close, une seule fois, en arrière-plan.
+    from coordination import google_seo
+    try:google_seo.planifier()  # Search Console et GA4 : une collecte par jour, seulement si l'accès est configuré.
+    except Exception:pass
     with traced('n8n.missions.tick',{'openinference.span.kind':'CHAIN'}):return tick()
 
 from coordination.portal import router as portal_router
