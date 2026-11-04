@@ -6,7 +6,7 @@ from unittest.mock import patch
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
-from coordination import front as f,lessons as l,missions as m,portal as p,tableau
+from coordination import front as f,lessons as l,missions as m,portal as p,quota_codex,tableau
 
 IID='cccccccc-cccc-4ccc-8ccc-cccccccccccc'
 AID='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
@@ -19,11 +19,14 @@ SNAP={'missions':[MISSION,{**MISSION,'id':'recette','title':'Recette','technical
 DETAIL={**MISSION,'description':'Comparer','brief_sha256':SHA,'documents':{'livrable.md':{'text':'Le livrable'}},'steps':[{'stage':'QA','status':'succeeded','finished_at':'2026-11-02T10:00:00Z','identifier':'LAB-2'}],'usage':None,'can_revise':False,
         'card':{'id':CARD,'kind':'request_confirmation','title':'Valider','payload':{'detailsMarkdown':'Résumé à relire'}}}
 
+QUOTA={'formule':'plus','fenetres':{'cinq_heures':{'pct':96,'reprise':4102444800},'semaine':{'pct':89,'reprise':4102444800}},'mesure_le':'2026-11-04T16:00:00+00:00','erreur':None,'atteinte':None,'remises_disponibles':2}
+
 
 class FrontTests(unittest.TestCase):
     def setUp(self):
         tmp=TemporaryDirectory();self.addCleanup(tmp.cleanup)
-        for guard in [patch.object(m,'JOBS',Path(tmp.name)/'jobs'),patch.object(m,'maintenance',return_value=False),patch.object(m,'config',return_value=CFG),patch.object(p,'snapshot',return_value=SNAP),patch.object(p,'detail',return_value=DETAIL),patch.object(l,'start_suggestions')]:
+        for guard in [patch.object(m,'JOBS',Path(tmp.name)/'jobs'),patch.object(m,'maintenance',return_value=False),patch.object(m,'config',return_value=CFG),patch.object(p,'snapshot',return_value=SNAP),patch.object(p,'detail',return_value=DETAIL),patch.object(l,'start_suggestions'),
+                      patch.object(quota_codex,'actuel',return_value=QUOTA)]:
             guard.start();self.addCleanup(guard.stop)
         self.db=Path(tmp.name)/'lessons.sqlite'
         self.client=TestClient(m.app,base_url='http://127.0.0.1:8012',follow_redirects=False);self.client.get('/')
@@ -42,6 +45,17 @@ class FrontTests(unittest.TestCase):
         self.assertNotIn('Recette',self.client.get('/calendrier').text)
         self.assertIn('Comparer les traiteurs',self.client.get('/recherche?q=traiteurs').text)
         self.assertEqual(self.client.get('/missions').status_code,303)
+
+    def test_limites_codex_et_reglages(self):
+        page=self.client.get('/reglages').text
+        self.assertIn('Semaine',page);self.assertIn('96 %',page);self.assertIn('jauge-alerte',page)  # 96 % ≥ seuil de 90 %
+        self.assertNotIn('Tokens',page);self.assertNotIn('Agents lancés',page)
+        self.assertNotIn('/atelier/',page)  # plus aucun lien vers l'ancien portail depuis les réglages
+        self.assertIn('Abonnement Codex',page);self.assertIn('2 remises à zéro offertes',page);self.assertIn('Search Console et Analytics',page)
+        with patch.object(quota_codex,'actualiser',return_value={'erreur':None}) as relu:
+            r=self.post('/quota/actualiser',retour='/agents');self.assertEqual((r.status_code,r.headers['location']),(303,'/agents'));relu.assert_called_once()
+            self.assertEqual(self.post('/quota/actualiser',retour='//ailleurs.example').headers['location'],'/')
+        self.assertEqual(TestClient(m.app,base_url='http://127.0.0.1:8012').post('/quota/actualiser',data={'retour':'/'},headers={'Origin':'http://127.0.0.1:8012'}).status_code,403)
 
     def test_paperclip_absent_reste_lisible(self):
         with patch.object(p,'snapshot',side_effect=HTTPException(503,'Paperclip ne répond pas.')):

@@ -20,7 +20,7 @@ from fastapi.responses import JSONResponse, FileResponse,RedirectResponse
 from fastapi.templating import Jinja2Templates
 from starlette.concurrency import run_in_threadpool
 
-from coordination import bilan as bilans,graphiques,lessons,metiers,pdf,portal,tableau,usage,visuels
+from coordination import bilan as bilans,graphiques,lessons,metiers,pdf,portal,quota_codex,tableau,usage,visuels
 
 ROOT=Path(__file__).resolve().parents[1]
 STATIC=ROOT/'front/statique'
@@ -48,6 +48,7 @@ HORS_PARCOURS={'CEO IA':('CEO','Hors du parcours de mission pour l’instant',0,
 PRENOMS={'CEO IA':'Alex','CMO IA':'Léa','Content Writer IA':'Iris','Recherche concurrentielle IA':'Noé','QA et Brand Reviewer':'Sam','Relation client IA':'Maya','Propositions IA':'Tom','Contenus IA':'Zoé','Studio visuel IA':'Lou','SEO IA':'Nina'}
 NIVEAUX=['Décide','Produit','Métiers','Contrôle et apprend']
 LIMITE_PIECES=12
+QUOTA_SEUIL=90  # % d'une fenêtre Codex à partir duquel la jauge passe en alerte
 ROLES_SAISIE={k:v for k,v in lessons.ROLES.items() if k!='QA'}
 
 
@@ -55,6 +56,13 @@ def date_fr(value):
     if not value:return '—'
     moment=datetime.fromisoformat(value.replace('Z','+00:00')) if isinstance(value,str) else value
     return moment.astimezone(PARIS).strftime('%d/%m/%Y %H:%M')
+
+
+def reprise(horodatage):
+    """Heure de remise à zéro d'une fenêtre Codex, lisible : « à 19:16 » le jour même, sinon « le 11/11 à 17:54 »."""
+    if not horodatage:return ''
+    moment=datetime.fromtimestamp(horodatage,PARIS)
+    return ('à ' if moment.date()==datetime.now(PARIS).date() else moment.strftime('le %d/%m à '))+moment.strftime('%H:%M')
 
 
 def depuis(value):
@@ -67,7 +75,7 @@ def depuis(value):
     return 'le '+date_fr(moment)
 
 
-templates.env.filters.update(date_fr=date_fr,depuis=depuis,markdown=tableau.markdown,duree=tableau.duree,sans_contexte=tableau.sans_contexte,raison=tableau.raison)
+templates.env.filters.update(date_fr=date_fr,depuis=depuis,reprise=reprise,markdown=tableau.markdown,duree=tableau.duree,sans_contexte=tableau.sans_contexte,raison=tableau.raison)
 templates.env.globals.update(nombre=graphiques.nombre)
 
 
@@ -125,15 +133,10 @@ def travail(data):
 
 def bandeau(data,etat_erreur,liste):
     missions=travail(data)
-    # Mêmes jauges sur toutes les pages : la dernière mission vivante, jamais une mission annulée.
-    derniere=next((f for f in liste if f['tokens'] is not None and f['status'] not in {'CANCELLED','DEFERRED_BY_USER'}),None)
-    politique=plafonds()
-    plafond_t,plafond_l=politique.get('max_reported_tokens'),politique.get('max_agent_runs')
-    pct=lambda v,m:round(100*v/m) if v is not None and m else None
+    # Comme noctua : ce qui limite vraiment le travail, ce sont les fenêtres 5 h et semaine de l'abonnement Codex.
     return {'nb_a_valider':sum(m['status'] in ATTENTION for m in missions),'nb_lecons':data.get('lessons_pending',0),'nb_rapport':1 if bilans.a_consulter() else 0,'nb_actifs':sum(m['status'] in ACTIFS for m in missions),
             'en_ligne':etat_erreur is None,'maintenance':data.get('maintenance',False),'disque_go':shutil.disk_usage(ROOT).free/1073741824,
-            'derniere':derniere['identifier'] if derniere else None,'pct_tokens':pct(derniere['tokens']-derniere['base_tokens'],plafond_t) if derniere else None,'pct_lancements':pct((derniere['lancements'] or 0)-derniere['base_runs'],plafond_l) if derniere else None,
-            'en_reprise':bool(derniere and derniere['base_tokens']),'texte_tokens':tableau.court(derniere['tokens']-derniere['base_tokens'])+' / '+tableau.court(plafond_t) if derniere and plafond_t else '—','texte_lancements':str((derniere['lancements'] or 0)-derniere['base_runs'])+' / '+str(plafond_l) if derniere and plafond_l else '—'}
+            'quota':quota_codex.actuel(),'quota_seuil':QUOTA_SEUIL}
 
 
 def rendre(request,gabarit,actif,etat_erreur=None,data=None,liste=None,**contexte):
@@ -688,4 +691,17 @@ def historique(request:Request):
 
 @router.get('/reglages')
 def reglages(request:Request):
-    return rendre(request,'reglages.html','/reglages')
+    from coordination import google_seo
+    data,erreur=instantane()
+    try:google=google_seo.etat()
+    except (OSError,ValueError) as exc:google={'configure':False,'derniere_erreur':str(exc)[:200]}
+    historique=[m for m in tous(data) if m['status'] in CLOS]
+    return rendre(request,'reglages.html','/reglages',etat_erreur=erreur,data=data,google=google,nb_historique=len(historique))
+
+
+@router.post('/quota/actualiser',dependencies=[Depends(garde)])
+async def quota_actualiser(request:Request):
+    valeurs=await champs(request);cible=un(valeurs,'retour','/')
+    if not cible.startswith('/') or cible.startswith('//'):cible='/'
+    etat=await run_in_threadpool(quota_codex.actualiser)
+    return retour(cible,erreur='Limites Codex non relues : '+etat['erreur'] if etat.get('erreur') else None)
