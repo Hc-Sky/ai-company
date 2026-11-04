@@ -76,7 +76,8 @@
     scene.append(svg, outils, bulle);
     figure.querySelector(".carte-titre").after(scene, legende);
 
-    let t = jetons(), camera = { k: 1, x: 0, y: 0 }, maillage = true, survol = null, deplace = null, pan = null;
+    // Au-delà de 8 liens transversaux, ils ne s'affichent qu'au survol ou à la demande : l'arbre reste lisible.
+    let t = jetons(), camera = { k: 1, x: 0, y: 0 }, maillage = donnees.liens.length <= 8, survol = null, deplace = null, pan = null;
     const couleur = id => { const g = groupes.get(id); return g && g.rang < t.series.length ? t.series[g.rang] : t.pale; };
     const vers = new Map(), depuis = new Map();
     for (const l of donnees.liens) { (depuis.get(l.de) || depuis.set(l.de, []).get(l.de)).push(l); (vers.get(l.vers) || vers.set(l.vers, []).get(l.vers)).push(l); }
@@ -102,7 +103,7 @@
         const cadre = el("rect", { width: L, height: H, rx: 8, "stroke-dasharray": n.statut === "conditionnel" ? "4 3" : "none" }, g);
         const barre = el("rect", { x: 0, y: 0, width: 5, height: H, rx: 2 }, g);
         const meta = el("text", { x: 14, y: 17, "font-size": 10.5, "font-weight": 600, "letter-spacing": ".02em" }, g);
-        meta.textContent = (GENRES[n.genre] + (n.statut !== "propose" ? " · " + STATUTS[n.statut] : "") + (n.url ? "  " + n.url : "")).toUpperCase().slice(0, 40);
+        meta.textContent = (GENRES[n.genre] + (n.statut !== "propose" ? " · " + STATUTS[n.statut] : "")).toUpperCase();
         const titres = lignes(n.titre, 30).map((ligne, i) => { const tx = el("text", { x: 14, y: 35 + i * 15, "font-size": 13, "font-weight": 600 }, g); tx.textContent = ligne; return tx; });
         refs.set(n.id, { g, cadre, barre, meta, titres });
       }
@@ -132,11 +133,20 @@
     }
 
     function appliquer() { calque.setAttribute("transform", `translate(${camera.x},${camera.y}) scale(${camera.k})`); }
-    function ajuster() {
-      // La barre d'outils occupe le haut : la carte se cale dessous.
+    const LISIBLE = 0.8;
+    function ajuster(tout) {
+      // La barre d'outils occupe le haut : la carte se cale dessous. Au départ, jamais en dessous d'une taille lisible.
       const r = svg.getBoundingClientRect(), marge = 24, haut = outils.offsetHeight + 20;
-      camera.k = Math.min(1.2, Math.max(0.2, Math.min((r.width - marge * 2) / largeur, (r.height - haut - marge) / hauteur)));
-      camera.x = (r.width - largeur * camera.k) / 2; camera.y = haut + (r.height - haut - marge - hauteur * camera.k) / 2; appliquer();
+      const k = Math.min(1.2, Math.max(0.15, Math.min((r.width - marge * 2) / largeur, (r.height - haut - marge) / hauteur)));
+      if (tout || k >= LISIBLE) {
+        camera.k = k; camera.x = (r.width - largeur * k) / 2; camera.y = haut + (r.height - haut - marge - hauteur * k) / 2;
+      } else {
+        // Trop grande pour tenir lisible : on ouvre sur la racine, à gauche, centrée en hauteur.
+        const racine = [...noeuds.values()].find(n => !n.parent) || noeuds.values().next().value;
+        camera.k = LISIBLE; camera.x = largeur * LISIBLE <= r.width - marge * 2 ? (r.width - largeur * LISIBLE) / 2 : marge;
+        camera.y = haut + (r.height - haut) / 2 - (racine.y + H / 2) * LISIBLE;
+      }
+      appliquer();
     }
     function zoomer(facteur, px, py) {
       const r = svg.getBoundingClientRect(); px ??= r.width / 2; py ??= r.height / 2;
@@ -147,7 +157,8 @@
     function montrer(id, ancre) {
       const n = noeuds.get(id); if (!n) return;
       bulle.replaceChildren();
-      bulle.append(html("strong", null, n.titre), html("span", "meta", [GENRES[n.genre], STATUTS[n.statut], groupes.get(n.groupe)?.nom, n.url].filter(Boolean).join(" · ")));
+      bulle.append(html("strong", null, n.titre), html("span", "meta", [GENRES[n.genre], STATUTS[n.statut], groupes.get(n.groupe)?.nom].filter(Boolean).join(" · ")));
+      if (n.url) bulle.append(html("code", "carte-url", n.url));
       if (n.detail) bulle.append(html("p", null, n.detail));
       const sortants = (depuis.get(id) || []).map(l => "→ " + noeuds.get(l.vers).titre + (l.ancre ? " « " + l.ancre + " »" : ""));
       const entrants = (vers.get(id) || []).map(l => "← " + noeuds.get(l.de).titre + (l.ancre ? " « " + l.ancre + " »" : ""));
@@ -192,17 +203,17 @@
       if (e.target !== svg) return;
       const pas = e.shiftKey ? 90 : 30, d = { ArrowLeft: [pas, 0], ArrowRight: [-pas, 0], ArrowUp: [0, pas], ArrowDown: [0, -pas] }[e.key];
       if (d) { e.preventDefault(); camera.x += d[0]; camera.y += d[1]; appliquer(); }
-      else if (e.key === "+" || e.key === "=") zoomer(1.2); else if (e.key === "-") zoomer(0.8); else if (e.key === "0") ajuster();
+      else if (e.key === "+" || e.key === "=") zoomer(1.2); else if (e.key === "-") zoomer(0.8); else if (e.key === "0") ajuster(true);
     });
     scene.addEventListener("keydown", e => { if (e.key === "Escape") { if (figure.classList.contains("agrandie")) agrandir(); else { survoler(null); svg.focus(); } } });
 
     function bouton(texte, nom, action, classe) { const b = html("button", "carte-bouton" + (classe ? " " + classe : ""), texte); b.type = "button"; b.title = nom; b.setAttribute("aria-label", nom); b.onclick = action; outils.append(b); return b; }
-    bouton("＋", "Agrandir", () => zoomer(1.25)); bouton("−", "Réduire", () => zoomer(0.8)); bouton("↺", "Recentrer", ajuster);
+    bouton("＋", "Agrandir", () => zoomer(1.25)); bouton("−", "Réduire", () => zoomer(0.8)); bouton("↺", "Voir toute la carte", () => ajuster(true));
     if (donnees.liens.length) {
       const b = bouton("Maillage", "Afficher ou masquer les liens transversaux", () => { maillage = !maillage; b.setAttribute("aria-pressed", String(maillage)); dessiner(); }, "carte-bascule");
-      b.setAttribute("aria-pressed", "true");
+      b.setAttribute("aria-pressed", String(maillage));
     }
-    function agrandir() { figure.classList.toggle("agrandie"); document.body.classList.toggle("carte-plein-ecran", figure.classList.contains("agrandie")); requestAnimationFrame(ajuster); }
+    function agrandir() { figure.classList.toggle("agrandie"); document.body.classList.toggle("carte-plein-ecran", figure.classList.contains("agrandie")); requestAnimationFrame(() => ajuster()); }
     bouton("⛶", "Plein écran", agrandir);
     bouton("SVG", "Télécharger la carte en SVG", () => telecharger("svg"), "carte-bascule");
     bouton("PNG", "Télécharger la carte en image PNG", () => telecharger("png"), "carte-bascule");
@@ -233,7 +244,7 @@
     const conditionnel = donnees.noeuds.some(n => n.statut === "conditionnel");
     if (conditionnel) { const s = html("span", "legende-trait legende-conditionnel"); s.append(html("i"), document.createTextNode("Conditionnel")); legende.append(s); }
     if (donnees.liens.length) { const s = html("span", "legende-trait legende-lien"); s.append(html("i"), document.createTextNode("Lien de maillage")); legende.append(s); }
-    legende.append(html("small", null, "Molette : zoom · fond : déplacer · boîte : glisser · survol : détail"));
+    legende.append(html("small", null, "Molette : zoom · fond : déplacer · boîte : glisser · survol : détail · ↺ : tout voir"));
 
     construire(); dessiner(); ajuster();
     new ResizeObserver(() => { if (!deplace) ajuster(); }).observe(scene);
