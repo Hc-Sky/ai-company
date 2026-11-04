@@ -7,10 +7,10 @@ import json
 from pathlib import Path
 import re
 
-from coordination import rendu_graphiques as rg
+from coordination import rendu_article as ra,rendu_graphiques as rg
 
-CATALOGUE={'carte':'carte interactive','graphiques':'graphiques'}
-FICHIER={'carte':'carte.json','graphiques':'graphiques.json'}
+CATALOGUE={'carte':'carte interactive','graphiques':'graphiques','article':'aperçu d’article ou de page'}
+FICHIER={'carte':'carte.json','graphiques':'graphiques.json','article':'articles.json'}
 MAX_NOEUDS=80
 MAX_LIENS=150
 MAX_GROUPES=12
@@ -25,6 +25,7 @@ CADRAGE='''
 Champ rendus du cadrage : liste des rendus utiles au lecteur, [] si le texte suffit. Choisir selon la mission, jamais par habitude.
 - "carte" : carte interactive dessinée par l’Atelier (zoom, déplacement, survol) pour une structure : architecture de site, cocon sémantique, arborescence, parcours, organisation.
 - "graphiques" : chiffres clés, barres, nuage de points, courbe, camembert ou tableau, dessinés par l’Atelier, seulement si la mission compare ou suit des chiffres présents dans les sources. Jamais pour des chiffres à inventer.
+- "article" : quand la mission rédige un article de blog ou une page de site ; l’Atelier montre le résultat Google, les contrôles SEO et la page telle qu’elle s’affichera.
 Le champ visuels reste réservé aux images courtes qui se lisent en quelques secondes (post, comparatif simple, Studio visuel). Une architecture, un cocon ou un plan prend une carte, pas une image.
 '''
 CONSIGNE='''
@@ -51,6 +52,16 @@ Format : {"graphiques":[{"titre":"…","type":"…","unite":"€","categories":[
 PLACEMENT'''
 
 
+CONSIGNE_ARTICLE='''
+## Articles à produire
+Rendre chaque article ou page, prêt pour le site, dans un bloc <articles.json> de la réponse finale ; l’Atelier en montre le résultat Google, les contrôles SEO et la page. Rien n’est publié. Si le refus ou les défauts concernent un article, le rendre corrigé dans ce bloc.
+Format : {"articles":[{"genre":"article|page","titre_seo":"…","description":"…","slug":"…","h1":"…","requete_cible":"…","silo":"…","page_mere":"/…/","chapeau":"…","corps":"## Intertitre\n…","liens_internes":[{"ancre":"…","vers":"/…/"}],"image":{"description":"…","alt":"…"},"appel_action":{"texte":"…","vers":"/…/"},"sources":["DOC-ID"]}]}
+- 4 articles au plus. titre_seo de 30 à 60 caractères, description de 120 à 158, slug en minuscules et tirets ; le H1 peut différer du title.
+- corps en Markdown sans titre de niveau 1 : des intertitres ##, des paragraphes courts, des listes si utiles ; 600 mots environ pour un article, 300 pour une page. Écrit pour le lecteur du site, sans citation interne ni doc_id : les sources vont dans "sources".
+- requete_cible : l’expression visée, présente dans le title, le H1 et l’introduction, sans répétition forcée. Aucun volume de recherche inventé.
+- liens_internes : 2 au moins, dont la page mère quand elle existe ; image : description du visuel souhaité et texte alternatif, sans inventer de photo réelle.
+- Le livrable reste le document de travail (choix, sources, limites) ; il place chaque aperçu avec [[article-1]] à [[article-4]].
+'''
 PLACEMENT='''Le livrable est un document que les rendus illustrent : un titre (#), une synthèse de 3 à 5 lignes, puis une partie (##) par question, chacune avec son rendu, enfin les limites et la suite. Placer chaque rendu dans livrable.md à l’endroit où il sert, seul sur sa ligne : [[graphique-1]] à [[graphique-4]] dans l’ordre du bloc <graphiques.json>, [[carte]], [[visuel-1]]. Une phrase avant dit ce qu’il montre, une à trois après l’interprètent ; ne pas recopier ses chiffres en liste.
 '''
 CONSIGNE=CONSIGNE.replace('PLACEMENT',PLACEMENT);CONSIGNE_GRAPHIQUES=CONSIGNE_GRAPHIQUES.replace('PLACEMENT','')
@@ -78,7 +89,7 @@ def consignes(role,cadrage=None):
     if role=='CMO':return CADRAGE
     if role not in {'WRITER','RESEARCH'}:return ''
     choisis=prevus(cadrage)
-    texte=(CONSIGNE.replace(PLACEMENT,'') if 'carte' in choisis else '')+(CONSIGNE_GRAPHIQUES if 'graphiques' in choisis else '')
+    texte=(CONSIGNE.replace(PLACEMENT,'') if 'carte' in choisis else '')+(CONSIGNE_GRAPHIQUES if 'graphiques' in choisis else '')+(CONSIGNE_ARTICLE if 'article' in choisis else '')
     return texte+PLACEMENT if texte else ''
 
 
@@ -141,13 +152,13 @@ def fabriquer(job,dossier,cadrage):
         try:
             if chemin.is_symlink() or not chemin.is_file():raise RenduRefuse('absente de la réponse')
             brut=json.loads(chemin.read_text())
-            propre=valider_carte(brut) if rendu=='carte' else rg.valider(brut)
+            propre=valider_carte(brut) if rendu=='carte' else rg.valider(brut) if rendu=='graphiques' else ra.valider(brut)
             chemin.write_text(json.dumps(propre,ensure_ascii=False,indent=1)+'\n');chemin.chmod(0o600)
             fait={'type':rendu,'nom':chemin.name,'sha256':sha256(chemin.read_bytes()).hexdigest()}
-            fait.update({'noeuds':len(propre['noeuds']),'liens':len(propre['liens'])} if rendu=='carte' else {'graphiques':len(propre['graphiques'])})
+            fait.update({'noeuds':len(propre['noeuds']),'liens':len(propre['liens'])} if rendu=='carte' else {'graphiques':len(propre['graphiques'])} if rendu=='graphiques' else {'articles':len(propre['articles'])})
             faits.append(fait)
-        except (RenduRefuse,rg.GraphiqueRefuse,OSError,UnicodeError,ValueError) as exc:
-            erreurs.append({'type':rendu,'nom':chemin.name,'erreur':str(exc) if isinstance(exc,(RenduRefuse,rg.GraphiqueRefuse)) else 'JSON illisible'})
+        except (RenduRefuse,rg.GraphiqueRefuse,ra.ArticleRefuse,OSError,UnicodeError,ValueError) as exc:
+            erreurs.append({'type':rendu,'nom':chemin.name,'erreur':str(exc) if isinstance(exc,(RenduRefuse,rg.GraphiqueRefuse,ra.ArticleRefuse)) else 'JSON illisible'})
     job['rendus']={'prevus':attendus,'faits':faits,'erreurs':erreurs}
 
 
@@ -157,6 +168,16 @@ def _lire(job,dossier,fait):
         if chemin.is_symlink() or sha256(chemin.read_bytes()).hexdigest()!=fait['sha256']:return None
         return json.loads(chemin.read_text())
     except (OSError,ValueError):return None
+
+
+def articles(job,dossier,marque=''):
+    """Les articles validés : résultat Google, contrôles SEO et page provisoire, prêts à afficher."""
+    sortie=[];site=ra.domaine(dossier)
+    for fait in (job.get('rendus') or {}).get('faits',[]):
+        if fait['type']!='article':continue
+        for a in (_lire(job,dossier,fait) or {}).get('articles',[]):
+            sortie.append({'h1':a['h1'],'genre':a['genre'],'slug':a['slug'],'site':site,'requete':a['requete_cible'],'serp':ra.resultat_google(a,site),'controles':ra.controles(a),'page':ra.page(a,site,marque or site),'sources':a['sources']})
+    return sortie
 
 
 def lignes(carte):
@@ -209,6 +230,8 @@ def releve(job,dossier):
         if not carte:continue
         if fait['type']=='graphiques':
             bloc+='graphiques.json, chiffres affichés :\n'+rg.releve(carte)[:6000]+'\n';continue
+        if fait['type']=='article':
+            bloc+='articles.json, à contrôler comme le livrable (faits, sources, promesses) ; les contrôles SEO automatiques sont indicatifs :\n'+ra.releve(carte)[:9000]+'\n';continue
         noms={n['id']:n['titre'] for n in carte['noeuds']}
         texte=f"{fait['nom']} : {fait['noeuds']} nœuds, {fait['liens']} liens transversaux. "+' ; '.join(
             n['titre']+' ('+GENRE_NOM[n['genre']]+', '+n['statut']+(', sous '+noms[n['parent']] if n['parent'] else '')+(', sources '+','.join(n['sources']) if n['sources'] else '')+')' for n in carte['noeuds'])
@@ -219,7 +242,7 @@ def releve(job,dossier):
 
 
 # Placement dans le texte : l'agent écrit [[graphique-1]], [[carte]] ou [[visuel-1]] seul sur sa ligne.
-REPERE=re.compile(r'^[ \t]*\[\[(graphique-[1-9]|carte|visuel-[1-3])\]\][ \t]*$',re.M)
+REPERE=re.compile(r'^[ \t]*\[\[(graphique-[1-9]|carte|visuel-[1-3]|article-[1-4])\]\][ \t]*$',re.M)
 
 
 def decouper(texte):
