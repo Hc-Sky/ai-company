@@ -27,6 +27,11 @@ Proposition du 4 novembre 2026, **à discuter avant tout import**. Phase 3 de `d
   - **Choix :** `bge-m3`, le plus régulier et le meilleur en vecteurs seuls (décision `recherche/modele_embeddings`).
   - **Branchement :** outil `rechercher`, appelé en dernier par Nina pour chaque question.
   - **Limite connue :** les pages yacht ont des titres anglais et sont mal retrouvées depuis le français (« bateau »).
+- **Étape 7, faite (visualisation)** : page `/cerveau` (menu « Cerveau SEO »), module `coordination/visualisation.py`.
+  - **Graphe façon Obsidian :** force-graph 1.52.0 (MIT), servi en local sous `front/statique/vendor/`. Une couleur par silo à construire (palette validée de 8 couleurs), la vision en gris, une taille selon le volume. Couches activables : contenu, parentés, mots-clés, vision, alertes. Clic pour ouvrir la fiche d'une page.
+  - **Carte des vecteurs :** projection 2D par analyse en composantes principales (20 % de la variance : une vue d'ensemble). La cohésion des silos est mesurée avec un vecteur de page **sans le nom du silo**, comparé au centre de son silo calculé sans elle : 19 pages sur 164 sont plus proches d'un autre silo. Cause fréquente : « traiteur + produit » attiré par les pages « traiteur + ville ».
+  - **Contrôles « carré » :** une seule alerte, le lien `/contact/` → `/zones-livrees/`.
+  - **Export Obsidian** (`coordination/obsidian.py`, bouton dans la page) : 671 notes dans `~/Documents/LBT-cerveau-obsidian`, couleurs par silo. Les notes personnelles du coffre sont gardées.
 - **Décision de l'utilisateur :** limiter l'usage des PDF. Les règles de maillage seront transcrites une fois en règles structurées et validées. Le wireframe ne servira qu'à compléter le classeur sur ce qui y manque.
 
 ## Ce que la recherche du 4 novembre change

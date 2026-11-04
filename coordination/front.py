@@ -16,7 +16,7 @@ from uuid import UUID,uuid4,uuid5
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter,Depends,HTTPException,Request
-from fastapi.responses import FileResponse,RedirectResponse
+from fastapi.responses import JSONResponse, FileResponse,RedirectResponse
 from fastapi.templating import Jinja2Templates
 from starlette.concurrency import run_in_threadpool
 
@@ -408,6 +408,53 @@ def page_agents(request,choisi,vue='bureau',agent_suivi='',mission_suivie=''):
 def _lundi(valeur):
     try:return date.fromisoformat(valeur) if valeur else None
     except ValueError:return None
+
+
+_VECTEURS={}
+
+
+@router.get('/cerveau')
+def page_cerveau(request:Request,vue:str='graphe'):
+    """Voir le cerveau SEO : graphe façon Obsidian, carte des vecteurs, contrôles « carré »."""
+    from coordination import visualisation
+    try:controles=visualisation.controles();erreur_cerveau=None
+    except Exception as exc:controles=[];erreur_cerveau=type(exc).__name__+' : '+str(exc)[:200]
+    return rendre(request,'cerveau.html','/cerveau',controles=controles,erreur_cerveau=erreur_cerveau,vue=vue if vue in {'graphe','vecteurs','controles'} else 'graphe',
+                  carre=bool(controles) and all(c['etat']!='attention' for c in controles))
+
+
+@router.get('/cerveau/graphe.json')
+def cerveau_graphe():
+    from coordination import visualisation
+    return JSONResponse(visualisation.graphe(),headers={'Cache-Control':'no-store'})
+
+
+@router.get('/cerveau/vecteurs.json')
+def cerveau_vecteurs():
+    """La carte demande une vectorisation des pages : gardée en mémoire tant que l'index ne change pas."""
+    from coordination import recherche,visualisation
+    with __import__('coordination.cerveau',fromlist=['x']).connecter() as db:
+        trace=db.execute('SELECT empreinte FROM ref_index WHERE modele=?',(recherche.modele_actif() or '',)).fetchone()
+    cle=trace[0] if trace else None
+    if cle not in _VECTEURS:_VECTEURS.clear();_VECTEURS[cle]=visualisation.carte_vecteurs()
+    return JSONResponse(_VECTEURS[cle],headers={'Cache-Control':'no-store'})
+
+
+@router.get('/cerveau/page.json')
+def cerveau_page(route:str):
+    from coordination import outils_seo
+    plan=outils_seo.plan_page(route)
+    if 'erreur' in plan:return JSONResponse(plan,status_code=404)
+    return JSONResponse({'page':plan['page'],'mots_cles':plan['mots_cles'][:20],'enfants':plan['enfants'][:20],'liens_sortants':len(plan['liens_sortants']),
+                         'liens_entrants':len(plan['liens_entrants']),'gabarit':(plan['gabarit'] or {}).get('nom'),'site_actuel':plan['site_actuel']},headers={'Cache-Control':'no-store'})
+
+
+@router.post('/cerveau/obsidian',dependencies=[Depends(garde)])
+def cerveau_obsidian():
+    from coordination import obsidian
+    try:bilan=obsidian.exporter()
+    except (OSError,ValueError) as exc:return retour('/cerveau',erreur='Export Obsidian impossible : '+str(exc)[:200])
+    return retour('/cerveau',info=f"Coffre Obsidian prêt : {bilan['notes']} notes dans {bilan['dossier']}. Ouvrez ce dossier comme coffre dans Obsidian.")
 
 
 @router.get('/nina')
