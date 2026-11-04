@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icone %}
+{% block titre %}Cerveau SEO{% endblock %}
+{% block sous_titre %}La Belle Table · ce que Nina sait, comment c'est relié, et si tout est carré{% endblock %}
+{% block largeur %}large{% endblock %}
+{% block scripts %}<script src="/statique/vendor/force-graph-1.52.0/force-graph.min.js" defer></script><script src="/statique/cerveau.js" defer></script>{% endblock %}
+{% block actions %}
+  <form method="post" action="/cerveau/obsidian" hx-boost="false"><button class="btn btn-secondaire" type="submit">{{ icone("download-simple") }}<span>Exporter vers Obsidian</span></button></form>
+{% endblock %}
+{% block contenu %}
+<nav class="onglets-cerveau" aria-label="Vues du cerveau">
+  {% for id, nom in [("graphe", "Graphe"), ("vecteurs", "Carte des vecteurs"), ("controles", "Contrôles")] %}
+  <a href="/cerveau?vue={{ id }}" hx-boost="false" class="onglet{% if vue == id %} actif{% endif %}"{% if vue == id %} aria-current="page"{% endif %}>{{ nom }}{% if id == "controles" %} <span class="statut-carre {{ 'ok' if carre else 'attention' }}">{{ icone("check-circle" if carre else "warning-circle") }}{{ "carré" if carre else "à revoir" }}</span>{% endif %}</a>
+  {% endfor %}
+</nav>
+{% if erreur_cerveau %}<p class="commentaire erreur">{{ icone("warning-circle") }}<span>{{ erreur_cerveau }}</span></p>{% endif %}
+
+{% if vue == "graphe" %}
+<section class="carte bloc cerveau-graphe" data-cerveau-graphe>
+  <div class="cerveau-filtres">
+    <label><input type="checkbox" data-couche="contenu" checked> Liens de contenu</label>
+    <label><input type="checkbox" data-couche="parent" checked> Parentés</label>
+    <label><input type="checkbox" data-couche="mot_cle"> Mots-clés</label>
+    <label><input type="checkbox" data-couche="vision" checked> Vision long terme</label>
+    <label><input type="checkbox" data-couche="alertes"> Alertes seulement</label>
+    <input type="search" data-recherche placeholder="Chercher une page…" aria-label="Chercher une page">
+  </div>
+  <div class="cerveau-zone"><div class="cerveau-canevas" data-canevas role="img" aria-label="Graphe des pages, de leurs liens et de leurs mots-clés"></div>
+    <aside class="cerveau-panneau" data-panneau hidden></aside></div>
+  <div class="cerveau-legende" data-legende></div>
+  <p class="aide">Molette : zoom · glisser : déplacer · clic sur une page : sa fiche. Taille = volume du mot-clé principal ; gris = vision long terme ou page sans silo.</p>
+</section>
+
+{% elif vue == "vecteurs" %}
+<section class="carte bloc cerveau-vecteurs" data-cerveau-vecteurs>
+  <p class="aide" data-chargement>Projection des vecteurs en cours (quelques secondes)…</p>
+  <div class="cerveau-zone"><canvas data-carte role="img" aria-label="Carte des fiches selon leur sens"></canvas><div class="cerveau-bulle" data-bulle hidden></div></div>
+  <div class="cerveau-legende" data-legende></div>
+  <div data-hors-silo></div>
+</section>
+
+{% else %}
+<section class="carte bloc">
+  <ul class="cerveau-controles">
+  {% for c in controles %}
+    <li class="controle-{{ c.etat }}">{{ icone("check-circle" if c.etat == "ok" else ("warning-circle" if c.etat == "attention" else "info")) }}
+      <strong>{{ c.nom }}</strong><span class="valeur">{{ c.valeur }}</span><span class="detail">{{ c.detail }}</span></li>
+  {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}
