@@ -50,3 +50,17 @@ class GenreTests(unittest.TestCase):
 
 
 if __name__=='__main__':unittest.main()
+
+
+class PageTests(unittest.TestCase):
+    def test_rendus_places_dans_le_texte_de_la_page(self):
+        from coordination import missions  # noqa: F401  (ordre d'import du portail)
+        from coordination import front,rendu_graphiques as rg
+        g=rg.valider(GRAPHIQUES)['graphiques'][0]
+        figure={'titre':g['titre'],'type':g['type'],'unite':g['unite'],'note':'','sources':[],'svg':rg.dessiner(g),'legende':[],'table':rg.table(g)}
+        d={'id':'x','identifier':'L','visuels':[],'cartes':[],'graphiques':[figure,dict(figure,titre='Second')]}
+        gabarit=front.templates.env.from_string('{% from "_macros.html" import livrable_mission %}{{ livrable_mission(d, texte) }}')
+        html=gabarit.render(d=d,texte='Avant.\n\n[[graphique-2]]\n\nAprès.\n[[graphique-9]]')
+        # Le second graphique est dans le texte, entre ses phrases ; le premier, non placé, reste au-dessus ; le repère inconnu disparaît.
+        self.assertLess(html.index('Prix par plateau'),html.index('Avant.'));self.assertLess(html.index('Avant.'),html.index('Second'));self.assertLess(html.index('Second'),html.index('Après.'))
+        self.assertNotIn('[[',html)

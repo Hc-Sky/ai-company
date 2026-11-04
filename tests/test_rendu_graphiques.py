@@ -50,6 +50,12 @@ class DessinTests(unittest.TestCase):
         self.assertEqual([s['nom'] for s in rg.legende(deux)],['A','B'])
 
 
+class UniteParSerieTests(unittest.TestCase):
+    def test_chaque_colonne_garde_son_unite(self):
+        g=rg.valider({'graphiques':[{'titre':'Prix','type':'tableau','unite':'€','categories':['P2'],'series':[{'nom':'Prix','valeurs':[195]},{'nom':'Personnes','unite':'pers.','valeurs':[2]}]}]})['graphiques'][0]
+        self.assertEqual(rg.table(g)['lignes'][0],['P2','195\u202f€','2\u202fpers.'])
+
+
 class NouvellesFormesTests(unittest.TestCase):
     def test_chiffres_cles(self):
         g=rg.valider({'graphiques':[{'titre':'À retenir','type':'chiffres','categories':['Prix d’entrée','Écart'],'series':[{'valeurs':[36,None]}],'unites':['€','€'],'details':['pour 2','<b>inconnu</b>']}]})['graphiques'][0]

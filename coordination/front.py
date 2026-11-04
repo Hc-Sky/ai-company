@@ -28,6 +28,8 @@ COOKIE='atelier_front'
 PARIS=ZoneInfo('Europe/Paris')
 router=APIRouter()
 templates=Jinja2Templates(directory=str(ROOT/'front/gabarits'))
+from coordination import rendus as _rendus
+templates.env.globals.update(decouper=_rendus.decouper,places=_rendus.places)
 ENTETES={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'same-origin',
          # Comme noctua : styles en ligne permis pour les variables CSS des gabarits et les styles injectés par HTMX.
          'Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"}
