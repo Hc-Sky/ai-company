@@ -40,7 +40,8 @@
     "la-belle-table": {
       "name": "La Belle Table",
       "file": "contexts/la-belle-table/CONTEXTE.md",
-      "catalogue": "la-belle-table"
+      "catalogue": "la-belle-table",
+      "enabled": false
     },
     "prestigious-yachting": {
       "name": "Prestigious Yachting",
@@ -57,12 +58,14 @@
         "Lab"
       ],
       "file": "contexts/laboratoire/CONTEXTE.md",
-      "catalogue": "laboratoire-reference"
+      "catalogue": "laboratoire-reference",
+      "enabled": false
     },
     "la-belle-table-presentation": {
       "name": "La Belle Table — présentation DA",
       "file": "contexts/la-belle-table-presentation/CONTEXTE.md",
-      "catalogue": "la-belle-table-presentation"
+      "catalogue": "la-belle-table-presentation",
+      "enabled": false
     }
   },
   "specialists": {
