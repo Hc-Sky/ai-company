@@ -19,6 +19,14 @@ Proposition du 4 novembre 2026, **à discuter avant tout import**. Phase 3 de `d
   - un seul appel Codex isolé, celui de l'analyste du lundi, rédige à partir du dossier borné, avec un second tour d'outils au plus ;
   - chaque nombre de la réponse est recherché dans le dossier.
   Première réponse réelle : 22 456 tokens, tous les chiffres retrouvés.
+- **Étape 5, faite (recherche dans les textes) :**
+  - **Fiches :** `coordination/recherche.py` fabrique 1 519 fiches par code (221 pages, 1 083 mots-clés retenus, 10 règles, 8 gabarits, 197 pages concurrentes).
+  - **Plein texte :** FTS5 français, sans accents, racinisation Snowball (`snowballstemmer`).
+  - **Vecteurs :** dans Qdrant, un index jetable par modèle, fusionné au plein texte par RRF (k = 60).
+  - **Banc d'essai** `ops/banc-recherche.py` : 300 questions (variantes de mots-clés, règles, reformulations). Résultats en bonnes réponses dans le top 5 : plein texte seul 86,0 % ; hybride avec `nomic-embed-text` 89,0 %, `bge-m3` 90,7 % (MRR 0,759, reformulations 70 %), `qwen3-embedding:0.6b` 91,3 % (MRR 0,782, reformulations 40 %), `embeddinggemma` 90,7 % (reformulations 70 %).
+  - **Choix :** `bge-m3`, le plus régulier et le meilleur en vecteurs seuls (décision `recherche/modele_embeddings`).
+  - **Branchement :** outil `rechercher`, appelé en dernier par Nina pour chaque question.
+  - **Limite connue :** les pages yacht ont des titres anglais et sont mal retrouvées depuis le français (« bateau »).
 - **Décision de l'utilisateur :** limiter l'usage des PDF. Les règles de maillage seront transcrites une fois en règles structurées et validées. Le wireframe ne servira qu'à compléter le classeur sur ce qui y manque.
 
 ## Ce que la recherche du 4 novembre change

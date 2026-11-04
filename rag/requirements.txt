@@ -6,3 +6,4 @@ qdrant-client>=1.12,<3
 ollama>=0.4,<1
 pypdf==6.21.4
 -r ../requirements-observability.txt
+snowballstemmer==3.0.1
