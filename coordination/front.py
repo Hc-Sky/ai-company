@@ -261,7 +261,9 @@ def job_pdf(iid):
 @router.post('/missions/{iid}/pdf',dependencies=[Depends(garde)])
 def fabriquer_pdf(iid:str):
     job=job_pdf(iid);marque=(portal.manager().config()['contexts'].get(job.get('context')) or {}).get('name') or 'L’Atelier'
-    try:recu=pdf.fabriquer(job,marque)
+    try:titre=str(portal.manager().api('GET','/issues/'+job['issue_id']).get('title') or '')
+    except (OSError,ValueError,KeyError,AttributeError):titre=''
+    try:recu=pdf.fabriquer(job,marque,titre)
     except ValueError as exc:return retour('/missions/'+iid,erreur=str(exc))
     return retour('/missions/'+iid,info='PDF prêt : '+str(recu['pages'])+' page(s). Rien n’a été envoyé.')
 
