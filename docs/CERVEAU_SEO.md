@@ -2,6 +2,12 @@
 
 Proposition du 4 novembre 2026, **à discuter avant tout import**. Phase 3 de `docs/FEUILLE_DE_ROUTE_SEO_LBT.md`. Inventaire des données : `.runtime/lbt/INVENTAIRE.md`.
 
+## Avancement
+
+- **Étape 0, faite :** 34 questions de référence validées par l'utilisateur (hors Git : `.runtime/lbt/questions_reference.md`).
+- **Étape 1, faite :** couche brute `coordination/cerveau.py`, import par `ops/importer-cerveau.py`, base `.runtime/cerveau/lbt.sqlite`. Chaque fichier est archivé à l'identique dans `.runtime/cerveau/sources/` (nommé par son empreinte, en lecture seule). Chaque ligne de tableau est gardée avec toutes ses cellules en texte, à sa vraie colonne. Les PDF, le HTML et les textes sont gardés en entier. Le dépôt du site est rattaché à son commit. Un fichier inchangé n'est pas réimporté ; une nouvelle version s'ajoute à côté de l'ancienne. L'import échoue si les lignes lues diffèrent des lignes stockées. Premier import (4 novembre) : 58 fichiers, 10 662 lignes, aucun écart.
+- **Décision de l'utilisateur :** limiter l'usage des PDF. Les règles de maillage seront transcrites une fois en règles structurées et validées. Le wireframe ne servira qu'à compléter le classeur sur ce qui y manque.
+
 ## Ce que la recherche du 4 novembre change
 
 La recherche approfondie (rapport hors Git : `reports/Mémoire et RAG pour données SEO.md`) confirme les quatre couches et tranche cinq points :
