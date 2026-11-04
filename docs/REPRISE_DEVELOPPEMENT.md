@@ -10,6 +10,8 @@ Passation au 30 octobre 2026. **Cette page fait foi pour l’état et les priori
 - Le schéma FigJam et ses sources ont été ajoutés ensuite ; au moment de cette passation, ils sont encore non suivis par Git. Les préserver, avec les nouveaux fichiers de passation.
 - Claude Code 2.1.314 est installé. Son statut local indique une connexion `claude.ai` ; cela ne vérifie pas le quota restant. Aucun modèle Claude n’a été lancé pour cette passation.
 
+**Archivage du laboratoire (4 novembre 2026) :** tout le travail de test est sorti de l'Atelier, sans rien supprimer. Archive dans `.runtime/archives/labo-2026-11-04/` : base Paperclip, copie compressée, missions privées, dossiers de mission, leçons, bilans. Les 16 dossiers de l'assistant sont archivés par `conversation_archive`. La réception est le nouveau projet Paperclip « La Belle Table — SEO » (`.runtime/instance.json`, hors Git) ; les 156 anciennes tâches restent dans l'ancien projet. Les quatre activités sont désactivées dans `coordination/missions-config.json`, y compris l'ancienne mémoire de La Belle Table : aucune mission n'est possible avant le nouveau cerveau (phase 3 de `docs/FEUILLE_DE_ROUTE_SEO_LBT.md`). Restauration : remettre les fichiers de l'archive, supprimer `.runtime/instance.json` et réactiver les activités. Inventaire des données réelles : `.runtime/lbt/INVENTAIRE.md`.
+
 ## Livré et à préserver
 
 Le socle local relie L’Atelier, Paperclip, n8n, le superviseur, Codex, Ollama, Qdrant et Phoenix. Les missions documentaires ont cadrage, questions, autorisation de production, production, QA, validation finale et révision. Les benchmarks engagent RESEARCH ; analyse et contenu engagent WRITER.
