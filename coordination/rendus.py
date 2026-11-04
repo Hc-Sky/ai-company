@@ -1,14 +1,16 @@
 """Rendus de mission choisis au cadrage. L'agent fournit des données, l'Atelier les dessine : aucun code d'agent n'est affiché.
 
-Lot 1 : la carte interactive (arborescence, cocon sémantique, parcours, organisation).
+Carte interactive (arborescence, cocon sémantique, parcours, organisation) et graphiques (barres, camembert, courbe, tableau).
 """
 from hashlib import sha256
 import json
 from pathlib import Path
 import re
 
-CATALOGUE={'carte':'carte interactive'}
-FICHIER={'carte':'carte.json'}
+from coordination import rendu_graphiques as rg
+
+CATALOGUE={'carte':'carte interactive','graphiques':'graphiques'}
+FICHIER={'carte':'carte.json','graphiques':'graphiques.json'}
 MAX_NOEUDS=80
 MAX_LIENS=150
 MAX_GROUPES=12
@@ -22,6 +24,7 @@ CADRAGE='''
 ## Rendus possibles
 Champ rendus du cadrage : liste des rendus utiles au lecteur, [] si le texte suffit. Choisir selon la mission, jamais par habitude.
 - "carte" : carte interactive dessinée par l’Atelier (zoom, déplacement, survol) pour une structure : architecture de site, cocon sémantique, arborescence, parcours, organisation.
+- "graphiques" : barres, camembert, courbe ou tableau, dessinés par l’Atelier, seulement si la mission compare ou suit des chiffres présents dans les sources. Jamais pour des chiffres à inventer.
 Le champ visuels reste réservé aux images courtes qui se lisent en quelques secondes (post, comparatif simple, Studio visuel). Une architecture, un cocon ou un plan prend une carte, pas une image.
 '''
 CONSIGNE='''
@@ -32,6 +35,14 @@ Format : {"titre":"…","groupes":[{"id":"…","nom":"…"}],"noeuds":[{"id":"�
 - parent dessine la hiérarchie (absent pour la racine). liens : liens transversaux seulement (maillage interne), sans répéter les liens parent-enfant ; ancre = texte du lien proposé.
 - groupe : silo ou famille, 6 au plus pour rester lisible. genre : accueil, mere, fille, article, page, etape ou element. statut : existant (observé dans les sources), propose ou conditionnel (dépend d’une information manquante).
 - titre court (80 caractères), detail en une ou deux phrases, url facultative (chemin proposé), sources par doc_id. Mêmes faits que le livrable, rien d’inventé.
+'''
+CONSIGNE_GRAPHIQUES='''
+## Graphiques à produire
+En plus du livrable, rendre les graphiques dans un bloc <graphiques.json> de la réponse finale. L’Atelier les dessine : ne rien dessiner, aucun HTML. Chaque chiffre vient d’une source citée ; une valeur inconnue vaut null et s’affiche « inconnu », jamais 0 ni une estimation présentée comme un fait. Si le refus ou les défauts concernent un graphique, le rendre corrigé dans ce bloc.
+Format : {"graphiques":[{"titre":"…","type":"barres|camembert|courbe|tableau","unite":"€","categories":["…"],"series":[{"nom":"…","valeurs":[12,null]}],"sources":["DOC-ID"],"note":"…"}]}
+- 4 graphiques au plus, chacun pour une question précise ; le titre dit ce que le lecteur doit voir.
+- barres : comparer des quantités entre catégories (16 au plus, 6 séries au plus). courbe : une évolution dans le temps, catégories dans l’ordre (36 au plus). camembert : les parts d’un tout, une seule série positive, 6 parts au plus (le reste est regroupé en « Autres »). tableau : quand les valeurs exactes comptent plus que leur forme.
+- une valeur par catégorie dans chaque série ; unite facultative (€, %, h, kg…) ; note facultative pour une réserve courte.
 '''
 
 
@@ -55,7 +66,9 @@ def fichiers(cadrage):
 
 def consignes(role,cadrage=None):
     if role=='CMO':return CADRAGE
-    return CONSIGNE if 'carte' in prevus(cadrage) and role in {'WRITER','RESEARCH'} else ''
+    if role not in {'WRITER','RESEARCH'}:return ''
+    choisis=prevus(cadrage)
+    return (CONSIGNE if 'carte' in choisis else '')+(CONSIGNE_GRAPHIQUES if 'graphiques' in choisis else '')
 
 
 def _texte(valeur,maximum,nom,requis=False):
@@ -116,11 +129,14 @@ def fabriquer(job,dossier,cadrage):
         chemin=sortie/FICHIER[rendu]
         try:
             if chemin.is_symlink() or not chemin.is_file():raise RenduRefuse('absente de la réponse')
-            carte=valider_carte(json.loads(chemin.read_text()))
-            chemin.write_text(json.dumps(carte,ensure_ascii=False,indent=1)+'\n');chemin.chmod(0o600)
-            faits.append({'type':rendu,'nom':chemin.name,'sha256':sha256(chemin.read_bytes()).hexdigest(),'noeuds':len(carte['noeuds']),'liens':len(carte['liens'])})
-        except (RenduRefuse,OSError,UnicodeError,ValueError) as exc:
-            erreurs.append({'type':rendu,'nom':chemin.name,'erreur':str(exc) if isinstance(exc,RenduRefuse) else 'JSON illisible'})
+            brut=json.loads(chemin.read_text())
+            propre=valider_carte(brut) if rendu=='carte' else rg.valider(brut)
+            chemin.write_text(json.dumps(propre,ensure_ascii=False,indent=1)+'\n');chemin.chmod(0o600)
+            fait={'type':rendu,'nom':chemin.name,'sha256':sha256(chemin.read_bytes()).hexdigest()}
+            fait.update({'noeuds':len(propre['noeuds']),'liens':len(propre['liens'])} if rendu=='carte' else {'graphiques':len(propre['graphiques'])})
+            faits.append(fait)
+        except (RenduRefuse,rg.GraphiqueRefuse,OSError,UnicodeError,ValueError) as exc:
+            erreurs.append({'type':rendu,'nom':chemin.name,'erreur':str(exc) if isinstance(exc,(RenduRefuse,rg.GraphiqueRefuse)) else 'JSON illisible'})
     job['rendus']={'prevus':attendus,'faits':faits,'erreurs':erreurs}
 
 
@@ -148,8 +164,20 @@ def affichables(job,dossier):
     """Les cartes dont l'empreinte correspond à ce qui a été validé ; le reste n'est jamais montré."""
     sortie=[]
     for fait in (job.get('rendus') or {}).get('faits',[]):
+        if fait['type']!='carte':continue
         carte=_lire(job,dossier,fait)
         if carte:sortie.append({'type':fait['type'],'nom':fait['nom'],'donnees':carte,'lignes':lignes(carte)})
+    return sortie
+
+
+def graphiques(job,dossier):
+    """Les graphiques validés, dessinés : SVG, légende et table des données. Même contrôle d'empreinte que la carte."""
+    sortie=[]
+    for fait in (job.get('rendus') or {}).get('faits',[]):
+        if fait['type']!='graphiques':continue
+        donnees=_lire(job,dossier,fait)
+        for g in (donnees or {}).get('graphiques',[]):
+            sortie.append({'titre':g['titre'],'type':g['type'],'unite':g['unite'],'note':g['note'],'sources':g['sources'],'svg':rg.dessiner(g),'legende':[s['nom'] for s in rg.legende(g)],'table':rg.table(g)})
     return sortie
 
 
@@ -164,14 +192,16 @@ def releve(job,dossier):
     """Pour le contrôle qualité : le contenu de la carte en texte, et ses erreurs."""
     donnees=job.get('rendus')
     if not donnees:return ''
-    bloc='\n## Carte à contrôler (dessinée par l’Atelier, vue seulement par l’humain)\n'
+    bloc='\n## Rendus à contrôler (dessinés par l’Atelier, vus seulement par l’humain)\n'
     for fait in donnees['faits']:
         carte=_lire(job,dossier,fait)
         if not carte:continue
+        if fait['type']=='graphiques':
+            bloc+='graphiques.json, chiffres affichés :\n'+rg.releve(carte)[:6000]+'\n';continue
         noms={n['id']:n['titre'] for n in carte['noeuds']}
         texte=f"{fait['nom']} : {fait['noeuds']} nœuds, {fait['liens']} liens transversaux. "+' ; '.join(
             n['titre']+' ('+GENRE_NOM[n['genre']]+', '+n['statut']+(', sous '+noms[n['parent']] if n['parent'] else '')+(', sources '+','.join(n['sources']) if n['sources'] else '')+')' for n in carte['noeuds'])
         if carte['liens']:texte+='. Liens : '+' ; '.join(noms[l['de']]+' → '+noms[l['vers']]+(' « '+l['ancre']+' »' if l['ancre'] else '') for l in carte['liens'])
         bloc+=texte[:6000]+'\n'
-    for erreur in donnees['erreurs']:bloc+=erreur['nom']+' : refusée, '+erreur['erreur']+'. Une carte prévue et refusée est un défaut.\n'
-    return bloc+'Vérifier que la carte concorde avec le livrable et ses sources. Elle cite ses sources par doc_id seul : leur URL est dans livrable.md.\n'
+    for erreur in donnees['erreurs']:bloc+=erreur['nom']+' : refusé, '+erreur['erreur']+'. Un rendu prévu et refusé est un défaut.\n'
+    return bloc+'Vérifier que chaque rendu concorde avec le livrable et ses sources : tout chiffre d’un graphique doit figurer dans une source citée. Les rendus citent leurs sources par doc_id seul : leur URL est dans livrable.md.\n'

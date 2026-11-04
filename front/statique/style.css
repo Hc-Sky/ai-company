@@ -1561,3 +1561,42 @@ a.resultat:hover { border-color: var(--bordure-forte); box-shadow: var(--ombre-h
 body.carte-plein-ecran { overflow: hidden; }
 @media (max-width: 640px) { .carte-scene { height: 60vh; min-height: 320px; } .carte-legende small { margin-left: 0; } }
 .carte-bulle .carte-url { display: inline-block; margin-top: 4px; padding: 1px 6px; border-radius: 6px; background: var(--surface-douce); color: var(--texte-doux); font-size: 12px; }
+
+/* Graphiques de mission (coordination/rendu_graphiques.py) : palette catégorielle validée, ordre fixe. */
+:root { --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100; --s5: #e87ba4; --s6: #008300; }
+@media (prefers-color-scheme: dark) { :root { --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181; --s6: #008300; } }
+.gs1 { fill: var(--s1); } .gs2 { fill: var(--s2); } .gs3 { fill: var(--s3); } .gs4 { fill: var(--s4); } .gs5 { fill: var(--s5); } .gs6 { fill: var(--s6); }
+.gl1 { stroke: var(--s1); } .gl2 { stroke: var(--s2); } .gl3 { stroke: var(--s3); } .gl4 { stroke: var(--s4); } .gl5 { stroke: var(--s5); } .gl6 { stroke: var(--s6); }
+.g-autres { fill: var(--texte-pale); stroke: var(--texte-pale); }
+.g-ligne { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.g-point-serie { stroke: var(--surface); stroke-width: 2; }
+.g-part { stroke: var(--surface); stroke-width: 2; }
+.g-anneau { fill: none; }
+.g-inconnu { font-size: 12px; font-style: italic; fill: var(--texte-pale); }
+.g-total { font-size: 20px; font-weight: 650; fill: var(--texte); font-variant-numeric: tabular-nums; }
+.g-zone { fill: transparent; }
+.g-reticule { stroke: var(--texte-pale); stroke-width: 1; stroke-dasharray: 3 3; opacity: 0; }
+.g-colonne:hover .g-reticule, .g-colonne:focus .g-reticule { opacity: 1; }
+.graphique-mission-svg .g-marque { outline: none; }
+.graphique-mission-svg .g-marque:focus-visible path, .graphique-mission-svg .g-marque:focus-visible circle { stroke: var(--texte); stroke-width: 2; }
+.graphique-mission-svg:hover .g-marque:not(.g-colonne) path { opacity: .5; }
+.graphique-mission-svg .g-marque:not(.g-colonne):hover path { opacity: 1; }
+.graphique-mission { margin: 0 0 16px; padding: 14px 16px 10px; border: 1px solid var(--bordure); border-radius: var(--rayon-grand); background: var(--surface); }
+.graphique-titre { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin-bottom: 8px; font-weight: 600; }
+.graphique-legende { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 8px; font-size: 13px; color: var(--texte-doux); }
+.graphique-legende span { display: inline-flex; align-items: center; gap: 6px; }
+.graphique-legende i { width: 10px; height: 10px; border-radius: 3px; }
+.graphique-legende i.gs1 { background: var(--s1); } .graphique-legende i.gs2 { background: var(--s2); } .graphique-legende i.gs3 { background: var(--s3); }
+.graphique-legende i.gs4 { background: var(--s4); } .graphique-legende i.gs5 { background: var(--s5); } .graphique-legende i.gs6 { background: var(--s6); }
+.graphique-zone { position: relative; }
+.graphique-zone svg { display: block; width: 100%; height: auto; }
+.graphique-bulle { position: absolute; z-index: 2; max-width: min(320px, 90%); padding: 6px 10px; border: 1px solid var(--bordure); border-radius: 8px; background: var(--surface); box-shadow: var(--ombre-haute); font-size: 13px; color: var(--texte); pointer-events: none; font-variant-numeric: tabular-nums; }
+.graphique-donnees { margin-top: 6px; font-size: 14px; }
+.graphique-donnees summary { cursor: pointer; color: var(--texte-doux); font-weight: 600; }
+.graphique-donnees .tableau-defilant { overflow-x: auto; margin-top: 8px; }
+.graphique-donnees table { border-collapse: collapse; min-width: 100%; font-variant-numeric: tabular-nums; }
+.graphique-donnees th, .graphique-donnees td { padding: 6px 10px; border-bottom: 1px solid var(--bordure); text-align: right; white-space: nowrap; }
+.graphique-donnees th[scope="row"], .graphique-donnees thead th:first-child { text-align: left; white-space: normal; }
+.graphique-donnees thead th { color: var(--texte-doux); font-weight: 600; }
+.graphique-donnees td.inconnu { color: var(--texte-pale); font-style: italic; }
+.graphique-note { margin: 8px 0 0; }
