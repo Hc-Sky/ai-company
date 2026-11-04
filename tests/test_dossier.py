@@ -81,6 +81,8 @@ class DossierTests(unittest.TestCase):
         with self.assertRaises(ValueError):self.w.ecrire_blocs(['<verdict-qa.json>[1]</verdict-qa.json>'],self.folder,{'verdict-qa.json'})
         with patch.object(m,'plan',return_value={'visuels':2,'type':'analyse'}):
             self.assertEqual(self.w.fichiers_attendus({},'WRITER_REVISION'),{'livrable.md','corrections.md','visuel-1.html','visuel-2.html','web-references-writer_revision.json'})
+        with patch.object(m,'plan',return_value={'visuels':0,'rendus':['carte'],'type':'analyse'}):
+            self.assertIn('carte.json',self.w.fichiers_attendus({},'WRITER_REPRISE_1'))
         self.assertEqual(self.w.fichiers_attendus({},'QA_RECHECK'),{'controle-qualite.md','verdict-qa.json','web-references-qa_recheck.json'})
         texte=self.consignes(self.job,'WRITER');self.assertIn('## Format de réponse',texte);self.assertIn('<livrable.md>',texte);self.assertNotIn('Produire uniquement execution/livrable.md',texte)
         self.assertIn('<verdict-qa.json>',self.consignes(self.job,'QA'))

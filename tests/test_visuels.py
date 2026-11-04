@@ -53,6 +53,10 @@ class CadrageTests(unittest.TestCase):
             self.assertEqual(plan(visuels=1)['visuels'],1);self.assertNotIn('visuels',plan())
             for mauvais in [9,'1',True,-1]:
                 with self.assertRaises(ValueError):plan(visuels=mauvais)
+            # Rendus choisis au cadrage : seuls ceux du catalogue passent.
+            self.assertEqual(plan(rendus=['carte'],visuels=0)['rendus'],['carte'])
+            for mauvais in [['image'],'carte',['carte','carte']]:
+                with self.assertRaises(ValueError):plan(rendus=mauvais)
 
 
 class FabricationTests(unittest.TestCase):

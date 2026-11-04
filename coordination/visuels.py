@@ -47,7 +47,7 @@ RECAP='livrable.md devient un récap de 150 mots au plus, sans lien vers le visu
 COMPLET='Le visuel illustre le livrable sans le remplacer : livrable.md reste complet et contient tout ce que demande le cadrage, l’interface affiche le visuel au-dessus.'
 CADRAGE='''
 ## Visuels possibles
-Champ visuels du cadrage : nombre d’images à produire, de 0 à 3. Mettre 1 si la demande réclame un schéma, un comparatif visuel ou moins de texte, ou si une comparaison se lit mieux en image ; sinon 0. Schémas, comparatifs, étapes et barres seulement : aucune photo ni image générée.
+Champ visuels du cadrage : nombre d’images courtes à produire, de 0 à 3. Mettre 1 si la demande réclame un visuel qui se lit en quelques secondes (post, slide, comparatif simple) ou moins de texte ; sinon 0. Une architecture, un cocon ou un plan relève des rendus, pas d’une image. Schémas, comparatifs, étapes et barres seulement : aucune photo ni image générée.
 '''
 
 
