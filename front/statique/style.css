@@ -1680,3 +1680,6 @@ body.carte-plein-ecran { overflow: hidden; }
 .cerveau-controles li { display: grid; grid-template-columns: 20px minmax(180px, 1fr) auto; gap: 2px 10px; align-items: baseline; padding: 10px 12px; border: 1px solid var(--bordure); border-radius: var(--rayon); }
 .cerveau-controles .valeur { font-weight: 700; font-variant-numeric: tabular-nums; } .cerveau-controles .detail { grid-column: 2 / 4; color: var(--texte-doux); font-size: 13px; }
 .cerveau-controles .controle-ok .icone { color: var(--succes); } .cerveau-controles .controle-attention .icone { color: var(--attente); } .cerveau-controles .controle-info .icone { color: var(--texte-pale); }
+.cerveau-vecteurs .cerveau-zone .carte-outils { top: 10px; left: 10px; right: auto; }
+.cerveau-vecteurs canvas { cursor: grab; touch-action: none; }
+.cerveau-bulle .alerte { color: var(--danger); }

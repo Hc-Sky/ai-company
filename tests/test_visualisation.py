@@ -14,6 +14,21 @@ class VisualisationTests(ConstructionTests):
         patcher = patch.object(cerveau, 'BASE', self.base);patcher.start();self.addCleanup(patcher.stop)
         recherche.construire_fiches(self.base)
 
+    def test_tsne_separe_les_groupes(self):
+        import numpy
+        rng = numpy.random.default_rng(1)
+        a = rng.normal(0, 0.05, (30, 20)) + numpy.eye(20)[0];b = rng.normal(0, 0.05, (30, 20)) + numpy.eye(20)[1]
+        y = v.tsne(numpy.vstack([a, b]), perplexite=8, iterations=400)
+        intra = (numpy.linalg.norm(y[:30] - y[:30].mean(0), axis=1).mean() + numpy.linalg.norm(y[30:] - y[30:].mean(0), axis=1).mean()) / 2
+        self.assertGreater(numpy.linalg.norm(y[:30].mean(0) - y[30:].mean(0)), 3 * intra)
+
+    def test_arborescence(self):
+        a = v.arbre(self.base)['donnees']
+        noeuds = {n['url']: n for n in a['noeuds']}
+        self.assertNotIn('/buffets/', noeuds)  # la vision n'entre pas dans l'arborescence du site à construire
+        self.assertEqual(noeuds['/plateaux-aperitifs/plateau-apero/']['statut'], 'conditionnel')
+        self.assertEqual(noeuds['/plateaux-aperitifs/']['parent'], noeuds['/']['id'])
+
     def test_graphe(self):
         g = v.graphe(self.base)
         pages = {n['id']: n for n in g['noeuds'] if n['genre'] == 'page'}

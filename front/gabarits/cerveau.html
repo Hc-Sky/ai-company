@@ -1,21 +1,25 @@
 {% extends "base.html" %}
-{% from "_macros.html" import icone %}
+{% from "_macros.html" import icone, figure_carte %}
 {% block titre %}Cerveau SEO{% endblock %}
 {% block sous_titre %}La Belle Table · ce que Nina sait, comment c'est relié, et si tout est carré{% endblock %}
 {% block largeur %}large{% endblock %}
-{% block scripts %}<script src="/statique/vendor/force-graph-1.52.0/force-graph.min.js" defer></script><script src="/statique/cerveau.js" defer></script>{% endblock %}
+{% block scripts %}{% if vue == "reseau" %}<script src="/statique/vendor/force-graph-1.52.0/force-graph.min.js" defer></script>{% endif %}<script src="/statique/cerveau.js" defer></script>{% endblock %}
 {% block actions %}
   <form method="post" action="/cerveau/obsidian" hx-boost="false"><button class="btn btn-secondaire" type="submit">{{ icone("download-simple") }}<span>Exporter vers Obsidian</span></button></form>
 {% endblock %}
 {% block contenu %}
 <nav class="onglets-cerveau" aria-label="Vues du cerveau">
-  {% for id, nom in [("graphe", "Graphe"), ("vecteurs", "Carte des vecteurs"), ("controles", "Contrôles")] %}
+  {% for id, nom in [("graphe", "Arborescence"), ("reseau", "Réseau"), ("vecteurs", "Carte des vecteurs"), ("controles", "Contrôles")] %}
   <a href="/cerveau?vue={{ id }}" hx-boost="false" class="onglet{% if vue == id %} actif{% endif %}"{% if vue == id %} aria-current="page"{% endif %}>{{ nom }}{% if id == "controles" %} <span class="statut-carre {{ 'ok' if carre else 'attention' }}">{{ icone("check-circle" if carre else "warning-circle") }}{{ "carré" if carre else "à revoir" }}</span>{% endif %}</a>
   {% endfor %}
 </nav>
 {% if erreur_cerveau %}<p class="commentaire erreur">{{ icone("warning-circle") }}<span>{{ erreur_cerveau }}</span></p>{% endif %}
 
 {% if vue == "graphe" %}
+{% if arbre %}<p class="aide">Le site à construire, silo par silo. Survol : le détail de la page et ses liens de maillage · « Maillage » : tous les liens · ↺ : tout voir · ⛶ : plein écran. Pointillés : pages optionnelles ; « existant » : déjà sur le site actuel.</p>
+{{ figure_carte(arbre) }}{% endif %}
+
+{% elif vue == "reseau" %}
 <section class="carte bloc cerveau-graphe" data-cerveau-graphe>
   <div class="cerveau-filtres">
     <label><input type="checkbox" data-couche="contenu" checked> Liens de contenu</label>
@@ -33,8 +37,17 @@
 
 {% elif vue == "vecteurs" %}
 <section class="carte bloc cerveau-vecteurs" data-cerveau-vecteurs>
-  <p class="aide" data-chargement>Projection des vecteurs en cours (quelques secondes)…</p>
-  <div class="cerveau-zone"><canvas data-carte role="img" aria-label="Carte des fiches selon leur sens"></canvas><div class="cerveau-bulle" data-bulle hidden></div></div>
+  <div class="cerveau-filtres">
+    <label><input type="checkbox" data-genre="page" checked> Pages</label>
+    <label><input type="checkbox" data-genre="mot_cle"> Mots-clés</label>
+    <label><input type="checkbox" data-genre="page_concurrente"> Pages concurrentes</label>
+    <label><input type="checkbox" data-genre="regle"> Règles et gabarits</label>
+    <label><input type="checkbox" data-hors> Hors silo seulement</label>
+  </div>
+  <p class="aide" data-chargement>Calcul de la carte (une trentaine de secondes la première fois, instantané ensuite)…</p>
+  <div class="cerveau-zone"><canvas data-carte role="img" aria-label="Carte des fiches selon leur sens"></canvas><div class="cerveau-bulle" data-bulle hidden></div>
+    <div class="carte-outils"><button class="carte-bouton" type="button" data-zoom="1.3" aria-label="Agrandir">＋</button><button class="carte-bouton" type="button" data-zoom="0.77" aria-label="Réduire">−</button><button class="carte-bouton" type="button" data-zoom="0" aria-label="Tout voir">↺</button></div>
+    <aside class="cerveau-panneau" data-panneau hidden></aside></div>
   <div class="cerveau-legende" data-legende></div>
   <div data-hors-silo></div>
 </section>

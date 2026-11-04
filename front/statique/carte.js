@@ -5,7 +5,7 @@
   const NS = "http://www.w3.org/2000/svg";
   const L = 236, H = 58, ECART_X = 70, ECART_Y = 12, ECART_SILO = 22;
   // Palette catégorielle validée (daltonisme, contraste) : clair puis sombre, dans un ordre fixe.
-  const SERIES = { clair: ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300"], sombre: ["#3987e5", "#d95926", "#199e70", "#c98500", "#d55181", "#008300"] };
+  const SERIES = { clair: ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"], sombre: ["#3987e5", "#d95926", "#199e70", "#c98500", "#d55181", "#008300", "#9085e9", "#e66767"] };
   const GENRES = { accueil: "Accueil", mere: "Page mère", fille: "Page fille", article: "Article", page: "Page", etape: "Étape", element: "Élément" };
   const STATUTS = { existant: "existant", propose: "proposé", conditionnel: "conditionnel" };
 
