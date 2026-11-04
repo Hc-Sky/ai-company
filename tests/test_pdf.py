@@ -32,9 +32,12 @@ class PdfTests(unittest.TestCase):
 
     def test_seule_une_proposition_validee_dans_sa_version_relue(self):
         self.assertTrue(pdf.eligible(self.job))
-        for autre in [{'status':'AWAITING_RESULT'},{'metier_selection':{'id':'contenus'}},{'metier_selection':None},{'reviewed_report_sha256':'0'*64}]:
+        for autre in [{'status':'AWAITING_RESULT'},{'reviewed_report_sha256':'0'*64}]:
             self.assertFalse(pdf.eligible({**self.job,**autre}))
             self.assertIsNone(pdf.etat({**self.job,**autre}))
+        # Une autre mission validée devient un rapport interne, plus une proposition client.
+        for autre in [{'metier_selection':{'id':'contenus'}},{'metier_selection':None}]:
+            self.assertTrue(pdf.eligible({**self.job,**autre}));self.assertEqual(pdf.etat({**self.job,**autre})['genre'],'rapport')
         self.assertFalse(pdf.eligible(None))
         with self.assertRaises(ValueError):pdf.fabriquer({**self.job,'status':'AWAITING_RESULT'},'La Belle Table')
 
@@ -57,7 +60,7 @@ class PdfTests(unittest.TestCase):
         recu=pdf.fabriquer(self.job,'La Belle Table')
         self.assertGreaterEqual(recu['pages'],1);self.assertEqual(recu['a_confirmer'],1)
         self.assertTrue(pdf.chemin(self.job).read_bytes().startswith(b'%PDF'))
-        self.assertEqual(pdf.etat(self.job),{'pret':True,'pages':recu['pages'],'a_confirmer':1})
+        self.assertEqual(pdf.etat(self.job),{'genre':'proposition','pret':True,'pages':recu['pages'],'a_confirmer':1})
         self.assertEqual(pdf.nom_fichier(self.job),'projet-proposition-lab-7.pdf')
         self.assertEqual(pdf.fabriquer(self.job,'La Belle Table')['at'],recu['at'])
 

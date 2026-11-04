@@ -18,6 +18,7 @@ A_CONFIRMER=re.compile(r'\[?\bà confirmer\b\]?',re.I)
 URL=re.compile(r'https?://[^\s)\]>"\'|]+')
 PAGES=re.compile(rb'/Type\s*/Page(?![a-zA-Z])')
 MAX_PAGES=12
+MAX_PAGES_RAPPORT=40
 STYLE='''@page{size:A4;margin:22mm 20mm}*{box-sizing:border-box}body{margin:0;font:11pt/1.55 "Helvetica Neue",Helvetica,Arial,sans-serif;color:#23272b}
 header{border-bottom:2px solid #1f3a4d;padding-bottom:14px;margin-bottom:26px}header .marque{font:600 12pt Georgia,serif;letter-spacing:.06em;text-transform:uppercase;color:#1f3a4d}header .date{float:right;font-size:9pt;color:#6b7379}
 .projet{margin:0 0 22px;padding:9px 12px;border-left:3px solid #b7791f;background:#fdf6e7;color:#744210;font-size:9.5pt}
@@ -71,37 +72,56 @@ def imprimer(html,sortie):
         except (subprocess.SubprocessError,OSError):raise ValueError('La fabrication du PDF a échoué. Le livrable reste disponible.')
 
 
-def controler(sortie):
+def controler(sortie,maximum=MAX_PAGES):
     contenu=Path(sortie).read_bytes();pages=len(PAGES.findall(contenu))
-    if not contenu.startswith(b'%PDF') or not 1<=pages<=MAX_PAGES:raise ValueError('PDF non conforme : '+str(pages)+' page(s).')
+    if not contenu.startswith(b'%PDF') or not 1<=pages<=maximum:raise ValueError('PDF non conforme : '+str(pages)+' page(s).')
     return pages
 
 
+def genre(job):
+    """Une proposition devient un document client (sans citation) ; toute autre mission, un rapport interne."""
+    return 'proposition' if (job.get('metier_selection') or {}).get('id') in METIERS else 'rapport'
+
+
 def eligible(job):
-    """Seule une proposition validée par un humain, dans la version qu'il a relue, peut devenir un PDF."""
-    if not job or job.get('status')!='APPROVED' or (job.get('metier_selection') or {}).get('id') not in METIERS:return False
+    """Seule une mission validée par un humain, dans la version qu'il a relue, peut devenir un PDF."""
+    if not job or job.get('status')!='APPROVED':return False
     try:return m.sha(m.work(job)/'execution/livrable.md')==job.get('reviewed_report_sha256')
     except (OSError,ValueError,KeyError):return False
 
 
 def chemin(job):
-    return m.PRIVATE/m.uuid(job['issue_id'])/'pdf'/(job['reviewed_report_sha256'][:24]+'.pdf')
+    suffixe='' if genre(job)=='proposition' else '-rapport'
+    return m.PRIVATE/m.uuid(job['issue_id'])/'pdf'/(job['reviewed_report_sha256'][:24]+suffixe+'.pdf')
 
 
 def nom_fichier(job):
+    if genre(job)=='rapport':return 'rapport-'+str(job.get('identifier','mission')).lower()+'.pdf'
     prefixe='projet-' if (job.get('pdf') or {}).get('a_confirmer') else ''
     return prefixe+'proposition-'+str(job.get('identifier','mission')).lower()+'.pdf'
 
 
 def etat(job):
     if not eligible(job):return None
-    recu=job.get('pdf') or {};pret=recu.get('report_sha256')==job['reviewed_report_sha256'] and chemin(job).is_file()
-    return {'pret':pret,'pages':recu.get('pages') if pret else None,'a_confirmer':recu.get('a_confirmer') if pret else None}
+    recu=job.get('pdf') or {};pret=recu.get('report_sha256')==job['reviewed_report_sha256'] and recu.get('genre',genre(job))==genre(job) and chemin(job).is_file()
+    return {'genre':genre(job),'pret':pret,'pages':recu.get('pages') if pret else None,'a_confirmer':recu.get('a_confirmer') if pret else None}
 
 
-def fabriquer(job,marque):
-    if not eligible(job):raise ValueError('Seule une proposition validée peut devenir un PDF.')
+def _fabriquer_rapport(job,marque,titre):
+    from coordination import rapport
+    sortie=chemin(job);sortie.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
+    provisoire=sortie.with_name(sortie.stem+'-provisoire.pdf');imprimer(rapport.html(job,m.work(job),marque,titre),provisoire)
+    try:pages=controler(provisoire,MAX_PAGES_RAPPORT)
+    except ValueError:provisoire.unlink(missing_ok=True);raise
+    os.chmod(provisoire,0o600);os.replace(provisoire,sortie)
+    job['pdf']={'genre':'rapport','report_sha256':job['reviewed_report_sha256'],'sha256':m.sha(sortie),'pages':pages,'a_confirmer':0,'at':time.time()};m.save(job)
+    return job['pdf']
+
+
+def fabriquer(job,marque,titre=''):
+    if not eligible(job):raise ValueError('Seule une mission validée peut devenir un PDF.')
     if etat(job)['pret']:return job['pdf']
+    if genre(job)=='rapport':return _fabriquer_rapport(job,marque,titre or str(job.get('identifier','Mission')))
     dossier=m.work(job);texte,restantes=partie_client((dossier/'execution/livrable.md').read_text(),dossier)
     if not texte:raise ValueError('Le livrable ne contient pas de texte pour le client.')
     if restantes:raise ValueError('Des citations internes restent dans le texte client : '+', '.join(restantes[:4])+'. PDF non fabriqué.')
@@ -110,5 +130,5 @@ def fabriquer(job,marque):
     try:pages=controler(provisoire)
     except ValueError:provisoire.unlink(missing_ok=True);raise
     os.chmod(provisoire,0o600);os.replace(provisoire,sortie)
-    job['pdf']={'report_sha256':job['reviewed_report_sha256'],'sha256':m.sha(sortie),'pages':pages,'a_confirmer':a_confirmer,'at':time.time()};m.save(job)
+    job['pdf']={'genre':'proposition','report_sha256':job['reviewed_report_sha256'],'sha256':m.sha(sortie),'pages':pages,'a_confirmer':a_confirmer,'at':time.time()};m.save(job)
     return job['pdf']

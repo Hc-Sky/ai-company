@@ -60,7 +60,14 @@
 
   <div class="mission-corps">
     <div class="mission-principal">
-      {% if pdf_etat %}
+      {% if pdf_etat and pdf_etat.genre == "rapport" %}
+      <section class="carte bloc export-pdf">
+        <div><strong>{{ "Rapport PDF prêt" if pdf_etat.pret else "Rapport PDF" }}</strong>
+          <p class="aide">{% if pdf_etat.pret %}{{ pdf_etat.pages }} page(s) : couverture, sommaire, livrable, graphiques et carte, sources.{% else %}Couverture, sommaire, livrable, graphiques et carte, sources. Fabriqué depuis la version validée, sans modèle.{% endif %} Document interne, rien n'est envoyé.</p></div>
+        {% if pdf_etat.pret %}<a class="btn btn-primaire" href="/missions/{{ d.id }}/pdf" hx-boost="false">{{ icone("download-simple") }}<span>Télécharger le rapport</span></a>
+        {% else %}<form method="post" action="/missions/{{ d.id }}/pdf" hx-boost="false"><button class="btn btn-primaire" type="submit">{{ icone("download-simple") }}<span>Fabriquer le rapport PDF</span></button></form>{% endif %}
+      </section>
+      {% elif pdf_etat %}
       <section class="carte bloc export-pdf">
         <div><strong>{{ "PDF prêt" if pdf_etat.pret else "Proposition validée" }}</strong>
           <p class="aide">{% if pdf_etat.pret %}{{ pdf_etat.pages }} page(s), sans note interne ni citation.{% if pdf_etat.a_confirmer %} Projet : {{ pdf_etat.a_confirmer }} élément(s) à confirmer avant envoi.{% endif %}{% else %}Fabriqué depuis la version validée, sans modèle.{% endif %} Rien n'est envoyé.</p></div>
