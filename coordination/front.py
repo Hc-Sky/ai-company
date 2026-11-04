@@ -410,6 +410,23 @@ def _lundi(valeur):
     except ValueError:return None
 
 
+@router.get('/nina')
+def page_nina(request:Request):
+    """Demander à Nina : questions SEO, réponses sourcées sur le cerveau, chiffres vérifiés."""
+    from coordination import nina
+    nina.reprendre_interrompues();liste=nina.echanges()
+    return rendre(request,'nina.html','/nina',echanges=liste,en_cours=any(e['statut']=='en_cours' for e in liste))
+
+
+@router.post('/nina',dependencies=[Depends(garde)])
+async def demander_nina(request:Request):
+    from coordination import nina
+    valeurs=await champs(request)
+    try:nina.demander(un(valeurs,'question'))
+    except ValueError as exc:return retour('/nina',erreur=str(exc))
+    return retour('/nina',info='Question transmise à Nina. La réponse arrive dans une minute environ.')
+
+
 @router.get('/bilan')
 def page_bilan(request:Request,semaine:str=''):
     """Le bilan de la semaine : les faits, puis la lecture de l'assistant local. Rien ne change sans vous."""

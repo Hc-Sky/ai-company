@@ -44,7 +44,7 @@ def plan_page(route, chemin=None):
         if not page:
             return {'erreur': 'page inconnue', 'suggestions': trouver_page(route, chemin)}
         page = dict(page)
-        mots = _lignes(db, '''SELECT p.emplacement, m.texte, m.volume, m.kd, m.intention, p.page_propre, p.source, p.provenance
+        mots = _lignes(db, '''SELECT p.emplacement, m.texte, m.volume, m.kd, m.intention, p.page_propre, p.statut, p.motif, p.source, p.provenance
                               FROM ref_placement p JOIN ref_mot_cle m ON m.cle=p.cle WHERE p.route=? ORDER BY (p.emplacement LIKE 'principal%') DESC, m.volume DESC''', r)
         sortants = _lignes(db, "SELECT arrivee, ancre, emplacement, source FROM ref_lien WHERE depart=? ORDER BY rowid", r)
         entrants = _lignes(db, "SELECT depart, ancre, emplacement, source FROM ref_lien WHERE arrivee=? AND depart!='*' ORDER BY rowid", r)
@@ -101,10 +101,12 @@ def mots_cles_sans_page(volume_min=0, kd_max=None, intention=None, pertinence='p
 
 
 def cannibalisation(chemin=None):
-    """Mots-clés visés par plusieurs pages (principal ou intégré) : risque de concurrence interne."""
+    """Mots-clés encore visés par plusieurs pages. Les placements remplacés par une page dédiée (décision du 4 novembre) sont comptés à part."""
     with _db(chemin) as db:
-        return _lignes(db, '''SELECT m.texte, m.volume, group_concat(p.route || ' (' || p.emplacement || ')', ' ; ') AS pages, count(DISTINCT p.route) AS nb
-                              FROM ref_placement p JOIN ref_mot_cle m ON m.cle=p.cle GROUP BY p.cle HAVING count(DISTINCT p.route) > 1 ORDER BY m.volume DESC''')
+        restantes = _lignes(db, '''SELECT m.texte, m.volume, group_concat(p.route || ' (' || p.emplacement || ')', ' ; ') AS pages, count(DISTINCT p.route) AS nb
+                                   FROM ref_placement p JOIN ref_mot_cle m ON m.cle=p.cle WHERE p.statut='actif' GROUP BY p.cle HAVING count(DISTINCT p.route) > 1 ORDER BY m.volume DESC''')
+        resolues = db.execute("SELECT count(*) FROM ref_placement WHERE statut='remplace'").fetchone()[0]
+    return {'a_arbitrer': restantes, 'resolues_par_page_dediee': resolues}
 
 
 def concurrents(chemin=None):
@@ -157,6 +159,10 @@ def redirections_a_prevoir(chemin=None):
             continue
         cle_route = p['route'].replace('.html', '').rstrip('/') + '/'
         groupes.setdefault(cle_route, {'route_actuelle': cle_route, 'variantes': [], 'titre': p['titre']})['variantes'].append(p['url'])
+    with _db(chemin) as db:
+        decidees = {r['ancienne']: (r['nouvelle'], r['decide_le']) for r in db.execute('SELECT * FROM ref_redirection')}
+    for g in groupes.values():
+        g['destination'], g['decide_le'] = decidees.get(g['route_actuelle'], (None, None))
     return list(groupes.values())
 
 
