@@ -10,8 +10,11 @@ class PertinenceTests(unittest.TestCase):
         self.assertEqual(r.pertinence('nimporte quoi', True)[0], 'place')
         self.assertEqual(r.pertinence('plateau apero', False), ('pertinent', 'vocabulaire du métier'))
         self.assertEqual(r.pertinence('livraison monaco', False), ('pertinent', 'zone livrée'))
+        self.assertEqual(r.pertinence('apero dinatoire en tete a tete', False)[0], 'pertinent')  # vraie expression, pas du bruit
         for mot, motif in [('restaurant gastronomique', 'restaurant'), ('traiteur paris', 'ville hors zone'), ('livraison leclerc', 'enseigne'),
-                           ('tout bon traiteur', 'marque concurrente'), ('plat prepare', 'vocabulaire trop général'), ('pre catelan', 'aucun mot du métier')]:
+                           ('tout bon traiteur', 'marque concurrente'), ('plat prepare', 'vocabulaire trop général'), ('pre catelan', 'aucun mot du métier'),
+                           ('aperitif aperitif', 'mot répété (bruit d’export)'), ('catering and catering', 'mot répété (bruit d’export)'),
+                           ('super u catalogue traiteur', 'enseigne'), ('catalogue u traiteur', 'enseigne')]:
             self.assertEqual(r.pertinence(mot, False), ('hors_sujet', motif), mot)
 
 
