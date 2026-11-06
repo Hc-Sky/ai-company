@@ -26,6 +26,22 @@ class NinaTests(ConstructionTests):
         self.assertIn(('orphelines', {}), nina.aiguiller('Y a-t-il des pages orphelines ?', self.base))
         self.assertIn(('concurrent_sans_page', {'domaine': 'firmin-traiteur.com', 'limite': 25}), nina.aiguiller('Que fait Firmin que nous ne faisons pas ?', self.base))
         self.assertTrue(nina.aiguiller('Bonjour, une idée ?', self.base))  # jamais vide
+        self.assertIn(('orphelines', {}), nina.aiguiller('Des pages sans aucun lien entrant ?', self.base))
+        self.assertIn(('ancres_vers', {'route': '/plateaux-aperitifs/'}), nina.aiguiller('Quelles ancres vers /plateaux-aperitifs/ ?', self.base))
+        self.assertIn(('liens_hors_silo', {}), nina.aiguiller('Des liens relient-ils deux silos ?', self.base))
+        self.assertIn(('audit_site', {}), nina.aiguiller('Quelles pages ont un title dupliqué ?', self.base))
+
+    def test_filtres_chiffres(self):
+        q = 'quels mots cles a intention transactionnelle et faible kd moins de 20 ont plus de 500 recherches par mois'
+        self.assertEqual(nina.filtres_mots_cles(q), {'intention': 'Transactional', 'kd_max': 19, 'volume_min': 500})
+        self.assertEqual(nina.filtres_mots_cles('kd au plus 30 et au moins 1 300 recherches'), {'kd_max': 30, 'volume_min': 1300})
+        self.assertEqual(nina.filtres_mots_cles('quelles pages pour le brunch'), {})
+        self.assertEqual(nina.chiffres_non_retrouves('Audit des 27 et 28 octobre 2026.', 'rien' + nina.DATES), [])
+
+    def test_dossier_partage(self):
+        resultats = [{'outil': 'gros', 'parametres': {}, 'resultat': 'x' * 40000}, {'outil': 'rechercher', 'parametres': {}, 'resultat': 'utile ' * 200}]
+        texte = nina.dossier(resultats)
+        self.assertLessEqual(len(texte), nina.MAX_DOSSIER);self.assertIn('utile ' * 200, texte);self.assertIn('[tronqué]', texte)
 
     def test_reponse_et_second_tour(self):
         appels = []
@@ -39,6 +55,7 @@ class NinaTests(ConstructionTests):
         r = nina.repondre('Que mettre sur /plateaux-aperitifs/ ?', faux, self.base)
         self.assertEqual(len(appels), 2);self.assertIn('Deuxième tour', appels[1]);self.assertIn('Search Console', appels[0])
         self.assertIn({'outil': 'orphelines', 'parametres': {}}, r['appels']);self.assertNotIn('inconnu', json.dumps(r['appels']))
+        self.assertIn('mots_cles(volume_min=0', appels[0]);self.assertIn('plan_page(route)', appels[0])  # noms de paramètres exacts
         self.assertEqual(r['chiffres_non_retrouves'], ['99999']);self.assertEqual(r['usage'], {'input_tokens': 15, 'output_tokens': 3})
 
     def test_echange_enregistre_et_une_question_a_la_fois(self):

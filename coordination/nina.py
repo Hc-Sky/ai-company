@@ -36,24 +36,26 @@ VERROU = threading.Lock()
 
 # Intentions repérées par mots (question normalisée) → outils à appeler.
 INTENTIONS = [
-    (r'orphelin', [('orphelines', {})]), (r'profondeur|nombre de clics|clics depuis', [('profondeur', {})]),
-    (r'pagerank|force des liens|jus|plus de liens', [('pagerank', {})]), (r'hors silo|entre silos|entre deux silos|inter silo', [('liens_hors_silo', {})]),
+    (r'orphelin|aucun lien entrant|sans lien entrant|pas de lien entrant', [('orphelines', {})]), (r'profondeur|nombre de clics|clics depuis', [('profondeur', {})]),
+    (r'pagerank|force des liens|jus|plus de liens', [('pagerank', {})]), (r'hors silo|entre silos|deux silos|inter silo|relient .*silos', [('liens_hors_silo', {})]),
     (r'maillage|regle|gabarit|lien', [('regles', {})]), (r'cannibal|meme mot cle|doublon', [('cannibalisation', {})]),
     (r'concurren|tout bon|toutetbon|firmin|giry|tableaux paris', [('concurrents', {}), ('concurrent_sans_page', {'limite': 25})]),
-    (r'audit|technique|erreur|probleme|site actuel', [('audit_site', {})]), (r'redirection|301|ancien site|migration', [('redirections_a_prevoir', {})]),
-    (r'sans page|opportunit|manque|nouveau mot|nouvelles pages|creer des pages|idee', [('mots_cles_sans_page', {'limite': 25})]),
+    (r'audit|technique|erreur|probleme|site actuel|dupliqu|manquant', [('audit_site', {})]), (r'redirection|301|ancien site|migration', [('redirections_a_prevoir', {})]),
+    (r'sans page|aucune page|n ont pas de page|opportunit|manque|nouveau mot|nouvelles pages|creer des pages|idee', [('mots_cles_sans_page', {'limite': 25})]),
+    (r'keyword gap|\bgap\b', [('concurrent_sans_page', {'limite': 25})]), (r'catalogue', [('silos', {})]),
     (r'pilier', [('pages', {'type_page': 'pillar'})]), (r'vision|long terme|plus tard|futur', [('pages', {'statut': 'vision'})]),
     (r'phase 1', [('pages', {'phase': 'Phase 1'})]), (r'phase 2', [('pages', {'phase': 'Phase 2'})]),
     (r'blog|article|guide', [('pages', {'type_page': 'guide'}), ('mots_cles_sans_page', {'intention': 'Informational', 'limite': 20})]),
-    (r'\bsilo', [('silos', {})]), (r'accueil|home', [('plan_page', {'route': '/'})]),
+    (r'\bsilo|combien de pages|nombre de pages', [('silos', {})]), (r'decision|decide|tranche', [('decisions_mots_cles', {})]), (r'accueil|home', [('plan_page', {'route': '/'})]),
     (r'clic|impression|position|trafic|search console|google|visibilite|performance|baisse|progress', [('performances_google', {})]),
     (r'mesure|effet|resultat de|depuis la publication|modification', [('mesures_modifications', {})]),
 ]
+INTENTIONS_SEMRUSH = {'transaction': 'Transactional', 'information': 'Informational', 'commercial': 'Commercial', 'navigation': 'Navigational'}
 DOMAINES = {'tout bon': 'toutetbon.fr', 'toutetbon': 'toutetbon.fr', 'firmin': 'firmin-traiteur.com', 'giry': 'giry-traiteur.com', 'tableaux paris': 'tableauxparis.com'}
 
 
 def connecter():
-    db = cerveau.connecter();db.execute(TABLE);return db
+    db = cerveau.connecter(cerveau.BASE);db.execute(TABLE);return db  # lu à l’appel : les tests remplacent BASE
 
 
 def aiguiller(question, chemin=None):
@@ -64,18 +66,28 @@ def aiguiller(question, chemin=None):
     def ajouter(outil, parametres):
         if (outil, parametres) not in appels and len(appels) < MAX_APPELS:
             appels.append((outil, parametres))
-    for r in re.findall(r'/[a-z0-9][a-z0-9\-/]*', question.lower()):
-        ajouter('plan_page', {'route': r})
+    routes = re.findall(r'/[a-z0-9][a-z0-9\-/]*', question.lower())
+    for r in routes:
+        ajouter('ancres_vers' if 'ancre' in q else 'plan_page', {'route': r})
     with cerveau.connecter(chemin or cerveau.BASE) as db:
         pages = db.execute('SELECT route, titre, mot_cle FROM ref_page').fetchall()
+        portes = [r[0] for r in db.execute('SELECT DISTINCT porte FROM ref_page WHERE porte IS NOT NULL')]
         silos = db.execute('SELECT id, nom FROM ref_silo').fetchall()
         mots = [r[0] for r in db.execute("SELECT cle FROM ref_mot_cle WHERE pertinence != 'hors_sujet' AND instr(cle, ' ') > 0")]
     # Pages citées par leur titre ou leur mot-clé : les plus longues correspondances d'abord.
     citees = sorted({(len(c), p['route']) for p in pages for c in (cle(p['titre']), cle(p['mot_cle'])) if len(c.split()) >= 2 and f' {c} ' in f' {q} '}, reverse=True)
     for _, r in citees[:3]:
         ajouter('plan_page', {'route': r})
-    for texte in re.findall(r'[«"“]\s*([^»"”]+?)\s*[»"”]', question):
-        ajouter('mot_cle', {'texte': texte})
+    citations = re.findall(r'[«"“]\s*([^»"”]+?)\s*[»"”]', question)
+    for porte in portes:  # « porte Support », « À bord » : les pages de cette entrée du site
+        if cle(porte) in [cle(c) for c in citations] or (f'porte {cle(porte)}' in q):
+            ajouter('pages', {'porte': porte})
+    for texte in citations:
+        if cle(texte) not in [cle(p) for p in portes]:
+            ajouter('mot_cle', {'texte': texte})
+    filtres = filtres_mots_cles(q)
+    if filtres:  # sans page seulement si la question le demande ; sinon tous les mots-clés, placés compris
+        ajouter('mots_cles_sans_page' if re.search(r'sans page|aucune page|pas de page', q) else 'mots_cles', {**filtres, 'limite': 25})
     for c in sorted((m for m in mots if f' {m} ' in f' {q} '), key=len, reverse=True)[:3]:
         ajouter('mot_cle', {'texte': c})
     for s in silos:
@@ -95,6 +107,21 @@ def aiguiller(question, chemin=None):
     return appels
 
 
+def filtres_mots_cles(q):
+    """Filtres chiffrés lus dans la question normalisée : intention, KD maximal, volume minimal."""
+    filtres = {}
+    for mot, intention in INTENTIONS_SEMRUSH.items():
+        if re.search(rf'intention {mot}|{mot}nel', q):
+            filtres['intention'] = intention
+    kd = re.search(r'\bkd\b\D{0,25}?(moins de|inferieur a|sous|au plus|maximum|max)\s*(\d+)', q)
+    if kd:
+        filtres['kd_max'] = int(kd.group(2)) - (1 if kd.group(1) in ('moins de', 'inferieur a', 'sous') else 0)
+    volume = re.search(r'(plus de|au moins|superieur a|minimum)\s*(\d[\d ]*\d|\d)\s*(recherches|de volume|par mois)', q)
+    if volume:
+        filtres['volume_min'] = int(volume.group(2).replace(' ', ''))
+    return filtres
+
+
 def executer(appels, chemin=None):
     """Exécute les outils ; chaque résultat est borné pour garder le dossier lisible et économe."""
     resultats = []
@@ -111,8 +138,16 @@ def executer(appels, chemin=None):
 
 
 def dossier(resultats):
-    texte = '\n\n'.join(f"### {r['outil']}({json.dumps(r['parametres'], ensure_ascii=False)})\n{r['resultat'] if isinstance(r['resultat'], str) else json.dumps(r['resultat'], ensure_ascii=False)}" for r in resultats)
-    return texte[:MAX_DOSSIER]
+    """Le dossier borné : si les résultats dépassent la place, les plus longs sont raccourcis d'abord,
+    pour que chaque outil (la recherche, appelée en dernier, comprise) garde sa part."""
+    titres = [f"### {r['outil']}({json.dumps(r['parametres'], ensure_ascii=False)})" for r in resultats]
+    corps = [r['resultat'] if isinstance(r['resultat'], str) else json.dumps(r['resultat'], ensure_ascii=False) for r in resultats]
+    place = MAX_DOSSIER - sum(len(t) + 2 for t in titres)
+    plafond = max((len(c) for c in corps), default=0)
+    while plafond > 500 and sum(min(len(c), plafond) for c in corps) > place:
+        plafond = int(plafond * 0.9)
+    corps = [c if len(c) <= plafond else c[:plafond] + ' …[tronqué]' for c in corps]
+    return '\n\n'.join(f'{t}\n{c}' for t, c in zip(titres, corps))[:MAX_DOSSIER]
 
 
 def donnees_absentes():
@@ -127,7 +162,7 @@ def donnees_absentes():
 
 def consigne(question, texte_dossier, deuxieme_tour=False):
     profil = PROFIL.read_text() if PROFIL.is_file() else ''
-    catalogue = '\n'.join(f'- {nom} : {desc}' for nom, (_, desc) in o.OUTILS.items())
+    catalogue = '\n'.join(f'- {nom}({signature(fonction)}) : {desc}' for nom, (fonction, desc) in o.OUTILS.items())
     return f'''Tu es Nina, experte SEO de La Belle Table (traiteur haut de gamme, de Monaco à Saint-Tropez). Tu réponds à une question du responsable.
 
 {profil}
@@ -137,10 +172,12 @@ def consigne(question, texte_dossier, deuxieme_tour=False):
 - N'écris aucun chiffre (volume, KD, position, trafic, nombre de pages) qui ne figure pas dans le dossier. Pas d'estimation présentée comme un fait.
 - Dates des données : {DATES}
 - Distingue le site à construire (statut a_construire), la vision long terme (statut vision) et le site actuel (audit).
+- L'architecture validée fait référence : donne d'abord ce qu'elle prévoit (H1, bouton, page, emplacement), puis, seulement si tu la contestes, ta recommandation présentée comme telle.
+- Un placement au statut « remplace » n'est plus actif : le mot-clé vit sur sa page dédiée (page_propre), c'est elle qu'il faut citer en premier.
 - Les recommandations sont des hypothèses argumentées ; dis ce qui demanderait une donnée absente. Données absentes : {donnees_absentes()}
 - Cite tes sources dans « sources » : outil et élément (route, mot-clé, domaine).
 - Réponse en français, en Markdown, structurée et concise (350 mots au plus), d'abord la réponse directe, puis le détail utile.
-- {"Deuxième tour : réponds maintenant avec ce dossier, outils_supplementaires doit être vide." if deuxieme_tour else "S'il manque un résultat qu'un outil du catalogue fournirait, demande-le dans outils_supplementaires (3 au plus, parametres_json en JSON) et réponds au mieux en attendant."}
+- {"Deuxième tour : réponds maintenant avec ce dossier, outils_supplementaires doit être vide." if deuxieme_tour else "S'il manque un résultat qu'un outil du catalogue fournirait, demande-le dans outils_supplementaires (3 au plus, parametres_json en JSON avec les noms de paramètres exacts du catalogue) et réponds au mieux en attendant."}
 
 ## Catalogue des outils
 {catalogue}
@@ -151,6 +188,13 @@ def consigne(question, texte_dossier, deuxieme_tour=False):
 ## Dossier
 {texte_dossier}
 '''
+
+
+def signature(fonction):
+    """Paramètres d'un outil tels que Nina doit les écrire (le chemin de la base est interne)."""
+    import inspect
+    return ', '.join(n + ('' if p.default is inspect.Parameter.empty else '=' + json.dumps(p.default, ensure_ascii=False))
+                     for n, p in inspect.signature(fonction).parameters.items() if n != 'chemin')
 
 
 def appeler_codex(texte):
@@ -214,7 +258,7 @@ def repondre(question, appeler=None, chemin=None):
         usage = {k: (usage.get(k) or 0) + (usage2.get(k) or 0) for k in set(usage) | set(usage2)}
     texte_dossier = dossier(resultats)
     return {'reponse': brut.get('reponse', '').strip(), 'sources': brut.get('sources', [])[:20], 'manquantes': brut.get('donnees_manquantes', [])[:10],
-            'appels': [{'outil': a, 'parametres': p} for a, p in appels], 'chiffres_non_retrouves': chiffres_non_retrouves(brut.get('reponse', ''), texte_dossier), 'usage': usage}
+            'appels': [{'outil': a, 'parametres': p} for a, p in appels], 'chiffres_non_retrouves': chiffres_non_retrouves(brut.get('reponse', ''), texte_dossier + '\n' + DATES), 'usage': usage}
 
 
 def demander(question, appeler=None):

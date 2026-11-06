@@ -46,14 +46,32 @@ def plan_page(route, chemin=None):
         page = dict(page)
         mots = _lignes(db, '''SELECT p.emplacement, m.texte, m.volume, m.kd, m.intention, p.page_propre, p.statut, p.motif, p.source, p.provenance
                               FROM ref_placement p JOIN ref_mot_cle m ON m.cle=p.cle WHERE p.route=? ORDER BY (p.emplacement LIKE 'principal%') DESC, m.volume DESC''', r)
-        sortants = _lignes(db, "SELECT arrivee, ancre, emplacement, source FROM ref_lien WHERE depart=? ORDER BY rowid", r)
-        entrants = _lignes(db, "SELECT depart, ancre, emplacement, source FROM ref_lien WHERE arrivee=? AND depart!='*' ORDER BY rowid", r)
+        sortants = _lignes(db, "SELECT arrivee, ancre, emplacement, portee, source FROM ref_lien WHERE depart=? ORDER BY rowid", r)
+        entrants = _lignes(db, "SELECT depart, ancre, emplacement, portee, source FROM ref_lien WHERE arrivee=? AND depart!='*' ORDER BY rowid", r)
         enfants = _lignes(db, 'SELECT route, titre, type, statut, mot_cle, volume FROM ref_page WHERE parent=? ORDER BY volume DESC', r)
         gabarit = db.execute('SELECT * FROM ref_gabarit WHERE nom=?', (page.get('gabarit') or '',)).fetchone()
         regles = _lignes(db, 'SELECT section, texte FROM ref_regle ORDER BY id')
         audit = _lignes(db, 'SELECT url, titre, statut_http, description FROM ref_audit_page WHERE route=?', r)
-    return {'page': page, 'mots_cles': mots, 'liens_sortants': sortants, 'liens_entrants': entrants, 'enfants': enfants,
-            'gabarit': dict(gabarit) if gabarit else None, 'regles': regles, 'site_actuel': audit}
+    # L'essentiel d'abord ; les liens du menu et du pied de page (des centaines, tous identiques) sont regroupés,
+    # ceux du contenu restent en entier : un résultat coupé ne perd ainsi ni les enfants ni le gabarit.
+    entrants_contenu, entrants_globaux = _separer_liens(entrants)
+    sortants_contenu, sortants_globaux = _separer_liens(sortants)
+    return {'page': page, 'mots_cles': mots, 'enfants': enfants, 'gabarit': dict(gabarit) if gabarit else None, 'site_actuel': audit,
+            'nombre_liens_sortants': len(sortants), 'nombre_liens_entrants': len(entrants),
+            'liens_sortants': sortants_contenu, 'liens_sortants_globaux': sortants_globaux,
+            'liens_entrants': entrants_contenu, 'liens_entrants_globaux': entrants_globaux, 'regles': regles}
+
+
+def _separer_liens(liens):
+    """Liens de contenu en entier ; liens globaux (menu, pied de page) comptés par emplacement et ancre."""
+    contenu, globaux = [], defaultdict(int)
+    for l in liens:
+        portee = l.pop('portee', None)
+        if portee == 'global':
+            globaux[(l.get('emplacement'), l.get('ancre'))] += 1
+        else:
+            contenu.append(l)
+    return contenu, [{'emplacement': e, 'ancre': a, 'nombre': n} for (e, a), n in sorted(globaux.items(), key=lambda x: -x[1])]
 
 
 def pages(silo=None, statut=None, phase=None, type_page=None, niveau=None, porte=None, chemin=None):
@@ -69,8 +87,15 @@ def pages(silo=None, statut=None, phase=None, type_page=None, niveau=None, porte
 
 def silos(chemin=None):
     with _db(chemin) as db:
-        return _lignes(db, '''SELECT s.id, s.nom, s.pilier, s.statut, count(p.route) AS pages, sum(p.optionnelle) AS optionnelles
+        return _lignes(db, '''SELECT s.id, s.nom, s.pilier, s.statut, count(p.route) AS pages, sum(p.optionnelle) AS optionnelles,
+                              sum(p.phase='Phase 1') AS phase_1, sum(p.phase='Phase 2') AS phase_2, sum(p.route IS NOT NULL AND p.phase IS NULL) AS sans_phase
                               FROM ref_silo s LEFT JOIN ref_page p ON p.silo=s.id GROUP BY s.id ORDER BY pages DESC''')
+
+
+def decisions_mots_cles(chemin=None):
+    """Décisions notées dans le classeur (onglet « Haut de gamme ») : mot-clé, volume, KD, décision et source."""
+    with _db(chemin) as db:
+        return _lignes(db, "SELECT texte, volume, kd, substr(detail, 12) AS decision, provenance FROM ref_mesure WHERE detail LIKE 'décision :%' ORDER BY volume DESC")
 
 
 def mot_cle(texte, chemin=None):
@@ -87,17 +112,45 @@ def mot_cle(texte, chemin=None):
                 'concurrents': _lignes(db, 'SELECT domaine, position, url FROM ref_position WHERE cle=? ORDER BY position', k)}
 
 
-def mots_cles_sans_page(volume_min=0, kd_max=None, intention=None, pertinence='pertinent', limite=20, chemin=None):
-    """Mots-clés sans aucune page dans l'architecture, filtrés ; par défaut les seuls pertinents (le bruit Semrush est écarté)."""
-    conditions = ["cle NOT IN (SELECT cle FROM ref_placement)", 'coalesce(volume,0) >= ?'];valeurs = [volume_min]
+def _forme(c):
+    """Clé de rapprochement singulier/pluriel : « plateaux repas » et « plateau repas » visent la même page."""
+    return ' '.join(m[:-1] if len(m) > 3 and m[-1] in 'sx' else m for m in c.split())
+
+
+def _couverts(db):
+    """Formes des mots-clés qui ont déjà une page (placement actif ou remplacé)."""
+    return {_forme(r[0]) for r in db.execute('SELECT DISTINCT cle FROM ref_placement')}
+
+
+def mots_cles(volume_min=0, kd_max=None, intention=None, pertinence=None, sans_page=False, limite=25, chemin=None):
+    """Mots-clés filtrés par volume, KD maximal et intention, placés ou non (colonne a_une_page).
+    pertinence : place, pertinent ou hors_sujet ; par défaut tout sauf le hors sujet probable."""
+    conditions, valeurs = ['coalesce(volume,0) >= ?'], [volume_min]
     if pertinence:
         conditions.append('pertinence=?');valeurs.append(pertinence)
+    else:
+        conditions.append("pertinence != 'hors_sujet'")
     if kd_max is not None:
         conditions.append('kd <= ?');valeurs.append(kd_max)
     if intention:
         conditions.append('intention LIKE ?');valeurs.append('%' + intention + '%')
     with _db(chemin) as db:
-        return _lignes(db, 'SELECT texte, volume, kd, intention, pertinence, motif FROM ref_mot_cle WHERE ' + ' AND '.join(conditions) + ' ORDER BY volume DESC LIMIT ?', *valeurs, limite)
+        couverts = _couverts(db)
+        lignes = _lignes(db, 'SELECT cle, texte, volume, kd, intention, pertinence, motif FROM ref_mot_cle WHERE ' + ' AND '.join(conditions) + ' ORDER BY volume DESC', *valeurs)
+    sortie = []
+    for l in lignes:
+        l['a_une_page'] = _forme(l.pop('cle')) in couverts
+        if not (sans_page and l['a_une_page']):
+            sortie.append(l)
+    return sortie[:limite]
+
+
+def mots_cles_sans_page(volume_min=0, kd_max=None, intention=None, pertinence='pertinent', limite=20, chemin=None):
+    """Mots-clés sans aucune page dans l'architecture, filtrés ; par défaut les seuls pertinents (le bruit Semrush est écarté)."""
+    sortie = mots_cles(volume_min, kd_max, intention, pertinence, sans_page=True, limite=limite, chemin=chemin)
+    for l in sortie:
+        l.pop('a_une_page', None)
+    return sortie
 
 
 def cannibalisation(chemin=None):
@@ -117,15 +170,19 @@ def concurrents(chemin=None):
 def concurrent_sans_page(domaine=None, volume_min=0, inclure_hors_sujet=False, limite=30, chemin=None):
     """Mots-clés où un concurrent est positionné et où nous n'avons aucune page ; marques et villes hors zone écartées par défaut."""
     from coordination.referentiel import pertinence
-    conditions = ['p.cle NOT IN (SELECT cle FROM ref_placement)', 'coalesce(p.volume,0) >= ?'];valeurs = [volume_min]
+    conditions = ['coalesce(p.volume,0) >= ?'];valeurs = [volume_min]
     if domaine:
         conditions.append('p.domaine=?');valeurs.append(domaine)
     with _db(chemin) as db:
+        couverts = _couverts(db)
         lignes = _lignes(db, '''SELECT p.domaine, p.cle, p.texte, p.position, p.volume, p.url FROM ref_position p
                                 WHERE ''' + ' AND '.join(conditions) + ' ORDER BY p.volume DESC', *valeurs)
     sortie = []
     for l in lignes:
-        l['pertinence'], l['motif'] = pertinence(l.pop('cle'), False)
+        k = l.pop('cle')
+        if _forme(k) in couverts:
+            continue
+        l['pertinence'], l['motif'] = pertinence(k, False)
         if inclure_hors_sujet or l['pertinence'] != 'hors_sujet':
             sortie.append(l)
     return sortie[:limite]
@@ -297,8 +354,10 @@ OUTILS = {
     'trouver_page': (trouver_page, 'Retrouver une page par son URL, son titre ou un mot-clé approchant.'),
     'plan_page': (plan_page, 'Tout sur une page : fiche, mots-clés placés et emplacement, liens entrants et sortants, enfants, gabarit, règles, état sur le site actuel.'),
     'pages': (pages, 'Lister les pages filtrées par silo, statut (a_construire, vision), phase, type, niveau ou porte.'),
-    'silos': (silos, 'Les silos avec leur pilier, leur statut et leur nombre de pages.'),
+    'silos': (silos, 'Les silos avec leur pilier, leur statut, leur nombre de pages et leur répartition par phase.'),
+    'decisions_mots_cles': (decisions_mots_cles, 'Décisions du classeur sur les mots-clés « haut de gamme » : page dédiée, sous-page, etc.'),
     'mot_cle': (mot_cle, "Fiche d'un mot-clé : volume retenu, mesures de chaque source, écarts, pages qui l'accueillent, concurrents positionnés."),
+    'mots_cles': (mots_cles, 'Mots-clés filtrés par volume, KD maximal et intention, qu’ils aient une page ou non (colonne a_une_page).'),
     'mots_cles_sans_page': (mots_cles_sans_page, 'Mots-clés sans page, filtrés par volume, KD, intention et pertinence.'),
     'cannibalisation': (cannibalisation, 'Mots-clés visés par plusieurs pages.'),
     'concurrents': (concurrents, 'Comparaison des domaines : mots-clés, trafic estimé, autorité.'),
