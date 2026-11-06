@@ -86,8 +86,8 @@ def aiguiller(question, chemin=None):
         if cle(texte) not in [cle(p) for p in portes]:
             ajouter('mot_cle', {'texte': texte})
     filtres = filtres_mots_cles(q)
-    if filtres:
-        ajouter('mots_cles_sans_page', {**filtres, 'limite': 25})
+    if filtres:  # sans page seulement si la question le demande ; sinon tous les mots-clés, placés compris
+        ajouter('mots_cles_sans_page' if re.search(r'sans page|aucune page|pas de page', q) else 'mots_cles', {**filtres, 'limite': 25})
     for c in sorted((m for m in mots if f' {m} ' in f' {q} '), key=len, reverse=True)[:3]:
         ajouter('mot_cle', {'texte': c})
     for s in silos:
@@ -162,7 +162,7 @@ def donnees_absentes():
 
 def consigne(question, texte_dossier, deuxieme_tour=False):
     profil = PROFIL.read_text() if PROFIL.is_file() else ''
-    catalogue = '\n'.join(f'- {nom} : {desc}' for nom, (_, desc) in o.OUTILS.items())
+    catalogue = '\n'.join(f'- {nom}({signature(fonction)}) : {desc}' for nom, (fonction, desc) in o.OUTILS.items())
     return f'''Tu es Nina, experte SEO de La Belle Table (traiteur haut de gamme, de Monaco à Saint-Tropez). Tu réponds à une question du responsable.
 
 {profil}
@@ -172,10 +172,12 @@ def consigne(question, texte_dossier, deuxieme_tour=False):
 - N'écris aucun chiffre (volume, KD, position, trafic, nombre de pages) qui ne figure pas dans le dossier. Pas d'estimation présentée comme un fait.
 - Dates des données : {DATES}
 - Distingue le site à construire (statut a_construire), la vision long terme (statut vision) et le site actuel (audit).
+- L'architecture validée fait référence : donne d'abord ce qu'elle prévoit (H1, bouton, page, emplacement), puis, seulement si tu la contestes, ta recommandation présentée comme telle.
+- Un placement au statut « remplace » n'est plus actif : le mot-clé vit sur sa page dédiée (page_propre), c'est elle qu'il faut citer en premier.
 - Les recommandations sont des hypothèses argumentées ; dis ce qui demanderait une donnée absente. Données absentes : {donnees_absentes()}
 - Cite tes sources dans « sources » : outil et élément (route, mot-clé, domaine).
 - Réponse en français, en Markdown, structurée et concise (350 mots au plus), d'abord la réponse directe, puis le détail utile.
-- {"Deuxième tour : réponds maintenant avec ce dossier, outils_supplementaires doit être vide." if deuxieme_tour else "S'il manque un résultat qu'un outil du catalogue fournirait, demande-le dans outils_supplementaires (3 au plus, parametres_json en JSON) et réponds au mieux en attendant."}
+- {"Deuxième tour : réponds maintenant avec ce dossier, outils_supplementaires doit être vide." if deuxieme_tour else "S'il manque un résultat qu'un outil du catalogue fournirait, demande-le dans outils_supplementaires (3 au plus, parametres_json en JSON avec les noms de paramètres exacts du catalogue) et réponds au mieux en attendant."}
 
 ## Catalogue des outils
 {catalogue}
@@ -186,6 +188,13 @@ def consigne(question, texte_dossier, deuxieme_tour=False):
 ## Dossier
 {texte_dossier}
 '''
+
+
+def signature(fonction):
+    """Paramètres d'un outil tels que Nina doit les écrire (le chemin de la base est interne)."""
+    import inspect
+    return ', '.join(n + ('' if p.default is inspect.Parameter.empty else '=' + json.dumps(p.default, ensure_ascii=False))
+                     for n, p in inspect.signature(fonction).parameters.items() if n != 'chemin')
 
 
 def appeler_codex(texte):
@@ -249,7 +258,7 @@ def repondre(question, appeler=None, chemin=None):
         usage = {k: (usage.get(k) or 0) + (usage2.get(k) or 0) for k in set(usage) | set(usage2)}
     texte_dossier = dossier(resultats)
     return {'reponse': brut.get('reponse', '').strip(), 'sources': brut.get('sources', [])[:20], 'manquantes': brut.get('donnees_manquantes', [])[:10],
-            'appels': [{'outil': a, 'parametres': p} for a, p in appels], 'chiffres_non_retrouves': chiffres_non_retrouves(brut.get('reponse', ''), texte_dossier), 'usage': usage}
+            'appels': [{'outil': a, 'parametres': p} for a, p in appels], 'chiffres_non_retrouves': chiffres_non_retrouves(brut.get('reponse', ''), texte_dossier + '\n' + DATES), 'usage': usage}
 
 
 def demander(question, appeler=None):

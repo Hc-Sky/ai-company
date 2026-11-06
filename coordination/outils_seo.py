@@ -112,17 +112,45 @@ def mot_cle(texte, chemin=None):
                 'concurrents': _lignes(db, 'SELECT domaine, position, url FROM ref_position WHERE cle=? ORDER BY position', k)}
 
 
-def mots_cles_sans_page(volume_min=0, kd_max=None, intention=None, pertinence='pertinent', limite=20, chemin=None):
-    """Mots-clés sans aucune page dans l'architecture, filtrés ; par défaut les seuls pertinents (le bruit Semrush est écarté)."""
-    conditions = ["cle NOT IN (SELECT cle FROM ref_placement)", 'coalesce(volume,0) >= ?'];valeurs = [volume_min]
+def _forme(c):
+    """Clé de rapprochement singulier/pluriel : « plateaux repas » et « plateau repas » visent la même page."""
+    return ' '.join(m[:-1] if len(m) > 3 and m[-1] in 'sx' else m for m in c.split())
+
+
+def _couverts(db):
+    """Formes des mots-clés qui ont déjà une page (placement actif ou remplacé)."""
+    return {_forme(r[0]) for r in db.execute('SELECT DISTINCT cle FROM ref_placement')}
+
+
+def mots_cles(volume_min=0, kd_max=None, intention=None, pertinence=None, sans_page=False, limite=25, chemin=None):
+    """Mots-clés filtrés par volume, KD maximal et intention, placés ou non (colonne a_une_page).
+    pertinence : place, pertinent ou hors_sujet ; par défaut tout sauf le hors sujet probable."""
+    conditions, valeurs = ['coalesce(volume,0) >= ?'], [volume_min]
     if pertinence:
         conditions.append('pertinence=?');valeurs.append(pertinence)
+    else:
+        conditions.append("pertinence != 'hors_sujet'")
     if kd_max is not None:
         conditions.append('kd <= ?');valeurs.append(kd_max)
     if intention:
         conditions.append('intention LIKE ?');valeurs.append('%' + intention + '%')
     with _db(chemin) as db:
-        return _lignes(db, 'SELECT texte, volume, kd, intention, pertinence, motif FROM ref_mot_cle WHERE ' + ' AND '.join(conditions) + ' ORDER BY volume DESC LIMIT ?', *valeurs, limite)
+        couverts = _couverts(db)
+        lignes = _lignes(db, 'SELECT cle, texte, volume, kd, intention, pertinence, motif FROM ref_mot_cle WHERE ' + ' AND '.join(conditions) + ' ORDER BY volume DESC', *valeurs)
+    sortie = []
+    for l in lignes:
+        l['a_une_page'] = _forme(l.pop('cle')) in couverts
+        if not (sans_page and l['a_une_page']):
+            sortie.append(l)
+    return sortie[:limite]
+
+
+def mots_cles_sans_page(volume_min=0, kd_max=None, intention=None, pertinence='pertinent', limite=20, chemin=None):
+    """Mots-clés sans aucune page dans l'architecture, filtrés ; par défaut les seuls pertinents (le bruit Semrush est écarté)."""
+    sortie = mots_cles(volume_min, kd_max, intention, pertinence, sans_page=True, limite=limite, chemin=chemin)
+    for l in sortie:
+        l.pop('a_une_page', None)
+    return sortie
 
 
 def cannibalisation(chemin=None):
@@ -142,15 +170,19 @@ def concurrents(chemin=None):
 def concurrent_sans_page(domaine=None, volume_min=0, inclure_hors_sujet=False, limite=30, chemin=None):
     """Mots-clés où un concurrent est positionné et où nous n'avons aucune page ; marques et villes hors zone écartées par défaut."""
     from coordination.referentiel import pertinence
-    conditions = ['p.cle NOT IN (SELECT cle FROM ref_placement)', 'coalesce(p.volume,0) >= ?'];valeurs = [volume_min]
+    conditions = ['coalesce(p.volume,0) >= ?'];valeurs = [volume_min]
     if domaine:
         conditions.append('p.domaine=?');valeurs.append(domaine)
     with _db(chemin) as db:
+        couverts = _couverts(db)
         lignes = _lignes(db, '''SELECT p.domaine, p.cle, p.texte, p.position, p.volume, p.url FROM ref_position p
                                 WHERE ''' + ' AND '.join(conditions) + ' ORDER BY p.volume DESC', *valeurs)
     sortie = []
     for l in lignes:
-        l['pertinence'], l['motif'] = pertinence(l.pop('cle'), False)
+        k = l.pop('cle')
+        if _forme(k) in couverts:
+            continue
+        l['pertinence'], l['motif'] = pertinence(k, False)
         if inclure_hors_sujet or l['pertinence'] != 'hors_sujet':
             sortie.append(l)
     return sortie[:limite]
@@ -325,6 +357,7 @@ OUTILS = {
     'silos': (silos, 'Les silos avec leur pilier, leur statut, leur nombre de pages et leur répartition par phase.'),
     'decisions_mots_cles': (decisions_mots_cles, 'Décisions du classeur sur les mots-clés « haut de gamme » : page dédiée, sous-page, etc.'),
     'mot_cle': (mot_cle, "Fiche d'un mot-clé : volume retenu, mesures de chaque source, écarts, pages qui l'accueillent, concurrents positionnés."),
+    'mots_cles': (mots_cles, 'Mots-clés filtrés par volume, KD maximal et intention, qu’ils aient une page ou non (colonne a_une_page).'),
     'mots_cles_sans_page': (mots_cles_sans_page, 'Mots-clés sans page, filtrés par volume, KD, intention et pertinence.'),
     'cannibalisation': (cannibalisation, 'Mots-clés visés par plusieurs pages.'),
     'concurrents': (concurrents, 'Comparaison des domaines : mots-clés, trafic estimé, autorité.'),

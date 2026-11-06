@@ -16,7 +16,7 @@ QUESTIONS = {
     'A4': ('silos', {}), 'A5': ('pages', {'silo': 'yachting'}), 'A6': ('plan_page', {'route': '/traiteur-haut-de-gamme/'}), 'A7': ('pages', {'porte': 'Support'}),
     'B1': ('plan_page', {'route': '/plateaux-aperitifs/planches-apero/'}), 'B2': ('mot_cle', {'texte': 'traiteur buffet anniversaire'}),
     'B3': ('mots_cles_sans_page', {'limite': 10}), 'B4': ('cannibalisation', {}), 'B5': ('mot_cle', {'texte': 'plateau de fromage'}),
-    'B6': ('mots_cles_sans_page', {'volume_min': 500, 'kd_max': 20, 'intention': 'Transactional', 'pertinence': None}), 'B7': ('decisions_mots_cles', {}),
+    'B6': ('mots_cles', {'volume_min': 500, 'kd_max': 19, 'intention': 'Transactional'}), 'B7': ('decisions_mots_cles', {}),
     'B8': ('trouver_page', {'texte': 'planche apero'}), 'C1': ('regles', {}), 'C2': ('plan_page', {'route': '/traiteur-nice/'}), 'C3': ('orphelines', {}),
     'C4': ('profondeur', {}), 'C5': ('liens_hors_silo', {}), 'C6': ('ancres_vers', {'route': '/plateaux-aperitifs/'}),
     'D1': ('concurrent_sans_page', {'domaine': 'toutetbon.fr'}), 'D2': ('pages_concurrentes', {'domaine': 'firmin-traiteur.com'}), 'D3': ('concurrents', {}),

@@ -36,6 +36,10 @@ class OutilsTests(ConstructionTests):
         silo = o.silos(chemin=self.base)[0]
         self.assertEqual(silo['pages'], (silo['phase_1'] or 0) + (silo['phase_2'] or 0) + (silo['sans_phase'] or 0))
         self.assertIsInstance(o.decisions_mots_cles(chemin=self.base), list)
+        self.assertEqual(o._forme('plateaux repas'), o._forme('plateau repas'))
+        tous = o.mots_cles(chemin=self.base)
+        self.assertTrue(any(m['a_une_page'] for m in tous))
+        self.assertFalse(any(m['a_une_page'] for m in o.mots_cles(sans_page=True, chemin=self.base)))
 
     def test_graphe(self):
         p = o.profondeur(chemin=self.base)

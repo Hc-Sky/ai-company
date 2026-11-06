@@ -36,6 +36,7 @@ class NinaTests(ConstructionTests):
         self.assertEqual(nina.filtres_mots_cles(q), {'intention': 'Transactional', 'kd_max': 19, 'volume_min': 500})
         self.assertEqual(nina.filtres_mots_cles('kd au plus 30 et au moins 1 300 recherches'), {'kd_max': 30, 'volume_min': 1300})
         self.assertEqual(nina.filtres_mots_cles('quelles pages pour le brunch'), {})
+        self.assertEqual(nina.chiffres_non_retrouves('Audit des 27 et 28 octobre 2026.', 'rien' + nina.DATES), [])
 
     def test_dossier_partage(self):
         resultats = [{'outil': 'gros', 'parametres': {}, 'resultat': 'x' * 40000}, {'outil': 'rechercher', 'parametres': {}, 'resultat': 'utile ' * 200}]
@@ -54,6 +55,7 @@ class NinaTests(ConstructionTests):
         r = nina.repondre('Que mettre sur /plateaux-aperitifs/ ?', faux, self.base)
         self.assertEqual(len(appels), 2);self.assertIn('Deuxième tour', appels[1]);self.assertIn('Search Console', appels[0])
         self.assertIn({'outil': 'orphelines', 'parametres': {}}, r['appels']);self.assertNotIn('inconnu', json.dumps(r['appels']))
+        self.assertIn('mots_cles(volume_min=0', appels[0]);self.assertIn('plan_page(route)', appels[0])  # noms de paramètres exacts
         self.assertEqual(r['chiffres_non_retrouves'], ['99999']);self.assertEqual(r['usage'], {'input_tokens': 15, 'output_tokens': 3})
 
     def test_echange_enregistre_et_une_question_a_la_fois(self):
