@@ -1,8 +1,21 @@
 {% extends "base.html" %}
 {% from "_macros.html" import icone %}
-{% block titre %}Nouvelle demande{% endblock %}
-{% block sous_titre %}Dites ce que vous voulez, comme à un collègue. L'équipe s'organise et revient vers vous si besoin.{% endblock %}
+{% block titre %}Demander{% endblock %}
+{% block sous_titre %}{% if type == "question" %}Une question SEO sur La Belle Table : Nina répond en une minute environ, chiffres vérifiés.{% else %}Un travail à confier à l'équipe : cadrage, vos validations, production et contrôle.{% endif %}{% endblock %}
 {% block contenu %}
+<nav class="segments segments-page" aria-label="Type de demande">
+  <a class="segment" href="/demande"{% if type == "question" %} aria-current="page"{% endif %}><span class="{{ 'segment-actif' if type == 'question' }}">{{ icone("loupe") }}Question rapide · Nina</span></a>
+  <a class="segment" href="/demande?type=mission"{% if type == "mission" %} aria-current="page"{% endif %}><span class="{{ 'segment-actif' if type == 'mission' }}">{{ icone("pencil-simple-line") }}Travail à confier{% if not contextes %} <small>en pause</small>{% endif %}</span></a>
+</nav>
+{% if type == "question" %}
+{% include "_nina.html" %}
+{% elif not contextes %}
+<section class="carte bloc vide-missions">
+  <p>{{ icone("info") }}<strong>Les missions sont en pause.</strong></p>
+  <p class="aide">Le laboratoire a été archivé le 4 novembre : l'équipe reprendra les missions quand le cerveau SEO sera prêt pour la production (pages et articles du site). En attendant, posez vos questions à Nina dans l'onglet « Question rapide ».</p>
+  <a class="btn btn-primaire" href="/demande">{{ icone("loupe") }}Poser une question à Nina</a>
+</section>
+{% else %}
 {% if erreurs %}<div class="alerte-bloc alerte-danger">{{ icone("x-circle") }}<span class="pre">{{ erreurs }}</span></div>{% endif %}
 <form method="post" action="/demande" enctype="multipart/form-data" hx-boost="false" class="carte formulaire demande">
   <input type="hidden" name="request_id" value="{{ request_id }}">
@@ -34,4 +47,5 @@
     <button class="btn btn-primaire">{{ icone("sparkle") }}Envoyer la demande</button>
   </div>
 </form>
+{% endif %}
 {% endblock %}

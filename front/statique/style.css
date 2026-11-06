@@ -889,7 +889,10 @@ a.etat-agence:hover { text-decoration: none; filter: brightness(.97); }
 .etage-nom { align-self: center; font-size: 11px; font-weight: 650; letter-spacing: .08em; text-transform: uppercase;
   color: var(--texte-pale); }
 .etage { display: grid; grid-template-columns: repeat(var(--cartes), minmax(0, 1fr)); gap: 16px;
-  width: calc(var(--cartes) * 25%); margin: 0 auto; padding: 0 8px; }
+  width: min(100%, calc(var(--cartes) * 25%)); margin: 0 auto; padding: 0 8px; }
+/* Traitements automatiques (leçons des refus, rapport du dimanche) : pas des agents, cadre en pointillés. */
+.agent.automatisme { border-style: dashed; box-shadow: none; background: var(--surface-douce); }
+.segments-page .segment span { display: inline-flex; align-items: center; gap: 6px; }
 
 .liaison { display: block; width: 100%; height: 40px; overflow: visible; }
 .liaison path { fill: none; stroke: var(--bordure-forte); stroke-width: 2; vector-effect: non-scaling-stroke; }
@@ -1346,6 +1349,12 @@ a.resultat:hover { border-color: var(--bordure-forte); box-shadow: var(--ombre-h
 .room-tag { position: absolute; z-index: 2; padding: 2px 7px; border-radius: 6px; background: rgba(28, 25, 23, .62); color: #fff; font-size: 11px; font-weight: 600; line-height: 1.3; white-space: nowrap; pointer-events: none; }
 .room-tag small { display: block; font-size: 10px; font-weight: 400; opacity: .8; }
 .room-tag.is-empty { background: rgba(255, 255, 255, .72); color: #1c1917; }
+/* Une étiquette ne dépasse jamais de sa pièce : texte coupé proprement, nom complet au survol de la liste. */
+.room-tag { overflow: hidden; text-overflow: ellipsis; }
+.room-tag.is-empty { padding: 2px 4px; font-size: 9.5px; letter-spacing: -.01em; }
+.room-tag.is-empty small { font-size: 9px; }
+.vide-missions > p:first-child { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; }
+.vide-missions .btn { margin-top: 12px; }
 .liste-agents { display: flex; flex-direction: column; gap: 2px; margin: 0 -8px; padding: 0; list-style: none; }
 .agent-ligne { display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: var(--rayon); color: var(--texte); transition: background var(--transition); }
 .agent-ligne:hover { background: var(--surface-douce); text-decoration: none; }
@@ -1652,7 +1661,10 @@ body.carte-plein-ecran { overflow: hidden; }
 .nina-actions { display: flex; gap: 14px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
 .nina-actions .aide { flex: 1 1 320px; margin: 0; }
 .nina-entete { display: flex; gap: 10px; align-items: baseline; justify-content: space-between; flex-wrap: wrap; margin-bottom: 8px; }
+.commentaire.nina-verifie { background: var(--succes-doux); color: var(--succes); }
 .nina-verifie .icone { color: var(--succes); }
+/* Une réponse de Nina se lit en entier : pas de hauteur maximale ni d'ascenseur interne. */
+.nina-echange .document-apercu { max-height: none; overflow: visible; }
 .nina-details { margin-top: 8px; font-size: 14px; } .nina-details summary { cursor: pointer; color: var(--texte-doux); font-weight: 600; }
 
 /* Cerveau SEO (front/statique/cerveau.js) */

@@ -39,7 +39,7 @@ const rooms=[
  {name:'Contenus',col:17,row:19,w:7,h:9,tile:1,color:{h:262,s:18,b:-4,c:-8,colorize:true}},
  {name:'SEO',col:25,row:19,w:7,h:9,tile:4,color:{h:150,s:20,b:-4,c:-8,colorize:true}},
  {name:'Studio visuel',col:33,row:19,w:7,h:9,tile:6,color:{h:285,s:18,b:-6,c:-8,colorize:true}},
- {name:'Développement',note:'à recruter',col:41,row:19,w:5,h:9,tile:7,color:{h:222,s:22,b:-24,c:-4,colorize:true}},
+ {name:'Dév.',note:'à recruter',col:41,row:19,w:5,h:9,tile:7,color:{h:222,s:22,b:-24,c:-4,colorize:true}},
 ];
 // Le mur du bas masque la dernière rangée de sol d'une pièce : seuls les passages de portes y restent ouverts.
 function blockHiddenTiles(){
@@ -201,7 +201,7 @@ function frame(time:number){raf=requestAnimationFrame(frame);if(document.hidden)
 }
 function draw(time:number){const canvas=$('#office-canvas') as HTMLCanvasElement;const stage=$('#office-stage');const rect=stage.getBoundingClientRect(),dpr=2;const width=Math.round(rect.width*dpr),height=Math.round(rect.height*dpr);if(width<1||height<1)return;if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}
  const zoom=Math.max(1,Math.floor(Math.min(width/(office.layout.cols*16),height/(office.layout.rows*16))));const chars=office.getCharacters().map(ch=>ch.state===CharacterState.TYPE?(ch.isActive&&online&&!motionPaused?ch:{...ch,frame:0}):!online||motionPaused?{...ch,state:CharacterState.IDLE,frame:0}:ch);const {offsetX,offsetY}=renderFrame(canvas.getContext('2d')!,width,height,office.tileMap,office.furniture,chars,zoom,0,0,undefined,undefined,office.layout.tileColors,office.layout.cols,office.layout.rows);
- for(const [i,z] of rooms.entries()){let tag=document.querySelector('[data-room="'+i+'"]') as HTMLElement;if(!tag){tag=element('span',z.name,'room-tag'+(z.note?' is-empty':''));tag.dataset.room=String(i);if(z.note)tag.append(element('small',z.note));$('#office-pins').append(tag);}tag.style.left=((offsetX+(z.col+.25)*16*zoom)/dpr)+'px';tag.style.top=((offsetY+(z.row-.85)*16*zoom)/dpr)+'px';}
+ for(const [i,z] of rooms.entries()){let tag=document.querySelector('[data-room="'+i+'"]') as HTMLElement;if(!tag){tag=element('span',z.name,'room-tag'+(z.note?' is-empty':''));tag.dataset.room=String(i);if(z.note)tag.append(element('small',z.note));$('#office-pins').append(tag);}tag.style.left=((offsetX+(z.col+.25)*16*zoom)/dpr)+'px';tag.style.top=((offsetY+(z.row-.85)*16*zoom)/dpr)+'px';tag.style.maxWidth=(((z.w-.5)*16*zoom)/dpr)+'px';}
  for(const [aid,n] of identities){const ch=office.characters.get(n),pin=pins.get(n);if(!ch||!pin)continue;pin.classList.toggle('is-asleep',restPlan.get(n)?.stage==='pause'&&ch.state===CharacterState.TYPE&&!ch.isActive);pin.style.left=((offsetX+ch.x*zoom)/dpr)+'px';pin.style.top=((offsetY+(ch.y-15)*zoom)/dpr)+'px';pin.style.height=Math.max(28,30*zoom/dpr)+'px';pin.style.width=Math.max(26,20*zoom/dpr)+'px';const m=memberFor(aid),requests=visibleRequest(m);if(replay){pin.classList.toggle('running',ch.isActive);pin.classList.remove('waiting');const agent=latest.agents.find((a:any)=>a.id===aid);pin.setAttribute('aria-label',agent.name+' · Relecture du parcours');}let text='';if(online&&!replay)text=motions.get(n)?.label||(m?.running?'En mission':m?.queued?'En file':requests.length?(requests[0].kind==='question'?'Une précision ?':'Votre avis ?'):'');let bubble=pin.querySelector('i');if(text){if(!bubble){bubble=element('i');pin.append(bubble)}bubble.textContent=text}else bubble?.remove();}
 }
 addEventListener('pagehide',saveOffice);

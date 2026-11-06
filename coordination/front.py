@@ -363,14 +363,20 @@ def etats_agents(data,liste=None,tous=False):
         cible=(membre.get('missions') or [{}])[0].get('title') if etat=='actif' else None
         demande=(membre.get('requests') or [{}])[0].get('title') if membre.get('requests') else None
         derniere=max((e['fin'] for f in liste for e in f['etapes'] if e['fin'] and role==tableau.role_compte(e)),default=None)
+        if agent['name']=='SEO IA':  # Nina répond aussi hors mission, directement depuis Demander : ses réponses comptent
+            from coordination import nina
+            n=nina.activite()
+            if n['en_cours'] and etat=='repos':etat='actif';cible='Répond à : '+n['en_cours']
+            fait+=n['faites'];derniere=max(filter(None,[derniere,n['derniere']]),default=None)
         etats.append({'id':agent['id'],'nom':nom,'prenom':PRENOMS.get(agent['name']),'role':role_texte,'niveau':niveau,'icone':icone,'etat':etat,'cible':cible,'demande':demande,'requetes':membre.get('requests',[]),
                       'traitees':fait,'reussite':round(100*(fait-echecs.get(role,0))/fait) if fait else None,'part':parts.get(role),'dernier':derniere,'modele':'Codex','technique':agent['name'],'qualification':statuts.get(agent['name'])=='en_qualification'})
     return etats
 
 
 def centres(nombre):
-    """Abscisses des liaisons : les cartes occupent chacune 25 % de la largeur, centrées."""
-    return [50-nombre*12.5+25*(i+.5) for i in range(nombre)]
+    """Abscisses des liaisons : chaque carte occupe 25 % de la largeur, moins au-delà de 4 cartes (la rangée ne dépasse jamais 100 %)."""
+    part=min(25,100/max(nombre,1))
+    return [50-nombre*part/2+part*(i+.5) for i in range(nombre)]
 
 
 @router.get('/agents')
@@ -400,9 +406,9 @@ def page_agents(request,choisi,vue='bureau',agent_suivi='',mission_suivie=''):
         try:activite=portal.agent_activity(choisi)
         except HTTPException as exc:activite={'erreur':exc.detail,'items':[],'run':None,'mission':None}
     db=portal.lessons_db();proposees=lessons.listing(db,'proposed')
-    erreurs={'id':None,'nom':'Erreurs','role':'Analyse chaque refus et propose une leçon','niveau':3,'icone':'warning-circle','etat':'actif' if any(l['suggestion']=='pending' for l in proposees) else 'attente' if proposees else 'repos','cible':None,'demande':(str(len(proposees))+' leçon(s) à valider') if proposees else None,'requetes':[],'traitees':len(lessons.listing(db,'approved'))+len(proposees),'reussite':None,'part':None,'dernier':None,'modele':'Ollama','technique':'Assistant local Ollama'}
+    erreurs={'id':None,'lien':'/lecons','automatique':True,'nom':'Leçons','role':'Analyse chaque refus et propose une leçon','niveau':3,'icone':'warning-circle','etat':'actif' if any(l['suggestion']=='pending' for l in proposees) else 'attente' if proposees else 'repos','cible':None,'demande':(str(len(proposees))+' leçon(s) à valider') if proposees else None,'requetes':[],'traitees':len(lessons.listing(db,'approved'))+len(proposees),'reussite':None,'part':None,'dernier':None,'modele':'Ollama','technique':'Assistant local Ollama'}
     derniers=bilans.disponibles()
-    bilan_agent={'id':None,'lien':'/bilan','nom':'Analyste','role':'Analyse la semaine chaque dimanche à 19 h','niveau':3,'icone':'clock-counter-clockwise','etat':'actif' if bilans.en_preparation() else 'repos','cible':None,'demande':None,'requetes':[],'traitees':len(derniers),'reussite':None,'part':None,'dernier':None,'modele':'Codex','technique':'Analyste hebdomadaire, appel Codex isolé'}
+    bilan_agent={'id':None,'lien':'/bilan','automatique':True,'nom':'Analyste','role':'Analyse la semaine chaque dimanche à 19 h','niveau':3,'icone':'clock-counter-clockwise','etat':'actif' if bilans.en_preparation() else 'repos','cible':None,'demande':None,'requetes':[],'traitees':len(derniers),'reussite':None,'part':None,'dernier':None,'modele':'Codex','technique':'Analyste hebdomadaire, appel Codex isolé'}
     etages=[{'nom':nom,'agents':[e for e in [*etats,erreurs,bilan_agent] if e['niveau']==i]} for i,nom in enumerate(NIVEAUX)]
     equipe={nom:{'role':ligne[0],'prenom':PRENOMS.get(nom)} for nom,ligne in {**EQUIPE,**HORS_PARCOURS}.items()}
     return rendre(request,'agents.html','/agents',equipe=equipe,etat_erreur=erreur,data=data,liste=liste,etages=[e for e in etages if e['agents']],etats=etats,choisi=next((e for e in fiches if e['id']==choisi),None),activite=activite,centres=centres,chaines=tableau.chaines(liste),vue='organisation' if vue=='organisation' else 'bureau',sans_boost=True,agent_suivi=agent_suivi if any(e['id']==agent_suivi for e in fiches) else '',mission_suivie=next((f for f in liste if f['id']==mission_suivie),None))
@@ -459,11 +465,9 @@ def cerveau_obsidian():
 
 
 @router.get('/nina')
-def page_nina(request:Request):
-    """Demander à Nina : questions SEO, réponses sourcées sur le cerveau, chiffres vérifiés."""
-    from coordination import nina
-    nina.reprendre_interrompues();liste=nina.echanges()
-    return rendre(request,'nina.html','/nina',echanges=liste,en_cours=any(e['statut']=='en_cours' for e in liste))
+def page_nina():
+    """Ancienne adresse : les questions à Nina sont l'onglet « Question rapide » de Demander."""
+    return RedirectResponse('/demande',status_code=307)
 
 
 @router.post('/nina',dependencies=[Depends(garde)])
@@ -471,8 +475,8 @@ async def demander_nina(request:Request):
     from coordination import nina
     valeurs=await champs(request)
     try:nina.demander(un(valeurs,'question'))
-    except ValueError as exc:return retour('/nina',erreur=str(exc))
-    return retour('/nina',info='Question transmise à Nina. La réponse arrive dans une minute environ.')
+    except ValueError as exc:return retour('/demande',erreur=str(exc))
+    return retour('/demande',info='Question transmise à Nina. La réponse arrive dans une minute environ.')
 
 
 @router.get('/bilan')
@@ -590,12 +594,18 @@ def retirer_lecon(lid:int):
     return action_lecon(lambda:(lessons.retire(portal.lessons_db(),lid),'Leçon retirée.')[1])
 
 
-def page_demande(request,request_id,valeurs,erreurs=None):
-    return rendre(request,'demande.html','/demande',request_id=request_id,valeurs=valeurs,erreurs=erreurs)
+def page_demande(request,request_id,valeurs,erreurs=None,type='mission'):
+    """Une seule page pour demander : question rapide à Nina (par défaut) ou travail confié à l'équipe (mission)."""
+    echanges=[]
+    if type=='question':
+        from coordination import nina
+        nina.reprendre_interrompues();echanges=nina.echanges()
+    return rendre(request,'demande.html','/demande',request_id=request_id,valeurs=valeurs,erreurs=erreurs,type=type,
+                  echanges=echanges,en_cours=any(e['statut']=='en_cours' for e in echanges))
 
 
 @router.get('/demande')
-def demande(request:Request):return page_demande(request,str(uuid4()),{})
+def demande(request:Request,type:str='question'):return page_demande(request,str(uuid4()),{},type='mission' if type=='mission' else 'question')
 
 
 @router.get('/brief')
