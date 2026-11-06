@@ -446,8 +446,8 @@ def cerveau_page(route:str):
     from coordination import outils_seo
     plan=outils_seo.plan_page(route)
     if 'erreur' in plan:return JSONResponse(plan,status_code=404)
-    return JSONResponse({'page':plan['page'],'mots_cles':plan['mots_cles'][:20],'enfants':plan['enfants'][:20],'liens_sortants':len(plan['liens_sortants']),
-                         'liens_entrants':len(plan['liens_entrants']),'gabarit':(plan['gabarit'] or {}).get('nom'),'site_actuel':plan['site_actuel']},headers={'Cache-Control':'no-store'})
+    return JSONResponse({'page':plan['page'],'mots_cles':plan['mots_cles'][:20],'enfants':plan['enfants'][:20],'liens_sortants':plan['nombre_liens_sortants'],
+                         'liens_entrants':plan['nombre_liens_entrants'],'gabarit':(plan['gabarit'] or {}).get('nom'),'site_actuel':plan['site_actuel']},headers={'Cache-Control':'no-store'})
 
 
 @router.post('/cerveau/obsidian',dependencies=[Depends(garde)])
