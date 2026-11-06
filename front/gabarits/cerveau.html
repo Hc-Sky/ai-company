@@ -16,7 +16,7 @@
 {% if erreur_cerveau %}<p class="commentaire erreur">{{ icone("warning-circle") }}<span>{{ erreur_cerveau }}</span></p>{% endif %}
 
 {% if vue == "graphe" %}
-{% if arbre %}<p class="aide">Le site à construire, silo par silo. Survol : le détail de la page et ses liens de maillage · « Maillage » : tous les liens · ↺ : tout voir · ⛶ : plein écran. Pointillés : pages optionnelles ; « existant » : déjà sur le site actuel.</p>
+{% if arbre %}<p class="aide">Le site à construire, silo par silo, replié sur les piliers : le bouton « +N » d'une boîte déplie ses pages. Survol : le détail de la page et ses liens de maillage · « Maillage » : tous les liens · ↺ : tout voir · ⛶ : plein écran. Pointillés : pages optionnelles ; « existant » : déjà sur le site actuel.</p>
 {{ figure_carte(arbre) }}{% endif %}
 
 {% elif vue == "reseau" %}

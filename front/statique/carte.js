@@ -6,7 +6,7 @@
   const L = 236, H = 58, ECART_X = 70, ECART_Y = 12, ECART_SILO = 22;
   // Palette catégorielle validée (daltonisme, contraste) : clair puis sombre, dans un ordre fixe.
   const SERIES = { clair: ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"], sombre: ["#3987e5", "#d95926", "#199e70", "#c98500", "#d55181", "#008300", "#9085e9", "#e66767"] };
-  const GENRES = { accueil: "Accueil", mere: "Page mère", fille: "Page fille", article: "Article", page: "Page", etape: "Étape", element: "Élément" };
+  const GENRES = { accueil: "Accueil", mere: "Page mère", fille: "Page fille", article: "Article", page: "Page", etape: "Étape", element: "Élément", groupe: "Regroupement" };
   const STATUTS = { existant: "existant", propose: "proposé", conditionnel: "conditionnel" };
 
   function el(nom, attrs = {}, parent) {
@@ -33,24 +33,36 @@
     return sortie.slice(0, 2);
   }
 
-  function disposer(donnees) {
+  // Au-delà de ce nombre de boîtes, la carte s'ouvre repliée : la racine et son premier niveau, le reste à déplier.
+  const REPLIER_AU_DELA = 40;
+
+  function structure(donnees) {
     const parId = new Map(donnees.noeuds.map(n => [n.id, { ...n, enfants: [] }]));
     const racines = [];
     for (const n of parId.values()) (n.parent && parId.has(n.parent) ? parId.get(n.parent).enfants : racines).push(n);
+    const compter = n => (n.descendants = n.enfants.reduce((t, e) => t + 1 + compter(e), 0));
+    const profondeur = (n, niveau) => { n.niveau = niveau; n.enfants.forEach(e => profondeur(e, niveau + 1)); };
+    racines.forEach(r => { compter(r); profondeur(r, 0); });
+    return { noeuds: parId, racines };
+  }
+
+  // Place les boîtes visibles ; une branche repliée compte comme une feuille, ses descendants sont masqués.
+  function disposer({ noeuds, racines }, replies) {
+    for (const n of noeuds.values()) n.visible = false;
     let y = 0, profondeur = 0;
     function placer(n, niveau) {
-      n.niveau = niveau; profondeur = Math.max(profondeur, niveau);
+      n.visible = true; profondeur = Math.max(profondeur, niveau);
       n.x = niveau * (L + ECART_X);
-      if (!n.enfants.length) { n.y = y; y += H + ECART_Y; return; }
+      if (!n.enfants.length || replies.has(n.id)) { n.y = y; y += H + ECART_Y; return; }
       n.enfants.forEach((e, i) => {
         // Un peu d'air entre deux branches principales (les silos).
-        if (i && niveau <= 1 && e.enfants.length) y += ECART_SILO;
+        if (i && niveau <= 1 && e.enfants.length && !replies.has(e.id)) y += ECART_SILO;
         placer(e, niveau + 1);
       });
       n.y = (n.enfants[0].y + n.enfants[n.enfants.length - 1].y) / 2;
     }
     racines.forEach((r, i) => { if (i) y += ECART_SILO * 2; placer(r, 0); });
-    return { noeuds: parId, largeur: (profondeur + 1) * (L + ECART_X) - ECART_X, hauteur: Math.max(y - ECART_Y, H) };
+    return { largeur: (profondeur + 1) * (L + ECART_X) - ECART_X, hauteur: Math.max(y - ECART_Y, H) };
   }
 
   function jetons() {
@@ -65,7 +77,9 @@
     try { donnees = JSON.parse(figure.querySelector(".carte-donnees").textContent); } catch { return; }
     figure.dataset.pret = "1";
     const groupes = new Map(donnees.groupes.map((g, i) => [g.id, { ...g, rang: i }]));
-    const { noeuds, largeur, hauteur } = disposer(donnees);
+    const arbre = structure(donnees), noeuds = arbre.noeuds;
+    const replies = new Set(donnees.noeuds.length > REPLIER_AU_DELA ? [...noeuds.values()].filter(n => n.niveau >= 1 && n.enfants.length).map(n => n.id) : []);
+    let { largeur, hauteur } = disposer(arbre, replies);
 
     const scene = html("div", "carte-scene");
     const outils = html("div", "carte-outils");
@@ -105,7 +119,16 @@
         const meta = el("text", { x: 14, y: 17, "font-size": 10.5, "font-weight": 600, "letter-spacing": ".02em" }, g);
         meta.textContent = (GENRES[n.genre] + (n.statut !== "propose" ? " · " + STATUTS[n.statut] : "")).toUpperCase();
         const titres = lignes(n.titre, 30).map((ligne, i) => { const tx = el("text", { x: 14, y: 35 + i * 15, "font-size": 13, "font-weight": 600 }, g); tx.textContent = ligne; return tx; });
-        refs.set(n.id, { g, cadre, barre, meta, titres });
+        let pli = null;
+        if (n.enfants.length) {
+          // Bouton de pli sur le bord droit : « + 12 » replié (pages cachées), « − » déplié.
+          pli = el("g", { class: "carte-pli", transform: `translate(${L},${H / 2})` }, g);
+          pli.dataset.pli = n.id;
+          el("rect", { x: -11, y: -11, height: 22, rx: 11 }, pli);
+          el("text", { x: 0, y: 4, "font-size": 11.5, "font-weight": 650, "text-anchor": "middle" }, pli);
+          const titre = el("title", {}, pli); titre.textContent = "Déplier ou replier";
+        }
+        refs.set(n.id, { g, cadre, barre, meta, titres, pli });
       }
     }
     function voisin(n) {
@@ -114,14 +137,24 @@
     function dessiner() {
       t = jetons();
       traitsArbre.replaceChildren(); traitsLiens.replaceChildren();
-      for (const n of noeuds.values()) if (n.parent && noeuds.has(n.parent)) el("path", { d: chemin(noeuds.get(n.parent), n), fill: "none", stroke: t.bordure, "stroke-width": 1.5 }, traitsArbre);
+      for (const n of noeuds.values()) if (n.visible && n.parent && noeuds.has(n.parent)) el("path", { d: chemin(noeuds.get(n.parent), n), fill: "none", stroke: t.bordure, "stroke-width": 1.5 }, traitsArbre);
       for (const l of donnees.liens) {
+        if (!noeuds.get(l.de).visible || !noeuds.get(l.vers).visible) continue;
         const actif = survol && (l.de === survol || l.vers === survol);
         if (!maillage && !actif) continue;
         el("path", { d: arc(noeuds.get(l.de), noeuds.get(l.vers)), fill: "none", stroke: t.accent, "stroke-width": actif ? 2 : 1.5, "stroke-dasharray": "5 4", opacity: survol ? (actif ? 1 : 0.12) : 0.45 }, traitsLiens);
       }
       for (const n of noeuds.values()) {
         const r = refs.get(n.id), choisi = survol === n.id;
+        r.g.style.display = n.visible ? "" : "none";
+        if (r.pli) {
+          const ferme = replies.has(n.id), texte = ferme ? "+" + n.descendants : "−", largeurPli = ferme ? 14 + texte.length * 7 : 22;
+          const [fond, libelle] = r.pli.children;
+          fond.setAttribute("x", -largeurPli / 2); fond.setAttribute("width", largeurPli);
+          fond.setAttribute("fill", ferme ? t.accent : t.surface); fond.setAttribute("stroke", ferme ? t.accent : t.bordure);
+          libelle.textContent = texte; libelle.setAttribute("fill", ferme ? "#fff" : t.doux);
+          r.g.setAttribute("aria-expanded", String(!ferme));
+        }
         r.g.setAttribute("transform", `translate(${n.x},${n.y})`);
         r.g.setAttribute("opacity", survol && !voisin(n) ? 0.35 : 1);
         r.cadre.setAttribute("fill", n.genre === "accueil" ? t.fond : t.surface);
@@ -163,7 +196,7 @@
       const sortants = (depuis.get(id) || []).map(l => "→ " + noeuds.get(l.vers).titre + (l.ancre ? " « " + l.ancre + " »" : ""));
       const entrants = (vers.get(id) || []).map(l => "← " + noeuds.get(l.de).titre + (l.ancre ? " « " + l.ancre + " »" : ""));
       if (sortants.length || entrants.length) { const ul = html("ul"); for (const s of [...sortants, ...entrants].slice(0, 8)) ul.append(html("li", null, s)); bulle.append(ul); }
-      if (n.sources.length) bulle.append(html("span", "meta", "Sources : " + n.sources.join(", ")));
+      if (n.sources?.length) bulle.append(html("span", "meta", "Sources : " + n.sources.join(", ")));  // le cerveau SEO n'en fournit pas
       bulle.hidden = false;
       // À droite de la boîte, sinon à gauche, sinon dessous : jamais sur la boîte elle-même.
       const s = scene.getBoundingClientRect(), a = ancre.getBoundingClientRect(), w = bulle.offsetWidth, h = bulle.offsetHeight;
@@ -173,6 +206,13 @@
       bulle.style.left = gauche + "px"; bulle.style.top = Math.min(s.height - h - 8, Math.max(8, haut)) + "px";
     }
     function cacher() { bulle.hidden = true; }
+    // Déplier ou replier une branche : la boîte touchée reste au même endroit à l'écran.
+    function basculer(id) {
+      const n = noeuds.get(id), avant = n.y;
+      if (replies.has(id)) replies.delete(id); else replies.add(id);
+      ({ largeur, hauteur } = disposer(arbre, replies));
+      camera.y += (avant - n.y) * camera.k; cacher(); dessiner(); majDeplier();
+    }
     function survoler(id, cible) { if (survol === id) return; survol = id; dessiner(); if (id && cible) montrer(id, refs.get(id)?.g || cible); else cacher(); }
 
     // Interactions : survol et focus montrent le détail ; glisser une boîte la déplace ; glisser le fond déplace la vue.
@@ -183,7 +223,8 @@
     boites.addEventListener("focusout", () => { if (!scene.contains(document.activeElement)) survoler(null); });
     svg.addEventListener("pointerdown", e => {
       if (e.button !== 0) return;
-      const g = e.target.closest(".carte-noeud"), p = point(e);
+      const g = e.target.closest(".carte-noeud"), p = point(e), pli = e.target.closest(".carte-pli");
+      if (pli) { basculer(pli.dataset.pli); return; }
       if (g) { const n = noeuds.get(g.dataset.id); deplace = { n, px: p.x, py: p.y, x: n.x, y: n.y, bouge: false }; }
       else pan = { px: p.x, py: p.y, x: camera.x, y: camera.y };
       svg.setPointerCapture(e.pointerId); scene.classList.add("glisse");
@@ -205,10 +246,21 @@
       if (d) { e.preventDefault(); camera.x += d[0]; camera.y += d[1]; appliquer(); }
       else if (e.key === "+" || e.key === "=") zoomer(1.2); else if (e.key === "-") zoomer(0.8); else if (e.key === "0") ajuster(true);
     });
+    boites.addEventListener("keydown", e => {
+      const g = e.target.closest(".carte-noeud");
+      if (g && (e.key === "Enter" || e.key === " ") && noeuds.get(g.dataset.id).enfants.length) { e.preventDefault(); basculer(g.dataset.id); }
+    });
     scene.addEventListener("keydown", e => { if (e.key === "Escape") { if (figure.classList.contains("agrandie")) agrandir(); else { survoler(null); svg.focus(); } } });
 
     function bouton(texte, nom, action, classe) { const b = html("button", "carte-bouton" + (classe ? " " + classe : ""), texte); b.type = "button"; b.title = nom; b.setAttribute("aria-label", nom); b.onclick = action; outils.append(b); return b; }
     bouton("＋", "Agrandir", () => zoomer(1.25)); bouton("−", "Réduire", () => zoomer(0.8)); bouton("↺", "Voir toute la carte", () => ajuster(true));
+    const avecBranches = [...noeuds.values()].filter(n => n.enfants.length);
+    const deplier = avecBranches.length > 1 ? bouton("Tout déplier", "Déplier ou replier toutes les branches", () => {
+      if (replies.size) replies.clear(); else avecBranches.filter(n => n.niveau >= 1).forEach(n => replies.add(n.id));
+      ({ largeur, hauteur } = disposer(arbre, replies)); cacher(); dessiner(); majDeplier(); ajuster();
+    }, "carte-bascule") : null;
+    function majDeplier() { if (deplier) deplier.textContent = replies.size ? "Tout déplier" : "Tout replier"; }
+    majDeplier();
     if (donnees.liens.length) {
       const b = bouton("Maillage", "Afficher ou masquer les liens transversaux", () => { maillage = !maillage; b.setAttribute("aria-pressed", String(maillage)); dessiner(); }, "carte-bascule");
       b.setAttribute("aria-pressed", String(maillage));
@@ -244,9 +296,10 @@
     const conditionnel = donnees.noeuds.some(n => n.statut === "conditionnel");
     if (conditionnel) { const s = html("span", "legende-trait legende-conditionnel"); s.append(html("i"), document.createTextNode("Conditionnel")); legende.append(s); }
     if (donnees.liens.length) { const s = html("span", "legende-trait legende-lien"); s.append(html("i"), document.createTextNode("Lien de maillage")); legende.append(s); }
-    legende.append(html("small", null, "Molette : zoom · fond : déplacer · boîte : glisser · survol : détail · ↺ : tout voir"));
+    legende.append(html("small", null, "+ : déplier une branche · molette : zoom · fond : déplacer · boîte : glisser · survol : détail · ↺ : tout voir"));
 
-    construire(); dessiner(); ajuster();
+    // Repliée, la carte est faite pour tenir à l'écran : elle s'ouvre cadrée en entier.
+    construire(); dessiner(); ajuster(replies.size > 0);
     new ResizeObserver(() => { if (!deplace) ajuster(); }).observe(scene);
     matchMedia("(prefers-color-scheme: dark)").addEventListener("change", dessiner);
   }

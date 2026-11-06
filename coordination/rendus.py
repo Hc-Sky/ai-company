@@ -217,7 +217,7 @@ def erreurs(job):
     return (job.get('rendus') or {}).get('erreurs',[])
 
 
-GENRE_NOM={'accueil':'accueil','mere':'page mère','fille':'page fille','article':'article','page':'page','etape':'étape','element':'élément'}
+GENRE_NOM={'accueil':'accueil','mere':'page mère','fille':'page fille','article':'article','page':'page','etape':'étape','element':'élément','groupe':'regroupement'}
 
 
 def releve(job,dossier):

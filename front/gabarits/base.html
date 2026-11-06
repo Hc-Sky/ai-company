@@ -32,19 +32,21 @@
     </form>
 
     <nav class="nav">
-      <p class="nav-titre">Contenus</p>
+      {# Par importance : l'action principale, puis ce qui attend une décision, puis le travail, puis le suivi de l'équipe. #}
+      {{ lien_nav("/demande", "pencil-simple-line", "Demander", actif, classe="nav-principal") }}
       {{ lien_nav("/", "house", "Accueil", actif) }}
       {{ lien_nav("/a-valider", "tray", "À valider", actif, bandeau.nb_a_valider) }}
-      {{ lien_nav("/calendrier", "calendar-blank", "Calendrier", actif, bandeau.nb_actifs) }}
-      {{ lien_nav("/livrables", "images", "Livrables", actif) }}
-      {{ lien_nav("/demande", "pencil-simple-line", "Demander", actif) }}
-      {{ lien_nav("/cerveau", "pyramide", "Cerveau SEO", actif) }}
 
-      <p class="nav-titre">Suivi</p>
+      <p class="nav-titre">Travail</p>
+      {{ lien_nav("/cerveau", "pyramide", "Cerveau SEO", actif) }}
+      {{ lien_nav("/livrables", "images", "Livrables", actif) }}
+      {{ lien_nav("/calendrier", "calendar-blank", "Calendrier", actif, bandeau.nb_actifs) }}
+
+      <p class="nav-titre">Équipe</p>
       {{ lien_nav("/agents", "pyramide", "Agents", actif) }}
       {{ lien_nav("/bilan", "clock-counter-clockwise", "Rapport", actif, bandeau.nb_rapport) }}
-      {{ lien_nav("/statistiques", "chart-bar", "Statistiques", actif) }}
       {{ lien_nav("/lecons", "sparkle", "Leçons", actif, bandeau.nb_lecons) }}
+      {{ lien_nav("/statistiques", "chart-bar", "Statistiques", actif) }}
     </nav>
 
     <div class="sidebar-pied">
