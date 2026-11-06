@@ -68,8 +68,27 @@ def arbre(chemin=None):
     parents = {n['id']: n['parent'] for n in noeuds}
     transversaux = [{'de': ident[a], 'vers': ident[b], 'ancre': (ancre or '')[:80]} for a, b, ancre in liens
                     if a in ident and b in ident and parents.get(ident[b]) != ident[a] and parents.get(ident[a]) != ident[b]]
+    _regrouper_hors_silo(noeuds)
     carte = {'titre': 'Architecture du site à construire', 'groupes': [{'id': s['id'], 'nom': s['nom']} for s in silos], 'noeuds': noeuds, 'liens': transversaux}
     return {'donnees': carte, 'lignes': rendus.lignes(carte)}
+
+
+def _regrouper_hors_silo(noeuds):
+    """Affichage seulement : sous l'accueil, les pages sans silo (pratiques, guides) sont rangées sous deux boîtes repliables,
+    pour que la carte s'ouvre sur les piliers. Le plan du site et les liens ne changent pas."""
+    accueil = next((n['id'] for n in noeuds if n['genre'] == 'accueil'), None)
+    familles = {'article': ('g-guides', 'Guides'), 'page': ('g-pratiques', 'Pages pratiques')}
+    rangees = {}
+    for n in noeuds:
+        if accueil and n['parent'] == accueil and n['groupe'] is None and n['genre'] in familles:
+            rangees.setdefault(familles[n['genre']], []).append(n)
+    for (ident, titre), membres in rangees.items():
+        if len(membres) < 2:
+            continue
+        for n in membres:
+            n['parent'] = ident
+        noeuds.append({'id': ident, 'titre': titre, 'parent': accueil, 'groupe': None, 'genre': 'groupe', 'statut': 'propose', 'url': '', 'sources': [],
+                       'detail': f'Regroupement d’affichage, pas une page : {len(membres)} pages liées depuis l’accueil, le menu ou le pied de page.'})
 
 
 def _qdrant(url, donnees=None):

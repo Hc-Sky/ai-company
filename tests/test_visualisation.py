@@ -30,6 +30,15 @@ class VisualisationTests(ConstructionTests):
         self.assertNotIn('/buffets/', noeuds)  # la vision n'entre pas dans l'arborescence du site à construire
         self.assertEqual(noeuds['/plateaux-aperitifs/plateau-apero/']['statut'], 'conditionnel')
         self.assertEqual(noeuds['/plateaux-aperitifs/']['parent'], noeuds['/']['id'])
+        self.assertEqual(noeuds['/cgv/']['parent'], noeuds['/']['id'])  # une seule page pratique : pas de regroupement
+
+    def test_regroupement_hors_silo(self):
+        n = lambda i, genre, parent='p0', groupe=None: {'id': i, 'titre': i, 'parent': parent, 'groupe': groupe, 'genre': genre}
+        noeuds = [n('p0', 'accueil', None), n('p1', 'mere', groupe='plateaux'), n('p2', 'page'), n('p3', 'page'), n('p4', 'article'), n('p5', 'article'), n('p6', 'page', 'p1')]
+        v._regrouper_hors_silo(noeuds)
+        par = {x['id']: x['parent'] for x in noeuds}
+        self.assertEqual((par['p1'], par['p2'], par['p4'], par['p6']), ('p0', 'g-pratiques', 'g-guides', 'p1'))
+        self.assertEqual({x['genre'] for x in noeuds if x['id'].startswith('g-')}, {'groupe'})
 
     def test_graphe(self):
         g = v.graphe(self.base)

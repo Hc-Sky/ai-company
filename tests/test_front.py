@@ -138,6 +138,9 @@ class FrontTests(unittest.TestCase):
     def test_tableaux_et_organisation(self):
         self.assertIn('<td>Plateau | Marque</td>',tableau.markdown('| A | B |\n|---|---|\n| Plateau \\| Marque | x |'))
         self.assertEqual(f.centres(5),[10.0,30.0,50.0,70.0,90.0]);self.assertEqual(f.centres(2),[37.5,62.5])
+        menu=self.client.get('/').text.split('<nav class="nav">')[1].split('</nav>')[0]
+        ordre=[menu.index(x) for x in ['Demander','Accueil','À valider','Cerveau SEO','Agents']];self.assertEqual(ordre,sorted(ordre))  # l'important d'abord
+        self.assertIn('nav-principal',menu)
 
     def test_fichiers_joints_exigent_activite_et_accord(self):
         rid='eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';fichier={'pieces':('note.txt',b'Une note utile.','text/plain')};en_tete={'Origin':'http://127.0.0.1:8012'}
