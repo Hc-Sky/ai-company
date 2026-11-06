@@ -275,6 +275,9 @@ def advance(body:dict,x_chain_token:str|None=Header(default=None)):
     from coordination import google_seo
     try:google_seo.planifier()  # Search Console et GA4 : une collecte par jour, seulement si l'accès est configuré.
     except Exception:pass
+    from coordination import quota_codex
+    try:quota_codex.planifier()  # Limites 5 h et semaine de l'abonnement Codex, relues toutes les 5 minutes, sans token.
+    except Exception:pass
     with traced('n8n.missions.tick',{'openinference.span.kind':'CHAIN'}):return tick()
 
 from coordination.portal import router as portal_router

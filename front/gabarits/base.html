@@ -50,18 +50,22 @@
 
     <div class="sidebar-pied">
       <div class="usage">
-        {% if bandeau.derniere %}
-        <p class="usage-titre" title="Dernière mission mesurée, comparée au plafond fixé par mission. Le quota restant de l'abonnement Codex n'est pas connu.">Dernière mission · {{ bandeau.derniere }}{% if bandeau.en_reprise %} · reprise{% endif %}</p>
-        {% for libelle, pct, valeur in (("Tokens", bandeau.pct_tokens, bandeau.texte_tokens), ("Agents lancés", bandeau.pct_lancements, bandeau.texte_lancements)) %}
-          <div class="usage-ligne">
-            <span class="usage-libelle">{{ libelle }}</span><span class="chiffre">{{ valeur }}</span>
-            <span class="jauge{% if pct and pct >= 100 %} jauge-alerte{% elif pct and pct >= 80 %} jauge-attention{% endif %}"><span style="width: {{ [pct or 0, 100]|min }}%"></span></span>
+        {% set q = bandeau.quota %}
+        {% for nom, libelle, long in (("cinq_heures", "5 h", "5 heures"), ("semaine", "Semaine", "la semaine")) %}
+          {% set f = q.fenetres.get(nom) %}
+          <div class="usage-compact" title="Abonnement Codex{% if q.formule %} ({{ q.formule|capitalize }}){% endif %}, fenêtre de {{ long }}{% if f and f.reprise %} · remise à zéro {{ f.reprise|reprise }}{% endif %}{% if q.erreur %} · dernière lecture en échec{% endif %}">
+            <span class="usage-libelle">{{ libelle }}</span>
+            <span class="jauge{% if f and f.pct >= bandeau.quota_seuil %} jauge-alerte{% elif f and f.pct >= 75 %} jauge-attention{% endif %}"><span style="width: {{ [f.pct if f else 0, 100]|min }}%"></span></span>
+            <span class="chiffre">{{ f.pct if f else "—" }}{% if f %} %{% endif %}</span>
           </div>
         {% endfor %}
-        {% endif %}
         <div class="usage-bas">
           <span class="usage-disque" title="Espace disque libre">{{ icone("hard-drives") }}{{ "%.1f"|format(bandeau.disque_go)|replace(".", ",") }} Go</span>
           <span class="usage-disque{% if not bandeau.en_ligne %} alerte{% endif %}" title="{{ 'Paperclip connecté' if bandeau.en_ligne else 'Paperclip absent' }}">{{ icone("check-circle" if bandeau.en_ligne else "warning-circle") }}Paperclip</span>
+          <form method="post" action="/quota/actualiser">
+            <input type="hidden" name="retour" value="{{ request.url.path }}">
+            <button class="btn-icone" title="Relire les limites Codex{% if q.mesure_le %} (mesurées {{ q.mesure_le|depuis }}){% endif %}" aria-label="Relire les limites Codex">{{ icone("arrow-counter-clockwise") }}</button>
+          </form>
         </div>
       </div>
       {{ lien_nav("/reglages", "reglages", "Réglages", actif) }}
