@@ -77,6 +77,12 @@ class ConstructionTests(unittest.TestCase):
         fid, onglet, numero = prov[1:].split(':')
         self.assertTrue(self.db.execute('SELECT 1 FROM ligne_brute WHERE fichier_id=? AND onglet=? AND numero=?', (int(fid), onglet, int(numero))).fetchone())
 
+    def test_variante_decidee(self):
+        r.decider('variante', 'apero plateau', {'route': '/plateaux-aperitifs/', 'note': 'même recherche'}, chemin=self.base)
+        r.decider('variante', 'zzz', {'route': '/inconnue/'}, chemin=self.base);r.construire(self.base)
+        lignes = sqlite3.connect(self.base).execute("SELECT cle, route, emplacement, source FROM ref_placement WHERE source='Décision'").fetchall()
+        self.assertEqual(lignes, [('apero plateau', '/plateaux-aperitifs/', 'variante du mot-clé principal', 'Décision')])  # route inconnue ignorée
+
     def test_reconstruction_identique(self):
         avant = self.db.execute('SELECT count(*) FROM ref_page').fetchone()[0];r.construire(self.base)
         self.assertEqual(sqlite3.connect(self.base).execute('SELECT count(*) FROM ref_page').fetchone()[0], avant)

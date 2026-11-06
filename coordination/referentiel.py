@@ -280,6 +280,7 @@ def _mots_cles(db, bilan):
             db.execute('UPDATE ref_page SET mot_cle=?, volume=?, kd=? WHERE route=?', (f['texte'], f['volume'], f['kd'], r))
             db.execute('INSERT INTO ref_placement(cle, route, emplacement, page_propre, source, provenance) VALUES(?,?,?,?,?,?)', (cle(titre), r, 'principal (rapproché par le titre)', None, 'Rapprochement titre', json.dumps([])))
             rapprochees += 1
+    _appliquer_variantes(db)
     _appliquer_page_dediee(db)
     _pertinence(db)
     bilan['mots_cles'] = {'fiches': len(fiches), 'mesures': len(mesures), 'placements': len(placements), 'conflits': len(conflits), 'pages_rapprochees_par_titre': rapprochees,
@@ -300,7 +301,7 @@ HORS_ZONE = '''paris lyon nantes reims narbonne bordeaux marseille toulouse lill
 perpignan avignon limoges rochelle bourges havre aix villeurbanne amiens orleans mulhouse besancon poitiers pau bayonne biarritz annecy chambery clermont'''.split()
 HORS_SUJET = {**{v: 'ville hors zone' for v in HORS_ZONE}, 'restaurant': 'restaurant', 'restaurants': 'restaurant', 'recette': 'recette', 'recettes': 'recette',
               'volonte': 'buffet à volonté', 'avis': 'avis', 'leclerc': 'enseigne', 'carrefour': 'enseigne', 'auchan': 'enseigne', 'lidl': 'enseigne', 'picard': 'enseigne',
-              'intermarche': 'enseigne', 'metro': 'enseigne', 'boucherie': 'commerce', 'boulangerie': 'commerce', 'firmin': 'marque concurrente', 'giry': 'marque concurrente',
+              'intermarche': 'enseigne', 'metro': 'enseigne', 'u': 'enseigne', 'boucherie': 'commerce', 'boulangerie': 'commerce', 'firmin': 'marque concurrente', 'giry': 'marque concurrente',
               'toutetbon': 'marque concurrente'}
 EXPRESSIONS_HORS_SUJET = {'tout est bon': 'marque concurrente', 'tout bon': 'marque concurrente', 'tableaux paris': 'marque concurrente', 'grand buffet': 'restaurant', 'grands buffets': 'restaurant'}
 
@@ -310,6 +311,9 @@ def pertinence(cle_mot, place):
     if place:
         return 'place', 'a une page dans l’architecture'
     mots = set(cle_mot.split())
+    # Bruit d'export Semrush : expression courte qui répète son mot (« aperitif aperitif », « catering and catering »).
+    if len(cle_mot.split()) <= 3 and len(mots) < len(cle_mot.split()):
+        return 'hors_sujet', 'mot répété (bruit d’export)'
     for expression, motif in EXPRESSIONS_HORS_SUJET.items():
         if expression in cle_mot:
             return 'hors_sujet', motif
@@ -323,6 +327,15 @@ def pertinence(cle_mot, place):
     if mots & GENERAL:
         return 'hors_sujet', 'vocabulaire trop général'
     return 'hors_sujet', 'aucun mot du métier'
+
+
+def _appliquer_variantes(db):
+    """Décisions « variante » : une autre écriture du mot-clé principal d'une page (même recherche pour Google)
+    y est rattachée, sans créer de page. Exemple, 6 novembre 2026 : « plateau apero » sur /plateaux-aperitifs/."""
+    for k, (valeur, decide_le) in decisions(db, 'variante').items():
+        if db.execute('SELECT 1 FROM ref_page WHERE route=?', (valeur['route'],)).fetchone():
+            db.execute('INSERT INTO ref_placement(cle, route, emplacement, page_propre, source, provenance, motif) VALUES(?,?,?,?,?,?,?)',
+                       (k, valeur['route'], 'variante du mot-clé principal', None, 'Décision', json.dumps([f'decision:variante:{decide_le}']), valeur.get('note')))
 
 
 def _appliquer_page_dediee(db):
