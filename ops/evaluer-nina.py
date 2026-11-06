@@ -1,7 +1,7 @@
 """Phase 4 : justesse des réponses de Nina sur les questions de référence (`.runtime/lbt/questions_reference.md`).
 
   controle             sans modèle : outils choisis, outil attendu présent, taille du dossier ; aucun token.
-  repondre [IDS]       appels Codex réels (abonnement), une question après l'autre, reprise possible ;
+  repondre [IDS] [--refaire]  appels Codex réels (abonnement), une question après l'autre, reprise possible ;
                        --plafond N arrête la série dès que N tokens cumulés sont atteints (défaut 400 000).
   noter ID VERDICT [REMARQUE]   juste, partiel ou faux, après lecture de la réponse.
   bilan                taux de réponses justes, refus attendus, chiffres non retrouvés, tokens.
@@ -93,13 +93,13 @@ def tokens(usage):
     return (usage.get('input_tokens') or 0) + (usage.get('output_tokens') or 0)
 
 
-def repondre(idents, plafond):
+def repondre(idents, plafond, refaire=False):
     serie, toutes = charger(), questions()
     cumul = sum(r['tokens'] for r in serie['reponses'].values())
     for ident in idents or list(toutes):
         if ident not in toutes:
             print(f'{ident} : question inconnue');continue
-        if ident in serie['reponses']:
+        if ident in serie['reponses'] and not refaire:
             continue
         if cumul >= plafond:
             print(f'Plafond atteint ({cumul} tokens) : série arrêtée, relancer pour reprendre.');break
@@ -111,6 +111,8 @@ def repondre(idents, plafond):
         r['tokens'] = tokens(r['usage']);r['secondes'] = round(time.monotonic() - debut)
         if ident.startswith('G'):
             r['refus_detecte'] = bool(r['manquantes']) and bool(REFUS.search(r['reponse']))
+        if ident in serie['reponses']:  # l'ancienne réponse est gardée à côté, pour comparer
+            serie.setdefault('precedentes', {}).setdefault(ident, []).append(serie['reponses'][ident])
         serie['reponses'][ident] = r;cumul += r['tokens']
         enregistrer(serie)
         print(f"{ident} : {r['tokens']} tokens, {r['secondes']} s, chiffres non retrouvés : {r['chiffres_non_retrouves'] or 'aucun'} · cumul {cumul}")
@@ -143,14 +145,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sous = parser.add_subparsers(dest='commande', required=True)
     sous.add_parser('controle')
-    r = sous.add_parser('repondre');r.add_argument('idents', nargs='*');r.add_argument('--plafond', type=int, default=400000)
+    r = sous.add_parser('repondre');r.add_argument('idents', nargs='*');r.add_argument('--plafond', type=int, default=400000);r.add_argument('--refaire', action='store_true')
     n = sous.add_parser('noter');n.add_argument('ident');n.add_argument('verdict');n.add_argument('remarque', nargs='?')
     sous.add_parser('bilan')
     a = parser.parse_args()
     if a.commande == 'controle':
         controle()
     elif a.commande == 'repondre':
-        repondre([i.upper() for i in a.idents], a.plafond)
+        repondre([i.upper() for i in a.idents], a.plafond, a.refaire)
     elif a.commande == 'noter':
         noter(a.ident.upper(), a.verdict, a.remarque)
     else:
