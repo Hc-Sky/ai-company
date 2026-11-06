@@ -29,3 +29,26 @@ Hermès porterait le dialogue, OmniRoute les modèles, Graphify une recherche re
 Préparer dix questions avec réponses et références connues avant toute indexation. Utiliser un export contrôlé de fichiers sources, sans installer le connecteur dans les agents actifs. Comparer recherche classique, recherche vectorielle pour les documents et graphe selon les questions pertinentes : exactitude, références, éléments manquants, tokens totaux, durée de construction, durée de réponse et comportement après modification d’une source.
 
 Inclure dans le coût la construction et les mises à jour du graphe, ainsi que les appels du modèle qui lit ses résultats. Refuser de valider un gain si une baisse de tokens masque une réponse incorrecte ou incomplète. Adopter seulement si ce gain est observé sur plusieurs questions utiles. À ce jour, aucune économie Graphify n’a été mesurée dans ai-company.
+
+## Essai du 4 novembre 2026 (code seul)
+
+Graphify 0.9.93 (publiée le 20 octobre ; dépendance tree-sitter-scala ramenée à 0.26.3 pour la règle des deux semaines), installé dans un environnement isolé hors du dépôt. Indexé : un export des 170 fichiers de code suivis par Git (`coordination`, `ops`, `tests`, `front`, `interface`, `rag`…), sans `docs/`, `vendor/`, `projects/`, `.runtime/` ni `.env`. Mode `extract --code-only`, environnement vidé de toute clé : analyse tree-sitter locale, aucun modèle appelé (rapport : 0 token). Construction : 3,5 s, 2 464 nœuds, 7 062 liens (98 % extraits, 2 % inférés). Rien n'est branché dans Claude Code, Paperclip ou Nina.
+
+Dix questions fixées avant l'indexation, réponses établies par recherche classique sur `main` (cdef495) :
+
+| Question | Graphify | Écart |
+|---|---|---|
+| Q1 appelants de `referentiel.construire` | partiel | manque l'appel en tête de `ops/importer-cerveau.py` (code hors fonction) ; trouve en plus les tests qui héritent de `ConstructionTests` |
+| Q2 modules qui importent `rendus` | juste | imports locaux compris |
+| Q3 chemin Nina → recherche hybride | juste | le passage par le registre `OUTILS` est inféré |
+| Q4 `/cerveau/vecteurs.json` | partiel | côté Python juste ; le `fetch` de `cerveau.js` n'est pas relié à la route |
+| Q5 page qui charge `bureau.js` | faux | les gabarits HTML ne sont pas indexés en mode code |
+| Q6 impact d'un changement de `cerveau.connecter` | juste, plus complet | ajoute les tests et l'appel indirect depuis `front.py` |
+| Q7 appelants de `referentiel.decider` | juste | aucun appelant |
+| Q8 `executer-mission` → `rendus.fabriquer` | juste | `run_stage`, 1 saut |
+| Q9 appelants de `recherche.plonger` | juste | |
+| Q10 tests de `nina.py` | faux | 3 faux positifs à profondeur 2 (tests qui importent seulement `front`) |
+
+Bilan : 6 justes, 2 partielles, 2 fausses. Le graphe est utile pour l'impact d'un changement Python (`affected`, `path`), et plus complet que la recherche manuelle sur Q6. Il ne voit pas les gabarits, les liens HTTP entre JS et routes, ni le code de script hors fonction, et la profondeur 2 ajoute du bruit. Le rapport global (communautés non nommées sans modèle) n'aide pas à reprendre le projet. Coût en tokens de la consultation : comparable à la recherche classique sur ce dépôt de 40 000 lignes.
+
+Décision proposée : pas d'intégration ni de compétence installée ; usage ponctuel en développement avant un changement transversal, résultat toujours recoupé par la recherche classique. Aucune économie générale démontrée.
