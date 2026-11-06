@@ -3561,7 +3561,7 @@
     { name: "Contenus", col: 17, row: 19, w: 7, h: 9, tile: 1, color: { h: 262, s: 18, b: -4, c: -8, colorize: true } },
     { name: "SEO", col: 25, row: 19, w: 7, h: 9, tile: 4, color: { h: 150, s: 20, b: -4, c: -8, colorize: true } },
     { name: "Studio visuel", col: 33, row: 19, w: 7, h: 9, tile: 6, color: { h: 285, s: 18, b: -6, c: -8, colorize: true } },
-    { name: "D\xE9veloppement", note: "\xE0 recruter", col: 41, row: 19, w: 5, h: 9, tile: 7, color: { h: 222, s: 22, b: -24, c: -4, colorize: true } }
+    { name: "D\xE9v.", note: "\xE0 recruter", col: 41, row: 19, w: 5, h: 9, tile: 7, color: { h: 222, s: 22, b: -24, c: -4, colorize: true } }
   ];
   function blockHiddenTiles() {
     for (const z of rooms) {
@@ -4104,6 +4104,7 @@
       }
       tag.style.left = (offsetX + (z.col + 0.25) * 16 * zoom) / dpr + "px";
       tag.style.top = (offsetY + (z.row - 0.85) * 16 * zoom) / dpr + "px";
+      tag.style.maxWidth = (z.w - 0.5) * 16 * zoom / dpr + "px";
     }
     for (const [aid, n] of identities) {
       const ch = office.characters.get(n), pin = pins.get(n);

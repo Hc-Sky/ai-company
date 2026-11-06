@@ -1,10 +1,7 @@
-{% extends "base.html" %}
+{# Questions à Nina : zone de saisie et réponses, dans l’onglet « Question rapide » de la page Demander. #}
 {% from "_macros.html" import icone %}
-{% block titre %}Demander à Nina{% endblock %}
-{% block sous_titre %}Experte SEO de La Belle Table · réponses tirées du cerveau SEO, chiffres vérifiés{% endblock %}
-{% block contenu %}
 <div id="nina">
-  {% if en_cours %}<span hx-get="/nina" hx-trigger="every 4s" hx-select="#nina" hx-target="#nina" hx-swap="outerHTML" hidden></span>{% endif %}
+  {% if en_cours %}<span hx-get="/demande" hx-trigger="every 4s" hx-select="#nina" hx-target="#nina" hx-swap="outerHTML" hidden></span>{% endif %}
   <section class="carte bloc nina-question">
     <form method="post" action="/nina" hx-boost="false">
       <label for="question-nina"><strong>Votre question</strong></label>
@@ -32,4 +29,3 @@
   </article>
   {% endfor %}
 </div>
-{% endblock %}

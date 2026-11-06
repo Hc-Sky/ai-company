@@ -298,6 +298,16 @@ def echanges(limite=30):
     return lignes
 
 
+def activite(jours=30):
+    """Pour la page Agents : réponses faites sur la période, dernière réponse, question en cours."""
+    from datetime import timedelta
+    depuis = (datetime.now(timezone.utc) - timedelta(days=jours)).isoformat()
+    with connecter() as db:
+        faites, derniere = db.execute("SELECT count(*), max(fin) FROM nina_echange WHERE statut='fait' AND debut >= ?", (depuis,)).fetchone()
+        en_cours = db.execute("SELECT question FROM nina_echange WHERE statut='en_cours' ORDER BY debut DESC LIMIT 1").fetchone()
+    return {'faites': faites, 'derniere': derniere, 'en_cours': en_cours[0][:80] if en_cours else None}
+
+
 def reprendre_interrompues(minutes=15):
     """Une question « en cours » depuis plus de 15 minutes sans traitement actif a perdu son processus (redémarrage du portail)."""
     if VERROU.locked():

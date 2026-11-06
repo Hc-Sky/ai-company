@@ -6,7 +6,8 @@ from unittest.mock import patch
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
-from coordination import front as f,lessons as l,missions as m,portal as p,quota_codex,tableau
+from coordination import missions as m  # en premier : missions charge front (import circulaire sinon)
+from coordination import cerveau,front as f,lessons as l,portal as p,quota_codex,tableau
 
 IID='cccccccc-cccc-4ccc-8ccc-cccccccccccc'
 AID='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
@@ -26,7 +27,7 @@ class FrontTests(unittest.TestCase):
     def setUp(self):
         tmp=TemporaryDirectory();self.addCleanup(tmp.cleanup)
         for guard in [patch.object(m,'JOBS',Path(tmp.name)/'jobs'),patch.object(m,'maintenance',return_value=False),patch.object(m,'config',return_value=CFG),patch.object(p,'snapshot',return_value=SNAP),patch.object(p,'detail',return_value=DETAIL),patch.object(l,'start_suggestions'),
-                      patch.object(quota_codex,'actuel',return_value=QUOTA)]:
+                      patch.object(quota_codex,'actuel',return_value=QUOTA),patch.object(cerveau,'BASE',Path(tmp.name)/'cerveau.sqlite')]:  # jamais la vraie base de Nina
             guard.start();self.addCleanup(guard.stop)
         self.db=Path(tmp.name)/'lessons.sqlite'
         self.client=TestClient(m.app,base_url='http://127.0.0.1:8012',follow_redirects=False);self.client.get('/')
@@ -111,7 +112,7 @@ class FrontTests(unittest.TestCase):
 
     def test_depot_de_demande_libre(self):
         rid='eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'
-        page=self.client.get('/demande').text
+        page=self.client.get('/demande?type=mission').text
         self.assertIn('Automatique',page) if len(SNAP['contexts'])>1 else self.assertNotIn('name="format"',page)
         self.assertNotIn('type_nom',page);self.assertNotIn('echeance',page)
         with patch.object(p,'create',return_value={'id':IID,'identifier':'LAB-2','message':'Demande reçue.'}) as create:
@@ -123,6 +124,20 @@ class FrontTests(unittest.TestCase):
             court=self.post('/demande',request_id=rid,description='court',contexte='lbt')
             self.assertEqual(court.status_code,200);self.assertIn('15 caractères',court.text);self.assertEqual(create.call_count,2)
         self.assertEqual(self.client.get('/brief').headers['location'],'/demande')
+
+    def test_demander_une_page_deux_onglets(self):
+        page=self.client.get('/demande').text
+        self.assertIn('Question rapide',page);self.assertIn('action="/nina"',page);self.assertIn('Travail à confier',page)
+        self.assertEqual(self.client.get('/nina').headers['location'],'/demande')  # ancienne adresse conservée
+        menu=page.split('<nav class="nav">')[1].split('</nav>')[0]
+        self.assertIn('Demander',menu);self.assertNotIn('Nouvelle demande',menu);self.assertNotIn('/nina',menu)
+        with patch.object(m,'config',return_value={**CFG,'contexts':{k:{**v,'enabled':False} for k,v in CFG['contexts'].items()}}),patch.object(p,'snapshot',return_value={**SNAP,'contexts':[]}):
+            pause=self.client.get('/demande?type=mission').text
+        self.assertIn('Les missions sont en pause',pause);self.assertNotIn('Envoyer la demande',pause)
+
+    def test_tableaux_et_organisation(self):
+        self.assertIn('<td>Plateau | Marque</td>',tableau.markdown('| A | B |\n|---|---|\n| Plateau \\| Marque | x |'))
+        self.assertEqual(f.centres(5),[10.0,30.0,50.0,70.0,90.0]);self.assertEqual(f.centres(2),[37.5,62.5])
 
     def test_fichiers_joints_exigent_activite_et_accord(self):
         rid='eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';fichier={'pieces':('note.txt',b'Une note utile.','text/plain')};en_tete={'Origin':'http://127.0.0.1:8012'}

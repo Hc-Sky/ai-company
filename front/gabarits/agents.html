@@ -13,10 +13,10 @@
   <span class="etat-agence {{ 'travail' if nb_actifs else 'repos' }}">{{ icone("arrow-counter-clockwise") }}{{ nb_actifs }} au travail</span>
 {% endblock %}
 {% macro carte(e) %}
-<a href="{{ e.lien or ('/agents/' ~ e.id if e.id else '/lecons') }}" class="agent etat-{{ e.etat }}{{ ' choisi' if choisi and choisi.id == e.id }}" title="{{ e.technique }}">
+<a href="{{ e.lien or ('/agents/' ~ e.id if e.id else '/lecons') }}" class="agent etat-{{ e.etat }}{{ ' choisi' if choisi and choisi.id == e.id }}{{ ' automatisme' if e.automatique }}" title="{{ e.technique }}">
   <span class="agent-tete">
     <span class="agent-avatar">{{ icone(e.icone) }}<i class="agent-pastille" aria-hidden="true"></i></span>
-    <span class="agent-identite"><strong>{{ e.nom }}{% if e.prenom %} <small class="agent-prenom">{{ e.prenom }}</small>{% endif %}</strong><span>{{ LIBELLES_ETATS[e.etat] }}</span></span>
+    <span class="agent-identite"><strong>{{ e.nom }}</strong><span>{% if e.prenom %}{{ e.prenom }} · {% elif e.automatique %}Automatique · {% endif %}{{ LIBELLES_ETATS[e.etat] }}</span></span>
   </span>
   <span class="agent-role">{{ e.role }}</span>
   {% if e.qualification %}<span class="statut statut-attente agent-qualification" title="Pas encore validé sur une mission réelle">En qualification</span>{% endif %}

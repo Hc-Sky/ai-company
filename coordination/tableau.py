@@ -201,7 +201,8 @@ def markdown(texte):
         if TABLE.match(ligne):
             bloc=[]
             while i<len(lignes) and TABLE.match(lignes[i]):bloc.append(lignes[i]);i+=1
-            rangs=[[c.strip() for c in l.strip().strip('|').split('|')] for l in bloc if not re.fullmatch(r'[\s|:-]+',l)]
+            # « \| » est une barre écrite dans une cellule (un title « Page | Marque »), pas une séparation de colonnes.
+            rangs=[[c.strip().replace('\x00','|') for c in l.replace('\\|','\x00').strip().strip('|').split('|')] for l in bloc if not re.fullmatch(r'[\s|:-]+',l)]
             sortie.append('<div class="doc-tableau"><table>'+''.join('<tr>'+''.join(f"<{'th' if n==0 else 'td'}>{enrichir(c)}</{'th' if n==0 else 'td'}>" for c in r)+'</tr>' for n,r in enumerate(rangs))+'</table></div>')
             continue
         titre=re.match(r'^(#{1,4})\s+(.*)',ligne)
