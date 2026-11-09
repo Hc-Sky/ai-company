@@ -1754,3 +1754,18 @@ body.carte-plein-ecran { overflow: hidden; }
 .evaluation-formulaire legend { float: left; margin-right: 8px; font-weight: 600; }
 .evaluation-formulaire input[type="text"] { flex: 1 1 260px; padding: 7px 10px; border: 1px solid var(--bordure-forte); border-radius: var(--rayon); background: var(--surface); color: var(--texte); font: inherit; }
 @media (max-width: 640px) { .evaluation-question > summary { grid-template-columns: 30px minmax(0, 1fr); } .evaluation-badges { grid-column: 2; justify-content: flex-start; } }
+
+/* Cerveau SEO › Site actuel : état avant migration. */
+.site-titre { margin: 0 0 6px; font-size: 17px; }
+.carte.bloc + .carte.bloc { margin-top: 14px; }
+.site-constats { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+.site-constats li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 10px; padding: 10px 12px; border: 1px solid var(--bordure); border-radius: var(--rayon); }
+.site-constats li p { margin: 2px 0 0; font-size: 14px; color: var(--texte-doux); }
+.site-constats .icone { width: 18px; height: 18px; margin-top: 2px; }
+.site-constats .constat-haute { border-color: var(--danger-bordure); background: var(--danger-doux); } .site-constats .constat-haute .icone { color: var(--danger); }
+.site-constats .constat-moyenne .icone { color: var(--attente); } .site-constats .constat-basse .icone { color: var(--texte-pale); }
+.site-colonnes { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 20px; }
+.carte h3 { margin: 16px 0 6px; font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: var(--texte-doux); }
+.site-loin { color: var(--danger); font-weight: 600; }
+.site-technique td { color: var(--texte-pale); }
+.doc-tableau td div { white-space: nowrap; font-size: 12px; }

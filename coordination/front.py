@@ -425,15 +425,19 @@ def page_cerveau(request:Request,vue:str='graphe',serie:str=''):
     from coordination import evaluation_nina,visualisation
     try:controles=visualisation.controles();erreur_cerveau=None
     except Exception as exc:controles=[];erreur_cerveau=type(exc).__name__+' : '+str(exc)[:200]
-    vue=vue if vue in {'graphe','reseau','vecteurs','controles','evaluation'} else 'graphe'
-    arbre=evaluation=None
+    vue=vue if vue in {'graphe','reseau','vecteurs','controles','evaluation','site'} else 'graphe'
+    arbre=evaluation=site=None
     if vue=='graphe':
         try:arbre=visualisation.arbre()
         except Exception as exc:erreur_cerveau=type(exc).__name__+' : '+str(exc)[:200]
     if vue=='evaluation':
         try:evaluation=evaluation_nina.vue(serie or None)
         except (OSError,ValueError) as exc:erreur_cerveau=type(exc).__name__+' : '+str(exc)[:200]
-    return rendre(request,'cerveau.html','/cerveau',controles=controles,erreur_cerveau=erreur_cerveau,vue=vue,arbre=arbre,evaluation=evaluation,
+    if vue=='site':
+        from coordination import site_actuel
+        try:site=site_actuel.rapport()
+        except Exception as exc:erreur_cerveau=type(exc).__name__+' : '+str(exc)[:200]
+    return rendre(request,'cerveau.html','/cerveau',controles=controles,erreur_cerveau=erreur_cerveau,vue=vue,arbre=arbre,evaluation=evaluation,site=site,
                   carre=bool(controles) and all(c['etat']!='attention' for c in controles))
 
 
