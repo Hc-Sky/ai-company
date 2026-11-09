@@ -1,0 +1,67 @@
+{# Onglet « Site actuel » du Cerveau SEO : état avant migration (audit Semrush + Search Console), calculé sans modèle. #}
+{% from "_macros.html" import icone %}
+{% set r = site %}{% set g = r.search_console %}
+<section class="carte bloc">
+  <h2 class="site-titre">Site actuel, avant migration</h2>
+  <p class="aide">labelle-table.com aujourd'hui : {{ r.contenu|length }} pages de contenu, contre {{ r.plan_a_construire }} pages prévues dans le nouveau site. Sources : audit Semrush du 27 octobre 2026{% if g.totaux %} et Search Console du {{ g.totaux.du }} au {{ g.totaux.au }}{% endif %}. Ces constats ne déclenchent rien ; les redirections restent à décider par vous.</p>
+  <ul class="site-constats">
+  {% for c in r.constats %}
+    <li class="constat-{{ c.niveau }}">{{ icone("warning-circle" if c.niveau == "haute" else "info") }}<div><strong>{{ c.titre }}</strong><p>{{ c.detail }}</p></div></li>
+  {% endfor %}
+  </ul>
+</section>
+
+{% if g.totaux %}
+<section class="carte bloc">
+  <h2 class="site-titre">Search Console</h2>
+  <ul class="evaluation-chiffres">
+    <li><strong>{{ g.totaux.clics }}</strong><span>clics en {{ g.totaux.jours }} jours</span></li>
+    <li><strong>{{ "{:,}".format(g.totaux.impressions).replace(",", " ") }}</strong><span>impressions</span></li>
+    <li><strong>{{ g.totaux.position|string|replace(".", ",") }}</strong><span>position moyenne</span></li>
+    <li><strong>{{ (100 * g.impressions_marque / g.impressions_lignes)|round|int if g.impressions_lignes else 0 }} %</strong><span>des impressions sur le nom de la marque</span></li>
+  </ul>
+  <p class="aide">Google n'a des données que depuis le {{ g.totaux.du }}. Les requêtes très rares sont anonymisées par Google : elles comptent dans les totaux mais pas dans les tableaux.</p>
+
+  <div class="site-colonnes">
+    <div>
+      <h3>Recherches sur la marque</h3>
+      <div class="doc-tableau"><table><thead><tr><th>Requête</th><th>Impr.</th><th>Clics</th><th>Position</th></tr></thead><tbody>
+      {% for q in g.marque %}<tr><td>{{ q.requete }}</td><td>{{ q.impressions }}</td><td>{{ q.clics }}</td><td>{{ q.position }}</td></tr>{% endfor %}
+      </tbody></table></div>
+    </div>
+    <div>
+      <h3>Recherches métier</h3>
+      <div class="doc-tableau"><table><thead><tr><th>Requête</th><th>Impr.</th><th>Clics</th><th>Position</th></tr></thead><tbody>
+      {% for q in g.sans_marque %}<tr><td>{{ q.requete }}</td><td>{{ q.impressions }}</td><td>{{ q.clics }}</td><td{% if q.position > 20 %} class="site-loin"{% endif %}>{{ q.position }}</td></tr>{% endfor %}
+      </tbody></table></div>
+    </div>
+  </div>
+
+  <h3>Pages vues par Google</h3>
+  <div class="doc-tableau"><table><thead><tr><th>Page</th><th>Impressions</th><th>Clics</th><th>Position</th></tr></thead><tbody>
+  {% for p in g.pages %}<tr><td>{{ p.page }}</td><td>{{ p.impressions }}</td><td>{{ p.clics }}</td><td>{{ p.position }}</td></tr>{% endfor %}
+  </tbody></table></div>
+
+  {% if g.sitemaps %}<h3>Sitemap</h3>
+  <ul class="evaluation-sources">{% for s in g.sitemaps %}<li>{{ s.chemin }} : {{ s.indexes or 0 }} page(s) indexée(s), {{ s.erreurs or 0 }} erreur(s), {{ s.avertissements or 0 }} avertissement(s){% if s.derniere_lecture %} · lu par Google le {{ s.derniere_lecture|date_fr }}{% endif %}</li>{% endfor %}</ul>{% endif %}
+</section>
+{% else %}
+<section class="carte bloc"><p>Search Console non branchée : seuls l'audit Semrush et les redirections sont affichés.</p></section>
+{% endif %}
+
+<section class="carte bloc">
+  <h2 class="site-titre">Redirections à prévoir</h2>
+  <p class="aide">Chaque adresse actuelle absente du nouveau plan doit être redirigée (301) vers une page du nouveau site, sinon elle finira en erreur 404. Les adresses vues seulement par Search Console avaient échappé à l'audit.</p>
+  <div class="doc-tableau"><table><thead><tr><th>Adresse actuelle</th><th>Vue par</th><th>Impressions</th><th>Destination</th></tr></thead><tbody>
+  {% for d in r.redirections %}<tr><td>{{ d.route_actuelle }}</td><td>{{ d.vue_par|join(" + ")|replace("search_console", "Search Console")|replace("audit", "audit") }}</td><td>{{ d.impressions }}</td>
+    <td>{% if d.destination %}{{ d.destination }} <span class="meta">décidée le {{ d.decide_le }}</span>{% else %}<span class="site-loin">à décider</span>{% endif %}</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+
+<section class="carte bloc">
+  <h2 class="site-titre">Pages auditées</h2>
+  <div class="doc-tableau"><table><thead><tr><th>Chemin</th><th>Titre</th><th>Adresses et statut HTTP</th><th>Problèmes</th><th>Dans le plan</th></tr></thead><tbody>
+  {% for p in r.pages %}<tr{% if p.technique %} class="site-technique"{% endif %}><td>{{ p.route }}</td><td>{{ p.titre or "—" }}</td>
+    <td>{% for u, s in p.variantes.items() %}<div>{{ s }} · {{ u }}</div>{% endfor %}</td><td>{{ p.problemes|join(", ") or "—" }}</td><td>{{ "oui" if p.dans_le_plan else "non" }}</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>

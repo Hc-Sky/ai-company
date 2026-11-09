@@ -215,12 +215,23 @@ def redirections_a_prevoir(chemin=None):
         if p['dans_le_plan'] or str(p['statut_http']) != '200' or p['route'].rstrip('/').endswith(('.txt', '.xml')):
             continue
         cle_route = p['route'].replace('.html', '').rstrip('/') + '/'
-        groupes.setdefault(cle_route, {'route_actuelle': cle_route, 'variantes': [], 'titre': p['titre']})['variantes'].append(p['url'])
+        groupes.setdefault(cle_route, {'route_actuelle': cle_route, 'variantes': [], 'titre': p['titre'], 'vue_par': ['audit'], 'impressions': 0})['variantes'].append(p['url'])
     with _db(chemin) as db:
         decidees = {r['ancienne']: (r['nouvelle'], r['decide_le']) for r in db.execute('SELECT * FROM ref_redirection')}
+        plan = {r for (r,) in db.execute('SELECT route FROM ref_page')}
+        # Search Console voit des pages que l'audit n'a pas parcourues (version anglaise, FAQ…) : elles aussi devront être redirigées.
+        vues = db.execute('SELECT route, group_concat(DISTINCT page) AS pages, sum(impressions) AS impressions FROM gsc_ligne GROUP BY route').fetchall() \
+            if db.execute("SELECT 1 FROM sqlite_master WHERE name='gsc_ligne'").fetchone() else []
+    for v in vues:
+        cle_route = v['route'].replace('.html', '').rstrip('/') + '/'
+        if cle_route in plan:
+            continue
+        g = groupes.setdefault(cle_route, {'route_actuelle': cle_route, 'variantes': [], 'titre': '', 'vue_par': [], 'impressions': 0})
+        g['vue_par'].append('search_console');g['impressions'] += v['impressions']
+        g['variantes'] += [u for u in v['pages'].split(',') if u not in g['variantes']]
     for g in groupes.values():
         g['destination'], g['decide_le'] = decidees.get(g['route_actuelle'], (None, None))
-    return list(groupes.values())
+    return sorted(groupes.values(), key=lambda g: (-g['impressions'], g['route_actuelle']))
 
 
 def consignes_utilisateur(chemin=None):
