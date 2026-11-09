@@ -1,31 +1,33 @@
-{# Questions à Nina : zone de saisie et réponses, dans l’onglet « Question rapide » de la page Demander. #}
+{# Questions à Nina : zone de saisie, puis les questions (gardées d'abord), chacune ouvrant sa page comme une mission. #}
 {% from "_macros.html" import icone %}
 <div id="nina">
-  {% if en_cours %}<span hx-get="/demande" hx-trigger="every 4s" hx-select="#nina" hx-target="#nina" hx-swap="outerHTML" hidden></span>{% endif %}
+  {% if en_cours %}<span hx-get="/demande" hx-trigger="every 3s" hx-select="#nina" hx-target="#nina" hx-swap="outerHTML" hidden></span>{% endif %}
   <section class="carte bloc nina-question">
     <form method="post" action="/nina" hx-boost="false">
       <label for="question-nina"><strong>Votre question</strong></label>
       <textarea id="question-nina" name="question" rows="3" required minlength="8" maxlength="1500" placeholder="Ex. : quels mots-clés placer sur la page plateaux de fromage, et où ?"{% if en_cours %} disabled{% endif %}></textarea>
       <div class="nina-actions">
-        <p class="aide">Nina lit l'architecture, les mots-clés Semrush, la concurrence et l'audit du site actuel. Search Console, Analytics et le catalogue ne sont pas encore branchés : elle le dira plutôt que d'inventer.</p>
+        <p class="aide">Nina lit l'architecture, les mots-clés Semrush, la concurrence, l'audit du site actuel et la Search Console. Vous suivez son travail en direct sur la page de la question ; chaque réponse reste enregistrée ici.</p>
         <button class="btn btn-primaire" type="submit"{% if en_cours %} disabled{% endif %}>{{ icone("loupe") }}<span>{{ "Nina répond…" if en_cours else "Demander" }}</span></button>
       </div>
     </form>
   </section>
-  {% for e in echanges %}
-  <article class="carte bloc nina-echange">
-    <header class="nina-entete"><strong>{{ e.question }}</strong>
-      <span class="meta">{% if e.statut == "en_cours" %}Nina consulte le cerveau…{% elif e.statut == "echec" %}Échec{% else %}{{ "{:,}".format(e.tokens).replace(",", " ") }} tokens{% endif %}</span></header>
-    {% if e.statut == "fait" %}
-      <div class="document-apercu">{{ e.reponse|markdown }}</div>
-      {% if e.chiffres_non_retrouves %}<p class="commentaire erreur">{{ icone("warning-circle") }}<span>Chiffres absents des données consultées, à vérifier : {{ e.chiffres_non_retrouves|join(", ") }}.</span></p>
-      {% else %}<p class="commentaire nina-verifie">{{ icone("check-circle") }}<span>Tous les chiffres de la réponse figurent dans les données consultées.</span></p>{% endif %}
-      {% if e.manquantes %}<p class="aide"><strong>Données manquantes :</strong> {{ e.manquantes|join(" · ") }}</p>{% endif %}
-      <details class="nina-details"><summary>Sources et outils consultés</summary>
-        {% if e.sources %}<ul>{% for s in e.sources %}<li>{{ s }}</li>{% endfor %}</ul>{% endif %}
-        <p class="meta">Outils : {% for a in e.appels %}{{ a.outil }}{% if a.parametres %} ({{ a.parametres.values()|join(", ") }}){% endif %}{% if not loop.last %} · {% endif %}{% endfor %}</p>
-      </details>
-    {% elif e.statut == "echec" %}<p class="commentaire erreur">{{ icone("warning-circle") }}<span>{{ e.erreur }}</span></p>{% endif %}
-  </article>
+  {% set gardees = echanges|selectattr("gardee")|list %}
+  {% for groupe, titre in ((gardees, "Réponses gardées"), (echanges|rejectattr("gardee")|list, "Questions récentes")) if groupe %}
+  <h2 class="nina-groupe">{{ icone("bookmark-fill" if loop.first and gardees else "clock-counter-clockwise") }}{{ titre }} <span class="meta">{{ groupe|length }}</span></h2>
+  <ul class="nina-liste">
+    {% for e in groupe %}
+    <li><a class="carte nina-carte s-{{ e.statut }}" href="/nina/{{ e.id }}">
+      <span class="nina-carte-etat" aria-hidden="true">{% if e.statut == "fait" %}{{ icone("check") }}{% elif e.statut == "echec" %}{{ icone("x") }}{% endif %}</span>
+      <span class="nina-carte-corps"><strong>{{ e.question }}</strong>
+        {% if e.statut == "en_cours" %}<span class="aide">Nina travaille depuis {{ e.duree_s }} s · {{ e.journal[-1].texte if e.journal else "Question reçue" }}…</span>
+        {% elif e.statut == "echec" %}<span class="aide">Échec : {{ e.erreur|truncate(120) }}</span>
+        {% else %}<span class="aide">{{ e.extrait|truncate(200) }}</span>{% endif %}</span>
+      <span class="nina-carte-meta meta">{{ e.debut|depuis }}{% if e.statut == "fait" %} · {{ nombre(e.tokens) }} tokens{% endif %}
+        {% if e.avis %}<span class="statut {{ 'statut-valide' if e.avis == 'utile' else 'statut-attente' }}">{{ "Utile" if e.avis == "utile" else "À revoir" }}</span>{% endif %}
+        {% if e.chiffres_non_retrouves %}<span class="statut statut-attente">chiffres à vérifier</span>{% endif %}</span>
+    </a></li>
+    {% endfor %}
+  </ul>
   {% endfor %}
 </div>
