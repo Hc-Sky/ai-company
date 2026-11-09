@@ -74,15 +74,18 @@ def _separer_liens(liens):
     return contenu, [{'emplacement': e, 'ancre': a, 'nombre': n} for (e, a), n in sorted(globaux.items(), key=lambda x: -x[1])]
 
 
+def _meme(valeur, attendu):
+    """Filtre tolérant : majuscules, accents et « À » initial ignorés (« terre » = « À terre », « pilier » = « Pilier »)."""
+    v, a = cle(valeur), cle(attendu)
+    return v == a or v.removeprefix('a ') == a
+
+
 def pages(silo=None, statut=None, phase=None, type_page=None, niveau=None, porte=None, chemin=None):
-    """Liste filtrée des pages ; chaque filtre est facultatif."""
-    conditions, valeurs = [], []
-    for colonne, valeur in [('silo', silo), ('statut', statut), ('phase', phase), ('type', type_page), ('niveau', niveau), ('porte', porte)]:
-        if valeur:
-            conditions.append(f'{colonne}=?');valeurs.append(valeur)
+    """Liste filtrée des pages ; chaque filtre est facultatif et tolère majuscules, accents et « À » initial."""
+    filtres = [(colonne, valeur) for colonne, valeur in [('silo', silo), ('statut', statut), ('phase', phase), ('type', type_page), ('niveau', niveau), ('porte', porte)] if valeur]
     with _db(chemin) as db:
-        return _lignes(db, 'SELECT route, titre, type, gabarit, silo, statut, optionnelle, mot_cle, volume, kd, phase, porte FROM ref_page'
-                       + (' WHERE ' + ' AND '.join(conditions) if conditions else '') + ' ORDER BY silo, volume DESC', *valeurs)
+        lignes = _lignes(db, 'SELECT route, titre, type, gabarit, silo, statut, optionnelle, mot_cle, volume, kd, phase, porte, niveau FROM ref_page ORDER BY silo, volume DESC')
+    return [l for l in lignes if all(_meme(l[colonne], valeur) for colonne, valeur in filtres)]
 
 
 def silos(chemin=None):

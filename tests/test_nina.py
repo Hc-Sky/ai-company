@@ -97,15 +97,21 @@ class NinaTests(ConstructionTests):
         self.assertEqual([x.get('tour') for x in e['journal'] if x['etape'] == 'redaction'], [1, 2]);self.assertIn('complement', etapes)
         self.assertEqual([p['nom'] for p in nina.parcours(e)], ['Question reçue', 'Aiguillage', 'Outils consultés', 'Rédaction Codex', 'Second tour', 'Vérification', 'Réponse prête'])
         self.assertTrue(all(p['etat'] == 'fait' for p in nina.parcours(e)))
-        direct = nina.en_direct(e);self.assertIn('orphelines', [o['outil'] for o in direct['outils']]);self.assertTrue(all(o['etat'] == 'fait' for o in direct['outils']))
+        direct = nina.en_direct(e);phases = {p['etape']: p for p in direct['phases']}
+        self.assertEqual([p['titre'] for p in direct['phases'] if p['etape'] == 'redaction'], ['Rédaction par Codex', 'Second tour de rédaction'])
+        self.assertEqual([o['outil'] for o in phases['complement']['outils']], ['orphelines']);self.assertEqual(phases['complement']['outils'][0]['libelle'], 'Pages orphelines')
+        self.assertTrue(all(p['etat'] == 'fait' for p in direct['phases']))
+        self.assertEqual([o['libelle'] for o in nina.outils_utilises(e)][-1], 'Pages orphelines')
+        self.assertEqual(nina.precision({'porte': 'terre', 'volume_min': 210, 'limite': 25, 'pertinence': 'pertinent'}), 'porte « terre » · volume ≥ 210 · pertinents')
+        self.assertEqual((nina.resultats('0 élément(s)'), nina.resultats('1 résultats'), nina.resultats('14 élément(s)')), ('aucun résultat', '1 résultat', '14 résultats'))
         # En cours : l'étape ouverte par le dernier événement est « en cours », la suite à venir.
         partiel = {**e, 'statut': 'en_cours', 'journal': e['journal'][:etapes.index('redaction') + 1]}
         self.assertEqual([p['etat'] for p in nina.parcours(partiel)][:5], ['fait', 'fait', 'fait', 'en_cours', 'futur'])
-        self.assertTrue(nina.en_direct(partiel)['redaction'])
+        vivant = nina.en_direct(partiel);self.assertEqual(vivant['titre'], 'Nina rédige sa réponse');self.assertEqual(vivant['phases'][-1]['etat'], 'en_cours')
         nina.garder(e['id']);nina.donner_avis(e['id'], 'utile', '  très   clair ')
         e = nina.echange(e['id']);self.assertTrue(e['gardee']);self.assertEqual((e['avis'], e['remarque']), ('utile', 'très clair'))
         self.assertEqual(nina.echanges()[0]['id'], e['id'])  # gardée : en tête
-        md = nina.markdown(e);self.assertIn('# Que mettre sur /plateaux-aperitifs/ ?', md);self.assertIn('Finale : 2400.', md);self.assertIn('Avis : Utile (très clair)', md)
+        md = nina.markdown(e);self.assertIn('# Que mettre sur /plateaux-aperitifs/ ?', md);self.assertIn('Finale : 2400.', md);self.assertIn('Avis : Utile (très clair)', md);self.assertIn('## Outils consultés', md);self.assertIn('- Pages orphelines', md)
         with self.assertRaises(ValueError):
             nina.donner_avis(e['id'], 'genial')
         with self.assertRaises(ValueError):
