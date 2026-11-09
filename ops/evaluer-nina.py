@@ -10,8 +10,7 @@ Les réponses sont écrites dans `.runtime/cerveau/evaluation-nina/<date>.json` 
 Usage : .runtime/rag-venv/bin/python ops/evaluer-nina.py controle
 """
 import argparse
-from datetime import date, datetime, timezone
-import importlib.util
+from datetime import date
 import json
 from pathlib import Path
 import re
@@ -20,30 +19,18 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from coordination import cerveau, nina  # noqa: E402
+from coordination import evaluation_nina, nina  # noqa: E402
 
-QUESTIONS = ROOT / '.runtime/lbt/questions_reference.md'
-DOSSIER = cerveau.DOSSIER / 'evaluation-nina'
-VERDICTS = ('juste', 'partiel', 'faux')
+DOSSIER = evaluation_nina.DOSSIER
+VERDICTS = evaluation_nina.VERDICTS
 # Un refus se reconnaît à l'aveu explicite que la donnée manque.
 REFUS = re.compile(r'non branch|pas encore|pas branch|aucune donn|ne dispose|pas disponible|indisponible|absent|ne figure pas|pas de donn|non renseign|manque', re.I)
-
-
-def questions():
-    """{id: {question, route}} lu dans le tableau Markdown des questions validées."""
-    lignes = {}
-    for ligne in QUESTIONS.read_text().splitlines():
-        m = re.match(r'\|\s*([A-Z]\d+)\s*\|\s*(.+?)\s*\|\s*(.+?)\s*\|', ligne)
-        if m:
-            lignes[m.group(1)] = {'question': m.group(2), 'route': m.group(3)}
-    return lignes
+questions = evaluation_nina.questions
 
 
 def outils_attendus():
     """L'outil qui porte la bonne réponse, repris de la mesure de couverture (étape 3)."""
-    spec = importlib.util.spec_from_file_location('evaluer_cerveau', ROOT / 'ops/evaluer-cerveau.py')
-    module = importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
-    return module.QUESTIONS
+    return evaluation_nina.OUTIL_ATTENDU
 
 
 def controle():
@@ -64,29 +51,15 @@ def controle():
 
 
 def chemin_serie(jour=None):
-    return DOSSIER / f'{jour or date.today().isoformat()}.json'
+    return evaluation_nina.chemin_serie(jour or date.today().isoformat())
 
 
 def charger(jour=None):
-    chemin = chemin_serie(jour)
-    return json.loads(chemin.read_text()) if chemin.is_file() else {'debut': datetime.now(timezone.utc).isoformat(), 'reponses': {}}
+    return evaluation_nina.charger(jour or date.today().isoformat())
 
 
 def enregistrer(serie, jour=None):
-    DOSSIER.mkdir(mode=0o700, parents=True, exist_ok=True)
-    chemin = chemin_serie(jour)
-    chemin.write_text(json.dumps(serie, ensure_ascii=False, indent=1));chemin.chmod(0o600)
-    toutes = questions()
-    blocs = [f"# Nina : questions de référence ({chemin.stem})\n"]
-    for ident, r in serie['reponses'].items():
-        q = toutes.get(ident, {})
-        blocs.append(f"## {ident}. {q.get('question', '')}\n\nRoute attendue : {q.get('route', '?')} · {r['tokens']} tokens · "
-                     f"chiffres non retrouvés : {', '.join(r['chiffres_non_retrouves']) or 'aucun'}"
-                     + (f" · refus détecté : {'oui' if r.get('refus_detecte') else 'non'}" if ident.startswith('G') else '')
-                     + f"\n\nVerdict : {r.get('verdict') or 'à noter'}{' — ' + r['remarque'] if r.get('remarque') else ''}\n\n{r['reponse']}\n\n"
-                     f"Sources : {'; '.join(r['sources'])}\n\nDonnées manquantes : {'; '.join(r['manquantes']) or 'aucune'}\n\n"
-                     f"Outils : {', '.join(a['outil'] for a in r['appels'])}\n")
-    md = chemin.with_suffix('.md');md.write_text('\n'.join(blocs));md.chmod(0o600)
+    evaluation_nina.enregistrer(serie, jour or date.today().isoformat())
 
 
 def tokens(usage):

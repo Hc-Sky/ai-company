@@ -1670,7 +1670,7 @@ body.carte-plein-ecran { overflow: hidden; }
 .commentaire.nina-verifie { background: var(--succes-doux); color: var(--succes); }
 .nina-verifie .icone { color: var(--succes); }
 /* Une réponse de Nina se lit en entier : pas de hauteur maximale ni d'ascenseur interne. */
-.nina-echange .document-apercu { max-height: none; overflow: visible; }
+.nina-echange .document-apercu, .evaluation-question .document-apercu { max-height: none; overflow: visible; }
 .nina-details { margin-top: 8px; font-size: 14px; } .nina-details summary { cursor: pointer; color: var(--texte-doux); font-weight: 600; }
 
 /* Cerveau SEO (front/statique/cerveau.js) */
@@ -1715,3 +1715,42 @@ body.carte-plein-ecran { overflow: hidden; }
 .reglage-etat:hover { border-color: var(--bordure); box-shadow: var(--ombre); }
 .reglage .reglage-note { margin-top: 6px; font-size: 12px; color: var(--texte-pale); }
 .reglage .reglage-note.alerte { color: var(--danger); }
+
+/* Cerveau SEO › Évaluation de Nina : questions de référence, cheminement et verdicts. */
+.evaluation-entete { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: flex-start; justify-content: space-between; }
+.evaluation-entete h2 { margin: 0 0 4px; font-size: 18px; }
+.evaluation-serie { display: flex; gap: 8px; align-items: center; font-size: 14px; }
+.evaluation-chiffres { list-style: none; margin: 14px 0 8px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.evaluation-chiffres li { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--bordure); border-radius: var(--rayon); }
+.evaluation-chiffres strong { font-size: 20px; font-variant-numeric: tabular-nums; } .evaluation-chiffres span { font-size: 13px; color: var(--texte-doux); }
+.evaluation-chiffres li.ok strong { color: var(--succes); } .evaluation-chiffres li.attente strong { color: var(--attente); }
+.evaluation-section > h2 { margin: 22px 0 8px; font-size: 16px; }
+.evaluation-question { margin-bottom: 8px; padding: 0; scroll-margin-top: 80px; }
+.evaluation-question > summary { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 12px 16px; cursor: pointer; list-style: none; }
+.evaluation-question > summary::-webkit-details-marker { display: none; }
+.evaluation-question > summary:hover { background: var(--surface-douce); border-radius: var(--rayon-grand); }
+.evaluation-question:target { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-doux); }
+.evaluation-id { font-weight: 700; color: var(--texte-doux); font-variant-numeric: tabular-nums; }
+.evaluation-texte { font-weight: 600; }
+.evaluation-badges { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.verdict-juste { background: var(--succes-doux); color: var(--succes); border-color: transparent; }
+.verdict-partiel { background: var(--attente-doux); color: var(--attente); border-color: transparent; }
+.verdict-faux { background: var(--danger-doux); color: var(--danger); border-color: var(--danger-bordure); }
+.verdict-aucun { color: var(--texte-doux); border-style: dashed; }
+.evaluation-corps { display: grid; gap: 16px; padding: 4px 16px 16px; border-top: 1px solid var(--bordure); }
+.evaluation-corps h3 { margin: 12px 0 6px; font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: var(--texte-doux); }
+.evaluation-corps p { margin: 4px 0; }
+.evaluation-corps code { font-size: 12.5px; padding: 1px 5px; border-radius: 5px; background: var(--surface-douce); border: 1px solid var(--bordure); overflow-wrap: anywhere; }
+.evaluation-cheminement ol { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.evaluation-cheminement ul { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 3px; }
+.evaluation-ok, .evaluation-alerte { display: inline-flex; align-items: center; gap: 4px; } .evaluation-ok .icone, .evaluation-alerte .icone { width: 15px; height: 15px; }
+.evaluation-ok { color: var(--succes); } .evaluation-alerte { color: var(--danger); }
+.evaluation-sources { margin: 2px 0 6px; padding-left: 18px; font-size: 13px; color: var(--texte-doux); }
+.evaluation-precedente { padding: 10px 12px; border: 1px dashed var(--bordure-forte); border-radius: var(--rayon); }
+.evaluation-precedente > summary { cursor: pointer; font-weight: 600; }
+.evaluation-verdicts { padding: 12px 14px; border-radius: var(--rayon); background: var(--surface-douce); }
+.evaluation-formulaire { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 8px; }
+.evaluation-formulaire fieldset { display: flex; gap: 12px; margin: 0; padding: 0; border: 0; }
+.evaluation-formulaire legend { float: left; margin-right: 8px; font-weight: 600; }
+.evaluation-formulaire input[type="text"] { flex: 1 1 260px; padding: 7px 10px; border: 1px solid var(--bordure-forte); border-radius: var(--rayon); background: var(--surface); color: var(--texte); font: inherit; }
+@media (max-width: 640px) { .evaluation-question > summary { grid-template-columns: 30px minmax(0, 1fr); } .evaluation-badges { grid-column: 2; justify-content: flex-start; } }

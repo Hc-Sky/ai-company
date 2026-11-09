@@ -420,18 +420,33 @@ def _lundi(valeur):
 
 
 @router.get('/cerveau')
-def page_cerveau(request:Request,vue:str='graphe'):
-    """Voir le cerveau SEO : graphe façon Obsidian, carte des vecteurs, contrôles « carré »."""
-    from coordination import visualisation
+def page_cerveau(request:Request,vue:str='graphe',serie:str=''):
+    """Voir le cerveau SEO : graphe façon Obsidian, carte des vecteurs, contrôles « carré », évaluation de Nina."""
+    from coordination import evaluation_nina,visualisation
     try:controles=visualisation.controles();erreur_cerveau=None
     except Exception as exc:controles=[];erreur_cerveau=type(exc).__name__+' : '+str(exc)[:200]
-    vue=vue if vue in {'graphe','reseau','vecteurs','controles'} else 'graphe'
-    arbre=None
+    vue=vue if vue in {'graphe','reseau','vecteurs','controles','evaluation'} else 'graphe'
+    arbre=evaluation=None
     if vue=='graphe':
         try:arbre=visualisation.arbre()
         except Exception as exc:erreur_cerveau=type(exc).__name__+' : '+str(exc)[:200]
-    return rendre(request,'cerveau.html','/cerveau',controles=controles,erreur_cerveau=erreur_cerveau,vue=vue,arbre=arbre,
+    if vue=='evaluation':
+        try:evaluation=evaluation_nina.vue(serie or None)
+        except (OSError,ValueError) as exc:erreur_cerveau=type(exc).__name__+' : '+str(exc)[:200]
+    return rendre(request,'cerveau.html','/cerveau',controles=controles,erreur_cerveau=erreur_cerveau,vue=vue,arbre=arbre,evaluation=evaluation,
                   carre=bool(controles) and all(c['etat']!='attention' for c in controles))
+
+
+@router.post('/cerveau/evaluation/{serie}/{ident}',dependencies=[Depends(garde)])
+async def valider_reponse_nina(request:Request,serie:str,ident:str):
+    """Votre verdict sur une réponse de Nina : il s'ajoute à la proposition, sans l'effacer."""
+    from coordination import evaluation_nina
+    valeurs=await champs(request);ident=ident.upper()
+    if not ident.isalnum() or len(ident)>4:raise HTTPException(404)
+    retour_page=f'/cerveau?vue=evaluation&serie={serie}#q-{ident}'
+    try:evaluation_nina.valider(serie,ident,un(valeurs,'verdict'),un(valeurs,'remarque'))
+    except (OSError,ValueError) as exc:return retour(f'/cerveau?vue=evaluation&serie={serie}',erreur=str(exc)[:300])
+    return RedirectResponse(retour_page,status_code=303)
 
 
 @router.get('/cerveau/graphe.json')

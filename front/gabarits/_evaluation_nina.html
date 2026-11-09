@@ -1,0 +1,114 @@
+{# Onglet « Évaluation de Nina » du Cerveau SEO : questions de référence, attendu, cheminement, réponse, verdicts. #}
+{% from "_macros.html" import icone %}
+{% macro appel(a) -%}
+<code>{{ a.outil }}({% for k, v in a.parametres.items() %}{{ k }}={% if v is string %}"{{ v }}"{% else %}{{ v }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %})</code>
+{%- endmacro %}
+{% macro badge(verdict, prefixe, vide="à valider") -%}
+<span class="badge verdict-{{ verdict or 'aucun' }}">{{ prefixe }} {{ verdict or vide }}</span>
+{%- endmacro %}
+{% set ev = evaluation %}
+{% if not ev or not ev.serie %}
+<section class="carte bloc"><p>Aucune série d'évaluation enregistrée. Le banc <code>ops/evaluer-nina.py repondre</code> en produit une ; il appelle Codex sur l'abonnement.</p></section>
+{% else %}
+{% set b = ev.bilan %}
+<section class="carte bloc evaluation-bilan">
+  <div class="evaluation-entete">
+    <div>
+      <h2>Série du {{ ev.serie_fr }}</h2>
+      <p class="aide">{{ b.reponses }} réponses sur {{ b.questions }} questions de référence. Les verdicts « proposés » ont été notés par Claude après lecture ; ils ne valent qu'après votre validation.</p>
+    </div>
+    {% if ev.series|length > 1 %}
+    <form method="get" action="/cerveau" class="evaluation-serie"><input type="hidden" name="vue" value="evaluation">
+      <label>Série <select name="serie">{% for id, nom in ev.series %}<option value="{{ id }}"{% if id == ev.serie %} selected{% endif %}>{{ nom }}</option>{% endfor %}</select></label>
+      <button class="btn btn-secondaire" type="submit">Voir</button></form>
+    {% endif %}
+  </div>
+  <ul class="evaluation-chiffres">
+    <li><strong>{{ b.proposes.juste }}/{{ b.reponses }}</strong><span>justes (proposé){% if b.proposes.partiel %} · {{ b.proposes.partiel }} partielles{% endif %}{% if b.proposes.faux %} · {{ b.proposes.faux }} fausses{% endif %}</span></li>
+    <li class="{{ 'ok' if b.validees == b.reponses else 'attente' }}"><strong>{{ b.validees }}/{{ b.reponses }}</strong><span>validées par vous{% if b.validees %} ({{ b.valides.juste }} justes{% if b.valides.partiel %}, {{ b.valides.partiel }} partielles{% endif %}{% if b.valides.faux %}, {{ b.valides.faux }} fausses{% endif %}){% endif %}</span></li>
+    <li><strong>{{ b.refus_nets }}/{{ b.refus_total }}</strong><span>refus nets quand la donnée n'existe pas</span></li>
+    <li class="{{ 'attente' if b.chiffres_douteux else 'ok' }}"><strong>{{ b.chiffres_douteux|length }}</strong><span>réponse(s) avec un chiffre absent des données{% if b.chiffres_douteux %} : {{ b.chiffres_douteux|join(", ") }}{% endif %}</span></li>
+    <li><strong>{{ "{:,}".format(b.tokens_median).replace(",", " ") }}</strong><span>tokens par question (médiane) · {{ "{:,}".format(b.tokens_total).replace(",", " ") }} en tout</span></li>
+  </ul>
+  {% if b.dates_ecartees %}<p class="aide">La vérification des chiffres signalait à tort, dans {{ b.dates_ecartees|length }} réponses, les dates des exports (27 et 28 octobre 2026) ; corrigée le 6 novembre, elle est rejouée ici avec la règle actuelle.</p>{% endif %}
+  {% if b.reprises %}<p class="aide">Reposées après correction du cerveau ou de Nina : {{ b.reprises|join(", ") }}. La première réponse reste lisible dans chaque fiche.</p>{% endif %}
+  <p class="aide"><strong>Comment Nina répond :</strong> 1. un aiguillage sans modèle choisit les outils SQL du cerveau d'après la question ; 2. leurs résultats forment un dossier borné ; 3. un appel Codex isolé rédige, et peut demander jusqu'à 3 outils de plus une seule fois ; 4. chaque nombre de la réponse est recherché dans le dossier.</p>
+</section>
+
+{% for s in ev.sections %}
+<section class="evaluation-section">
+  <h2>{{ s.titre }}</h2>
+  {% for q in s.questions %}{% set r = q.reponse %}
+  <details class="carte bloc evaluation-question" id="q-{{ q.id }}">
+    <summary>
+      <span class="evaluation-id">{{ q.id }}</span>
+      <span class="evaluation-texte">{{ q.question }}</span>
+      <span class="evaluation-badges">
+        {% if r %}{{ badge(r.verdict, "Proposé :", "à noter") }}{{ badge(r.validation.verdict if r.validation else None, "Vous :") }}{% else %}<span class="badge">sans réponse</span>{% endif %}
+      </span>
+    </summary>
+
+    <div class="evaluation-corps">
+      <div class="evaluation-attendu">
+        <h3>Ce qui était attendu</h3>
+        <p><strong>Type :</strong> {{ q.route }}{% if q.justification %} · <strong>Où est la bonne réponse :</strong> {{ q.justification }}{% endif %}</p>
+        {% if q.attendu %}<p><strong>Outil qui porte la réponse :</strong>
+          {% if q.attendu[0] == "refus" %}aucun, Nina doit dire que « {{ q.attendu[1].donnee }} » n'est pas branché{% else %}{{ appel({"outil": q.attendu[0], "parametres": q.attendu[1]}) }}{% endif %}
+          {% if r and r.attendu_present is not none %}<span class="statut-carre {{ 'ok' if r.attendu_present else 'attention' }}">{{ icone("check-circle" if r.attendu_present else "warning-circle") }}{{ "consulté" if r.attendu_present else "non consulté" }}</span>{% endif %}</p>{% endif %}
+      </div>
+
+      {% if r %}
+      <div class="evaluation-cheminement">
+        <h3>Cheminement</h3>
+        <ol>
+          {% if r.premier_tour %}<li><strong>Aiguillage, sans modèle</strong>{% if not r.tours_separes %} (premier et second tour confondus : l'aiguillage a changé depuis la série){% endif %} :
+            <ul>{% for a in r.premier_tour %}<li>{{ appel(a) }}<span class="aide"> · {{ a.description }}</span></li>{% endfor %}</ul></li>
+          {% else %}<li><strong>Aiguillage, sans modèle</strong> : aucun outil retenu.</li>{% endif %}
+          <li><strong>Rédaction par Codex</strong>, à partir du dossier formé par ces résultats.</li>
+          {% if r.second_tour %}<li><strong>Second tour demandé par Nina</strong> :
+            <ul>{% for a in r.second_tour %}<li>{{ appel(a) }}<span class="aide"> · {{ a.description }}</span></li>{% endfor %}</ul>
+            puis nouvelle rédaction avec le dossier complété.</li>
+          {% elif r.tours_separes %}<li>Pas de second tour : le dossier suffisait.</li>{% endif %}
+          <li><strong>Vérification des chiffres</strong> :
+            {% if r.chiffres_non_retrouves %}<span class="evaluation-alerte">{{ icone("warning-circle") }} absents des données : {{ r.chiffres_non_retrouves|join(", ") }}</span>
+            {% else %}<span class="evaluation-ok">{{ icone("check-circle") }} tous retrouvés dans les données consultées</span>{% endif %}
+            {% if r.chiffres_dates %}<span class="aide"> · signalés à tort lors de la série, ce sont les dates des exports : {{ r.chiffres_dates|join(", ") }}</span>{% endif %}
+            {% if q.id.startswith("G") %} · refus {{ "net" if r.refus_detecte else "non détecté" }}{% endif %}</li>
+        </ol>
+        <p class="meta">{{ "{:,}".format(r.tokens).replace(",", " ") }} tokens{% if r.cache %}, dont {{ "{:,}".format(r.cache).replace(",", " ") }} relus du cache{% endif %} · {{ r.secondes }} s</p>
+      </div>
+
+      <div class="evaluation-reponse">
+        <h3>Réponse de Nina</h3>
+        <div class="document-apercu">{{ r.reponse|markdown }}</div>
+        {% if r.sources %}<p class="aide"><strong>Sources citées :</strong></p><ul class="evaluation-sources">{% for src in r.sources %}<li>{{ src }}</li>{% endfor %}</ul>{% endif %}
+        {% if r.manquantes %}<p class="aide"><strong>Données manquantes signalées :</strong> {{ r.manquantes|join(" · ") }}</p>{% endif %}
+      </div>
+
+      {% for p in r.precedentes %}
+      <details class="evaluation-precedente"><summary>Réponse précédente, avant correction · {{ badge(p.verdict, "Proposé :") }}</summary>
+        {% if p.remarque %}<p class="aide"><strong>Pourquoi :</strong> {{ p.remarque }}</p>{% endif %}
+        <p class="meta">Outils : {% for a in p.appels %}{{ appel({"outil": a.outil, "parametres": a.parametres or {}}) }}{% if not loop.last %} · {% endif %}{% endfor %}</p>
+        <div class="document-apercu">{{ p.reponse|markdown }}</div>
+      </details>
+      {% endfor %}
+
+      <div class="evaluation-verdicts">
+        <p><strong>Verdict proposé par Claude :</strong> {{ badge(r.verdict, "", "pas encore noté") }}{% if r.remarque %} — {{ r.remarque }}{% endif %}</p>
+        {% if r.validation %}<p><strong>Votre verdict :</strong> {{ badge(r.validation.verdict, "") }}{% if r.validation.remarque %} — {{ r.validation.remarque }}{% endif %} <span class="meta">le {{ r.validation.le|date_fr }}</span></p>{% endif %}
+        <form method="post" action="/cerveau/evaluation/{{ ev.serie }}/{{ q.id }}" hx-boost="false" class="evaluation-formulaire">
+          <fieldset><legend>{{ "Changer votre verdict" if r.validation else "Votre verdict" }}</legend>
+            {% set courant = r.validation.verdict if r.validation else r.verdict %}
+            {% for v in ["juste", "partiel", "faux"] %}<label><input type="radio" name="verdict" value="{{ v }}" required{% if v == courant %} checked{% endif %}> {{ v }}</label>{% endfor %}
+          </fieldset>
+          <input type="text" name="remarque" maxlength="500" placeholder="Remarque (facultatif) : ce qui manque ou ce qui est faux" value="{{ r.validation.remarque if r.validation else '' }}" aria-label="Remarque">
+          <button class="btn btn-primaire" type="submit">{{ icone("check") }}<span>Enregistrer</span></button>
+        </form>
+      </div>
+      {% endif %}
+    </div>
+  </details>
+  {% endfor %}
+</section>
+{% endfor %}
+{% endif %}
