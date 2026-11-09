@@ -141,7 +141,7 @@ class FrontTests(unittest.TestCase):
         def faux(question,appeler=None,chemin=None,suivre=None):
             suivre('aiguillage','1 outil(s) choisi(s) sans modèle',appels=[{'outil':'silos','parametres':{}}]);suivre('outil','silos',outil='silos',parametres={},resume='4 élément(s)',erreur=False)
             suivre('redaction','Codex rédige',tour=1,taille=900);suivre('verification','Tous les chiffres figurent dans les données',douteux=0)
-            return {'reponse':'## Réponse\nLe pilier est prêt.','sources':['silos'],'manquantes':[],'appels':[{'outil':'silos','parametres':{}}],'chiffres_non_retrouves':[],'usage':{'input_tokens':4,'output_tokens':2}}
+            return {'reponse':'## Réponse\nLe pilier est prêt.','bonnes_pratiques':'Une fois dans le title.','sources':['silos'],'manquantes':[],'appels':[{'outil':'silos','parametres':{}}],'chiffres_non_retrouves':[],'usage':{'input_tokens':4,'output_tokens':2}}
         with patch.object(nina,'repondre',faux):
             envoi=self.post('/nina',question='Quels sont les silos du site ?')
             self.assertEqual(envoi.status_code,303);ident=envoi.headers['location'].split('/nina/')[1]
@@ -149,7 +149,7 @@ class FrontTests(unittest.TestCase):
                 if nina.echange(ident)['statut']!='en_cours':break
                 time.sleep(0.05)
         page=self.client.get('/nina/'+ident).text
-        self.assertIn('Réponse prête',page);self.assertIn('Le pilier est prêt.',page);self.assertIn('Cheminement de Nina',page);self.assertIn('Garder cette réponse',page);self.assertIn('Voir l’outil consulté',page);self.assertIn('Silos et piliers',page)
+        self.assertIn('Réponse prête',page);self.assertIn('Le pilier est prêt.',page);self.assertIn('Cheminement de Nina',page);self.assertIn('Garder cette réponse',page);self.assertIn('Bonne pratique SEO générale',page);self.assertIn('Une fois dans le title.',page);self.assertIn('Voir l’outil consulté',page);self.assertIn('Silos et piliers',page)
         self.assertIn('/nina/'+ident,self.client.get('/demande').text)
         self.post('/nina/'+ident+'/garder',garder='oui');self.post('/nina/'+ident+'/avis',avis='a_revoir',remarque='Manque la phase 2')
         liste=self.client.get('/demande').text;self.assertIn('Réponses gardées',liste);self.assertIn('À revoir',liste)
