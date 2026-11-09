@@ -32,6 +32,9 @@ SCHEMA = {'type': 'object', 'additionalProperties': False, 'required': ['reponse
                                                                                 'properties': {'outil': {'type': 'string'}, 'parametres_json': {'type': 'string'}}}}}}
 TABLE = '''CREATE TABLE IF NOT EXISTS nina_echange(id TEXT PRIMARY KEY, question TEXT NOT NULL, statut TEXT NOT NULL, reponse TEXT, sources TEXT, manquantes TEXT,
   appels TEXT, chiffres_non_retrouves TEXT, usage TEXT, debut TEXT NOT NULL, fin TEXT, erreur TEXT)'''
+# Ajoutées après coup : suivi en direct (journal des étapes), réponses gardées et avis de l'utilisateur.
+COLONNES = {'journal': 'TEXT', 'gardee': 'INTEGER NOT NULL DEFAULT 0', 'avis': 'TEXT', 'remarque': 'TEXT', 'avis_le': 'TEXT'}
+AVIS = {'utile': 'Utile', 'a_revoir': 'À revoir'}
 VERROU = threading.Lock()
 
 # Intentions repérées par mots (question normalisée) → outils à appeler.
@@ -55,7 +58,28 @@ DOMAINES = {'tout bon': 'toutetbon.fr', 'toutetbon': 'toutetbon.fr', 'firmin': '
 
 
 def connecter():
-    db = cerveau.connecter(cerveau.BASE);db.execute(TABLE);return db  # lu à l’appel : les tests remplacent BASE
+    db = cerveau.connecter(cerveau.BASE);db.execute(TABLE)  # lu à l’appel : les tests remplacent BASE
+    presentes = {r[1] for r in db.execute('PRAGMA table_info(nina_echange)')}
+    for nom, genre in COLONNES.items():
+        if nom not in presentes:
+            db.execute(f'ALTER TABLE nina_echange ADD COLUMN {nom} {genre}')
+    return db
+
+
+def maintenant():
+    return datetime.now(timezone.utc).isoformat()
+
+
+def resume(sortie):
+    """Ce qu'un outil a rapporté, en quelques mots, pour le suivi en direct."""
+    if isinstance(sortie, dict) and sortie.get('erreur'):
+        return 'erreur : ' + str(sortie['erreur'])[:80]
+    if isinstance(sortie, list):
+        return f'{len(sortie)} élément(s)'
+    if isinstance(sortie, dict):
+        listes = [v for v in sortie.values() if isinstance(v, list)]
+        return f'{len(listes[0])} élément(s)' if listes else f'{len(sortie)} champ(s)'
+    return 'résultat lu'
 
 
 def aiguiller(question, chemin=None):
@@ -122,17 +146,20 @@ def filtres_mots_cles(q):
     return filtres
 
 
-def executer(appels, chemin=None):
+def executer(appels, chemin=None, suivre=None):
     """Exécute les outils ; chaque résultat est borné pour garder le dossier lisible et économe."""
     resultats = []
+    suivre = suivre or (lambda *a, **k: None)
     for outil, parametres in appels:
         if outil not in o.OUTILS:
-            resultats.append({'outil': outil, 'parametres': parametres, 'resultat': {'erreur': 'outil inconnu'}});continue
+            resultats.append({'outil': outil, 'parametres': parametres, 'resultat': {'erreur': 'outil inconnu'}})
+            suivre('outil', outil, outil=outil, parametres=parametres, resume='outil inconnu', erreur=True);continue
         try:
             sortie = o.OUTILS[outil][0](**parametres, **({'chemin': chemin} if chemin else {}))
         except (TypeError, ValueError) as exc:
             sortie = {'erreur': str(exc)}
         texte = json.dumps(sortie, ensure_ascii=False, default=str)
+        suivre('outil', outil, outil=outil, parametres=parametres, resume=resume(sortie), erreur=isinstance(sortie, dict) and bool(sortie.get('erreur')))
         resultats.append({'outil': outil, 'parametres': parametres, 'resultat': texte if len(texte) <= MAX_PAR_RESULTAT else texte[:MAX_PAR_RESULTAT] + ' …[tronqué]'})
     return resultats
 
@@ -244,12 +271,17 @@ def chiffres_non_retrouves(reponse, texte_dossier):
     return sorted(set(manquants))
 
 
-def repondre(question, appeler=None, chemin=None):
-    """La réponse complète, vérifiée. Rend aussi les appels faits et la consommation cumulée."""
+def repondre(question, appeler=None, chemin=None, suivre=None):
+    """La réponse complète, vérifiée. Rend aussi les appels faits et la consommation cumulée.
+    `suivre(etape, texte, **details)` reçoit chaque étape au moment où elle se produit (suivi en direct)."""
     appeler = appeler or appeler_codex
+    suivre = suivre or (lambda *a, **k: None)
     appels = aiguiller(question, chemin)
-    resultats = executer(appels, chemin)
-    brut, usage = appeler(consigne(question, dossier(resultats)))
+    suivre('aiguillage', f'{len(appels)} outil(s) choisi(s) sans modèle', appels=[{'outil': a, 'parametres': p} for a, p in appels])
+    resultats = executer(appels, chemin, suivre)
+    texte = dossier(resultats)
+    suivre('redaction', 'Codex rédige la réponse à partir du dossier', tour=1, taille=len(texte))
+    brut, usage = appeler(consigne(question, texte))
     supplementaires = []
     for demande in brut.get('outils_supplementaires', [])[:3]:
         try:
@@ -259,12 +291,16 @@ def repondre(question, appeler=None, chemin=None):
         if demande.get('outil') in o.OUTILS and isinstance(parametres, dict) and (demande['outil'], parametres) not in appels:
             supplementaires.append((demande['outil'], parametres))
     if supplementaires:
-        appels += supplementaires;resultats += executer(supplementaires, chemin)
-        brut, usage2 = appeler(consigne(question, dossier(resultats), deuxieme_tour=True))
+        suivre('complement', f'Nina demande {len(supplementaires)} outil(s) de plus', appels=[{'outil': a, 'parametres': p} for a, p in supplementaires])
+        appels += supplementaires;resultats += executer(supplementaires, chemin, suivre)
+        texte = dossier(resultats)
+        suivre('redaction', 'Second tour : Codex reprend avec le dossier complété', tour=2, taille=len(texte))
+        brut, usage2 = appeler(consigne(question, texte, deuxieme_tour=True))
         usage = {k: (usage.get(k) or 0) + (usage2.get(k) or 0) for k in set(usage) | set(usage2)}
-    texte_dossier = dossier(resultats)
+    douteux = chiffres_non_retrouves(brut.get('reponse', ''), dossier(resultats) + '\n' + DATES)
+    suivre('verification', f'{len(douteux)} chiffre(s) absent(s) des données' if douteux else 'Tous les chiffres figurent dans les données', douteux=len(douteux))
     return {'reponse': brut.get('reponse', '').strip(), 'sources': brut.get('sources', [])[:20], 'manquantes': brut.get('donnees_manquantes', [])[:10],
-            'appels': [{'outil': a, 'parametres': p} for a, p in appels], 'chiffres_non_retrouves': chiffres_non_retrouves(brut.get('reponse', ''), texte_dossier + '\n' + DATES), 'usage': usage}
+            'appels': [{'outil': a, 'parametres': p} for a, p in appels], 'chiffres_non_retrouves': douteux, 'usage': usage}
 
 
 def demander(question, appeler=None):
@@ -275,33 +311,127 @@ def demander(question, appeler=None):
     with connecter() as db:
         if db.execute("SELECT 1 FROM nina_echange WHERE statut='en_cours'").fetchone():
             raise ValueError('Nina répond déjà à une question : réessayez dans un instant.')
-        ident = uuid.uuid4().hex[:12]
-        db.execute("INSERT INTO nina_echange(id, question, statut, debut) VALUES(?,?,?,?)", (ident, question, 'en_cours', datetime.now(timezone.utc).isoformat()))
-    threading.Thread(target=_traiter, args=(ident, question, appeler), daemon=True).start()
+        ident = uuid.uuid4().hex[:12];debut = maintenant()
+        journal = [{'etape': 'recue', 'texte': 'Question reçue', 'le': debut}]
+        db.execute("INSERT INTO nina_echange(id, question, statut, debut, journal) VALUES(?,?,?,?,?)", (ident, question, 'en_cours', debut, json.dumps(journal, ensure_ascii=False)))
+    threading.Thread(target=_traiter, args=(ident, question, appeler, journal), daemon=True).start()
     return ident
 
 
-def _traiter(ident, question, appeler):
+def _traiter(ident, question, appeler, journal=None):
+    journal = list(journal or [])
+
+    def suivre(etape, texte, **details):
+        journal.append({'etape': etape, 'texte': texte, 'le': maintenant(), **details})
+        with connecter() as db:
+            db.execute('UPDATE nina_echange SET journal=? WHERE id=?', (json.dumps(journal, ensure_ascii=False, default=str), ident))
     with VERROU:
         try:
-            r = repondre(question, appeler)
+            r = repondre(question, appeler, suivre=suivre)
             valeurs = ('fait', r['reponse'], json.dumps(r['sources'], ensure_ascii=False), json.dumps(r['manquantes'], ensure_ascii=False), json.dumps(r['appels'], ensure_ascii=False),
                        json.dumps(r['chiffres_non_retrouves'], ensure_ascii=False), json.dumps(r['usage']), None)
         except Exception as exc:  # l'erreur est montrée telle quelle, la question reste
             valeurs = ('echec', None, None, None, None, None, None, type(exc).__name__ + ' : ' + str(exc)[:300])
+        journal.append({'etape': 'fait' if valeurs[0] == 'fait' else 'echec', 'texte': 'Réponse prête' if valeurs[0] == 'fait' else valeurs[-1], 'le': maintenant()})
         with connecter() as db:
+            db.execute('UPDATE nina_echange SET journal=? WHERE id=?', (json.dumps(journal, ensure_ascii=False, default=str), ident))
             db.execute('UPDATE nina_echange SET statut=?, reponse=?, sources=?, manquantes=?, appels=?, chiffres_non_retrouves=?, usage=?, erreur=?, fin=? WHERE id=?',
                        (*valeurs, datetime.now(timezone.utc).isoformat(), ident))
 
 
+def _lire(l):
+    for champ in ('sources', 'manquantes', 'appels', 'chiffres_non_retrouves', 'usage', 'journal'):
+        l[champ] = json.loads(l[champ]) if l.get(champ) else ([] if champ != 'usage' else {})
+    u = l['usage'];l['tokens'] = (u.get('input_tokens') or 0) + (u.get('output_tokens') or 0)
+    fin = datetime.fromisoformat(l['fin']) if l.get('fin') else datetime.now(timezone.utc)
+    l['duree_s'] = max(0, round((fin - datetime.fromisoformat(l['debut'])).total_seconds()))
+    l['gardee'] = bool(l.get('gardee'))
+    l['extrait'] = ' '.join(re.sub(r'[#|]+', ' ', re.sub(r'\*\*|[*`>]', '', l.get('reponse') or '')).split())[:220]
+    return l
+
+
 def echanges(limite=30):
+    """Les réponses gardées d'abord (toutes), puis les plus récentes."""
     with connecter() as db:
-        lignes = [dict(r) for r in db.execute('SELECT * FROM nina_echange ORDER BY debut DESC LIMIT ?', (limite,))]
-    for l in lignes:
-        for champ in ('sources', 'manquantes', 'appels', 'chiffres_non_retrouves', 'usage'):
-            l[champ] = json.loads(l[champ]) if l.get(champ) else ([] if champ != 'usage' else {})
-        u = l['usage'];l['tokens'] = (u.get('input_tokens') or 0) + (u.get('output_tokens') or 0)
-    return lignes
+        gardees = [dict(r) for r in db.execute('SELECT * FROM nina_echange WHERE gardee=1 ORDER BY debut DESC')]
+        recentes = [dict(r) for r in db.execute('SELECT * FROM nina_echange WHERE gardee=0 ORDER BY debut DESC LIMIT ?', (limite,))]
+    return [_lire(l) for l in gardees + recentes]
+
+
+def echange(ident):
+    with connecter() as db:
+        ligne = db.execute('SELECT * FROM nina_echange WHERE id=?', (str(ident),)).fetchone()
+    return _lire(dict(ligne)) if ligne else None
+
+
+def garder(ident, oui=True):
+    with connecter() as db:
+        if not db.execute('UPDATE nina_echange SET gardee=? WHERE id=?', (1 if oui else 0, str(ident))).rowcount:
+            raise ValueError('Question introuvable.')
+
+
+def donner_avis(ident, avis, remarque=''):
+    """L'avis de l'utilisateur sur une réponse : il reste une trace, il ne change ni les consignes ni le cerveau."""
+    if avis not in AVIS and avis != '':
+        raise ValueError('Avis inconnu.')
+    with connecter() as db:
+        if not db.execute("UPDATE nina_echange SET avis=?, remarque=?, avis_le=? WHERE id=? AND statut='fait'",
+                          (avis or None, ' '.join(str(remarque or '').split())[:500] or None, maintenant() if avis else None, str(ident))).rowcount:
+            raise ValueError('Seule une réponse terminée reçoit un avis.')
+
+
+def parcours(e):
+    """Les étapes de la question, lues dans son journal (jamais estimées), au format du parcours d'une mission."""
+    j = e.get('journal') or []
+    vues = [x['etape'] for x in j]
+    second = 'complement' in vues
+    noms = ['Question reçue', 'Aiguillage', 'Outils consultés', 'Rédaction Codex'] + (['Second tour'] if second else []) + ['Vérification', 'Réponse prête']
+    fin = len(noms) - 1
+    if e['statut'] == 'fait':
+        return [{'nom': n, 'etat': 'fait'} for n in noms]
+    position = 1
+    for x in j:  # l'étape en cours est celle que le dernier événement a ouverte
+        etape = x['etape']
+        position = {'recue': 1, 'aiguillage': 2, 'outil': max(position, 2), 'complement': 4, 'verification': fin - 1}.get(etape, position)
+        if etape == 'redaction':
+            position = 4 if x.get('tour') == 2 else 3
+    etat = 'echec' if e['statut'] == 'echec' else 'en_cours'
+    if e['statut'] == 'echec' and not j:
+        position = 3
+    return [{'nom': n, 'etat': 'fait' if i < position else etat if i == position else 'futur'} for i, n in enumerate(noms)]
+
+
+def en_direct(e):
+    """Ce que Nina fait maintenant, et les outils prévus avec leur état (pour la page de la question)."""
+    j = e.get('journal') or []
+    prevus = [a for x in j if x['etape'] in ('aiguillage', 'complement') for a in x.get('appels', [])]
+    faits = [x for x in j if x['etape'] == 'outil']
+    outils = []
+    for i, a in enumerate(prevus or e.get('appels') or []):
+        f = faits[i] if i < len(faits) else None
+        outils.append({**a, 'etat': ('erreur' if f.get('erreur') else 'fait') if f else ('attente' if e['statut'] == 'en_cours' else 'fait'), 'resume': f.get('resume') if f else ''})
+    debut = datetime.fromisoformat(e['debut'])
+    for x in j:
+        x['apres_s'] = round((datetime.fromisoformat(x['le']) - debut).total_seconds(), 1)
+    derniere = j[-1] if j else None
+    action = {'recue': 'Nina lit la question et choisit ses outils…', 'aiguillage': 'Nina consulte le cerveau SEO…', 'outil': 'Nina consulte le cerveau SEO…',
+              'redaction': 'Codex rédige la réponse à partir du dossier…', 'complement': 'Nina complète son dossier…', 'verification': 'Nina vérifie les chiffres…'}.get(derniere['etape'] if derniere else 'recue', '')
+    redaction = next((x for x in reversed(j) if x['etape'] == 'redaction'), None)
+    return {'outils': outils, 'journal': j, 'action': action, 'redaction': redaction and derniere is redaction,
+            'redaction_depuis_s': round((datetime.now(timezone.utc) - datetime.fromisoformat(redaction['le'])).total_seconds()) if redaction else 0}
+
+
+def markdown(e):
+    """La réponse telle qu'on la garde : question, réponse, vérification et sources, en Markdown."""
+    lignes = [f"# {e['question']}", '', f"Nina (SEO, La Belle Table) · {e['debut'][:10]}", '', e.get('reponse') or '', '']
+    lignes.append('Chiffres absents des données consultées : ' + ', '.join(e['chiffres_non_retrouves']) if e['chiffres_non_retrouves'] else 'Tous les chiffres de la réponse figurent dans les données consultées.')
+    if e['manquantes']:
+        lignes += ['', 'Données manquantes : ' + ' · '.join(e['manquantes'])]
+    if e['sources']:
+        lignes += ['', '## Sources', *('- ' + s for s in e['sources'])]
+    if e.get('avis'):
+        lignes += ['', f"Avis : {AVIS[e['avis']]}" + (f" ({e['remarque']})" if e.get('remarque') else '')]
+    return '\n'.join(lignes) + '\n'
 
 
 def activite(jours=30):
@@ -310,8 +440,10 @@ def activite(jours=30):
     depuis = (datetime.now(timezone.utc) - timedelta(days=jours)).isoformat()
     with connecter() as db:
         faites, derniere = db.execute("SELECT count(*), max(fin) FROM nina_echange WHERE statut='fait' AND debut >= ?", (depuis,)).fetchone()
-        en_cours = db.execute("SELECT question FROM nina_echange WHERE statut='en_cours' ORDER BY debut DESC LIMIT 1").fetchone()
-    return {'faites': faites, 'derniere': derniere, 'en_cours': en_cours[0][:80] if en_cours else None}
+        en_cours = db.execute("SELECT id, question FROM nina_echange WHERE statut='en_cours' ORDER BY debut DESC LIMIT 1").fetchone()
+        recentes = [dict(r) for r in db.execute("SELECT id, question, statut, fin FROM nina_echange WHERE statut != 'en_cours' AND fin >= ? ORDER BY fin DESC",
+                                                ((datetime.now(timezone.utc) - timedelta(minutes=15)).isoformat(),))]
+    return {'faites': faites, 'derniere': derniere, 'en_cours': en_cours[1][:80] if en_cours else None, 'en_cours_id': en_cours[0] if en_cours else None, 'recentes': recentes}
 
 
 def reprendre_interrompues(minutes=15):

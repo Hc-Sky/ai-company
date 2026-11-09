@@ -226,7 +226,7 @@ document.addEventListener("toggle", (e) => {
     if (!reponse.ok) return;
     const direct = await reponse.json();
     compte = direct.attentes.length;
-    compteurs({ "/a-valider": direct.nb_a_valider, "/lecons": direct.nb_lecons, "/calendrier": direct.nb_actifs, "/bilan": direct.nb_rapport });
+    compteurs({ "/a-valider": direct.nb_a_valider, "/lecons": direct.nb_lecons, "/calendrier": direct.nb_actifs, "/bilan": direct.nb_rapport, "/demande": direct.nb_nina });
     // À la première lecture, l'existant est seulement compté : seul ce qui arrive ensuite fait une alerte.
     const cles = direct.attentes.map((a) => a.cle);
     if (etat.vus === null) etat.vus = cles;

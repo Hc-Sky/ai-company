@@ -1,5 +1,6 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
+import time
 import unittest
 from unittest.mock import patch
 
@@ -134,6 +135,27 @@ class FrontTests(unittest.TestCase):
         with patch.object(m,'config',return_value={**CFG,'contexts':{k:{**v,'enabled':False} for k,v in CFG['contexts'].items()}}),patch.object(p,'snapshot',return_value={**SNAP,'contexts':[]}):
             pause=self.client.get('/demande?type=mission').text
         self.assertIn('Les missions sont en pause',pause);self.assertNotIn('Envoyer la demande',pause)
+
+    def test_question_a_nina_comme_une_mission(self):
+        from coordination import nina
+        def faux(question,appeler=None,chemin=None,suivre=None):
+            suivre('aiguillage','1 outil(s) choisi(s) sans modèle',appels=[{'outil':'silos','parametres':{}}]);suivre('outil','silos',outil='silos',parametres={},resume='4 élément(s)',erreur=False)
+            suivre('redaction','Codex rédige',tour=1,taille=900);suivre('verification','Tous les chiffres figurent dans les données',douteux=0)
+            return {'reponse':'## Réponse\nLe pilier est prêt.','sources':['silos'],'manquantes':[],'appels':[{'outil':'silos','parametres':{}}],'chiffres_non_retrouves':[],'usage':{'input_tokens':4,'output_tokens':2}}
+        with patch.object(nina,'repondre',faux):
+            envoi=self.post('/nina',question='Quels sont les silos du site ?')
+            self.assertEqual(envoi.status_code,303);ident=envoi.headers['location'].split('/nina/')[1]
+            for _ in range(100):
+                if nina.echange(ident)['statut']!='en_cours':break
+                time.sleep(0.05)
+        page=self.client.get('/nina/'+ident).text
+        self.assertIn('Réponse prête',page);self.assertIn('Le pilier est prêt.',page);self.assertIn('Cheminement de Nina',page);self.assertIn('Garder cette réponse',page)
+        self.assertIn('/nina/'+ident,self.client.get('/demande').text)
+        self.post('/nina/'+ident+'/garder',garder='oui');self.post('/nina/'+ident+'/avis',avis='a_revoir',remarque='Manque la phase 2')
+        liste=self.client.get('/demande').text;self.assertIn('Réponses gardées',liste);self.assertIn('À revoir',liste)
+        md=self.client.get('/nina/'+ident+'/markdown');self.assertIn('attachment',md.headers['content-disposition']);self.assertIn('Avis : À revoir (Manque la phase 2)',md.text)
+        self.assertIn('Nina',[a['identifiant'] for a in self.client.get('/direct').json()['attentes']])  # alerte « Nina a répondu »
+        self.assertEqual(self.client.get('/nina/inconnue').headers['location'].split('?')[0],'/demande')
 
     def test_tableaux_et_organisation(self):
         self.assertIn('<td>Plateau | Marque</td>',tableau.markdown('| A | B |\n|---|---|\n| Plateau \\| Marque | x |'))

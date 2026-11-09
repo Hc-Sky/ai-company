@@ -1769,3 +1769,54 @@ body.carte-plein-ecran { overflow: hidden; }
 .site-loin { color: var(--danger); font-weight: 600; }
 .site-technique td { color: var(--texte-pale); }
 .doc-tableau td div { white-space: nowrap; font-size: 12px; }
+
+/* Questions à Nina : suivi en direct, comme une mission */
+.nina-direct { display: grid; gap: 16px; padding: 18px 20px; margin-bottom: 16px; }
+.nina-direct-tete { display: flex; gap: 14px; align-items: center; }
+.nina-direct-tete p { margin: 2px 0 0; }
+.nina-avatar { position: relative; flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--accent-doux); color: var(--accent); }
+.nina-avatar .icone { width: 22px; height: 22px; animation: nina-cherche 2.4s ease-in-out var(--phase, 0s) infinite; }
+.nina-avatar i { position: absolute; inset: -4px; border-radius: 50%; border: 2px solid var(--accent); border-right-color: transparent; border-bottom-color: transparent; animation: nina-tour 1.2s linear var(--phase, 0s) infinite; }
+@keyframes nina-tour { to { transform: rotate(360deg); } }
+@keyframes nina-cherche { 0%, 100% { transform: translate(0, 0); } 25% { transform: translate(2px, -1px); } 75% { transform: translate(-2px, 1px); } }
+.nina-outils { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.nina-outil { display: flex; gap: 8px; align-items: center; padding: 6px 12px 6px 7px; border-radius: 999px; background: var(--surface-douce); font-size: 13px; }
+.nina-outil code { font-size: 12.5px; }
+.nina-outil small { display: block; color: var(--texte-pale); font-size: 11.5px; }
+.nina-outil-point { flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--bordure-forte); color: #fff; }
+.nina-outil-point .icone { width: 11px; height: 11px; }
+.o-fait .nina-outil-point { background: var(--succes); border-color: var(--succes); }
+.o-erreur .nina-outil-point { background: var(--danger); border-color: var(--danger); }
+.o-attente { color: var(--texte-pale); }
+.o-attente .nina-outil-point { border-color: var(--accent); animation: signal 1.6s ease-in-out var(--phase, 0s) infinite; }
+.nina-redaction { display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; align-items: center; padding: 12px 14px; border-radius: var(--rayon); background: var(--accent-doux); font-size: 14px; }
+.nina-plume { display: flex; gap: 4px; }
+.nina-plume i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); animation: somme 1.2s ease-in-out var(--phase, 0s) infinite; }
+.nina-plume i:nth-child(2) { animation-delay: calc(var(--phase, 0s) + .2s); } .nina-plume i:nth-child(3) { animation-delay: calc(var(--phase, 0s) + .4s); }
+/* Actualisée toutes les 2 s : les animations reprennent à la même phase (--phase, calée sur l'horloge) au lieu de repartir de zéro. */
+.nina-suivi .e-en_cours .parcours-point { animation-delay: var(--phase, 0s); }
+.nina-barre { grid-column: 1 / -1; height: 4px; border-radius: 4px; background: var(--surface); overflow: hidden; }
+.nina-barre span { display: block; height: 100%; background: var(--accent); transition: width 1.8s linear; }
+.nina-journal { margin: 10px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 13.5px; }
+.nina-journal li { display: grid; grid-template-columns: 62px 1fr; gap: 10px; padding-left: 10px; border-left: 2px solid var(--bordure); }
+.nina-journal li.j-redaction, .nina-journal li.j-complement { border-left-color: var(--accent); }
+.nina-journal li.j-fait { border-left-color: var(--succes); } .nina-journal li.j-echec, .nina-journal li.j-erreur { border-left-color: var(--danger); }
+.nina-avis textarea { width: 100%; margin: 8px 0; padding: 8px 10px; border: 1px solid var(--bordure-forte); border-radius: var(--rayon); background: var(--surface); color: var(--texte); font: inherit; resize: vertical; }
+.modale-actions form { display: contents; }
+/* Liste des questions dans Demander */
+.nina-groupe { display: flex; gap: 8px; align-items: center; margin: 22px 0 10px; font-size: 15px; }
+.nina-groupe .icone { width: 17px; height: 17px; color: var(--accent); }
+.nina-liste { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.nina-carte { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: start; padding: 12px 16px; color: inherit; text-decoration: none; transition: border-color .15s, transform .15s; }
+.nina-carte:hover { border-color: var(--accent); transform: translateY(-1px); }
+.nina-carte-corps { display: grid; gap: 3px; min-width: 0; }
+.nina-carte-corps .aide { margin: 0; overflow-wrap: anywhere; }
+.nina-carte-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; white-space: nowrap; }
+.nina-carte-etat { display: grid; place-items: center; width: 24px; height: 24px; margin-top: 1px; border-radius: 50%; border: 2px solid var(--bordure-forte); color: #fff; }
+.nina-carte-etat .icone { width: 12px; height: 12px; }
+.s-fait .nina-carte-etat { background: var(--succes); border-color: var(--succes); }
+.s-echec .nina-carte-etat { background: var(--danger); border-color: var(--danger); }
+.s-en_cours { border-color: var(--accent); }
+.s-en_cours .nina-carte-etat { border-color: var(--accent); background: var(--accent-doux); animation: signal 1.6s ease-in-out infinite; }
+@media (max-width: 700px) { .nina-carte { grid-template-columns: auto 1fr; } .nina-carte-meta { grid-column: 2; align-items: flex-start; flex-direction: row; flex-wrap: wrap; } }
+@media (prefers-reduced-motion: reduce) { .nina-avatar .icone, .nina-avatar i, .nina-outil, .o-attente .nina-outil-point, .nina-plume i, .s-en_cours .nina-carte-etat { animation: none; } .nina-barre span { transition: none; } }

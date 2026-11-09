@@ -78,6 +78,46 @@ class NinaTests(ConstructionTests):
         with self.assertRaises(ValueError):
             nina.demander('court')
 
+    def attendre(self, ident):
+        for _ in range(100):
+            e = nina.echange(ident)
+            if e['statut'] != 'en_cours':
+                return e
+            time.sleep(0.05)
+        self.fail('réponse jamais terminée')
+
+    def test_suivi_en_direct_garder_et_avis(self):
+        def faux(texte):
+            if 'Deuxième tour' in texte:
+                return {'reponse': 'Finale : 2400.', 'sources': ['plan_page /plateaux-aperitifs/'], 'donnees_manquantes': [], 'outils_supplementaires': []}, {'input_tokens': 3, 'output_tokens': 1}
+            return {'reponse': 'Brouillon.', 'sources': [], 'donnees_manquantes': [], 'outils_supplementaires': [{'outil': 'orphelines', 'parametres_json': '{}'}]}, {'input_tokens': 1, 'output_tokens': 1}
+        e = self.attendre(nina.demander('Que mettre sur /plateaux-aperitifs/ ?', faux))
+        etapes = [x['etape'] for x in e['journal']]
+        self.assertEqual(etapes[:2], ['recue', 'aiguillage']);self.assertIn('outil', etapes);self.assertEqual(etapes[-2:], ['verification', 'fait'])
+        self.assertEqual([x.get('tour') for x in e['journal'] if x['etape'] == 'redaction'], [1, 2]);self.assertIn('complement', etapes)
+        self.assertEqual([p['nom'] for p in nina.parcours(e)], ['Question reçue', 'Aiguillage', 'Outils consultés', 'Rédaction Codex', 'Second tour', 'Vérification', 'Réponse prête'])
+        self.assertTrue(all(p['etat'] == 'fait' for p in nina.parcours(e)))
+        direct = nina.en_direct(e);self.assertIn('orphelines', [o['outil'] for o in direct['outils']]);self.assertTrue(all(o['etat'] == 'fait' for o in direct['outils']))
+        # En cours : l'étape ouverte par le dernier événement est « en cours », la suite à venir.
+        partiel = {**e, 'statut': 'en_cours', 'journal': e['journal'][:etapes.index('redaction') + 1]}
+        self.assertEqual([p['etat'] for p in nina.parcours(partiel)][:5], ['fait', 'fait', 'fait', 'en_cours', 'futur'])
+        self.assertTrue(nina.en_direct(partiel)['redaction'])
+        nina.garder(e['id']);nina.donner_avis(e['id'], 'utile', '  très   clair ')
+        e = nina.echange(e['id']);self.assertTrue(e['gardee']);self.assertEqual((e['avis'], e['remarque']), ('utile', 'très clair'))
+        self.assertEqual(nina.echanges()[0]['id'], e['id'])  # gardée : en tête
+        md = nina.markdown(e);self.assertIn('# Que mettre sur /plateaux-aperitifs/ ?', md);self.assertIn('Finale : 2400.', md);self.assertIn('Avis : Utile (très clair)', md)
+        with self.assertRaises(ValueError):
+            nina.donner_avis(e['id'], 'genial')
+        with self.assertRaises(ValueError):
+            nina.garder('inconnue')
+
+    def test_ancienne_base_completee(self):
+        with cerveau.connecter(self.base) as db:
+            db.execute('DROP TABLE IF EXISTS nina_echange');db.execute(nina.TABLE)
+            db.execute("INSERT INTO nina_echange(id, question, statut, reponse, debut, fin) VALUES('ancienne', 'Question d avant ?', 'fait', 'Ok.', '2026-11-01T10:00:00+00:00', '2026-11-01T10:01:00+00:00')")
+        e = nina.echange('ancienne');self.assertEqual((e['journal'], e['gardee'], e['duree_s']), ([], False, 60))
+        self.assertTrue(all(p['etat'] == 'fait' for p in nina.parcours(e)))
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -16,7 +16,7 @@ from uuid import UUID,uuid4,uuid5
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter,Depends,HTTPException,Request
-from fastapi.responses import JSONResponse, FileResponse,RedirectResponse
+from fastapi.responses import JSONResponse, FileResponse,RedirectResponse,Response
 from fastapi.templating import Jinja2Templates
 from starlette.concurrency import run_in_threadpool
 
@@ -316,9 +316,15 @@ def direct():
         if m['status'] in ATTENTION:attentes.append({'cle':m['id']+':'+m['status']+':'+str(m.get('version')),'mission':m['id'],'identifiant':m['identifier'],'texte':quoi.get(m['status'],'à vérifier'),'lien':'/missions/'+m['id']})
     nouveau=bilans.a_consulter()
     if nouveau:attentes.append({'cle':'rapport:'+nouveau['lundi'],'mission':None,'identifiant':'Rapport','texte':'nouveau rapport de la semaine à consulter','lien':'/bilan/'+nouveau['lundi']+'/parcours'})
+    nb_nina=0
+    try:
+        from coordination import nina
+        n=nina.activite(1);nb_nina=1 if n['en_cours_id'] else 0
+        for r in n['recentes']:attentes.append({'cle':'nina:'+r['id'],'mission':None,'identifiant':'Nina','texte':'a répondu à : '+r['question'][:70] if r['statut']=='fait' else 'n’a pas pu répondre : '+r['question'][:60],'lien':'/nina/'+r['id']})
+    except Exception:pass  # le suivi de Nina ne doit jamais casser le bandeau des missions
     lecons=data.get('lessons_pending',0)
     if lecons:attentes.append({'cle':'lecons:'+str(lecons),'mission':None,'identifiant':'Leçons','texte':'une leçon attend votre validation' if lecons==1 else str(lecons)+' leçons attendent votre validation','lien':'/lecons'})
-    return {'en_ligne':erreur is None,'attentes':attentes,'nb_a_valider':sum(m['status'] in ATTENTION for m in travail(data)),'nb_lecons':lecons,'nb_actifs':sum(m['status'] in ACTIFS for m in travail(data)),'nb_rapport':1 if nouveau else 0}
+    return {'en_ligne':erreur is None,'attentes':attentes,'nb_a_valider':sum(m['status'] in ATTENTION for m in travail(data)),'nb_lecons':lecons,'nb_actifs':sum(m['status'] in ACTIFS for m in travail(data)),'nb_rapport':1 if nouveau else 0,'nb_nina':nb_nina}
 
 
 @router.post('/missions/{iid}/reprendre',dependencies=[Depends(garde)])
@@ -493,9 +499,57 @@ def page_nina():
 async def demander_nina(request:Request):
     from coordination import nina
     valeurs=await champs(request)
-    try:nina.demander(un(valeurs,'question'))
+    try:ident=nina.demander(un(valeurs,'question'))
     except ValueError as exc:return retour('/demande',erreur=str(exc))
-    return retour('/demande',info='Question transmise à Nina. La réponse arrive dans une minute environ.')
+    return retour('/nina/'+ident)
+
+
+def echange_nina(ident):
+    from coordination import nina
+    nina.reprendre_interrompues();e=nina.echange(ident)
+    if not e:raise HTTPException(404,'Question introuvable.')
+    return nina,e
+
+
+@router.get('/nina/{ident}')
+def page_question_nina(request:Request,ident:str):
+    """Une question à Nina comme une mission : son avancement en direct, puis la réponse, son cheminement et vos actions."""
+    try:nina,e=echange_nina(ident)
+    except HTTPException:return retour('/demande',erreur='Question introuvable.')
+    return rendre(request,'nina.html','/demande',e=e,etapes=nina.parcours(e),direct=nina.en_direct(e),avis=nina.AVIS,phase_ms=int(time.time()*1000)%4800)
+
+
+@router.get('/nina/{ident}/markdown',dependencies=[Depends(garde_lecture)])
+def telecharger_nina(ident:str):
+    nina,e=echange_nina(ident)
+    if e['statut']!='fait':raise HTTPException(404,'Réponse pas encore prête.')
+    return Response(nina.markdown(e),media_type='text/markdown; charset=utf-8',headers={'Content-Disposition':f'attachment; filename="nina-{e["debut"][:10]}-{e["id"]}.md"','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
+
+
+@router.post('/nina/{ident}/garder',dependencies=[Depends(garde)])
+async def garder_nina(request:Request,ident:str):
+    from coordination import nina
+    valeurs=await champs(request);oui=un(valeurs,'garder')=='oui'
+    try:nina.garder(ident,oui)
+    except ValueError as exc:return retour('/demande',erreur=str(exc))
+    return retour('/nina/'+ident,info='Réponse gardée : elle reste en tête de vos questions.' if oui else 'Réponse retirée des réponses gardées.')
+
+
+@router.post('/nina/{ident}/avis',dependencies=[Depends(garde)])
+async def avis_nina(request:Request,ident:str):
+    from coordination import nina
+    valeurs=await champs(request)
+    try:nina.donner_avis(ident,un(valeurs,'avis'),un(valeurs,'remarque'))
+    except ValueError as exc:return retour('/nina/'+ident,erreur=str(exc))
+    return retour('/nina/'+ident,info='Avis enregistré. Il reste une trace : il ne modifie ni le cerveau ni les consignes de Nina.')
+
+
+@router.post('/nina/{ident}/reposer',dependencies=[Depends(garde)])
+def reposer_nina(ident:str):
+    try:nina,e=echange_nina(ident);nouvelle=nina.demander(e['question'])
+    except HTTPException:return retour('/demande',erreur='Question introuvable.')
+    except ValueError as exc:return retour('/nina/'+ident,erreur=str(exc))
+    return retour('/nina/'+nouvelle)
 
 
 @router.get('/bilan')
