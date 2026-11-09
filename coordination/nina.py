@@ -43,7 +43,7 @@ INTENTIONS = [
     (r'audit|technique|erreur|probleme|site actuel|dupliqu|manquant', [('audit_site', {})]), (r'redirection|301|ancien site|migration', [('redirections_a_prevoir', {})]),
     (r'sans page|aucune page|n ont pas de page|opportunit|manque|nouveau mot|nouvelles pages|creer des pages|idee', [('mots_cles_sans_page', {'limite': 25})]),
     (r'keyword gap|\bgap\b', [('concurrent_sans_page', {'limite': 25})]), (r'catalogue', [('silos', {})]),
-    (r'pilier', [('pages', {'type_page': 'pillar'})]), (r'vision|long terme|plus tard|futur', [('pages', {'statut': 'vision'})]),
+    (r'pilier', [('pages', {'niveau': 'Pilier'}), ('silos', {})]), (r'vision|long terme|plus tard|futur', [('pages', {'statut': 'vision'})]),
     (r'phase 1', [('pages', {'phase': 'Phase 1'})]), (r'phase 2', [('pages', {'phase': 'Phase 2'})]),
     (r'blog|article|guide', [('pages', {'type_page': 'guide'}), ('mots_cles_sans_page', {'intention': 'Informational', 'limite': 20})]),
     (r'\bsilo|combien de pages|nombre de pages', [('silos', {})]), (r'decision|decide|tranche', [('decisions_mots_cles', {})]), (r'accueil|home', [('plan_page', {'route': '/'})]),
@@ -175,6 +175,7 @@ def consigne(question, texte_dossier, deuxieme_tour=False):
 - Distingue le site à construire (statut a_construire), la vision long terme (statut vision) et le site actuel (audit).
 - L'architecture validée fait référence : donne d'abord ce qu'elle prévoit (H1, bouton, page, emplacement), puis, seulement si tu la contestes, ta recommandation présentée comme telle.
 - Quand tu listes des pages, des piliers ou des silos, regroupe-les par phase de lancement (Phase 1 d'abord : les prioritaires ; puis Phase 2 : les secondaires ; puis sans phase) et, dans chaque groupe, par volume décroissant. Indique la phase de chacun.
+- Pour les piliers et les silos, le statut du silo prime : ceux d'un silo en statut vision forment un dernier groupe « Plus tard (vision long terme) », listé avec les mêmes colonnes, quelle que soit leur phase ; ne les écarte pas.
 - Un placement au statut « remplace » n'est plus actif : le mot-clé vit sur sa page dédiée (page_propre), c'est elle qu'il faut citer en premier.
 - Les recommandations sont des hypothèses argumentées ; dis ce qui demanderait une donnée absente. Données absentes : {donnees_absentes()}
 - Cite tes sources dans « sources » : outil et élément (route, mot-clé, domaine).
