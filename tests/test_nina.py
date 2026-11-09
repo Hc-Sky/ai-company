@@ -30,6 +30,8 @@ class NinaTests(ConstructionTests):
         self.assertIn(('ancres_vers', {'route': '/plateaux-aperitifs/'}), nina.aiguiller('Quelles ancres vers /plateaux-aperitifs/ ?', self.base))
         self.assertIn(('liens_hors_silo', {}), nina.aiguiller('Des liens relient-ils deux silos ?', self.base))
         self.assertIn(('audit_site', {}), nina.aiguiller('Quelles pages ont un title dupliqué ?', self.base))
+        placement = nina.aiguiller('Mon mot clé principal, je le mets combien de fois sur la page ?', self.base)  # question générale : règles + une vraie page en exemple
+        self.assertIn(('regles', {}), placement);self.assertIn(('plan_page', {'route': nina.page_exemple(self.base)}), placement);self.assertIsNotNone(nina.page_exemple(self.base))
         piliers = nina.aiguiller('Quels sont les piliers ?', self.base)  # vision comprise, avec le statut des silos
         self.assertIn(('pages', {'niveau': 'Pilier'}), piliers);self.assertIn(('silos', {}), piliers)
 
@@ -89,7 +91,7 @@ class NinaTests(ConstructionTests):
     def test_suivi_en_direct_garder_et_avis(self):
         def faux(texte):
             if 'Deuxième tour' in texte:
-                return {'reponse': 'Finale : 2400.', 'sources': ['plan_page /plateaux-aperitifs/'], 'donnees_manquantes': [], 'outils_supplementaires': []}, {'input_tokens': 3, 'output_tokens': 1}
+                return {'reponse': 'Finale : 2400.', 'bonnes_pratiques': 'Title et H1, puis 2 à 4 fois dans le texte.', 'sources': ['plan_page /plateaux-aperitifs/'], 'donnees_manquantes': [], 'outils_supplementaires': []}, {'input_tokens': 3, 'output_tokens': 1}
             return {'reponse': 'Brouillon.', 'sources': [], 'donnees_manquantes': [], 'outils_supplementaires': [{'outil': 'orphelines', 'parametres_json': '{}'}]}, {'input_tokens': 1, 'output_tokens': 1}
         e = self.attendre(nina.demander('Que mettre sur /plateaux-aperitifs/ ?', faux))
         etapes = [x['etape'] for x in e['journal']]
@@ -111,7 +113,8 @@ class NinaTests(ConstructionTests):
         nina.garder(e['id']);nina.donner_avis(e['id'], 'utile', '  très   clair ')
         e = nina.echange(e['id']);self.assertTrue(e['gardee']);self.assertEqual((e['avis'], e['remarque']), ('utile', 'très clair'))
         self.assertEqual(nina.echanges()[0]['id'], e['id'])  # gardée : en tête
-        md = nina.markdown(e);self.assertIn('# Que mettre sur /plateaux-aperitifs/ ?', md);self.assertIn('Finale : 2400.', md);self.assertIn('Avis : Utile (très clair)', md);self.assertIn('## Outils consultés', md);self.assertIn('- Pages orphelines', md)
+        md = nina.markdown(e);self.assertIn('# Que mettre sur /plateaux-aperitifs/ ?', md);self.assertIn('Finale : 2400.', md);self.assertIn('Avis : Utile (très clair)', md);self.assertIn('## Outils consultés', md);self.assertIn('Bonne pratique SEO générale', md);self.assertEqual(e['bonnes_pratiques'], 'Title et H1, puis 2 à 4 fois dans le texte.')
+        self.assertEqual(e['chiffres_non_retrouves'], [])  # la bonne pratique n'est pas vérifiée contre les données;self.assertIn('- Pages orphelines', md)
         with self.assertRaises(ValueError):
             nina.donner_avis(e['id'], 'genial')
         with self.assertRaises(ValueError):

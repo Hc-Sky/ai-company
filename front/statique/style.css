@@ -1829,3 +1829,9 @@ body.carte-plein-ecran { overflow: hidden; }
 @media (max-width: 700px) { .nina-carte { grid-template-columns: auto 1fr; } .nina-carte-meta { grid-column: 2; align-items: flex-start; flex-direction: row; flex-wrap: wrap; } }
 @media (prefers-reduced-motion: reduce) { .nina-avatar, .f-en_cours .frise-point, .s-en_cours .nina-carte-etat { animation: none; } .nina-barre span { transition: none; } }
 @media (max-width: 700px) { .nina-direct { grid-template-columns: auto 1fr; } .nina-chrono { grid-column: 2; justify-items: start; } }
+/* Bonne pratique SEO générale : savoir d'experte, séparé des données vérifiées */
+.nina-pratique { margin-top: 14px; padding: 12px 16px; border: 1px solid var(--bordure); border-left: 3px solid var(--attente); border-radius: var(--rayon); background: var(--surface); }
+.nina-pratique header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-bottom: 6px; font-size: 14px; }
+.nina-pratique header .icone { width: 16px; height: 16px; color: var(--attente); }
+.nina-pratique header span { color: var(--texte-pale); font-size: 12.5px; }
+.nina-pratique .document-apercu { padding: 0; background: none; max-height: none; overflow: visible; }

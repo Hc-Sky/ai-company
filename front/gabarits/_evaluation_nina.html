@@ -81,6 +81,7 @@
       <div class="evaluation-reponse">
         <h3>Réponse de Nina</h3>
         <div class="document-apercu">{{ r.reponse|markdown }}</div>
+        {% if r.bonnes_pratiques %}<aside class="nina-pratique"><header>{{ icone("info") }}<strong>Bonne pratique SEO générale</strong><span>connaissance d'experte, pas tirée des données</span></header><div class="document-apercu">{{ r.bonnes_pratiques|markdown }}</div></aside>{% endif %}
         {% if r.sources %}<p class="aide"><strong>Sources citées :</strong></p><ul class="evaluation-sources">{% for src in r.sources %}<li>{{ src }}</li>{% endfor %}</ul>{% endif %}
         {% if r.manquantes %}<p class="aide"><strong>Données manquantes signalées :</strong> {{ r.manquantes|join(" · ") }}</p>{% endif %}
       </div>

@@ -17,6 +17,10 @@
   {% endfor %}
 </ol>
 {%- endmacro %}
+{% macro pratique(texte) -%}
+<aside class="nina-pratique"><header>{{ icone("info") }}<strong>Bonne pratique SEO générale</strong><span>connaissance d'experte, pas tirée de vos données ni vérifiée par elles</span></header>
+  <div class="document-apercu">{{ texte|markdown }}</div></aside>
+{%- endmacro %}
 {% block titre %}{{ e.question|truncate(120) }}{% endblock %}
 {% block sous_titre %}Question à Nina (SEO) · {{ e.debut|date_fr }}{% if e.statut == "fait" %} · répondu en {{ e.duree_s|duree }}{% endif %}{% endblock %}
 {% block largeur %}large{% endblock %}
@@ -54,6 +58,7 @@
         {% if e.chiffres_non_retrouves %}<p class="commentaire erreur">{{ icone("warning-circle") }}<span>Chiffres absents des données consultées, à vérifier : {{ e.chiffres_non_retrouves|join(", ") }}.</span></p>
         {% else %}<p class="commentaire nina-verifie">{{ icone("check-circle") }}<span>Tous les chiffres de la réponse figurent dans les données consultées.</span></p>{% endif %}
         {% if e.manquantes %}<p class="aide"><strong>Données manquantes :</strong> {{ e.manquantes|join(" · ") }}</p>{% endif %}
+        {% if e.bonnes_pratiques %}{{ pratique(e.bonnes_pratiques) }}{% endif %}
       </section>
       {% if e.sources %}<details class="carte strategie"><summary>{{ icone("list") }}<span>Sources citées ({{ e.sources|length }})</span></summary><ul class="evaluation-sources">{% for s in e.sources %}<li>{{ s }}</li>{% endfor %}</ul></details>{% endif %}
       {% if direct.phases %}<details class="carte strategie"><summary>{{ icone("clock-counter-clockwise") }}<span>Cheminement de Nina</span></summary>{{ frise(direct.phases) }}</details>

@@ -25,18 +25,20 @@ PROFIL = ROOT / 'agents/metiers/SEO.md'
 MAX_APPELS, MAX_PAR_RESULTAT, MAX_DOSSIER = 8, 12000, 32000
 DATES = 'Architecture (site-architecture.json) du 3 novembre 2026 ; classeur, exports Semrush et audit du site actuel des 27 et 28 octobre 2026.'
 ABSENTES = 'Search Console, Google Analytics, catalogue produits (prix, compositions), suivi de position : non encore branchés.'
-SCHEMA = {'type': 'object', 'additionalProperties': False, 'required': ['reponse', 'sources', 'donnees_manquantes', 'outils_supplementaires'],
-          'properties': {'reponse': {'type': 'string'}, 'sources': {'type': 'array', 'items': {'type': 'string'}},
+SCHEMA = {'type': 'object', 'additionalProperties': False, 'required': ['reponse', 'bonnes_pratiques', 'sources', 'donnees_manquantes', 'outils_supplementaires'],
+          'properties': {'reponse': {'type': 'string'}, 'bonnes_pratiques': {'type': 'string'}, 'sources': {'type': 'array', 'items': {'type': 'string'}},
                          'donnees_manquantes': {'type': 'array', 'items': {'type': 'string'}},
                          'outils_supplementaires': {'type': 'array', 'items': {'type': 'object', 'additionalProperties': False, 'required': ['outil', 'parametres_json'],
                                                                                 'properties': {'outil': {'type': 'string'}, 'parametres_json': {'type': 'string'}}}}}}
 TABLE = '''CREATE TABLE IF NOT EXISTS nina_echange(id TEXT PRIMARY KEY, question TEXT NOT NULL, statut TEXT NOT NULL, reponse TEXT, sources TEXT, manquantes TEXT,
   appels TEXT, chiffres_non_retrouves TEXT, usage TEXT, debut TEXT NOT NULL, fin TEXT, erreur TEXT)'''
 # Ajoutées après coup : suivi en direct (journal des étapes), réponses gardées et avis de l'utilisateur.
-COLONNES = {'journal': 'TEXT', 'gardee': 'INTEGER NOT NULL DEFAULT 0', 'avis': 'TEXT', 'remarque': 'TEXT', 'avis_le': 'TEXT'}
+COLONNES = {'bonnes_pratiques': 'TEXT', 'journal': 'TEXT', 'gardee': 'INTEGER NOT NULL DEFAULT 0', 'avis': 'TEXT', 'remarque': 'TEXT', 'avis_le': 'TEXT'}
 AVIS = {'utile': 'Utile', 'a_revoir': 'À revoir'}
 VERROU = threading.Lock()
 
+# Questions de placement et d'optimisation d'une page : règles des gabarits, plus une page en exemple si aucune n'est citée.
+PLACEMENT = r'combien de fois|densite|repetition|repeter (le|mon|ce) mot|occurrence|\btitle\b|\bh1\b|\bh2\b|balise|meta description|emplacement|ou placer|ou mettre|mot cle principal|optimis'
 # Intentions repérées par mots (question normalisée) → outils à appeler.
 INTENTIONS = [
     (r'orphelin|aucun lien entrant|sans lien entrant|pas de lien entrant', [('orphelines', {})]), (r'profondeur|nombre de clics|clics depuis', [('profondeur', {})]),
@@ -120,15 +122,31 @@ def aiguiller(question, chemin=None):
     for nom, domaine in DOMAINES.items():
         if nom in q:
             ajouter('concurrent_sans_page', {'domaine': domaine, 'limite': 25});ajouter('pages_concurrentes', {'domaine': domaine})
+    intention = False
     for motif, outils in INTENTIONS:
         if re.search(motif, q):
+            intention = True
             for outil, parametres in outils:
                 ajouter(outil, parametres)
+    if re.search(PLACEMENT, q) and not intention:  # question de placement qu'aucun autre sujet (audit, concurrence…) ne couvre
+        ajouter('regles', {})
+        exemple = None if any(a == 'plan_page' for a, _ in appels) else page_exemple(chemin)
+        if exemple:  # aucune page citée : une vraie page sert d'exemple chiffré
+            ajouter('plan_page', {'route': exemple})
     if not appels:
         ajouter('silos', {});ajouter('pages', {'type_page': 'pillar'})
     # Toujours, en dernier : la recherche dans les fiches rattrape les formulations approximatives.
     ajouter('rechercher', {'question': question, 'limite': 8})
     return appels
+
+
+def page_exemple(chemin=None):
+    """Le pilier d'offre à construire au plus fort volume, porte « À terre » (priorité SEO de l'utilisateur), Phase 1 d'abord :
+    l'exemple donné quand la question ne cite aucune page. Les guides sont écartés : ce sont des pages de conseil."""
+    with cerveau.connecter(chemin or cerveau.BASE) as db:
+        ligne = db.execute("SELECT route FROM ref_page WHERE niveau='Pilier' AND statut='a_construire' AND type != 'guide' "
+                           "ORDER BY porte != 'À terre', phase IS NULL, phase, volume DESC LIMIT 1").fetchone()
+    return ligne[0] if ligne else None
 
 
 def filtres_mots_cles(q):
@@ -196,7 +214,8 @@ def consigne(question, texte_dossier, deuxieme_tour=False):
 {profil}
 
 ## Règles de réponse
-- Réponds uniquement à partir du dossier ci-dessous : ce sont les résultats exacts des outils sur le cerveau SEO (architecture validée, données Semrush, audit du site actuel).
+- « reponse » s'appuie uniquement sur le dossier ci-dessous : ce sont les résultats exacts des outils sur le cerveau SEO (architecture validée, données Semrush, audit du site actuel, Search Console).
+- « bonnes_pratiques » porte ton savoir d'experte SEO quand la question appelle une bonne pratique générale que le dossier ne fixe pas (nombre de répétitions, emplacements, balises, longueur, données structurées…) : réponse franche et concrète, en Markdown, 150 mots au plus ; un ordre de grandeur d'usage est permis s'il est présenté comme tel, jamais comme une donnée de La Belle Table ni comme une règle de Google. Dans « reponse », applique alors cette pratique aux données du dossier (page, mot-clé principal, variantes, H1, placements prévus) au lieu de dire seulement que le dossier ne fixe rien. Si la question ne porte que sur les données, laisse « bonnes_pratiques » vide.
 - N'écris aucun chiffre (volume, KD, position, trafic, nombre de pages) qui ne figure pas dans le dossier. Pas d'estimation présentée comme un fait.
 - Dates des données : {DATES}
 - Distingue le site à construire (statut a_construire), la vision long terme (statut vision) et le site actuel (audit).
@@ -299,7 +318,7 @@ def repondre(question, appeler=None, chemin=None, suivre=None):
         usage = {k: (usage.get(k) or 0) + (usage2.get(k) or 0) for k in set(usage) | set(usage2)}
     douteux = chiffres_non_retrouves(brut.get('reponse', ''), dossier(resultats) + '\n' + DATES)
     suivre('verification', f'{len(douteux)} chiffre(s) absent(s) des données' if douteux else 'Tous les chiffres figurent dans les données', douteux=len(douteux))
-    return {'reponse': brut.get('reponse', '').strip(), 'sources': brut.get('sources', [])[:20], 'manquantes': brut.get('donnees_manquantes', [])[:10],
+    return {'reponse': brut.get('reponse', '').strip(), 'bonnes_pratiques': (brut.get('bonnes_pratiques') or '').strip(), 'sources': brut.get('sources', [])[:20], 'manquantes': brut.get('donnees_manquantes', [])[:10],
             'appels': [{'outil': a, 'parametres': p} for a, p in appels], 'chiffres_non_retrouves': douteux, 'usage': usage}
 
 
@@ -328,14 +347,14 @@ def _traiter(ident, question, appeler, journal=None):
     with VERROU:
         try:
             r = repondre(question, appeler, suivre=suivre)
-            valeurs = ('fait', r['reponse'], json.dumps(r['sources'], ensure_ascii=False), json.dumps(r['manquantes'], ensure_ascii=False), json.dumps(r['appels'], ensure_ascii=False),
+            valeurs = ('fait', r['reponse'], r.get('bonnes_pratiques') or None, json.dumps(r['sources'], ensure_ascii=False), json.dumps(r['manquantes'], ensure_ascii=False), json.dumps(r['appels'], ensure_ascii=False),
                        json.dumps(r['chiffres_non_retrouves'], ensure_ascii=False), json.dumps(r['usage']), None)
         except Exception as exc:  # l'erreur est montrée telle quelle, la question reste
-            valeurs = ('echec', None, None, None, None, None, None, type(exc).__name__ + ' : ' + str(exc)[:300])
+            valeurs = ('echec', None, None, None, None, None, None, None, type(exc).__name__ + ' : ' + str(exc)[:300])
         journal.append({'etape': 'fait' if valeurs[0] == 'fait' else 'echec', 'texte': 'Réponse prête' if valeurs[0] == 'fait' else valeurs[-1], 'le': maintenant()})
         with connecter() as db:
             db.execute('UPDATE nina_echange SET journal=? WHERE id=?', (json.dumps(journal, ensure_ascii=False, default=str), ident))
-            db.execute('UPDATE nina_echange SET statut=?, reponse=?, sources=?, manquantes=?, appels=?, chiffres_non_retrouves=?, usage=?, erreur=?, fin=? WHERE id=?',
+            db.execute('UPDATE nina_echange SET statut=?, reponse=?, bonnes_pratiques=?, sources=?, manquantes=?, appels=?, chiffres_non_retrouves=?, usage=?, erreur=?, fin=? WHERE id=?',
                        (*valeurs, datetime.now(timezone.utc).isoformat(), ident))
 
 
@@ -491,6 +510,8 @@ def outils_utilises(e):
 def markdown(e):
     """La réponse telle qu'on la garde : question, réponse, vérification et sources, en Markdown."""
     lignes = [f"# {e['question']}", '', f"Nina (SEO, La Belle Table) · {e['debut'][:10]}", '', e.get('reponse') or '', '']
+    if e.get('bonnes_pratiques'):
+        lignes += ['## Bonne pratique SEO générale (connaissance d’experte, pas tirée de vos données)', '', e['bonnes_pratiques'], '']
     lignes.append('Chiffres absents des données consultées : ' + ', '.join(e['chiffres_non_retrouves']) if e['chiffres_non_retrouves'] else 'Tous les chiffres de la réponse figurent dans les données consultées.')
     if e['manquantes']:
         lignes += ['', 'Données manquantes : ' + ' · '.join(e['manquantes'])]
