@@ -1,8 +1,24 @@
 {% extends "base.html" %}
 {% from "_macros.html" import icone %}
-{# Une question à Nina, suivie comme une mission : étapes lues dans son journal, outils en direct, réponse et actions. #}
-{% block titre %}{{ e.question|truncate(90) }}{% endblock %}
-{% block sous_titre %}Question à Nina (SEO) · {{ e.debut|date_fr }}{% if e.statut == "fait" %} · {{ e.duree_s|duree }}{% endif %}{% endblock %}
+{# Une question à Nina, suivie comme une mission : étapes lues dans son journal, frise du travail en direct, réponse et actions. #}
+{% macro frise(phases) -%}
+<ol class="frise">
+  {% for p in phases %}
+  <li class="frise-phase f-{{ p.etat }}">
+    <span class="frise-point" aria-hidden="true">{% if p.etat == "fait" %}{{ icone("check") }}{% elif p.etat == "echec" %}{{ icone("x") }}{% endif %}</span>
+    <div class="frise-corps">
+      <div class="frise-ligne"><strong>{{ p.titre }}</strong>{% if p.detail %}<span class="frise-detail">{{ p.detail }}</span>{% endif %}
+        <span class="frise-temps" title="Secondes écoulées depuis la question">+{{ p.a_s|round|int }} s</span></div>
+      {% if p.outils %}<ul class="frise-outils">
+        {% for o in p.outils %}<li{% if o.erreur %} class="frise-erreur"{% endif %} title="Outil {{ o.outil }}"><span class="frise-outil">{{ o.libelle }}{% if o.precision %}<span>{{ o.precision }}</span>{% endif %}</span><span class="frise-resultat">{{ o.resume }}</span></li>{% endfor %}
+      </ul>{% endif %}
+    </div>
+  </li>
+  {% endfor %}
+</ol>
+{%- endmacro %}
+{% block titre %}{{ e.question|truncate(120) }}{% endblock %}
+{% block sous_titre %}Question à Nina (SEO) · {{ e.debut|date_fr }}{% if e.statut == "fait" %} · répondu en {{ e.duree_s|duree }}{% endif %}{% endblock %}
 {% block largeur %}large{% endblock %}
 {% block actions %}<a href="/demande" class="btn btn-secondaire">{{ icone("plus") }}<span>Nouvelle question</span></a>{% endblock %}
 {% block contenu %}
@@ -16,33 +32,22 @@
 
   {% if e.statut == "en_cours" %}
   <section class="carte nina-direct" aria-live="polite">
-    <div class="nina-direct-tete">
-      <span class="nina-avatar" aria-hidden="true">{{ icone("loupe") }}<i></i></span>
-      <div><strong>{{ direct.action }}</strong>
-        <p class="aide">Depuis {{ e.duree_s }} s. Une réponse prend une minute environ ; vous pouvez quitter la page, une alerte vous préviendra.</p></div>
-    </div>
-    {% if direct.outils %}
-    <ul class="nina-outils">
-      {% for o in direct.outils %}<li class="nina-outil o-{{ o.etat }}"><span class="nina-outil-point">{% if o.etat == "fait" %}{{ icone("check") }}{% elif o.etat == "erreur" %}{{ icone("x") }}{% endif %}</span>
-        <span><code>{{ o.outil }}</code>{% if o.parametres %} <span class="meta">{{ o.parametres.values()|join(", ")|truncate(48) }}</span>{% endif %}{% if o.resume %}<small>{{ o.resume }}</small>{% endif %}</span></li>{% endfor %}
-    </ul>
-    {% endif %}
-    {% if direct.redaction %}
-    <div class="nina-redaction">
-      <span class="nina-plume" aria-hidden="true"><i></i><i></i><i></i></span>
-      <span>Codex rédige depuis {{ direct.redaction_depuis_s }} s, avec un dossier de {{ nombre(direct.journal[-1].taille|default(0)) }} caractères tiré des outils.</span>
-      <span class="nina-barre" aria-hidden="true"><span style="width: {{ [direct.redaction_depuis_s * 100 // 70, 95]|min }}%"></span></span>
-    </div>
-    {% endif %}
+    <span class="nina-avatar" aria-hidden="true">N</span>
+    <div class="nina-direct-texte"><strong>{{ direct.titre }}</strong><p>{{ direct.detail }}</p></div>
+    <div class="nina-chrono"><strong>{{ e.duree_s }} s</strong><span>environ 1 min</span></div>
+    <span class="nina-barre" aria-hidden="true"><span style="width: {{ direct.progression }}%"></span></span>
+    <p class="nina-direct-pied">Vous pouvez quitter la page : une alerte vous préviendra quand la réponse sera prête.</p>
   </section>
+  <section class="carte bloc"><header class="bloc-entete"><h2>{{ icone("clock-counter-clockwise") }}Cheminement de Nina</h2></header>{{ frise(direct.phases) }}</section>
+
   {% elif e.statut == "echec" %}
   <section class="carte en-cours arret"><div class="en-cours-texte"><strong>Nina n'a pas pu répondre.</strong><p>{{ e.erreur }}</p>
     <form method="post" action="/nina/{{ e.id }}/reposer"><button class="btn btn-primaire">{{ icone("arrow-counter-clockwise") }}Reposer la question</button></form></div></section>
-  {% endif %}
+  {% if direct.phases %}<section class="carte bloc"><header class="bloc-entete"><h2>{{ icone("clock-counter-clockwise") }}Cheminement de Nina</h2></header>{{ frise(direct.phases) }}</section>{% endif %}
 
+  {% else %}
   <div class="mission-corps">
     <div class="mission-principal">
-      {% if e.statut == "fait" %}
       <section class="carte bloc">
         <header class="bloc-entete"><h2>{{ icone("sparkle") }}Réponse de Nina</h2>{% if e.gardee %}<span class="statut statut-valide">{{ icone("bookmark-fill") }}Gardée</span>{% endif %}</header>
         <div class="document-apercu document-grand">{{ e.reponse|markdown }}</div>
@@ -51,46 +56,35 @@
         {% if e.manquantes %}<p class="aide"><strong>Données manquantes :</strong> {{ e.manquantes|join(" · ") }}</p>{% endif %}
       </section>
       {% if e.sources %}<details class="carte strategie"><summary>{{ icone("list") }}<span>Sources citées ({{ e.sources|length }})</span></summary><ul class="evaluation-sources">{% for s in e.sources %}<li>{{ s }}</li>{% endfor %}</ul></details>{% endif %}
-      {% endif %}
-
-      {% if direct.journal %}
-      <details class="carte strategie"{% if e.statut != "fait" %} open{% endif %}><summary>{{ icone("clock-counter-clockwise") }}<span>Cheminement de Nina</span></summary>
-        <ol class="nina-journal">
-          {% for x in direct.journal %}<li class="j-{{ x.etape }}{% if x.erreur %} j-erreur{% endif %}"><span class="meta">+{{ x.apres_s|string|replace(".", ",") }} s</span>
-            <span>{% if x.etape == "outil" %}<code>{{ x.outil }}</code>{% if x.parametres %} ({{ x.parametres.values()|join(", ")|truncate(70) }}){% endif %} → {{ x.resume }}{% else %}{{ x.texte }}{% endif %}</span></li>{% endfor %}
-        </ol>
-      </details>
-      {% elif e.appels %}
-      <details class="carte strategie"><summary>{{ icone("clock-counter-clockwise") }}<span>Outils consultés</span></summary>
+      {% if direct.phases %}<details class="carte strategie"><summary>{{ icone("clock-counter-clockwise") }}<span>Cheminement de Nina</span></summary>{{ frise(direct.phases) }}</details>
+      {% elif e.appels %}<details class="carte strategie"><summary>{{ icone("clock-counter-clockwise") }}<span>Outils consultés</span></summary>
         <p class="meta">{% for a in e.appels %}<code>{{ a.outil }}</code>{% if a.parametres %} ({{ a.parametres.values()|join(", ") }}){% endif %}{% if not loop.last %} · {% endif %}{% endfor %}</p>
-        <p class="aide">Question posée avant le suivi en direct : le détail étape par étape n'a pas été enregistré.</p>
-      </details>
-      {% endif %}
+        <p class="aide">Question posée avant le suivi en direct : le détail étape par étape n'a pas été enregistré.</p></details>{% endif %}
     </div>
 
     <aside class="mission-cote">
-      <section class="carte bloc"><header class="bloc-entete"><h2>{{ icone("pencil-simple-line") }}Question</h2></header><div class="revue-texte">{{ e.question }}</div></section>
-      {% if e.statut == "fait" %}
-      <section class="carte bloc"><header class="bloc-entete"><h2>{{ icone("chart-bar") }}Consommation</h2></header>
-        <dl class="stats-cles"><div><dt>Tokens</dt><dd>{{ nombre(e.tokens) }}</dd></div><div><dt>Outils</dt><dd>{{ e.appels|length }}</dd></div><div><dt>Temps</dt><dd>{{ e.duree_s|duree }}</dd></div></dl></section>
-
-      <section class="carte bloc nina-avis"><header class="bloc-entete"><h2>{{ icone("check-circle") }}Votre avis</h2>{% if e.avis %}<span class="statut {{ 'statut-valide' if e.avis == 'utile' else 'statut-attente' }}">{{ avis[e.avis] }}</span>{% endif %}</header>
-        <form method="post" action="/nina/{{ e.id }}/avis" class="champ">
-          <div class="segments">{% for cle, nom in avis.items() %}<label class="segment"><input type="radio" name="avis" value="{{ cle }}"{% if e.avis == cle %} checked{% endif %} required><span>{{ nom }}</span></label>{% endfor %}</div>
-          <textarea name="remarque" rows="2" maxlength="500" placeholder="Remarque (facultatif)">{{ e.remarque or "" }}</textarea>
-          <button class="btn btn-secondaire btn-petit">Enregistrer l'avis</button>
-          <p class="aide">Une trace pour vous : l'avis ne change ni le cerveau ni les consignes de Nina. Pour une règle durable, dites-le en décision.</p>
-        </form>
-      </section>
-
-      <div class="modale-actions">
+      {% if e.question|length > 120 %}<section class="carte bloc"><header class="bloc-entete"><h2>{{ icone("pencil-simple-line") }}Question</h2></header><div class="revue-texte">{{ e.question }}</div></section>{% endif %}
+      <div class="nina-actions-cote">
         <form method="post" action="/nina/{{ e.id }}/garder"><input type="hidden" name="garder" value="{{ 'non' if e.gardee else 'oui' }}">
           <button class="btn {{ 'btn-secondaire' if e.gardee else 'btn-primaire' }}">{{ icone("bookmark" if e.gardee else "bookmark-fill") }}<span>{{ "Ne plus garder" if e.gardee else "Garder cette réponse" }}</span></button></form>
         <a class="btn btn-secondaire" href="/nina/{{ e.id }}/markdown" hx-boost="false">{{ icone("download-simple") }}<span>Télécharger (.md)</span></a>
         <form method="post" action="/nina/{{ e.id }}/reposer"><button class="btn btn-fantome">{{ icone("arrow-counter-clockwise") }}<span>Reposer la question</span></button></form>
       </div>
-      {% endif %}
+      <section class="carte bloc nina-avis"><header class="bloc-entete"><h2>{{ icone("check-circle") }}Votre avis</h2>{% if e.avis %}<span class="statut {{ 'statut-valide' if e.avis == 'utile' else 'statut-attente' }}">{{ avis[e.avis] }}</span>{% endif %}</header>
+        <form method="post" action="/nina/{{ e.id }}/avis" class="champ">
+          <div class="segments">{% for cle, nom in avis.items() %}<label class="segment"><input type="radio" name="avis" value="{{ cle }}"{% if e.avis == cle %} checked{% endif %} required><span>{{ nom }}</span></label>{% endfor %}</div>
+          <textarea name="remarque" rows="2" maxlength="500" placeholder="Remarque (facultatif)">{{ e.remarque or "" }}</textarea>
+          <button class="btn btn-secondaire btn-petit">Enregistrer l'avis</button>
+          <p class="aide">Une trace pour vous : l'avis ne change ni le cerveau ni les consignes de Nina.</p>
+        </form>
+      </section>
+      <section class="carte bloc"><header class="bloc-entete"><h2>{{ icone("chart-bar") }}Consommation</h2></header>
+        <dl class="stats-cles"><div><dt>Tokens</dt><dd>{{ nombre(e.tokens) }}</dd></div><div><dt>Outils</dt><dd>{{ outils|length }}</dd></div><div><dt>Temps</dt><dd>{{ e.duree_s|duree }}</dd></div></dl>
+        {% if outils %}<details class="nina-outils-liste"><summary>{{ "Voir l’outil consulté" if outils|length == 1 else "Voir les " ~ outils|length ~ " outils consultés" }}</summary>
+          <ul>{% for o in outils %}<li{% if o.erreur %} class="frise-erreur"{% endif %} title="Outil {{ o.outil }}"><span class="frise-outil">{{ o.libelle }}{% if o.precision %}<span>{{ o.precision }}</span>{% endif %}</span>{% if o.resume %}<span class="frise-resultat">{{ o.resume }}</span>{% endif %}</li>{% endfor %}</ul>
+        </details>{% endif %}</section>
     </aside>
   </div>
+  {% endif %}
 </div>
 {% endblock %}

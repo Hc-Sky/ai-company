@@ -516,7 +516,7 @@ def page_question_nina(request:Request,ident:str):
     """Une question à Nina comme une mission : son avancement en direct, puis la réponse, son cheminement et vos actions."""
     try:nina,e=echange_nina(ident)
     except HTTPException:return retour('/demande',erreur='Question introuvable.')
-    return rendre(request,'nina.html','/demande',e=e,etapes=nina.parcours(e),direct=nina.en_direct(e),avis=nina.AVIS,phase_ms=int(time.time()*1000)%4800)
+    return rendre(request,'nina.html','/demande',e=e,etapes=nina.parcours(e),direct=nina.en_direct(e),outils=nina.outils_utilises(e),avis=nina.AVIS,phase_ms=int(time.time()*1000)%4800)
 
 
 @router.get('/nina/{ident}/markdown',dependencies=[Depends(garde_lecture)])

@@ -33,6 +33,8 @@ class OutilsTests(ConstructionTests):
 
     def test_filtres_et_mots_cles(self):
         self.assertEqual([p['route'] for p in o.pages(statut='vision', chemin=self.base)], ['/buffets/'])
+        self.assertEqual(o.pages(statut='Vision', chemin=self.base), o.pages(statut='vision', chemin=self.base))  # filtres tolérants
+        self.assertTrue(o._meme('À terre', 'terre'));self.assertTrue(o._meme('Pilier', 'pilier'));self.assertFalse(o._meme('À bord', 'terre'))
         fiche = o.mot_cle('plateau aperitif', chemin=self.base)
         self.assertEqual(fiche['fiche']['volume'], 2400);self.assertEqual(len(fiche['mesures']), 2);self.assertTrue(fiche['ecarts'])
         self.assertIn('proches', o.mot_cle('zzz', chemin=self.base))

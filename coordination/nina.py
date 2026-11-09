@@ -75,10 +75,10 @@ def resume(sortie):
     if isinstance(sortie, dict) and sortie.get('erreur'):
         return 'erreur : ' + str(sortie['erreur'])[:80]
     if isinstance(sortie, list):
-        return f'{len(sortie)} élément(s)'
+        return resultats(f'{len(sortie)} résultats')
     if isinstance(sortie, dict):
         listes = [v for v in sortie.values() if isinstance(v, list)]
-        return f'{len(listes[0])} élément(s)' if listes else f'{len(sortie)} champ(s)'
+        return resultats(f'{len(listes[0])} résultats') if listes else '1 fiche'
     return 'résultat lu'
 
 
@@ -401,24 +401,91 @@ def parcours(e):
     return [{'nom': n, 'etat': 'fait' if i < position else etat if i == position else 'futur'} for i, n in enumerate(noms)]
 
 
-def en_direct(e):
-    """Ce que Nina fait maintenant, et les outils prévus avec leur état (pour la page de la question)."""
+# Noms lisibles des outils pour le suivi ; le nom technique reste en info-bulle.
+LIBELLES = {'trouver_page': 'Retrouver une page', 'plan_page': 'Fiche de la page', 'pages': 'Pages du plan', 'silos': 'Silos et piliers', 'decisions_mots_cles': 'Décisions sur les mots-clés',
+            'mot_cle': 'Fiche du mot-clé', 'mots_cles': 'Mots-clés', 'mots_cles_sans_page': 'Mots-clés sans page', 'cannibalisation': 'Cannibalisation', 'concurrents': 'Concurrents comparés',
+            'concurrent_sans_page': 'Mots-clés des concurrents absents chez nous', 'pages_concurrentes': "Pages fortes d'un concurrent", 'audit_site': 'Audit du site actuel',
+            'redirections_a_prevoir': 'Redirections à prévoir', 'regles': 'Règles de maillage', 'profondeur': 'Profondeur de clic', 'orphelines': 'Pages orphelines',
+            'pagerank': 'Force des liens internes', 'liens_hors_silo': 'Liens entre silos', 'ancres_vers': 'Ancres vers la page', 'performances_google': 'Search Console',
+            'mesures_modifications': 'Effet des modifications', 'rechercher': 'Recherche dans les fiches'}
+CACHES = {'limite', 'question', 'iterations', 'amortissement', 'chemin'}
+
+
+def precision(parametres):
+    """Les paramètres d'un outil en clair : « porte « terre » · volume ≥ 210 »."""
+    morceaux = []
+    for k, v in (parametres or {}).items():
+        if v in (None, '', False, 0) or k in CACHES:
+            continue
+        morceaux.append({'route': str(v), 'porte': f'porte « {v} »', 'silo': f'silo {v}', 'texte': f'« {v} »', 'volume_min': f'volume ≥ {v}', 'kd_max': f'KD ≤ {v}',
+                         'domaine': str(v), 'jours': f'{v} derniers jours', 'statut': {'a_construire': 'à construire'}.get(v, str(v)), 'pertinence': {'pertinent': 'pertinents'}.get(v, str(v)),
+                         'sans_page': 'sans page', 'inclure_hors_sujet': 'hors sujet compris', 'intention': str(v).lower()}.get(k, f'{k} {v}'))
+    return ' · '.join(morceaux)
+
+
+def resultats(texte):
+    """« 14 élément(s) » (ancien format) ou « 14 résultats » → libellé accordé."""
+    m = re.fullmatch(r'(\d+) (?:élément\(s\)|résultats?)', texte or '')
+    if not m:
+        return texte or ''
+    n = int(m.group(1))
+    return 'aucun résultat' if n == 0 else '1 résultat' if n == 1 else f'{n} résultats'
+
+
+def en_direct(e, maintenant_utc=None):
+    """La frise du travail de Nina, par phases (outils rangés sous la phase qui les a appelés), et ce qu'elle fait maintenant."""
     j = e.get('journal') or []
-    prevus = [a for x in j if x['etape'] in ('aiguillage', 'complement') for a in x.get('appels', [])]
-    faits = [x for x in j if x['etape'] == 'outil']
-    outils = []
-    for i, a in enumerate(prevus or e.get('appels') or []):
-        f = faits[i] if i < len(faits) else None
-        outils.append({**a, 'etat': ('erreur' if f.get('erreur') else 'fait') if f else ('attente' if e['statut'] == 'en_cours' else 'fait'), 'resume': f.get('resume') if f else ''})
-    debut = datetime.fromisoformat(e['debut'])
-    for x in j:
-        x['apres_s'] = round((datetime.fromisoformat(x['le']) - debut).total_seconds(), 1)
-    derniere = j[-1] if j else None
-    action = {'recue': 'Nina lit la question et choisit ses outils…', 'aiguillage': 'Nina consulte le cerveau SEO…', 'outil': 'Nina consulte le cerveau SEO…',
-              'redaction': 'Codex rédige la réponse à partir du dossier…', 'complement': 'Nina complète son dossier…', 'verification': 'Nina vérifie les chiffres…'}.get(derniere['etape'] if derniere else 'recue', '')
-    redaction = next((x for x in reversed(j) if x['etape'] == 'redaction'), None)
-    return {'outils': outils, 'journal': j, 'action': action, 'redaction': redaction and derniere is redaction,
-            'redaction_depuis_s': round((datetime.now(timezone.utc) - datetime.fromisoformat(redaction['le'])).total_seconds()) if redaction else 0}
+    debut = datetime.fromisoformat(e['debut']);present = maintenant_utc or datetime.now(timezone.utc)
+    secondes = lambda x: round((datetime.fromisoformat(x['le']) - debut).total_seconds(), 1)
+    titres = {'recue': 'Question reçue', 'aiguillage': 'Choix des outils', 'complement': 'Nina complète son dossier', 'verification': 'Vérification des chiffres', 'fait': 'Réponse prête', 'echec': 'Échec'}
+    phases = []
+    for i, x in enumerate(j):
+        if x['etape'] == 'outil':
+            if phases:
+                phases[-1]['outils'].append({'outil': x.get('outil'), 'libelle': LIBELLES.get(x.get('outil'), x.get('outil')), 'precision': precision(x.get('parametres')),
+                                             'resume': resultats(x.get('resume')), 'erreur': bool(x.get('erreur'))})
+            continue
+        suivant = next((y for y in j[i + 1:] if y['etape'] != 'outil'), None)
+        phase = {'etape': x['etape'], 'titre': titres.get(x['etape'], x.get('texte', '')), 'detail': '', 'a_s': secondes(x), 'duree_s': None, 'etat': 'fait', 'outils': []}
+        if x['etape'] == 'aiguillage':
+            n = len(x.get('appels') or []);phase['detail'] = f"{n} outil{'s' if n > 1 else ''}, choisis sans modèle"
+        elif x['etape'] == 'complement':
+            n = len(x.get('appels') or []);phase['detail'] = f"{n} outil{'s' if n > 1 else ''} de plus, demandés par Nina"
+        elif x['etape'] == 'redaction':
+            phase['titre'] = 'Second tour de rédaction' if x.get('tour') == 2 else 'Rédaction par Codex'
+            phase['detail'] = f"dossier de {x.get('taille', 0):,} caractères".replace(',', '\u202f')
+            fin = datetime.fromisoformat(suivant['le']) if suivant else (datetime.fromisoformat(e['fin']) if e.get('fin') else present)
+            phase['duree_s'] = max(0, round((fin - datetime.fromisoformat(x['le'])).total_seconds()))
+            phase['detail'] += (' · depuis ' if not suivant and e['statut'] == 'en_cours' else ' · ') + f"{phase['duree_s']} s"
+        elif x['etape'] in ('verification', 'echec'):
+            phase['detail'] = x.get('texte', '')
+        phases.append(phase)
+    if phases and e['statut'] == 'en_cours':
+        phases[-1]['etat'] = 'en_cours'
+    elif phases and e['statut'] == 'echec':
+        phases[-1]['etat'] = 'echec'
+    derniere = phases[-1] if phases else None
+    nb_outils = sum(len(p['outils']) for p in phases)
+    titre, detail = 'Nina lit votre question', 'Elle choisit les outils utiles, sans modèle.'
+    if derniere and derniere['etape'] in ('aiguillage', 'complement'):
+        titre, detail = 'Nina consulte le cerveau SEO', f'{nb_outils} outil{"s" if nb_outils > 1 else ""} consulté{"s" if nb_outils > 1 else ""} pour l’instant.'
+    elif derniere and derniere['etape'] == 'redaction':
+        second = derniere['titre'].startswith('Second')
+        titre = 'Nina affine sa réponse' if second else 'Nina rédige sa réponse'
+        dossier_txt = derniere['detail'].split(' · ')[0]
+        detail = (f'Second tour : Codex reprend avec un {dossier_txt}.' if second else f'Codex écrit à partir d’un {dossier_txt}, tiré de {nb_outils} outils.')
+    elif derniere and derniere['etape'] == 'verification':
+        titre, detail = 'Nina vérifie les chiffres', 'Chaque nombre de la réponse est recherché dans les données consultées.'
+    return {'phases': phases, 'titre': titre, 'detail': detail, 'progression': min(95, round(100 * e.get('duree_s', 0) / 75))}
+
+
+def outils_utilises(e):
+    """Les outils consultés, en clair, avec leur résultat quand le journal l'a noté (questions d'avant le 9 novembre : sans résultat)."""
+    faits = [x for x in e.get('journal') or [] if x['etape'] == 'outil']
+    if faits:
+        return [{'outil': x.get('outil'), 'libelle': LIBELLES.get(x.get('outil'), x.get('outil')), 'precision': precision(x.get('parametres')),
+                 'resume': resultats(x.get('resume')), 'erreur': bool(x.get('erreur'))} for x in faits]
+    return [{'outil': a['outil'], 'libelle': LIBELLES.get(a['outil'], a['outil']), 'precision': precision(a.get('parametres')), 'resume': '', 'erreur': False} for a in e.get('appels') or []]
 
 
 def markdown(e):
@@ -429,6 +496,9 @@ def markdown(e):
         lignes += ['', 'Données manquantes : ' + ' · '.join(e['manquantes'])]
     if e['sources']:
         lignes += ['', '## Sources', *('- ' + s for s in e['sources'])]
+    outils = outils_utilises(e)
+    if outils:
+        lignes += ['', '## Outils consultés', *(f"- {o['libelle']}" + (f" ({o['precision']})" if o['precision'] else '') + (f" : {o['resume']}" if o['resume'] else '') for o in outils)]
     if e.get('avis'):
         lignes += ['', f"Avis : {AVIS[e['avis']]}" + (f" ({e['remarque']})" if e.get('remarque') else '')]
     return '\n'.join(lignes) + '\n'

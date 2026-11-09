@@ -1771,38 +1771,46 @@ body.carte-plein-ecran { overflow: hidden; }
 .doc-tableau td div { white-space: nowrap; font-size: 12px; }
 
 /* Questions à Nina : suivi en direct, comme une mission */
-.nina-direct { display: grid; gap: 16px; padding: 18px 20px; margin-bottom: 16px; }
-.nina-direct-tete { display: flex; gap: 14px; align-items: center; }
-.nina-direct-tete p { margin: 2px 0 0; }
-.nina-avatar { position: relative; flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--accent-doux); color: var(--accent); }
-.nina-avatar .icone { width: 22px; height: 22px; animation: nina-cherche 2.4s ease-in-out var(--phase, 0s) infinite; }
-.nina-avatar i { position: absolute; inset: -4px; border-radius: 50%; border: 2px solid var(--accent); border-right-color: transparent; border-bottom-color: transparent; animation: nina-tour 1.2s linear var(--phase, 0s) infinite; }
-@keyframes nina-tour { to { transform: rotate(360deg); } }
-@keyframes nina-cherche { 0%, 100% { transform: translate(0, 0); } 25% { transform: translate(2px, -1px); } 75% { transform: translate(-2px, 1px); } }
-.nina-outils { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.nina-outil { display: flex; gap: 8px; align-items: center; padding: 6px 12px 6px 7px; border-radius: 999px; background: var(--surface-douce); font-size: 13px; }
-.nina-outil code { font-size: 12.5px; }
-.nina-outil small { display: block; color: var(--texte-pale); font-size: 11.5px; }
-.nina-outil-point { flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--bordure-forte); color: #fff; }
-.nina-outil-point .icone { width: 11px; height: 11px; }
-.o-fait .nina-outil-point { background: var(--succes); border-color: var(--succes); }
-.o-erreur .nina-outil-point { background: var(--danger); border-color: var(--danger); }
-.o-attente { color: var(--texte-pale); }
-.o-attente .nina-outil-point { border-color: var(--accent); animation: signal 1.6s ease-in-out var(--phase, 0s) infinite; }
-.nina-redaction { display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; align-items: center; padding: 12px 14px; border-radius: var(--rayon); background: var(--accent-doux); font-size: 14px; }
-.nina-plume { display: flex; gap: 4px; }
-.nina-plume i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); animation: somme 1.2s ease-in-out var(--phase, 0s) infinite; }
-.nina-plume i:nth-child(2) { animation-delay: calc(var(--phase, 0s) + .2s); } .nina-plume i:nth-child(3) { animation-delay: calc(var(--phase, 0s) + .4s); }
-/* Actualisée toutes les 2 s : les animations reprennent à la même phase (--phase, calée sur l'horloge) au lieu de repartir de zéro. */
-.nina-suivi .e-en_cours .parcours-point { animation-delay: var(--phase, 0s); }
-.nina-barre { grid-column: 1 / -1; height: 4px; border-radius: 4px; background: var(--surface); overflow: hidden; }
-.nina-barre span { display: block; height: 100%; background: var(--accent); transition: width 1.8s linear; }
-.nina-journal { margin: 10px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 13.5px; }
-.nina-journal li { display: grid; grid-template-columns: 62px 1fr; gap: 10px; padding-left: 10px; border-left: 2px solid var(--bordure); }
-.nina-journal li.j-redaction, .nina-journal li.j-complement { border-left-color: var(--accent); }
-.nina-journal li.j-fait { border-left-color: var(--succes); } .nina-journal li.j-echec, .nina-journal li.j-erreur { border-left-color: var(--danger); }
+.nina-direct { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 16px; align-items: center; padding: 20px 22px 16px; margin-bottom: 16px; }
+.nina-avatar { position: relative; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: var(--accent); color: #fff; font-weight: 650; font-size: 17px; animation: signal 1.6s ease-in-out var(--phase, 0s) infinite; }
+.nina-direct-texte strong { font-size: 15.5px; }
+.nina-direct-texte p { margin: 2px 0 0; color: var(--texte-doux); font-size: 13.5px; }
+.nina-chrono { display: grid; justify-items: end; line-height: 1.15; }
+.nina-chrono strong { font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.nina-chrono span { color: var(--texte-pale); font-size: 12px; }
+.nina-barre { grid-column: 1 / -1; height: 3px; margin-top: 12px; border-radius: 3px; background: var(--surface-douce); overflow: hidden; }
+.nina-barre span { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--accent-doux), var(--accent)); transition: width 1.8s linear; }
+.nina-direct-pied { grid-column: 1 / -1; margin: 6px 0 0; color: var(--texte-pale); font-size: 12.5px; }
+/* Frise du cheminement : une phase par point, les outils rangés sous la phase qui les a appelés */
+.frise { margin: 4px 0 0; padding: 0; list-style: none; }
+.frise-phase { position: relative; display: grid; grid-template-columns: 22px 1fr; gap: 12px; padding-bottom: 14px; }
+.frise-phase:not(:last-child)::before { content: ""; position: absolute; left: 10px; top: 22px; bottom: 0; width: 2px; background: var(--bordure); }
+.frise-phase.f-fait:not(:last-child)::before { background: var(--accent-doux); }
+.frise-point { position: relative; z-index: 1; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--bordure-forte); background: var(--surface); color: #fff; }
+.frise-point .icone { width: 11px; height: 11px; }
+.f-fait .frise-point { background: var(--accent); border-color: var(--accent); }
+.f-echec .frise-point { background: var(--danger); border-color: var(--danger); }
+.f-en_cours .frise-point { border-color: var(--accent); background: var(--accent-doux); animation: signal 1.6s ease-in-out var(--phase, 0s) infinite; }
+.f-en_cours .frise-point::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.frise-corps { min-width: 0; padding-top: 1px; }
+.frise-ligne { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.frise-ligne strong { font-size: 14px; font-weight: 600; }
+.frise-detail { color: var(--texte-doux); font-size: 13px; }
+.frise-temps { margin-left: auto; color: var(--texte-pale); font-size: 12px; font-variant-numeric: tabular-nums; }
+.frise-outils, .nina-outils-liste ul { display: grid; gap: 2px; margin: 8px 0 0; padding: 0; list-style: none; }
+.frise-outils li, .nina-outils-liste li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 10px; border-radius: 6px; background: var(--surface-douce); font-size: 13px; }
+.frise-outil { min-width: 0; }
+.frise-outil span { margin-left: 8px; color: var(--texte-pale); overflow-wrap: anywhere; }
+.frise-resultat { flex: none; color: var(--texte-doux); font-variant-numeric: tabular-nums; }
+.frise-erreur .frise-resultat { color: var(--danger); }
+.nina-outils-liste { margin-top: 12px; font-size: 13px; }
+.nina-outils-liste summary { cursor: pointer; color: var(--accent); font-weight: 600; }
+.nina-outils-liste li { flex-direction: column; gap: 1px; }
+.nina-outils-liste .frise-outil span { display: block; margin-left: 0; }
+.nina-actions-cote { display: grid; gap: 8px; margin-bottom: 16px; }
+.nina-actions-cote form { display: contents; }
+.nina-actions-cote .btn { justify-content: center; }
 .nina-avis textarea { width: 100%; margin: 8px 0; padding: 8px 10px; border: 1px solid var(--bordure-forte); border-radius: var(--rayon); background: var(--surface); color: var(--texte); font: inherit; resize: vertical; }
-.modale-actions form { display: contents; }
 /* Liste des questions dans Demander */
 .nina-groupe { display: flex; gap: 8px; align-items: center; margin: 22px 0 10px; font-size: 15px; }
 .nina-groupe .icone { width: 17px; height: 17px; color: var(--accent); }
@@ -1819,4 +1827,5 @@ body.carte-plein-ecran { overflow: hidden; }
 .s-en_cours { border-color: var(--accent); }
 .s-en_cours .nina-carte-etat { border-color: var(--accent); background: var(--accent-doux); animation: signal 1.6s ease-in-out infinite; }
 @media (max-width: 700px) { .nina-carte { grid-template-columns: auto 1fr; } .nina-carte-meta { grid-column: 2; align-items: flex-start; flex-direction: row; flex-wrap: wrap; } }
-@media (prefers-reduced-motion: reduce) { .nina-avatar .icone, .nina-avatar i, .nina-outil, .o-attente .nina-outil-point, .nina-plume i, .s-en_cours .nina-carte-etat { animation: none; } .nina-barre span { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .nina-avatar, .f-en_cours .frise-point, .s-en_cours .nina-carte-etat { animation: none; } .nina-barre span { transition: none; } }
+@media (max-width: 700px) { .nina-direct { grid-template-columns: auto 1fr; } .nina-chrono { grid-column: 2; justify-items: start; } }

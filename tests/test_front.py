@@ -149,7 +149,7 @@ class FrontTests(unittest.TestCase):
                 if nina.echange(ident)['statut']!='en_cours':break
                 time.sleep(0.05)
         page=self.client.get('/nina/'+ident).text
-        self.assertIn('Réponse prête',page);self.assertIn('Le pilier est prêt.',page);self.assertIn('Cheminement de Nina',page);self.assertIn('Garder cette réponse',page)
+        self.assertIn('Réponse prête',page);self.assertIn('Le pilier est prêt.',page);self.assertIn('Cheminement de Nina',page);self.assertIn('Garder cette réponse',page);self.assertIn('Voir l’outil consulté',page);self.assertIn('Silos et piliers',page)
         self.assertIn('/nina/'+ident,self.client.get('/demande').text)
         self.post('/nina/'+ident+'/garder',garder='oui');self.post('/nina/'+ident+'/avis',avis='a_revoir',remarque='Manque la phase 2')
         liste=self.client.get('/demande').text;self.assertIn('Réponses gardées',liste);self.assertIn('À revoir',liste)
