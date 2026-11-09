@@ -65,6 +65,12 @@ class EvaluationNinaTests(unittest.TestCase):
             a1 = e.vue()['sections'][0]['questions'][0]['reponse']
             self.assertFalse(a1['tours_separes']);self.assertEqual(len(a1['premier_tour']), 2)
 
+    def test_serie_thematique_montre_seulement_ses_sections(self):
+        (self.dossier / '2026-11-09.json').write_text(json.dumps({'debut': '2026-11-09T10:00:00+00:00', 'reponses': {'G1': reponse(appels=[], chiffres_non_retrouves=[], bonnes_pratiques='Rien à inventer.')}}))
+        v = e.vue('2026-11-09')
+        self.assertEqual([s['titre'] for s in v['sections']], ['G. Refus attendus']);self.assertEqual(v['bilan']['questions'], 1)
+        self.assertEqual(len(e.vue('2026-11-06')['sections']), 2);self.assertEqual(e.vue()['serie'], '2026-11-09')  # la plus récente par défaut
+
     def test_validation_gardee_a_cote_de_la_proposition(self):
         e.valider('2026-11-06', 'A1', 'partiel', '  il manque le bouton  ')
         r = json.loads((self.dossier / '2026-11-06.json').read_text())['reponses']['A1']

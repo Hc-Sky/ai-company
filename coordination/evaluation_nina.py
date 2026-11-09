@@ -167,12 +167,15 @@ def vue(jour=None):
         if q['section'] not in index:
             index[q['section']] = len(sections);sections.append({'titre': q['section'], 'questions': []})
         sections[index[q['section']]]['questions'].append(element)
+    # Une série ne montre que les sections qu'elle a posées (une série thématique n'affiche pas 34 questions vides).
+    sections = [s for s in sections if any(q['reponse'] for q in s['questions'])] or sections
+    posees = sum(len(s['questions']) for s in sections)
     reponses = serie['reponses']
     proposes = [r.get('verdict') for r in reponses.values() if r.get('verdict')]
     valides = [r['validation']['verdict'] for r in reponses.values() if r.get('validation')]
     jetons = [r.get('tokens') or 0 for r in reponses.values()]
     refus = [i for i in reponses if i.startswith('G')]
-    bilan = {'reponses': len(reponses), 'questions': len(toutes),
+    bilan = {'reponses': len(reponses), 'questions': posees,
              'proposes': {v: proposes.count(v) for v in VERDICTS}, 'a_noter': len(reponses) - len(proposes),
              'valides': {v: valides.count(v) for v in VERDICTS}, 'validees': len(valides),
              'tokens_total': sum(jetons), 'tokens_median': round(statistics.median(jetons)) if jetons else 0,

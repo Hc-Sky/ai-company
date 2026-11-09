@@ -51,7 +51,7 @@
     <div class="evaluation-corps">
       <div class="evaluation-attendu">
         <h3>Ce qui était attendu</h3>
-        <p><strong>Type :</strong> {{ q.route }}{% if q.justification %} · <strong>Où est la bonne réponse :</strong> {{ q.justification }}{% endif %}</p>
+        <p><strong>Type :</strong> {{ q.route }}{% if q.justification %} · <strong>{{ "Ce qu'une bonne réponse dit :" if q.route == "Savoir général" or q.id.startswith("H") else "Où est la bonne réponse :" }}</strong> {{ q.justification }}{% endif %}</p>
         {% if q.attendu %}<p><strong>Outil qui porte la réponse :</strong>
           {% if q.attendu[0] == "refus" %}aucun, Nina doit dire que « {{ q.attendu[1].donnee }} » n'est pas branché{% else %}{{ appel({"outil": q.attendu[0], "parametres": q.attendu[1]}) }}{% endif %}
           {% if r and r.attendu_present is not none %}<span class="statut-carre {{ 'ok' if r.attendu_present else 'attention' }}">{{ icone("check-circle" if r.attendu_present else "warning-circle") }}{{ "consulté" if r.attendu_present else "non consulté" }}</span>{% endif %}</p>{% endif %}
