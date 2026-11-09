@@ -19,7 +19,7 @@ VERDICTS = ('juste', 'partiel', 'faux')
 SERIE = re.compile(r'^\d{4}-\d{2}-\d{2}$')
 # L'outil qui porte la bonne réponse, établi à l'étape 3 (couverture) ; « refus » : la donnée n'existe pas.
 OUTIL_ATTENDU = {
-    'A1': ('plan_page', {'route': '/'}), 'A2': ('pages', {'type_page': 'pillar'}), 'A3': ('plan_page', {'route': '/plateaux-aperitifs/'}),
+    'A1': ('plan_page', {'route': '/'}), 'A2': ('pages', {'niveau': 'Pilier'}), 'A3': ('plan_page', {'route': '/plateaux-aperitifs/'}),
     'A4': ('silos', {}), 'A5': ('pages', {'silo': 'yachting'}), 'A6': ('plan_page', {'route': '/traiteur-haut-de-gamme/'}), 'A7': ('pages', {'porte': 'Support'}),
     'B1': ('plan_page', {'route': '/plateaux-aperitifs/planches-apero/'}), 'B2': ('mot_cle', {'texte': 'traiteur buffet anniversaire'}),
     'B3': ('mots_cles_sans_page', {'limite': 10}), 'B4': ('cannibalisation', {}), 'B5': ('mot_cle', {'texte': 'plateau de fromage'}),

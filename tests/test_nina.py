@@ -30,6 +30,8 @@ class NinaTests(ConstructionTests):
         self.assertIn(('ancres_vers', {'route': '/plateaux-aperitifs/'}), nina.aiguiller('Quelles ancres vers /plateaux-aperitifs/ ?', self.base))
         self.assertIn(('liens_hors_silo', {}), nina.aiguiller('Des liens relient-ils deux silos ?', self.base))
         self.assertIn(('audit_site', {}), nina.aiguiller('Quelles pages ont un title dupliqué ?', self.base))
+        piliers = nina.aiguiller('Quels sont les piliers ?', self.base)  # vision comprise, avec le statut des silos
+        self.assertIn(('pages', {'niveau': 'Pilier'}), piliers);self.assertIn(('silos', {}), piliers)
 
     def test_consigne_donne_les_decisions_et_le_classement_par_phase(self):
         from coordination import referentiel
