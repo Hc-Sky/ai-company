@@ -46,6 +46,7 @@ Proposition du 4 novembre 2026, **à discuter avant tout import**. Phase 3 de `d
   - **Avant la série :** l'aiguillage ne donnait l'outil utile qu'à 24 questions sur 34 ; `plan_page` perdait ses enfants et son gabarit derrière des centaines de liens de menu. Corrigé : 34/34.
   - **Série réelle :** 30 réponses, 26 justes et 4 partielles. Causes : noms de paramètres absents du catalogue (6 seconds tours perdus), recommandation de Nina avant l'architecture validée, placement « remplacé » cité en premier, filtre limité aux mots-clés sans page, singulier et pluriel non rapprochés.
   - **Après correction :** 34/34 justes (notes proposées par Claude, à valider par l'utilisateur), trois refus nets. Coût : 915 000 tokens en tout, médiane 21 500 par question.
+  - **Lecture dans l'Atelier (9 novembre) :** onglet « Évaluation de Nina » du Cerveau SEO ; votre verdict y est enregistré à côté de celui proposé par Claude. Outil attendu par question : `evaluation_nina.OUTIL_ATTENDU`, partagé avec `ops/evaluer-cerveau.py`.
   - **Constats sur les données :** « plateau apero » (3 600) sans page ; bruit Semrush classé pertinent (« aperitif aperitif », « catering and catering », « catalogue u traiteur ») ; règle du pied de page « Contact (`/devis/`) » contraire aux liens du classeur vers `/contact/`, page en vision.
 - **Décision de l'utilisateur :** limiter l'usage des PDF. Les règles de maillage seront transcrites une fois en règles structurées et validées. Le wireframe ne servira qu'à compléter le classeur sur ce qui y manque.
 

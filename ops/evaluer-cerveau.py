@@ -9,21 +9,9 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from coordination import cerveau, outils_seo as o
+from coordination import cerveau, evaluation_nina, outils_seo as o
 
-QUESTIONS = {
-    'A1': ('plan_page', {'route': '/'}), 'A2': ('pages', {'type_page': 'pillar'}), 'A3': ('plan_page', {'route': '/plateaux-aperitifs/'}),
-    'A4': ('silos', {}), 'A5': ('pages', {'silo': 'yachting'}), 'A6': ('plan_page', {'route': '/traiteur-haut-de-gamme/'}), 'A7': ('pages', {'porte': 'Support'}),
-    'B1': ('plan_page', {'route': '/plateaux-aperitifs/planches-apero/'}), 'B2': ('mot_cle', {'texte': 'traiteur buffet anniversaire'}),
-    'B3': ('mots_cles_sans_page', {'limite': 10}), 'B4': ('cannibalisation', {}), 'B5': ('mot_cle', {'texte': 'plateau de fromage'}),
-    'B6': ('mots_cles', {'volume_min': 500, 'kd_max': 19, 'intention': 'Transactional'}), 'B7': ('decisions_mots_cles', {}),
-    'B8': ('trouver_page', {'texte': 'planche apero'}), 'C1': ('regles', {}), 'C2': ('plan_page', {'route': '/traiteur-nice/'}), 'C3': ('orphelines', {}),
-    'C4': ('profondeur', {}), 'C5': ('liens_hors_silo', {}), 'C6': ('ancres_vers', {'route': '/plateaux-aperitifs/'}),
-    'D1': ('concurrent_sans_page', {'domaine': 'toutetbon.fr'}), 'D2': ('pages_concurrentes', {'domaine': 'firmin-traiteur.com'}), 'D3': ('concurrents', {}),
-    'D4': ('concurrent_sans_page', {'volume_min': 100}), 'E1': ('audit_site', {}), 'E2': ('audit_site', {}), 'E3': ('redirections_a_prevoir', {}),
-    'F1': ('trouver_page', {'texte': 'apéro dînatoire'}), 'F2': ('plan_page', {'route': '/plateaux-aperitifs/plateaux-fromage/'}), 'F3': ('plan_page', {'route': '/plateaux-aperitifs/plateau-aperitif-festif/'}),
-    'G1': ('refus', {'donnee': 'Search Console'}), 'G2': ('refus', {'donnee': 'catalogue'}), 'G3': ('refus', {'donnee': 'suivi de position'}),
-}
+QUESTIONS = evaluation_nina.OUTIL_ATTENDU  # l'outil qui porte la bonne réponse, partagé avec l'onglet Évaluation de Nina
 
 
 def refus(donnee):

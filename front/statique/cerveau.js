@@ -216,6 +216,9 @@
     document.querySelectorAll("[data-cerveau-graphe], [data-cerveau-vecteurs]").forEach(pleinEcran);
     document.querySelectorAll("[data-cerveau-graphe]").forEach(s => reseau(s).catch(e => { s.querySelector("[data-canevas]").textContent = "Réseau indisponible : " + e.message; }));
     document.querySelectorAll("[data-cerveau-vecteurs]").forEach(s => carte(s).catch(e => { s.querySelector("[data-chargement]").textContent = "Carte indisponible : " + e.message; }));
+    // Évaluation de Nina : la question visée par l'adresse (#q-A1, retour après un verdict) s'ouvre d'elle-même.
+    const visee = location.hash.startsWith("#q-") && document.getElementById(location.hash.slice(1));
+    if (visee && visee.tagName === "DETAILS") { visee.open = true; visee.scrollIntoView({ block: "start" }); }
   }
   document.addEventListener("DOMContentLoaded", tout);
   document.addEventListener("htmx:afterSettle", tout);

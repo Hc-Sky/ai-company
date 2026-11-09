@@ -9,7 +9,7 @@
 {% endblock %}
 {% block contenu %}
 <nav class="onglets-cerveau" aria-label="Vues du cerveau">
-  {% for id, nom in [("graphe", "Arborescence"), ("reseau", "Réseau"), ("vecteurs", "Carte des vecteurs"), ("controles", "Contrôles")] %}
+  {% for id, nom in [("graphe", "Arborescence"), ("reseau", "Réseau"), ("vecteurs", "Carte des vecteurs"), ("controles", "Contrôles"), ("evaluation", "Évaluation de Nina")] %}
   <a href="/cerveau?vue={{ id }}" hx-boost="false" class="onglet{% if vue == id %} actif{% endif %}"{% if vue == id %} aria-current="page"{% endif %}>{{ nom }}{% if id == "controles" %} <span class="statut-carre {{ 'ok' if carre else 'attention' }}">{{ icone("check-circle" if carre else "warning-circle") }}{{ "carré" if carre else "à revoir" }}</span>{% endif %}</a>
   {% endfor %}
 </nav>
@@ -52,6 +52,9 @@
   <div class="cerveau-legende" data-legende></div>
   <div data-hors-silo></div>
 </section>
+
+{% elif vue == "evaluation" %}
+{% include "_evaluation_nina.html" %}
 
 {% else %}
 <section class="carte bloc">
