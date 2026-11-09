@@ -86,8 +86,9 @@
       </div>
 
       {% for p in r.precedentes %}
-      <details class="evaluation-precedente"><summary>Réponse précédente, avant correction · {{ badge(p.verdict, "Proposé :") }}</summary>
+      <details class="evaluation-precedente"><summary>Réponse précédente, avant correction · {{ badge(p.verdict, "Proposé :", "à noter") }}{% if p.validation %} {{ badge(p.validation.verdict, "Vous :") }}{% endif %}</summary>
         {% if p.remarque %}<p class="aide"><strong>Pourquoi :</strong> {{ p.remarque }}</p>{% endif %}
+        {% if p.validation and p.validation.remarque %}<p class="aide"><strong>Votre remarque :</strong> {{ p.validation.remarque }}</p>{% endif %}
         <p class="meta">Outils : {% for a in p.appels %}{{ appel({"outil": a.outil, "parametres": a.parametres or {}}) }}{% if not loop.last %} · {% endif %}{% endfor %}</p>
         <div class="document-apercu">{{ p.reponse|markdown }}</div>
       </details>

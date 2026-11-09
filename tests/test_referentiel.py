@@ -83,6 +83,11 @@ class ConstructionTests(unittest.TestCase):
         lignes = sqlite3.connect(self.base).execute("SELECT cle, route, emplacement, source FROM ref_placement WHERE source='Décision'").fetchall()
         self.assertEqual(lignes, [('apero plateau', '/plateaux-aperitifs/', 'variante du mot-clé principal', 'Décision')])  # route inconnue ignorée
 
+    def test_consigne_decidee_rejoint_les_regles(self):
+        r.decider('consigne', 'orthographe', {'texte': 'Écrire « apéro » avec son accent.'}, chemin=self.base);r.construire(self.base)
+        ligne = self.db.execute("SELECT section, texte, provenance FROM ref_regle WHERE provenance LIKE 'decision:consigne:%'").fetchone()
+        self.assertEqual(tuple(ligne[:2]), (r.SECTION_DECISIONS, 'Écrire « apéro » avec son accent.'));self.assertTrue(ligne[2].startswith('decision:consigne:orthographe:'))
+
     def test_reconstruction_identique(self):
         avant = self.db.execute('SELECT count(*) FROM ref_page').fetchone()[0];r.construire(self.base)
         self.assertEqual(sqlite3.connect(self.base).execute('SELECT count(*) FROM ref_page').fetchone()[0], avant)

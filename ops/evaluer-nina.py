@@ -5,6 +5,7 @@
                        --plafond N arrête la série dès que N tokens cumulés sont atteints (défaut 400 000).
   noter ID VERDICT [REMARQUE]   juste, partiel ou faux, après lecture de la réponse.
   bilan                taux de réponses justes, refus attendus, chiffres non retrouvés, tokens.
+  --serie AAAA-MM-JJ   agit sur une série existante plutôt que celle du jour (l'ancienne réponse reste dans « precedentes »).
 
 Les réponses sont écrites dans `.runtime/cerveau/evaluation-nina/<date>.json` et `.md` (hors Git), jamais dans l'historique de /nina.
 Usage : .runtime/rag-venv/bin/python ops/evaluer-nina.py controle
@@ -50,16 +51,19 @@ def controle():
     print(json.dumps({'outil_attendu_present': f'{len(questions()) - len(manques)}/{len(questions())}', 'manquants': manques}, ensure_ascii=False))
 
 
+SERIE = None  # --serie : une série existante ; sinon celle du jour
+
+
 def chemin_serie(jour=None):
-    return evaluation_nina.chemin_serie(jour or date.today().isoformat())
+    return evaluation_nina.chemin_serie(jour or SERIE or date.today().isoformat())
 
 
 def charger(jour=None):
-    return evaluation_nina.charger(jour or date.today().isoformat())
+    return evaluation_nina.charger(jour or SERIE or date.today().isoformat())
 
 
 def enregistrer(serie, jour=None):
-    evaluation_nina.enregistrer(serie, jour or date.today().isoformat())
+    evaluation_nina.enregistrer(serie, jour or SERIE or date.today().isoformat())
 
 
 def tokens(usage):
@@ -115,13 +119,16 @@ def bilan():
 
 
 def main():
+    global SERIE
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('--serie')
     sous = parser.add_subparsers(dest='commande', required=True)
     sous.add_parser('controle')
     r = sous.add_parser('repondre');r.add_argument('idents', nargs='*');r.add_argument('--plafond', type=int, default=400000);r.add_argument('--refaire', action='store_true')
     n = sous.add_parser('noter');n.add_argument('ident');n.add_argument('verdict');n.add_argument('remarque', nargs='?')
     sous.add_parser('bilan')
     a = parser.parse_args()
+    SERIE = a.serie
     if a.commande == 'controle':
         controle()
     elif a.commande == 'repondre':

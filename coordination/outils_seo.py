@@ -223,6 +223,15 @@ def redirections_a_prevoir(chemin=None):
     return list(groupes.values())
 
 
+def consignes_utilisateur(chemin=None):
+    """Les règles décidées par l'utilisateur, toujours données à Nina (peu nombreuses, elles font foi)."""
+    try:
+        with _db(chemin) as db:
+            return [r['texte'] for r in db.execute("SELECT texte FROM ref_regle WHERE provenance LIKE 'decision:consigne:%' ORDER BY id")]
+    except Exception:  # cerveau absent ou en cours de reconstruction : la réponse reste possible sans elles
+        return []
+
+
 def regles(chemin=None):
     with _db(chemin) as db:
         return {'regles': _lignes(db, 'SELECT section, texte FROM ref_regle ORDER BY id'), 'gabarits': _lignes(db, 'SELECT nom, pages, blocs FROM ref_gabarit')}

@@ -144,6 +144,7 @@ def construire(chemin=cerveau.BASE):
         _concurrence(db, bilan)
         _audit(db, bilan)
         _regles(db, bilan)
+        _consignes(db, bilan)
         _redirections(db)
         _controles(db, bilan)
         bilan['sources_absentes'] = sorted(set(ABSENTES))
@@ -415,6 +416,18 @@ def _regles(db, bilan):
     db.executemany('INSERT INTO ref_regle(section, texte, provenance) VALUES(?,?,?)', regles)
     db.executemany('INSERT OR REPLACE INTO ref_gabarit VALUES(?,?,?,?)', gabarits)
     bilan['regles'] = {'regles': len(regles), 'gabarits': len(gabarits)}
+
+
+SECTION_DECISIONS = 'Décisions de l’utilisateur'
+
+
+def _consignes(db, bilan):
+    """Décisions « consigne » : règles éditoriales ou de maillage tranchées par l'utilisateur (9 novembre 2026 : orthographe
+    correcte malgré les recherches sans accent ; liens contextuels vers FAQ et galerie). Elles rejoignent les règles du site."""
+    consignes = [(SECTION_DECISIONS, valeur['texte'], f'decision:consigne:{cle_decision}:{decide_le}')
+                 for cle_decision, (valeur, decide_le) in sorted(decisions(db, 'consigne').items())]
+    db.executemany('INSERT INTO ref_regle(section, texte, provenance) VALUES(?,?,?)', consignes)
+    bilan['consignes'] = len(consignes)
 
 
 def _controles(db, bilan):

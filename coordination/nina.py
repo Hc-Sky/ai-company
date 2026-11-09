@@ -162,6 +162,7 @@ def donnees_absentes():
 
 def consigne(question, texte_dossier, deuxieme_tour=False):
     profil = PROFIL.read_text() if PROFIL.is_file() else ''
+    decisions = '\n'.join('- ' + t for t in o.consignes_utilisateur()) or '- aucune'
     catalogue = '\n'.join(f'- {nom}({signature(fonction)}) : {desc}' for nom, (fonction, desc) in o.OUTILS.items())
     return f'''Tu es Nina, experte SEO de La Belle Table (traiteur haut de gamme, de Monaco à Saint-Tropez). Tu réponds à une question du responsable.
 
@@ -173,11 +174,15 @@ def consigne(question, texte_dossier, deuxieme_tour=False):
 - Dates des données : {DATES}
 - Distingue le site à construire (statut a_construire), la vision long terme (statut vision) et le site actuel (audit).
 - L'architecture validée fait référence : donne d'abord ce qu'elle prévoit (H1, bouton, page, emplacement), puis, seulement si tu la contestes, ta recommandation présentée comme telle.
+- Quand tu listes des pages, des piliers ou des silos, regroupe-les par phase de lancement (Phase 1 d'abord : les prioritaires ; puis Phase 2 : les secondaires ; puis sans phase) et, dans chaque groupe, par volume décroissant. Indique la phase de chacun.
 - Un placement au statut « remplace » n'est plus actif : le mot-clé vit sur sa page dédiée (page_propre), c'est elle qu'il faut citer en premier.
 - Les recommandations sont des hypothèses argumentées ; dis ce qui demanderait une donnée absente. Données absentes : {donnees_absentes()}
 - Cite tes sources dans « sources » : outil et élément (route, mot-clé, domaine).
 - Réponse en français, en Markdown, structurée et concise (350 mots au plus), d'abord la réponse directe, puis le détail utile.
 - {"Deuxième tour : réponds maintenant avec ce dossier, outils_supplementaires doit être vide." if deuxieme_tour else "S'il manque un résultat qu'un outil du catalogue fournirait, demande-le dans outils_supplementaires (3 au plus, parametres_json en JSON avec les noms de paramètres exacts du catalogue) et réponds au mieux en attendant."}
+
+## Décisions de l'utilisateur (elles font foi, applique-les sans les discuter)
+{decisions}
 
 ## Catalogue des outils
 {catalogue}
