@@ -31,6 +31,13 @@ class NinaTests(ConstructionTests):
         self.assertIn(('liens_hors_silo', {}), nina.aiguiller('Des liens relient-ils deux silos ?', self.base))
         self.assertIn(('audit_site', {}), nina.aiguiller('Quelles pages ont un title dupliqué ?', self.base))
 
+    def test_consigne_donne_les_decisions_et_le_classement_par_phase(self):
+        from coordination import referentiel
+        self.assertIn("- aucune", nina.consigne('Les piliers ?', 'dossier'))
+        referentiel.decider('consigne', 'maillage', {'texte': 'Lier la FAQ depuis le contenu.'}, chemin=self.base);referentiel.construire(self.base)
+        texte = nina.consigne('Les piliers ?', 'dossier')
+        self.assertIn('- Lier la FAQ depuis le contenu.', texte);self.assertIn('Phase 1 d', texte)
+
     def test_filtres_chiffres(self):
         q = 'quels mots cles a intention transactionnelle et faible kd moins de 20 ont plus de 500 recherches par mois'
         self.assertEqual(nina.filtres_mots_cles(q), {'intention': 'Transactional', 'kd_max': 19, 'volume_min': 500})
