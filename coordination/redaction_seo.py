@@ -4,8 +4,8 @@ Décisions de l'utilisateur du 10 novembre 2026 : les H1 existants restent tels 
 seules les promesses validées (consigne « promesses_autorisees ») peuvent être écrites ; la relecture se fait dans l'onglet
 « Rédaction » du Cerveau SEO.
 
-1. `prochaines` : les pages au lancement encore à rédiger, par priorité (refusées d'abord, puis porte « À terre », phase 1,
-   piliers et catégories avant les sous-pages, volume décroissant).
+1. `prochaines` : les pages au lancement encore à rédiger, par priorité : refusées d'abord, puis l'architecture principale
+   (accueil, piliers, catégories), puis les sous-pages ; porte « À terre » et phase 1 d'abord, volume décroissant.
 2. `fiche` : ce que le cerveau sait de chaque page, sans modèle (mot-clé, variantes placées, parent, enfants, gabarit,
    ancien site, Search Console, concurrents classés).
 3. Un appel Codex isolé, le même moteur fermé que « Demander à Nina », rend une proposition par page, au format imposé.
@@ -26,6 +26,8 @@ TAILLE = 10
 MAX_PROPOSITIONS = 3
 TITLE, DESCRIPTION, H1_MAX = (50, 60), (140, 160), 70
 NIVEAUX = ('Accueil', 'Pilier', 'Catégorie', 'Sous-page', 'Sous-sous-page', 'Page')
+# L'architecture principale (décision du 10 novembre) : rédigée en premier, avant les sous-pages.
+PRINCIPAUX = ('Accueil', 'Pilier', 'Catégorie')
 # Formes fautives que la recette du site signale aussi (scripts/recette.mjs) : on ne recopie jamais la faute.
 FAUTES = [re.compile(r'\b(apero|aperitifs?|dejeuner|seminaire|reveillon|noel|dinatoire)\b', re.I), re.compile(r'(^|\s)a domicile\b', re.I),
           re.compile(r'\b(nice|cannes|monaco|mougins|antibes)\b')]
@@ -64,7 +66,7 @@ def pages_au_lancement(chemin=None):
 
 
 def priorite(p):
-    return (p['porte'] != 'À terre', p['phase'] != 'Phase 1', p['phase'], NIVEAUX.index(p['niveau']) if p['niveau'] in NIVEAUX else len(NIVEAUX), -(p['volume'] or 0), p['route'])
+    return (p['niveau'] not in PRINCIPAUX, p['niveau'] != 'Accueil', p['porte'] != 'À terre', p['phase'] != 'Phase 1', p['phase'], NIVEAUX.index(p['niveau']) if p['niveau'] in NIVEAUX else len(NIVEAUX), -(p['volume'] or 0), p['route'])
 
 
 def manque(p):
@@ -82,7 +84,11 @@ def prochaines(taille=TAILLE, chemin=None, pages=None):
             nouvelles.append(p)
         elif s and s['statut'] == 'a_reprendre' and len(json.loads(s['precedentes'])) + 1 < MAX_PROPOSITIONS:
             a_reprendre.append(p)
-    return (a_reprendre + nouvelles)[:taille]
+    lot = a_reprendre + nouvelles
+    principales = [p for p in lot if p['niveau'] in PRINCIPAUX]
+    if taille < len(principales) <= taille + 3:  # pas de petit lot à part pour les dernières pages principales
+        taille = len(principales)
+    return lot[:taille]
 
 
 def fiche(route, chemin=None):
