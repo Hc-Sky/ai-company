@@ -446,6 +446,8 @@ def recevoir_verdict(ident, donnees, chemin=None):
     v = lire_verdict(donnees)
     if v['verdict'] == 'NEEDS_REVISION':
         lecon_du_relecteur(s, v['findings'], s['corrections'] + 1)
+        from coordination import corbeille  # la version corrigée part à la corbeille, comme dans noctua
+        corbeille.mettre(s, 'relecteur', '\n'.join(v['findings']), chemin=chemin)
     if v['verdict'] == 'NEEDS_REVISION' and s['corrections'] < MAX_CORRECTIONS:
         _maj(ident, chemin, verdict=json.dumps(v, ensure_ascii=False), statut='a_corriger', corrections=s['corrections'] + 1)
     else:
@@ -565,6 +567,8 @@ def refuser(ident, motif, chemin=None):
     s = sujet(ident, chemin)
     if s['statut'] != 'a_valider':
         raise ValueError('Cette page n’attend pas de validation.')
+    from coordination import corbeille  # la version refusée part à la corbeille ; sa leçon est proposée ci-dessous
+    corbeille.mettre(s, 'refuse', motif, chemin=chemin)
     reprises = json.loads(s['reprises']) + [{'motif': motif, 'le': maintenant()}]
     statut = 'a_reprendre' if len(reprises) <= MAX_REPRISES else 'refuse'
     _maj(ident, chemin, statut=statut, reprises=json.dumps(reprises, ensure_ascii=False), remarque=motif, corrections=0, interaction_id=None)
@@ -579,6 +583,8 @@ def abandonner(ident, chemin=None):
     s = sujet(ident, chemin)
     if s['statut'] in ('valide', 'abandonne'):
         raise ValueError('Cette page est déjà décidée.')
+    from coordination import corbeille  # « Ne pas faire cette page » : comme « Ne pas utiliser » dans noctua
+    corbeille.mettre(s, 'abandonne', None, 'non_requise', chemin)
     _maj(ident, chemin, statut='abandonne', decide_le=maintenant(), interaction_id=None)
 
 
