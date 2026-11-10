@@ -42,17 +42,17 @@
     <span class="indicateur-note">validées ou clôturées</span>
     {{ kpi.courbe }}
   </a>
-  <a href="/statistiques" class="carte indicateur">
+  <a href="/coulisses/statistiques" class="carte indicateur">
     <span class="indicateur-libelle">Tokens par mission</span>
     <strong>{{ nombre(kpi.tokens_moyens) if kpi.tokens_moyens is not none else "—" }}</strong>
     <span class="indicateur-note">{% if kpi.mesurees %}moyenne des {{ kpi.mesurees }} missions mesurées{% else %}aucune mesure{% endif %}</span>
   </a>
-  <a href="/statistiques" class="carte indicateur">
+  <a href="/coulisses/statistiques" class="carte indicateur">
     <span class="indicateur-libelle">Temps des agents</span>
     <strong>{{ (nombre(kpi.minutes_moyennes, 1) ~ " min") if kpi.minutes_moyennes is not none else "—" }}</strong>
     <span class="indicateur-note">par mission, en moyenne</span>
   </a>
-  <a href="/statistiques" class="carte indicateur">
+  <a href="/coulisses/statistiques" class="carte indicateur">
     <span class="indicateur-libelle">Sans correction</span>
     <strong>{{ (kpi.sans_correction ~ " %") if kpi.sans_correction is not none else "—" }}</strong>
     <span class="indicateur-note">des missions mesurées</span>
@@ -84,7 +84,7 @@
       {% if g.points %}{{ g.tokens }}{% else %}<p class="vide-court">Les chiffres apparaîtront après la première mission mesurée.</p>{% endif %}
     </section>
     <section class="carte bloc">
-      <header class="bloc-entete"><h2>{{ icone("chart-bar") }}Temps des agents par mission</h2><a href="/statistiques" class="lien-discret">Détail des missions</a></header>
+      <header class="bloc-entete"><h2>{{ icone("chart-bar") }}Temps des agents par mission</h2><a href="/coulisses/statistiques" class="lien-discret">Détail des missions</a></header>
       {% if g.points %}{{ g.minutes }}{% else %}<p class="vide-court">Les chiffres apparaîtront après la première mission mesurée.</p>{% endif %}
     </section>
   </div>

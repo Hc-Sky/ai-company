@@ -9,9 +9,17 @@
 {% endblock %}
 {% block contenu %}
 <nav class="onglets-cerveau" aria-label="Vues du cerveau">
-  {% for id, nom in [("graphe", "Arborescence"), ("reseau", "Réseau"), ("vecteurs", "Carte des vecteurs"), ("controles", "Contrôles"), ("evaluation", "Évaluation de Nina"), ("redaction", "Rédaction"), ("contenus", "Contenus"), ("agence", "Agence"), ("site", "Site actuel")] %}
-  <a href="/cerveau?vue={{ id }}" hx-boost="false" class="onglet{% if vue == id %} actif{% endif %}"{% if vue == id %} aria-current="page"{% endif %}>{{ nom }}{% if id == "controles" %} <span class="statut-carre {{ 'ok' if carre else 'attention' }}">{{ icone("check-circle" if carre else "warning-circle") }}{{ "carré" if carre else "à revoir" }}</span>{% endif %}</a>
+  {% for groupe, onglets in [("Explorer", [("graphe", "Arborescence"), ("reseau", "Réseau"), ("vecteurs", "Carte des vecteurs")]),
+                              ("Produire", [("redaction", "Rédaction"), ("contenus", "Contenus")]),
+                              ("Vérifier", [("controles", "Contrôles"), ("evaluation", "Évaluation de Nina"), ("site", "Site actuel")])] %}
+  <div class="onglets-groupe" role="group" aria-label="{{ groupe }}">
+    <span class="onglets-groupe-nom">{{ groupe }}</span>
+    {% for id, nom in onglets %}
+    <a href="/cerveau?vue={{ id }}" hx-boost="false" class="onglet{% if vue == id %} actif{% endif %}"{% if vue == id %} aria-current="page"{% endif %}>{{ nom }}{% if id == "controles" %} <span class="statut-carre {{ 'ok' if carre else 'attention' }}">{{ icone("check-circle" if carre else "warning-circle") }}{{ "carré" if carre else "à revoir" }}</span>{% endif %}</a>
+    {% endfor %}
+  </div>
   {% endfor %}
+  <a href="/agence" class="onglet onglet-lien">{{ icone("sparkle") }}Agence SEO →</a>
 </nav>
 {% if erreur_cerveau %}<p class="commentaire erreur">{{ icone("warning-circle") }}<span>{{ erreur_cerveau }}</span></p>{% endif %}
 
@@ -61,9 +69,6 @@
 
 {% elif vue == "contenus" %}
 {% if contenus %}{% include "_contenus.html" %}{% endif %}
-
-{% elif vue == "agence" %}
-{% if agence %}{% include "_agence.html" %}{% endif %}
 
 {% elif vue == "site" %}
 {% if site %}{% include "_site_actuel.html" %}{% endif %}

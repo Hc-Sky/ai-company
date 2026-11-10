@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icone %}
+{% block titre %}Agence SEO{% endblock %}
+{% block sous_titre %}Le cycle de la semaine : analyse, veille, planning, rédaction et relecture, par les agents, la nuit.{% endblock %}
+{% block largeur %}large{% endblock %}
+{% block contenu %}
+{% if erreur_agence %}<p class="commentaire erreur">{{ icone("warning-circle") }}<span>{{ erreur_agence }}</span></p>{% endif %}
+{% if agence %}{% include "_agence.html" %}{% endif %}
+{% endblock %}

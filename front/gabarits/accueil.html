@@ -58,7 +58,7 @@
   <div class="carte indicateur"><span class="indicateur-libelle">Clics</span><strong>—</strong><span class="indicateur-note">au premier relevé</span></div>
   <div class="carte indicateur"><span class="indicateur-libelle">Position moyenne</span><strong>—</strong><span class="indicateur-note">au premier relevé</span></div>
   {% endif %}
-  <a href="/cerveau?vue=agence" class="carte indicateur">
+  <a href="/agence" class="carte indicateur">
     <span class="indicateur-libelle">Pages du site</span>
     <strong>{{ site.pages if site else "—" }}</strong>
     <span class="indicateur-note">{% if site %}{% if site.creees_par_l_agence %}<b class="hausse">+{{ site.creees_par_l_agence }}</b> par l'agence · {% endif %}{{ site.a_creer }} prévues à créer{% else %}cerveau absent{% endif %}</span>
@@ -115,14 +115,14 @@
     {% set rp = ag.rapports if ag else None %}
     {% if rp and rp.analyse %}{% set an = rp.analyse.contenu %}
     <section class="carte bloc bloc-star">
-      <header class="bloc-entete"><h2>{{ icone("sparkle") }}Rapport de la semaine</h2><a href="/cerveau?vue=agence" class="lien-discret">Lire</a></header>
+      <header class="bloc-entete"><h2>{{ icone("sparkle") }}Rapport de la semaine</h2><a href="/rapport" class="lien-discret">Lire</a></header>
       <blockquote class="star-analyse">{{ an.synthese|truncate(260) }}<cite>Nina, l'analyste</cite></blockquote>
       {% if an.recommandations %}<p class="aide"><strong>À faire :</strong></p>{% for r in an.recommandations[:2] %}<p class="aide">→ {{ r.action|truncate(120) }}</p>{% endfor %}{% endif %}
     </section>
     {% endif %}
     {% if rp and rp.veille %}{% set ve = rp.veille.contenu %}
     <section class="carte bloc">
-      <header class="bloc-entete"><h2>{{ icone("loupe") }}Veille</h2><a href="/cerveau?vue=agence" class="lien-discret">Détail</a></header>
+      <header class="bloc-entete"><h2>{{ icone("loupe") }}Veille</h2><a href="/agence" class="lien-discret">Détail</a></header>
       <p class="aide">{{ ve.synthese|truncate(240) }}</p>
       {% if ve.concurrents %}<p class="accueil-domaines">{% for c in ve.concurrents[:5] %}<span class="badge">{{ c.domaine }}</span>{% endfor %}</p>{% endif %}
     </section>

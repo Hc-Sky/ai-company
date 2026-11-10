@@ -246,7 +246,7 @@ class FrontTests(unittest.TestCase):
         fiche=tableau.fiche({**MISSION,'status':'APPROVED'})
         self.assertEqual((fiche['tokens'],fiche['cache'],fiche['corrections'],fiche['type']),(123456,50.0,1,'analyse'))
         self.assertEqual(tableau.jetons_par_role([fiche])[2]['WRITER'],1)
-        self.assertIn('123 456',self.client.get('/statistiques').text.replace('\xa0',' '))
+        self.assertIn('123 456',self.client.get('/coulisses/statistiques').text.replace('\xa0',' '))
         chaine=tableau.chaines([fiche])[0];self.assertTrue(chaine['erreur']);self.assertEqual(chaine['etapes'][-1]['nom'],'Vous')
 
     def test_calendrier_une_carte_par_mission_et_etapes_regroupees(self):

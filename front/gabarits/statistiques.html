@@ -1,47 +1,78 @@
 {% extends "base.html" %}
-{% from "_macros.html" import icone, etat_vide, type_badge, statut_mission %}
+{% from "_macros.html" import icone %}
+{# Statistiques, comme la page de noctua mais pour le site : Search Console, opportunités, mesures des pages publiées, coût de l'agence. #}
 {% block titre %}Statistiques{% endblock %}
-{% block sous_titre %}Ce que coûte et ce que donne chaque mission : tokens déclarés, temps des agents, corrections.{% endblock %}
+{% block sous_titre %}Le site dans Google, l'effet des pages publiées et ce que coûte l'agence SEO.{% endblock %}
 {% block largeur %}large{% endblock %}
 {% block contenu %}
-<div class="stats-haut">
-  <section class="carte stats-rapport">
-    <div class="stats-entete"><h2>{{ icone("sparkle") }}Bilan des missions</h2><span class="meta">{{ nb_mesurees }} mesurée{{ "s" if nb_mesurees > 1 }}</span></div>
-    <dl class="stats-cles">
-      <div><dt>Tokens déclarés</dt><dd>{{ nombre(total_tokens) }}</dd></div>
-      <div><dt>Lancements d'agents</dt><dd>{{ total_lancements }}</dd></div>
-      <div><dt>Temps des agents</dt><dd>{{ total_duree|duree }}</dd></div>
-      <div><dt>Corrections</dt><dd>{{ total_corrections }}</dd></div>
-      <div><dt>Sans correction</dt><dd>{{ (kpi.sans_correction ~ " %") if kpi.sans_correction is not none else "—" }}</dd></div>
-    </dl>
-    <p class="aide">Chiffres déclarés par les exécutions Codex. Le coût en euros n'est pas connu : l'usage passe par l'abonnement.</p>
-  </section>
-  <section class="carte stats-import">
-    <h2>{{ icone("warning-circle") }}Plafonds par mission</h2>
-    <p class="aide">Au-delà, le superviseur refuse l'étape suivante et la mission attend votre revue.</p>
-    <dl class="stats-cles stats-post-cles">
-      <div><dt>Tokens</dt><dd>{{ nombre(politique.max_reported_tokens) if politique.max_reported_tokens else "—" }}</dd></div>
-      <div><dt>Lancements</dt><dd>{{ politique.max_agent_runs or "—" }}</dd></div>
-      <div><dt>Alerte à</dt><dd>{{ politique.warning_percent or "—" }} %</dd></div>
-    </dl>
-  </section>
-</div>
-{% if lignes %}
-<div class="carte tableau">
-  <div class="stats-ligne stats-titres"><span>Mission</span><span>Tokens</span><span>Sortie</span><span>Cache</span><span>Lancements</span><span>Temps</span><span>Corrections</span><span>Étapes</span><span>Statut</span></div>
-  {% for f in lignes %}
-  <div class="stats-ligne">
-    <div class="stats-post"><div class="ligne-entete"><span class="meta">{{ f.fin|date_fr if f.fin else "—" }}</span>{{ type_badge(f.type) }}</div><a href="/missions/{{ f.id }}" class="extrait">{{ f.title }}</a></div>
-    <span class="chiffre" data-libelle="Tokens">{{ nombre(f.tokens) if f.tokens else "—" }}</span>
-    <span class="chiffre" data-libelle="Sortie">{{ nombre(f.sortie) if f.sortie else "—" }}</span>
-    <span class="chiffre" data-libelle="Cache">{{ (nombre(f.cache, 1) ~ " %") if f.cache is not none else "—" }}</span>
-    <span class="chiffre" data-libelle="Lancements">{{ f.lancements or "—" }}</span>
-    <span class="chiffre" data-libelle="Temps">{{ f.duree_s|duree }}</span>
-    <span class="chiffre" data-libelle="Corrections">{{ f.corrections }}</span>
-    <span class="chiffre" data-libelle="Étapes">{{ f.etapes|length }}</span>
-    <span class="stats-statut">{{ statut_mission(f) }}</span>
+{% set st = stats %}{% set sc = st.search_console if st else None %}
+{% if not st %}<section class="carte bloc"><p class="vide-court">Le cerveau SEO n'est pas encore installé : aucune statistique.</p></section>{% else %}
+
+<section class="indicateurs">
+  <div class="carte indicateur indicateur-abonnes">
+    <span class="indicateur-libelle">Impressions</span>
+    <strong>{{ nombre(st.periode.impressions) if st.periode else "—" }}</strong>
+    <span class="indicateur-note">{% if st.periode %}du {{ st.periode.du[8:10] }}/{{ st.periode.du[5:7] }} au {{ st.periode.au[8:10] }}/{{ st.periode.au[5:7] }} · {{ st.periode.jours }} jours{% else %}Search Console non branchée{% endif %}</span>
+    {{ g.courbe }}
   </div>
-  {% endfor %}
+  <div class="carte indicateur"><span class="indicateur-libelle">Clics</span><strong>{{ nombre(st.periode.clics) if st.periode else "—" }}</strong><span class="indicateur-note">sur la même période</span></div>
+  <div class="carte indicateur"><span class="indicateur-libelle">Pages validées par l'agence</span><strong>{{ st.agence.pages_validees }}</strong><span class="indicateur-note">{% if st.agence.sans_correction is not none %}{{ st.agence.sans_correction }} % sans correction{% else %}aucune page décidée{% endif %}</span></div>
+  <div class="carte indicateur"><span class="indicateur-libelle">Tokens par page</span><strong>{{ nombre(st.agence.tokens_par_page) if st.agence.tokens_par_page else "—" }}</strong><span class="indicateur-note">rédaction, relecture et corrections</span></div>
+</section>
+
+<div class="tableau-bord">
+  <div class="colonne-principale">
+    <section class="carte bloc">
+      <header class="bloc-entete"><h2>{{ icone("chart-bar") }}Impressions Google par jour</h2><span class="meta">site actuel</span></header>
+      {% if g.impressions %}{{ g.impressions }}{% else %}<p class="vide-court">Les chiffres apparaîtront après le premier relevé Search Console.</p>{% endif %}
+    </section>
+    <section class="carte bloc">
+      <header class="bloc-entete"><h2>{{ icone("chart-bar") }}Clics par jour</h2></header>
+      {% if g.clics %}{{ g.clics }}{% else %}<p class="vide-court">Aucun clic sur la période.</p>{% endif %}
+    </section>
+    <section class="carte bloc">
+      <header class="bloc-entete"><h2>{{ icone("loupe") }}Ce que les gens cherchent</h2>{% if st.periode %}<span class="meta">{{ st.periode.jours }} jours</span>{% endif %}</header>
+      {% if st.requetes %}<div class="doc-tableau"><table>
+        <thead><tr><th>Recherche</th><th>Impressions</th><th>Clics</th><th>Position</th></tr></thead>
+        <tbody>{% for r in st.requetes %}<tr><td>{{ r.requete }}</td><td>{{ nombre(r.impressions) }}</td><td>{{ r.clics }}</td><td>{{ nombre(r.position, 1) }}</td></tr>{% endfor %}</tbody>
+      </table></div>{% else %}<p class="vide-court">Aucune donnée.</p>{% endif %}
+    </section>
+    <section class="carte bloc">
+      <header class="bloc-entete"><h2>{{ icone("images") }}Pages vues dans Google</h2><a href="/cerveau?vue=site" class="lien-discret">Site actuel en détail</a></header>
+      {% if st.pages %}<div class="doc-tableau"><table>
+        <thead><tr><th>Page</th><th>Impressions</th><th>Clics</th><th>Position</th></tr></thead>
+        <tbody>{% for r in st.pages %}<tr><td><code>{{ r.route }}</code></td><td>{{ nombre(r.impressions) }}</td><td>{{ r.clics }}</td><td>{{ nombre(r.position, 1) }}</td></tr>{% endfor %}</tbody>
+      </table></div>{% else %}<p class="vide-court">Aucune donnée.</p>{% endif %}
+    </section>
+  </div>
+  <div class="colonne-laterale">
+    <section class="carte bloc">
+      <header class="bloc-entete"><h2>{{ icone("sparkle") }}Opportunités</h2><span class="meta">positions 8 à 20</span></header>
+      {% if st.opportunites %}<ul class="liste-taches">{% for o in st.opportunites %}<li><span class="point-etat actif"></span><span class="liste-texte"><strong>{{ o.requete }}</strong><span class="meta"><code>{{ o.route }}</code> · position {{ nombre(o.position, 1) }} · {{ o.impressions }} impressions</span></span></li>{% endfor %}</ul>
+      {% else %}<p class="vide-court">Aucune requête en positions 8 à 20 avec assez d'impressions.</p>{% endif %}
+      <p class="aide">Une page juste derrière la première page de Google : la petite poussée qui rapporte le plus.</p>
+    </section>
+    <section class="carte bloc">
+      <header class="bloc-entete"><h2>{{ icone("clock-counter-clockwise") }}Effet des pages publiées</h2></header>
+      {% if st.mesures %}<ul class="liste-taches">{% for x in st.mesures %}<li><span class="point-etat"></span><span class="liste-texte"><strong><code>{{ x.route }}</code></strong><span class="meta">publiée le {{ x.publiee_le }} · {% for k in ("J+7", "J+14", "J+21") %}{{ k }} : {% if x.mesures[k] is mapping %}{{ x.mesures[k].clics }} clic(s), {{ x.mesures[k].impressions }} impr.{% else %}{{ x.mesures[k] }}{% endif %}{{ " · " if not loop.last }}{% endfor %}</span></span></li>{% endfor %}</ul>
+      {% else %}<p class="vide-court">Aucune page publiée encore : chaque page mise en ligne sera mesurée à J+7, J+14 et J+21 contre la semaine d'avant.</p>{% endif %}
+    </section>
+  </div>
 </div>
-{% else %}{{ etat_vide("chart-bar", "Aucune mission", "Les chiffres apparaîtront après la première mission.", "/demande", "Nouvelle demande") }}{% endif %}
+
+<section class="carte bloc">
+  <header class="bloc-entete"><h2>{{ icone("chart-bar") }}Ce que coûte l'agence</h2><span class="meta">{{ nombre(st.agence.tokens) }} tokens au total · abonnement Codex, pas de facture au token</span></header>
+  <div class="doc-tableau"><table>
+    <thead><tr><th>Étape</th><th>Agent</th><th>Passages</th><th>Échecs</th><th>Tokens</th><th>Moyenne par passage</th></tr></thead>
+    <tbody>{% for e in st.agence.par_etape %}<tr><td>{{ e.nom|capitalize }}</td><td>{{ e.role }}</td><td>{{ e.passages }}</td><td>{{ e.echecs }}</td><td>{{ nombre(e.tokens) }}</td><td>{{ nombre(e.moyenne) if e.moyenne else "—" }}</td></tr>{% else %}<tr><td colspan="6">Aucun passage d'agent pour l'instant.</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% if st.agence.par_page %}
+  <div class="doc-tableau"><table>
+    <thead><tr><th>Page</th><th>Statut</th><th>Corrections</th><th>Reprises</th><th>Tokens</th></tr></thead>
+    <tbody>{% for s in st.agence.par_page %}<tr><td>{{ s.titre }}<br><code>{{ s.route }}</code></td><td>{{ s.libelle }}</td><td>{{ s.corrections }}</td><td>{{ s.reprises }}</td><td>{{ nombre(s.tokens) }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% endif %}
+</section>
+<p class="aide"><a href="/coulisses/statistiques">Statistiques des missions (coulisses de l'Atelier) →</a></p>
+{% endif %}
 {% endblock %}

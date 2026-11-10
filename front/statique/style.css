@@ -1885,3 +1885,29 @@ body.carte-plein-ecran { overflow: hidden; }
 
 /* Accueil SEO : domaines repérés par la veille */
 .accueil-domaines { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; }
+
+/* Cerveau SEO : onglets rangés en trois familles (explorer, produire, vérifier) ; l'agence a sa page */
+.onglets-cerveau { align-items: stretch; gap: 10px; }
+.onglets-groupe { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 6px 4px 12px; border: 1px solid var(--bordure); border-radius: 999px; background: var(--surface); }
+.onglets-groupe-nom { font-size: 11px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; color: var(--texte-pale); margin-right: 4px; }
+.onglets-groupe .onglet { border-color: transparent; padding: 6px 12px; }
+.onglets-cerveau .onglet-lien { margin-left: auto; color: var(--accent-fonce); border-color: var(--accent-bordure); }
+.onglets-cerveau .onglet-lien .icone { width: 15px; height: 15px; }
+
+/* Rapport de la semaine (agence SEO) */
+.onglets-semaines { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+.onglets-semaines .onglet { padding: 6px 12px; border: 1px solid var(--bordure); border-radius: 999px; color: var(--texte-doux); font-weight: 600; font-size: 13px; text-decoration: none; }
+.onglets-semaines .onglet.actif { background: var(--accent-doux); border-color: var(--accent-bordure); color: var(--texte); }
+.rapport-seo h3 { margin: 18px 0 6px; font-size: 14px; }
+.rapport-seo ul { margin: 4px 0 8px; padding-left: 18px; }
+.rapport-seo li { margin: 4px 0; line-height: 1.5; }
+.rapport-synthese { font-size: 15px; line-height: 1.6; max-width: 75ch; }
+.rapport-colonnes { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.rapport-recos { list-style: none; padding-left: 0 !important; }
+.rapport-recos li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid var(--bordure); border-radius: var(--rayon); }
+.rapport-recos li > span { display: grid; gap: 2px; }
+.rapport-recos li.retenue { border-color: var(--accent-bordure); background: var(--accent-doux); }
+.agence-rapports-lien { display: flex; align-items: center; justify-content: space-between; gap: 16px; color: var(--texte); text-decoration: none; }
+.agence-rapports-lien > span:first-child { display: grid; gap: 4px; }
+.agence-rapports-lien strong { display: inline-flex; align-items: center; gap: 6px; }
+.agence-rapports-lien:hover { text-decoration: none; border-color: var(--bordure-forte); }

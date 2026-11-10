@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icone, etat_vide, type_badge, statut_mission %}
+{% block titre %}Statistiques des missions{% endblock %}
+{% block sous_titre %}Coulisses de l’Atelier : ce que coûte et ce que donne chaque mission (tokens déclarés, temps des agents, corrections).{% endblock %}
+{% block largeur %}large{% endblock %}
+{% block contenu %}
+<div class="stats-haut">
+  <section class="carte stats-rapport">
+    <div class="stats-entete"><h2>{{ icone("sparkle") }}Bilan des missions</h2><span class="meta">{{ nb_mesurees }} mesurée{{ "s" if nb_mesurees > 1 }}</span></div>
+    <dl class="stats-cles">
+      <div><dt>Tokens déclarés</dt><dd>{{ nombre(total_tokens) }}</dd></div>
+      <div><dt>Lancements d'agents</dt><dd>{{ total_lancements }}</dd></div>
+      <div><dt>Temps des agents</dt><dd>{{ total_duree|duree }}</dd></div>
+      <div><dt>Corrections</dt><dd>{{ total_corrections }}</dd></div>
+      <div><dt>Sans correction</dt><dd>{{ (kpi.sans_correction ~ " %") if kpi.sans_correction is not none else "—" }}</dd></div>
+    </dl>
+    <p class="aide">Chiffres déclarés par les exécutions Codex. Le coût en euros n'est pas connu : l'usage passe par l'abonnement.</p>
+  </section>
+  <section class="carte stats-import">
+    <h2>{{ icone("warning-circle") }}Plafonds par mission</h2>
+    <p class="aide">Au-delà, le superviseur refuse l'étape suivante et la mission attend votre revue.</p>
+    <dl class="stats-cles stats-post-cles">
+      <div><dt>Tokens</dt><dd>{{ nombre(politique.max_reported_tokens) if politique.max_reported_tokens else "—" }}</dd></div>
+      <div><dt>Lancements</dt><dd>{{ politique.max_agent_runs or "—" }}</dd></div>
+      <div><dt>Alerte à</dt><dd>{{ politique.warning_percent or "—" }} %</dd></div>
+    </dl>
+  </section>
+</div>
+{% if lignes %}
+<div class="carte tableau">
+  <div class="stats-ligne stats-titres"><span>Mission</span><span>Tokens</span><span>Sortie</span><span>Cache</span><span>Lancements</span><span>Temps</span><span>Corrections</span><span>Étapes</span><span>Statut</span></div>
+  {% for f in lignes %}
+  <div class="stats-ligne">
+    <div class="stats-post"><div class="ligne-entete"><span class="meta">{{ f.fin|date_fr if f.fin else "—" }}</span>{{ type_badge(f.type) }}</div><a href="/missions/{{ f.id }}" class="extrait">{{ f.title }}</a></div>
+    <span class="chiffre" data-libelle="Tokens">{{ nombre(f.tokens) if f.tokens else "—" }}</span>
+    <span class="chiffre" data-libelle="Sortie">{{ nombre(f.sortie) if f.sortie else "—" }}</span>
+    <span class="chiffre" data-libelle="Cache">{{ (nombre(f.cache, 1) ~ " %") if f.cache is not none else "—" }}</span>
+    <span class="chiffre" data-libelle="Lancements">{{ f.lancements or "—" }}</span>
+    <span class="chiffre" data-libelle="Temps">{{ f.duree_s|duree }}</span>
+    <span class="chiffre" data-libelle="Corrections">{{ f.corrections }}</span>
+    <span class="chiffre" data-libelle="Étapes">{{ f.etapes|length }}</span>
+    <span class="stats-statut">{{ statut_mission(f) }}</span>
+  </div>
+  {% endfor %}
+</div>
+{% else %}{{ etat_vide("chart-bar", "Aucune mission", "Les chiffres apparaîtront après la première mission.", "/demande", "Nouvelle demande") }}{% endif %}
+{% endblock %}
