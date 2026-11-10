@@ -1911,3 +1911,26 @@ body.carte-plein-ecran { overflow: hidden; }
 .agence-rapports-lien > span:first-child { display: grid; gap: 4px; }
 .agence-rapports-lien strong { display: inline-flex; align-items: center; gap: 6px; }
 .agence-rapports-lien:hover { text-decoration: none; border-color: var(--bordure-forte); }
+
+/* Statistiques : barres classées (une teinte) et barre segmentée (parts d'un tout), skill dataviz */
+.barres-classees { display: grid; gap: 10px; }
+.barre-classee { display: grid; grid-template-columns: minmax(140px, 34%) 1fr auto; align-items: center; gap: 12px; }
+.barre-classee-nom { display: grid; gap: 1px; font-size: 13.5px; font-weight: 550; overflow-wrap: anywhere; }
+.barre-classee-nom small { font-size: 11.5px; font-weight: 400; color: var(--texte-doux); }
+.barre-classee .barre-piste { height: 12px; border-radius: 4px; background: var(--surface-douce); overflow: hidden; }
+.barre-classee .barre-piste i { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--accent); }
+.barre-classee .barre-valeur { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; min-width: 3ch; text-align: right; }
+@media (max-width: 640px) { .barre-classee { grid-template-columns: 1fr auto; } .barre-classee .barre-piste { grid-column: 1 / -1; grid-row: 2; } }
+.barre-segmentee { margin: 4px 0 8px; }
+.segment-barre { display: flex; gap: 2px; height: 28px; }
+.segment-bloc { display: flex; align-items: center; min-width: 3px; border-radius: 4px; padding-left: 8px; overflow: hidden; }
+.segment-bloc b { font-size: 12px; font-weight: 650; white-space: nowrap; }  /* blanc sur bleu et orange, presque noir sur les teintes claires */
+.segment-legende { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px 16px; margin: 12px 0 0; padding: 0; }
+.segment-legende li { display: grid; grid-template-columns: 10px 1fr auto auto; align-items: center; gap: 8px; font-size: 13px; }
+.segment-legende i { width: 10px; height: 10px; border-radius: 3px; }
+.segment-legende b { font-variant-numeric: tabular-nums; font-weight: 600; }
+.segment-legende small { color: var(--texte-doux); font-variant-numeric: tabular-nums; min-width: 4ch; text-align: right; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --part-1: #3987e5; --part-2: #d95926; --part-3: #199e70; --part-4: #c98500; --part-5: #d55181; } }
+:root[data-theme="dark"] { --part-1: #3987e5; --part-2: #d95926; --part-3: #199e70; --part-4: #c98500; --part-5: #d55181; }
+.stats-sous-titre { margin: 18px 0 10px; font-size: 13px; font-weight: 650; color: var(--texte-doux); }
+.stats-cout { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 8px 32px; }

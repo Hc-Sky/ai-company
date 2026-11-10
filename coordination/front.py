@@ -205,7 +205,9 @@ def accueil(request:Request):
     if seo and seo['search_console']['branchee']:
         series=seo['search_console']['series']
         g={'impressions':graphiques.colonnes_par_jour(series,'impressions','impressions'),'clics':graphiques.colonnes_par_jour(series,'clics','clics'),
-           'courbe':graphiques.courbe([(p['jour'],p['impressions']) for p in series],'impressions')}
+           'courbe':graphiques.courbe([(p['jour'],p['impressions']) for p in series],'impressions'),
+           'requetes':graphiques.barres_classees([{'nom':r['requete'],'valeur':r['impressions'],'detail':f"{r['route']} · {r['clics']} clic{'s' if r['clics']>1 else ''} · position {graphiques.nombre(r['position'],1)}"}
+                                                  for r in seo['search_console']['requetes']],'Impressions par recherche','impressions',6)}
     return rendre(request,'accueil.html','/',rapport_nouveau=bilans.a_consulter(),etat_erreur=erreur,data=data,liste=liste,maintenant=maintenant,seo=seo,erreur_seo=erreur_seo,g=g,
                   a_valider=[f for f in liste if f['status'] in ATTENTION],lecons=lessons.listing(db,'proposed'),sante=sante(erreur is None))
 
@@ -850,6 +852,15 @@ def statistiques(request:Request):
         series=stats['search_console']['series']
         g={'impressions':graphiques.colonnes_par_jour(series,'impressions','impressions'),'clics':graphiques.colonnes_par_jour(series,'clics','clics'),
            'courbe':graphiques.courbe([(p['jour'],p['impressions']) for p in series],'impressions')}
+        detail=lambda r:f"{r['clics']} clic{'s' if r['clics']>1 else ''} · position {graphiques.nombre(r['position'],1)}"
+        g['requetes']=graphiques.barres_classees([{'nom':r['requete'],'valeur':r['impressions'],'detail':detail(r)} for r in stats['requetes']],'Impressions par recherche','impressions')
+        g['pages']=graphiques.barres_classees([{'nom':r['route'],'valeur':r['impressions'],'detail':detail(r)} for r in stats['pages']],'Impressions par page','impressions')
+        mq=stats.get('marque') or {}
+        g['marque']=graphiques.barre_segmentee([{'nom':'Recherches du nom « La Belle Table »','valeur':mq.get('marque',0)},{'nom':'Autres recherches','valeur':mq.get('hors_marque',0)}],'Impressions par type de recherche','impressions')
+    if stats:
+        ag=stats['agence'];noms={'analyse':'Analyse','veille':'Veille','planning':'Planning','redaction':'Rédaction','relecture':'Relecture'}
+        g['cout']=graphiques.barre_segmentee([{'nom':noms.get(e['nom'],e['nom']),'valeur':e['tokens']} for e in ag['par_etape']],'Tokens par étape','tokens')
+        g['cout_pages']=graphiques.barres_classees([{'nom':s['titre'],'valeur':s['tokens'],'detail':f"{s['libelle']} · {s['corrections']} correction{'s' if s['corrections']>1 else ''}"} for s in ag['par_page']],'Tokens par page','tokens')
     return rendre(request,'statistiques.html','/statistiques',stats=stats,g=g)
 
 
