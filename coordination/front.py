@@ -268,7 +268,9 @@ def page_calendrier(request,semaine_demandee):
         agence=agence_seo.calendrier(lundi) if agence_seo.cerveau.BASE.is_file() else {}
     except Exception:agence={}  # l'agence ne doit jamais empêcher d'afficher les missions
     for j in jours:j['agence']=agence.get(j['date'],[])
-    return rendre(request,'calendrier.html','/calendrier',etat_erreur=erreur,data=data,liste=liste,jours=jours,lundi=lundi,aujourdhui=aujourdhui,cette_semaine=cette_semaine,
+    try:strategie=agence_seo.strategie(lundi) if agence_seo.cerveau.BASE.is_file() else None
+    except Exception:strategie=None
+    return rendre(request,'calendrier.html','/calendrier',etat_erreur=erreur,data=data,liste=liste,jours=jours,lundi=lundi,aujourdhui=aujourdhui,cette_semaine=cette_semaine,strategie=strategie,
                   precedente=lundi-timedelta(days=7),suivante=lundi+timedelta(days=7),en_cours=[f for f in liste if f['status'] in ACTIFS],brouillons=data.get('drafts',[]))
 
 
@@ -592,12 +594,25 @@ def exporter_plan_redaction():
 
 
 @router.post('/agence/lancer',dependencies=[Depends(garde)])
-def lancer_agence():
-    """Ouvre tout de suite le cycle de la semaine qui vient (sinon : dimanche 21 h). Les agents enchaînent seuls."""
+async def lancer_agence(request:Request):
+    """« Préparer la semaine maintenant », comme noctua : ouvre tout de suite le cycle de la semaine qui vient (sinon le dimanche
+    à 19 h). L'analyse part au prochain battement ; veille, planning et rédaction attendent la nuit."""
     from coordination import agence_seo
+    cible=un(await champs(request),'retour')
+    cible=cible if cible in {'/calendrier','/cerveau?vue=agence'} else '/cerveau?vue=agence'
     semaine=agence_seo.ouvrir_cycle()
-    if not semaine:return retour('/cerveau?vue=agence',erreur='Le cycle de cette semaine est déjà ouvert.')
-    return retour('/cerveau?vue=agence',info="Cycle ouvert : Nina planifie au prochain battement, puis rédacteur et relecteur enchaînent. Les pages arriveront dans « À valider ».")
+    if not semaine:return retour(cible,erreur='La semaine qui vient est déjà préparée ou en préparation.')
+    return retour(cible,info="Semaine en préparation : l'analyse des statistiques part maintenant ; veille, planning et rédaction tournent cette nuit. Les pages arriveront dans « À valider ».")
+
+
+@router.get('/agence/vignette/{ident}.png')
+def vignette_agence(request:Request,ident:str):
+    """La vignette d'une page de l'agence (capture de son aperçu réel), comme les visuels des posts dans le calendrier de noctua."""
+    from coordination import apercu_site
+    hote(request)
+    try:image=apercu_site.vignette(ident)
+    except (ValueError,OSError):raise HTTPException(404)
+    return FileResponse(image,media_type='image/png',headers={'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff'})
 
 
 @router.post('/agence/sujet/{ident}',dependencies=[Depends(garde)])

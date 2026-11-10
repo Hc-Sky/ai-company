@@ -5,8 +5,8 @@
 {% set dimanche = jours[-1].date %}
 {% block titre %}Calendrier{% endblock %}
 {% block largeur %}large{% endblock %}
-{% block sous_titre %}Les missions et le travail des agents, jour par jour, avec ce que l'agence SEO a programmé.{% endblock %}
-{% block actions %}<a href="/demande" class="btn btn-secondaire">{{ icone("plus") }}<span>Nouvelle demande</span></a>{% endblock %}
+{% block sous_titre %}Les pages, les publications et le travail des agents, jour par jour.{% endblock %}
+{% block actions %}<form method="post" action="/agence/lancer"><input type="hidden" name="retour" value="/calendrier"><button class="btn btn-secondaire">{{ icone("arrow-counter-clockwise") }}<span>Préparer la semaine maintenant</span></button></form>{% endblock %}
 {% block contenu %}
 {% if en_cours %}<div class="alerte-bloc alerte-info">{{ icone("info") }}<span>Travail en cours ({{ en_cours|length }} mission{{ "s" if en_cours|length > 1 }}) : la page se met à jour d'elle-même.</span></div>{% endif %}
 <div class="semaine-entete">
@@ -17,6 +17,12 @@
     <a href="/calendrier?semaine={{ suivante }}" class="btn-icone" aria-label="Semaine suivante" title="Semaine suivante">{{ icone("caret-right") }}</a>
   </nav>
 </div>
+{% if strategie %}
+<details class="carte strategie">
+  <summary>{{ icone("sparkle") }}<span>Planning de la semaine</span><span class="meta">{% if strategie.planifie_le %}planifié le {{ strategie.planifie_le|date_fr }}{% endif %}{% if strategie.identifiant %} · {{ strategie.identifiant }}{% endif %}</span></summary>
+  <div class="revue-texte">{% for s in strategie.sujets %}<p><strong>{{ s.route }}</strong> — {{ s.pourquoi }}<br><span class="meta">Angle : {{ s.angle }}</span></p>{% endfor %}</div>
+</details>
+{% endif %}
 <span hx-get="/calendrier?semaine={{ lundi }}" hx-trigger="every 30s" hx-select="#semaine" hx-target="#semaine" hx-swap="outerHTML" hidden></span>
 <div class="semaine" id="semaine">
 {% for jour in jours %}
@@ -32,13 +38,26 @@
       </a>
     {% endfor %}
     {% for x in jour.agence %}
-      <a href="{{ x.lien }}" class="carte-jour carte-agence agence-{{ x.genre }}{{ ' attente' if x.etapes|selectattr('statut', 'equalto', 'attente')|list }}">
-        <span class="carte-jour-haut"><span class="heure">{{ x.debut.strftime("%H:%M") }}{% if x.fin.strftime("%H:%M") != x.debut.strftime("%H:%M") %} – {{ x.fin.strftime("%H:%M") }}{% endif %}</span><span class="carte-jour-id"{% if x.tokens %} title="{{ nombre(x.tokens) }} tokens"{% endif %}>Agence SEO</span></span>
-        <span class="carte-jour-titre">{{ x.titre }}</span>
-        <span class="etapes-mini">{% for e in x.etapes %}<span class="etape-mini s-{{ e.statut }}">{{ e.nom }}{% if e.nombre > 1 %} ×{{ e.nombre }}{% endif %}</span>{% endfor %}</span>
+      {% if x.genre == "page" %}
+      <a href="{{ x.lien }}" class="element-pub{% if x.pret %} pret{% endif %}">
+        <div class="element-apercu{% if not x.vignette %} sans-image{% endif %}">
+          {% if x.vignette %}<img src="{{ x.vignette }}" alt="Aperçu de la page {{ x.route }}" loading="lazy">{% else %}<span class="apercu-vide">{{ icone("pencil-simple-line") }}</span>{% endif %}
+        </div>
+        <div class="element-corps">
+          <div class="element-ligne"><span class="heure">{{ x.quand.strftime("%H:%M") }}</span><span class="badge">Page</span></div>
+          <p class="element-texte">{{ x.titre }}</p>
+          <span class="statut statut-{{ x.classe }}">{{ x.libelle }}</span>
+        </div>
       </a>
+      {% else %}
+      {% if x.lien %}<a href="{{ x.lien }}" class="element-tache">{% else %}<div class="element-tache prevu" title="Lancé automatiquement par le superviseur">{% endif %}
+        <span class="heure">{{ x.quand.strftime("%H:%M") }}</span>
+        <span class="element-tache-nom">{{ x.titre }}</span>
+        <span class="element-tache-agent">{{ x.agent }} · {{ x.etat }}</span>
+      {% if x.lien %}</a>{% else %}</div>{% endif %}
+      {% endif %}
     {% endfor %}
-    {% if not jour.elements and not jour.agence %}<p class="jour-vide">Rien ce jour</p>{% endif %}
+    {% if not jour.elements and not jour.agence %}<p class="jour-vide">Rien de prévu</p>{% endif %}
     </div>
   </section>
 {% endfor %}

@@ -155,7 +155,7 @@
     <div class="prochaines">
     {% for e in ag.prochaines %}
       <a href="{{ e.lien }}" class="prochaine">
-        <span class="prochaine-apercu">{{ icone("pencil-simple-line") }}</span>
+        <span class="prochaine-apercu">{% if e.vignette %}<img src="{{ e.vignette }}" alt="" loading="lazy">{% else %}{{ icone("pencil-simple-line") }}{% endif %}</span>
         <span class="prochaine-texte"><strong>{% if e.etat == "programmee" %}{{ JOURS[e.quand.weekday()]|capitalize }} {{ e.quand.strftime("%d/%m · %H:%M") }}{% else %}{{ e.titre|truncate(48) }}{% endif %}</strong>
           {% if e.etat == "programmee" %}<span class="meta">{{ e.titre|truncate(48) }}</span>{% else %}<span class="statut statut-attente">À valider</span>{% endif %}</span>
       </a>
