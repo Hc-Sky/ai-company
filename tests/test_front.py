@@ -38,7 +38,7 @@ class FrontTests(unittest.TestCase):
 
     def test_pages_affichees_avec_les_donnees_reelles_et_echappees(self):
         with patch('coordination.library.data',return_value={'documents':[{'origin':'catalogue','name':'Menu','extension':'MD','created':'2026-10-01'}]}):
-            for path in ['/','/a-valider','/calendrier','/livrables','/missions/'+IID,'/agents','/statistiques','/lecons','/demande','/bibliotheque','/recherche?q=traiteurs','/historique','/reglages']:
+            for path in ['/','/coulisses','/a-valider','/calendrier','/livrables','/missions/'+IID,'/agents','/statistiques','/lecons','/demande','/bibliotheque','/recherche?q=traiteurs','/historique','/reglages']:
                 response=self.client.get(path);self.assertEqual(response.status_code,200,path);self.assertIn("L'Atelier",response.text,path)
                 self.assertIn("frame-ancestors 'none'",response.headers['content-security-policy'])
         page=self.client.get('/a-valider').text
@@ -219,7 +219,7 @@ class FrontTests(unittest.TestCase):
             with patch.object(bilan,'analyser',return_value=(analyse,{})):bilan.construire(date(2026,10,26),[],[])
             page=self.client.get('/bilan');self.assertIn('Rapport de la semaine du 26/10/2026',page.text);self.assertIn('/bilan/2026-10-26.pdf',page.text)
             self.assertIn('/bilan/2026-10-26/adopter',page.text);self.assertIn('À vous d\'agir',page.text);self.assertIn('/bilan/2026-10-26/parcours',page.text)
-            self.assertIn('Nouveau rapport à consulter',self.client.get('/').text);self.assertEqual(self.client.get('/direct').json()['nb_rapport'],1)
+            self.assertIn('Nouveau rapport à consulter',self.client.get('/coulisses').text);self.assertEqual(self.client.get('/direct').json()['nb_rapport'],1)
             for etape in ['semaine','missions','bien','coince','decisions','fin','inconnue']:
                 page=self.client.get('/bilan/2026-10-26/parcours?etape='+etape);self.assertEqual(page.status_code,200,etape)
             self.assertIn('Adopter la sélection',self.client.get('/bilan/2026-10-26/parcours?etape=decisions').text)

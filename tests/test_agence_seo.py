@@ -197,6 +197,18 @@ class AgenceTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 sv.projet()
 
+    def test_accueil_seo(self):
+        from coordination import accueil_seo
+        self.planning();self.faire('redaction', bonne_page());self.faire('relecture', {'verdict': 'PASS', 'findings': []})
+        d = accueil_seo.donnees()
+        self.assertFalse(d['search_console']['branchee'])  # rien d'inventé sans Search Console
+        self.assertEqual((d['site']['creees_par_l_agence'], d['agence']['bilan']['a_valider']), (0, 1))
+        self.assertEqual(d['agence']['rapports']['analyse']['contenu']['synthese'], ANALYSE['synthese'])
+        [carte] = a.a_valider();a.valider(carte['id'], '2099-01-06T09:00:00+01:00')
+        d = accueil_seo.donnees()
+        self.assertEqual(d['site']['creees_par_l_agence'], 1)
+        self.assertEqual([(x['etat'], x['titre']) for x in d['agence']['prochaines']], [('programmee', bonne_page()['h1'])])
+
     def test_echecs_techniques_bornes(self):
         self.planning()
         for _ in range(a.MAX_ESSAIS):

@@ -188,6 +188,24 @@ def sante(en_ligne):
 
 @router.get('/')
 def accueil(request:Request):
+    """Comme noctua : le site et le SEO d'abord (Search Console, pages, agence SEO) ; le fonctionnement de l'Atelier est dans /coulisses."""
+    data,erreur=instantane();liste=tableau.fiches(travail(data));db=portal.lessons_db()
+    maintenant=datetime.now(PARIS);seo=None;erreur_seo=None;g={}
+    try:
+        from coordination import accueil_seo
+        seo=accueil_seo.donnees()
+    except Exception as exc:erreur_seo=type(exc).__name__+' : '+str(exc)[:200]  # le SEO ne doit jamais empêcher d'ouvrir l'Atelier
+    if seo and seo['search_console']['branchee']:
+        series=seo['search_console']['series']
+        g={'impressions':graphiques.colonnes_par_jour(series,'impressions','impressions'),'clics':graphiques.colonnes_par_jour(series,'clics','clics'),
+           'courbe':graphiques.courbe([(p['jour'],p['impressions']) for p in series],'impressions')}
+    return rendre(request,'accueil.html','/',rapport_nouveau=bilans.a_consulter(),etat_erreur=erreur,data=data,liste=liste,maintenant=maintenant,seo=seo,erreur_seo=erreur_seo,g=g,
+                  a_valider=[f for f in liste if f['status'] in ATTENTION],lecons=lessons.listing(db,'proposed'),sante=sante(erreur is None))
+
+
+@router.get('/coulisses')
+def coulisses(request:Request):
+    """L'ancien accueil : le fonctionnement de l'Atelier (missions, tokens, temps des agents, activité), pour qui veut suivre la machine."""
     data,erreur=instantane();rows=travail(data);liste=tableau.fiches(rows);db=portal.lessons_db()
     maintenant=datetime.now(PARIS);actives=lessons.listing(db,'approved')
     limite=(maintenant-timedelta(days=maintenant.weekday()+7)).isoformat()
@@ -195,7 +213,7 @@ def accueil(request:Request):
     valides=[f for f in liste if f['status']=='APPROVED']
     star=valides[0] if valides else None
     etats=etats_agents(data,liste)
-    return rendre(request,'accueil.html','/',rapport_nouveau=bilans.a_consulter(),etat_erreur=erreur,data=data,liste=liste,maintenant=maintenant,a_valider=[{**f,'apercu':tableau.apercu(f['job'])} for f in a_decider],en_cours=[f for f in liste if f['status'] in ACTIFS],
+    return rendre(request,'coulisses.html','/coulisses',rapport_nouveau=bilans.a_consulter(),etat_erreur=erreur,data=data,liste=liste,maintenant=maintenant,a_valider=[{**f,'apercu':tableau.apercu(f['job'])} for f in a_decider],en_cours=[f for f in liste if f['status'] in ACTIFS],
                   lecons=lessons.listing(db,'proposed'),nb_lecons_actives=len(actives),activite=tableau.fil(liste,[*lessons.listing(db,'proposed'),*actives]),agents=[e for e in etats if e['etat']!='repos'],
                   bilan=tableau.bilan(liste,maintenant,sum((l.get('decided_at') or '')>=limite for l in actives)),kpi=tableau.indicateurs(liste),g=tableau.graphiques_accueil(liste),
                   star=star,star_apercu=tableau.apercu(star['job']) if star else None,

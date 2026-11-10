@@ -6,6 +6,7 @@
 {% set q = bandeau.quota %}
 <div class="reglages-grille">
   {% for chemin, nom_icone, titre, texte, compteur in (
+      ("/coulisses", "chart-bar", "Coulisses de l'Atelier", "Le fonctionnement de la machine : missions, tokens, temps des agents, activité.", None),
       ("/bibliotheque", "images", "Bibliothèque", "Vos apports, les rendus des agents et la mémoire de chaque activité.", None),
       ("/historique", "clock-counter-clockwise", "Historique", "Les missions validées, refusées ou fermées.", nb_historique),
       ("/cerveau?vue=controles", "check-circle", "Contrôles du cerveau", "Lignes perdues à l'import, index de recherche, cohérence des silos.", None),
@@ -16,7 +17,7 @@
   </a>
   {% endfor %}
 
-  <div class="carte reglage reglage-etat" style="--i: 4">
+  <div class="carte reglage reglage-etat" style="--i: 5">
     <span class="reglage-icone">{{ icone("chart-bar") }}</span>
     <span>
       <strong>Abonnement Codex{% if q.formule %}<span class="compteur">{{ q.formule|capitalize }}</span>{% endif %}</strong>

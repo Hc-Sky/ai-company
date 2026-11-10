@@ -1,0 +1,94 @@
+"""L'accueil de l'Atelier, comme celui de noctua : le site et le SEO d'abord (Search Console, pages, agence SEO).
+
+noctua montre les abonnés, les vues et le post star ; ici : clics, impressions et position de la semaine, les pages du
+site, ce que les gens cherchent, le rapport de l'analyste, la veille, le travail des agents et les prochaines
+publications. Tout est lu sans modèle, dans le cerveau. Le fonctionnement de l'Atelier (missions, tokens, durées) est
+dans les coulisses (/coulisses).
+"""
+from datetime import date, datetime, timedelta, timezone
+import json
+
+from coordination import agence_seo as a, cerveau
+
+JOURS_GRAPHIQUE = 28
+
+
+def _ecart(actuel, avant):
+    return None if actuel is None or avant is None else round(actuel - avant, 1) if isinstance(actuel, float) or isinstance(avant, float) else actuel - avant
+
+
+def search_console(chemin=None):
+    """La semaine (7 derniers jours de données contre les 7 d'avant), les séries par jour et ce que les gens cherchent."""
+    from coordination import agence_rapports, google_seo
+    etat = google_seo.etat(chemin)
+    if etat.get('derniere_collecte'):  # horodatage local sans fuseau : ramené à Paris pour l'affichage « il y a… »
+        moment = datetime.fromisoformat(etat['derniere_collecte'])
+        etat['derniere_collecte'] = (moment if moment.tzinfo else moment.replace(tzinfo=a.PARIS)).isoformat()
+    if not etat['lignes']:
+        return {'etat': etat, 'branchee': False}
+    with agence_rapports.connecter(chemin) as db:
+        semaine = agence_rapports._semaine_gsc(db)
+        fin = date.fromisoformat(etat['donnees_au'])
+        debut = max(date.fromisoformat(etat['donnees_du']), fin - timedelta(days=JOURS_GRAPHIQUE - 1))
+        lignes = {r['date']: dict(r) for r in db.execute('SELECT date, sum(clics) AS clics, sum(impressions) AS impressions, '
+                                                          'round(sum(position*impressions)/max(sum(impressions),1), 1) AS position '
+                                                          'FROM gsc_ligne WHERE date BETWEEN ? AND ? GROUP BY date', (debut.isoformat(), fin.isoformat()))}
+    jours = [debut + timedelta(days=i) for i in range((fin - debut).days + 1)]
+    series = [{'jour': j, 'date': j.strftime('%d/%m'), 'clics': (lignes.get(j.isoformat()) or {}).get('clics') or 0,
+               'impressions': (lignes.get(j.isoformat()) or {}).get('impressions') or 0} for j in jours]
+    s, p = semaine['actuelle'], semaine['precedente']
+    return {'etat': etat, 'branchee': True, 'semaine': semaine, 'series': series,
+            'ecarts': {'clics': _ecart(s['clics'], p['clics']), 'impressions': _ecart(s['impressions'], p['impressions']),
+                       'position': _ecart(s['position'], p['position']), 'requetes': _ecart(s['requetes'], p['requetes'])},
+            'requetes': semaine['requetes'][:8], 'pages': semaine['pages'][:6]}
+
+
+def site(chemin=None):
+    """Les pages du nouveau site : prêtes au lancement, textes validés, créées par l'agence."""
+    with a.connecter(chemin) as db:
+        lancement = db.execute("SELECT count(*) FROM ref_page WHERE statut='a_construire' AND optionnelle=0 AND coalesce(publication, 'lancement')='lancement'").fetchone()[0]
+        contenus = db.execute("SELECT count(*) FROM decision WHERE genre='contenu'").fetchone()[0]
+        creees = db.execute("SELECT count(*) FROM decision WHERE genre='creation'").fetchone()[0]
+        vision = db.execute("SELECT count(*) FROM ref_page WHERE statut='vision'").fetchone()[0]
+    return {'pages': lancement, 'contenus': contenus, 'creees_par_l_agence': creees, 'a_creer': vision}
+
+
+def agence(instant=None, chemin=None):
+    """La semaine de l'agence (depuis lundi), son travail en cours ou programmé, ses rapports et ses publications."""
+    from coordination import agence_rapports, creneaux, quota_codex
+    instant = instant or datetime.now(a.PARIS)
+    lundi = (instant - timedelta(days=instant.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
+    depuis = lundi.astimezone(timezone.utc).isoformat()  # les horodatages de l'agence sont en UTC
+    with a.connecter(chemin) as db:
+        etapes = [dict(r) for r in db.execute('SELECT * FROM agence_etape WHERE debut >= ? ORDER BY debut', (depuis,))]
+        sujets = [dict(r) for r in db.execute('SELECT * FROM agence_sujet ORDER BY maj_le DESC')]
+        dernier = db.execute('SELECT semaine FROM agence_cycle ORDER BY semaine DESC LIMIT 1').fetchone()
+        titres = dict(db.execute('SELECT route, titre FROM ref_page').fetchall())
+    for s in sujets:
+        s['titre'] = (json.loads(s['page']).get('h1') if s['page'] else None) or titres.get(s['route']) or s['route']
+    bilan = {'proposees': sum(1 for s in sujets if s['cree_le'] >= depuis), 'validees': sum(1 for s in sujets if s['statut'] == 'valide' and (s['decide_le'] or '') >= depuis),
+             'a_valider': sum(1 for s in sujets if s['statut'] == 'a_valider'), 'etapes': len(etapes), 'echecs': sum(1 for e in etapes if e['statut'] == 'echec'),
+             'tokens': sum(e['tokens'] or 0 for e in etapes)}
+    quota = quota_codex.actuel()
+    travail = [{'role': a.ETAPES[e['nom']][0], 'quoi': e['nom'], 'etat': 'en_cours'} for e in etapes if e['statut'] == 'en_cours']
+    par_id = {s['id']: s for s in sujets}
+    for e in a.etapes_a_faire(chemin):
+        maintenant_ok = creneaux.peut_lancer(e['creneau'], e['echeance'], instant, quota)
+        travail.append({'role': a.ETAPES[e['nom']][0], 'quoi': (par_id[e['sujet']]['titre'] if e['sujet'] in par_id else e['nom']), 'etat': 'attente' if maintenant_ok else 'nuit'})
+    prochaines = sorted(({'quand': datetime.fromisoformat(s['publier_le']), 'titre': s['titre'], 'route': s['route'], 'etat': 'programmee', 'lien': '/cerveau?vue=agence'}
+                         for s in sujets if s['statut'] == 'valide' and s['publier_le'] and datetime.fromisoformat(s['publier_le']) >= instant), key=lambda x: x['quand'])
+    attente = [{'quand': datetime.fromisoformat(s['maj_le']).astimezone(a.PARIS), 'titre': s['titre'], 'route': s['route'], 'etat': 'a_valider', 'lien': f"/a-valider#agence-{s['id']}"}
+               for s in sujets if s['statut'] == 'a_valider']
+    rapports = None
+    if dernier:
+        rapports = {'semaine': dernier['semaine'], 'analyse': agence_rapports.rapport(dernier['semaine'], 'analyse', chemin), 'veille': agence_rapports.rapport(dernier['semaine'], 'veille', chemin)}
+    etat = 'pause' if creneaux.quota_atteint(instant, quota) else ('nuit' if creneaux.periode_nuit(instant) else 'active')
+    return {'bilan': bilan, 'travail': travail[:6], 'prochaines': (attente + prochaines)[:6], 'rapports': rapports, 'etat': etat,
+            'prochain_cycle': a.prochaine_ouverture(instant, chemin), 'a_valider': [s for s in sujets if s['statut'] == 'a_valider']}
+
+
+def donnees(chemin=None):
+    """Tout l'accueil SEO ; sans cerveau (installation neuve, tests), un accueil vide mais lisible."""
+    if not (chemin or cerveau.BASE).is_file():
+        return None
+    return {'search_console': search_console(chemin), 'site': site(chemin), 'agence': agence(chemin=chemin)}

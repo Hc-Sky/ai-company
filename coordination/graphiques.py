@@ -166,3 +166,48 @@ def legende_formats(formats: set[str]) -> Markup:
     elements = [f'<span class="legende-element"><i style="background:{couleur(f)}"></i>{NOMS_FORMATS[f]}</span>'
                 for f in COULEURS_FORMATS if f in formats]
     return Markup('<div class="legende">' + "".join(elements) + "</div>") if len(elements) > 1 else Markup("")
+
+
+def colonnes_par_jour(points: list[dict], valeur: str, libelle: str) -> Markup:
+    """Une colonne par jour, une seule série (couleur d'accent, nommée par le titre du bloc : pas de légende).
+    Info-bulle par jour, valeur maximale indiquée, un jour sur deux en abscisse au-delà de 14 jours."""
+    if not points or not any(p[valeur] for p in points):
+        return Markup("")
+    ticks = graduations(max(p[valeur] or 0 for p in points))
+    bas, haut = HAUTEUR - MARGE_BAS, MARGE_HAUT
+    echelle = lambda v: bas - (v / ticks[-1]) * (bas - haut)  # noqa: E731
+    bande = (LARGEUR - MARGE_GAUCHE - MARGE_DROITE) / len(points)
+    largeur = min(24, bande * 0.62)
+    parties = _axe_y(ticks, echelle)
+    for i, p in enumerate(points):
+        v = p[valeur] or 0
+        x = MARGE_GAUCHE + i * bande + (bande - largeur) / 2
+        info = f'{p["date"]} · {nombre(v)} {libelle}'
+        parties.append(f'<g class="g-marque"><title>{escape(info)}</title>'
+                       f'<rect x="{x - 4:.1f}" y="{haut}" width="{largeur + 8:.1f}" height="{bas - haut}" fill="transparent"/>'
+                       + (f'<path d="{_barre_verticale(x, echelle(v), largeur, bas - echelle(v))}" style="fill:var(--accent)"/>' if v else '') + '</g>')
+        if len(points) <= 14 or i % 2 == 0:
+            parties.append(f'<text x="{x + largeur / 2:.1f}" y="{HAUTEUR - 10}" text-anchor="middle" class="g-axe">{p["date"]}</text>')
+    maximum = max(range(len(points)), key=lambda i: points[i][valeur] or 0)
+    xm = MARGE_GAUCHE + maximum * bande + bande / 2
+    parties.append(f'<text x="{xm:.1f}" y="{echelle(points[maximum][valeur] or 0) - 6:.1f}" text-anchor="middle" class="g-valeur">{nombre(points[maximum][valeur] or 0)}</text>')
+    parties.append(f'<line x1="{MARGE_GAUCHE}" x2="{LARGEUR - MARGE_DROITE}" y1="{bas}" y2="{bas}" class="g-base"/>')
+    return _cadre(f"{libelle} par jour", parties)
+
+
+def courbe(points: list[tuple], unite: str) -> Markup:
+    """Petite courbe sans axe pour une tuile d'indicateur (un point par jour), comme celle des abonnés de noctua."""
+    if len(points) < 2:
+        return Markup("")
+    largeur, hauteur, marge = 200, 44, 4
+    valeurs = [n for _, n in points]
+    bas, haut = min(valeurs), max(valeurs)
+    etendue = (haut - bas) or 1
+    x = lambda i: marge + i * (largeur - 2 * marge) / (len(points) - 1)  # noqa: E731
+    y = lambda v: hauteur - marge - (v - bas) / etendue * (hauteur - 2 * marge)  # noqa: E731
+    trace = " ".join(f"{'M' if i == 0 else 'L'}{x(i):.1f},{y(v):.1f}" for i, v in enumerate(valeurs))
+    titre = f"{nombre(valeurs[0])} → {nombre(valeurs[-1])} {unite} par jour, sur {len(points)} jours"
+    return Markup(f'<svg class="courbe-abonnes" viewBox="0 0 {largeur} {hauteur}" preserveAspectRatio="none" role="img" '
+                  f'aria-label="{escape(titre)}"><title>{escape(titre)}</title>'
+                  f'<path d="{trace}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" '
+                  f'stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>')
