@@ -43,6 +43,21 @@
         <label class="agence-date"><span>Publication prévue</span><input type="datetime-local" name="publier_le" value="{{ s.creneau[:16] }}"></label>
         <button class="btn btn-primaire">{{ icone("check") }}<span>Valider</span></button>
       </form>
+      <details class="refus modif">
+        <summary class="btn btn-secondaire">{{ icone("pencil-simple-line") }}<span>Demander une modification</span></summary>
+        <form method="post" action="/agence/sujet/{{ s.id }}/modifier" class="champ" hx-boost="false">
+          <label for="modif-agence-{{ s.id }}">Ce qu'il faut changer</label>
+          <textarea id="modif-agence-{{ s.id }}" name="consignes" required minlength="4" rows="3" maxlength="1000" placeholder="Ex. raccourcir le chapô, parler davantage de la présentation, ajouter une question sur la livraison…"></textarea>
+          <div class="segments" role="radiogroup" aria-label="Ce qui est refait">
+            <label class="segment"><input type="radio" name="portee" value="texte" checked><span>Le texte seulement</span></label>
+            <label class="segment"><input type="radio" name="portee" value="tout"><span>L'angle et le texte</span></label>
+          </div>
+          <label class="case"><input type="checkbox" name="tout_de_suite" value="oui"><span>Tout de suite (sinon cette nuit)</span></label>
+          <label class="case"><input type="checkbox" name="en_regle" value="oui"><span>En faire aussi une règle pour les prochaines pages</span></label>
+          <p class="aide">Ce n'est pas un refus : pas de leçon tirée, rien à la corbeille. La page est remplacée par une nouvelle version, à valider. « L'angle et le texte » : Nina revoit d'abord le brief, puis le rédacteur réécrit.</p>
+          <button class="btn btn-primaire">Envoyer la demande</button>
+        </form>
+      </details>
       <details class="refus">
         <summary class="btn btn-secondaire">{{ icone("x") }}<span>Refuser</span></summary>
         <form method="post" action="/agence/sujet/{{ s.id }}" class="champ" hx-boost="false">

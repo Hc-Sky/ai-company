@@ -66,6 +66,8 @@ class AgenceTests(unittest.TestCase):
             ar.enregistrer(e['semaine'], 'veille', contenu, donnees, alertes);a.avancer_cycle(e['semaine'], 'veille')
         elif nom == 'planning':
             a.creer_sujets(e['semaine'], a.lire_planning(reponse, a.candidats_avec_fiche()))
+        elif nom == 'rebrief':
+            a.recevoir_brief(e['sujet'], reponse)
         elif nom == 'redaction':
             a.recevoir_page(e['sujet'], reponse)
         else:
@@ -258,6 +260,31 @@ class AgenceTests(unittest.TestCase):
         a.abandonner(carte['id'])
         [x] = corbeille.elements();self.assertEqual((x['motif'], x['analyse']), ('abandonne', 'non_requise'))
         corbeille.restaurer(x['id']);self.assertEqual(a.sujet(carte['id'])['statut'], 'a_valider')
+
+    def test_demander_une_modification_comme_noctua(self):
+        from coordination import corbeille
+        self.planning();self.faire('redaction', bonne_page());self.faire('relecture', {'verdict': 'PASS', 'findings': []})
+        [carte] = a.a_valider();avant = lessons.pending_count(a.LECONS)
+        with self.assertRaises(ValueError):
+            a.modifier(carte['id'], 'x')
+        self.assertIsNone(a.modifier(carte['id'], 'Raccourcir le chapô'))
+        s = a.sujet(carte['id'])
+        self.assertEqual(s['statut'], 'a_modifier')
+        self.assertEqual((lessons.pending_count(a.LECONS), corbeille.nombre()), (avant, 0))  # pas un refus : ni leçon tirée, ni corbeille
+        self.assertEqual(a.etapes_a_faire()[0]['creneau'], 'nuit')
+        self.assertIn('Demande de modification de l\'utilisateur (ce n\'est pas un refus)', a.consigne_redaction(s, a.fiche(NOUVELLE)))
+        self.assertIn('Raccourcir le chapô', a.consigne_redaction(s, a.fiche(NOUVELLE)))
+        self.faire('redaction', bonne_page(h1='Plateau apéro chic, version retouchée'));self.faire('relecture', {'verdict': 'PASS', 'findings': []})
+        [carte] = a.a_valider();self.assertEqual(carte['page']['h1'], 'Plateau apéro chic, version retouchée')
+        # « L'angle et le texte », tout de suite, en règle : Nina revoit le brief en journée, puis le rédacteur réécrit.
+        lecon = a.modifier(carte['id'], 'Viser plutôt les réceptions en entreprise', 'tout', immediat=True, en_regle=True)
+        self.assertEqual([l['id'] for l in lessons.listing(a.LECONS, 'approved')], [lecon])
+        [e] = a.etapes_a_faire();self.assertEqual((e['nom'], e['creneau']), ('rebrief', 'jour'))
+        self.assertIn('Viser plutôt les réceptions en entreprise', a.consigne_rebrief(a.sujet(carte['id']), a.fiche(NOUVELLE)))
+        self.faire('rebrief', {'sujets': [{'route': NOUVELLE, 'pourquoi': 'demande', 'intention': 'réception d’entreprise', 'angle': 'entreprise',
+                                            'plan': ['Pour vos équipes'], 'points': ['livraison'], 'liens': [PILIER], 'bouton': 'Demander un devis'}]})
+        s = a.sujet(carte['id'])
+        self.assertEqual((s['statut'], json.loads(s['brief'])['angle']), ('a_modifier', 'entreprise'))
 
     def test_echecs_techniques_bornes(self):
         self.planning()
