@@ -58,7 +58,7 @@ def cerveau_seo(chemin=None, plan_fichier=None):
     exporte = None
     if fichier.is_file():
         p = json.loads(fichier.read_text())
-        a_jour = all(({k: x.get(k) for k in ('route', 'h1', 'title', 'description')} in [{k: y.get(k) for k in ('route', 'h1', 'title', 'description')} for y in p['pages']]) for x in lancement)
+        a_jour = all(({k: x.get(k) for k in ('route', 'titre', 'h1', 'title', 'description', 'contenu')} in [{k: y.get(k) for k in ('route', 'titre', 'h1', 'title', 'description', 'contenu')} for y in p['pages']]) for x in lancement)
         exporte = {'genere_le': p.get('genere_le'), 'a_jour': a_jour}
     return {'pages_au_lancement': len(lancement), 'avec_h1': sum(1 for p in lancement if p['h1']), 'avec_title': sum(1 for p in lancement if p['title']),
             'avec_description': sum(1 for p in lancement if p['description']), 'decisions': decisions, 'derniere_decision': derniere_decision, 'anomalies': anomalies,
