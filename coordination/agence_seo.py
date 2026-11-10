@@ -28,7 +28,7 @@ PARIS = ZoneInfo('Europe/Paris')
 PRIVE = ROOT / '.runtime/agence-seo'
 LECONS = ROOT / '.runtime/missions/lessons.sqlite'
 CONTEXTE = 'la-belle-table'
-PROJET = 'La Belle Table — SEO'
+PROJET = 'Agence SEO — La Belle Table'  # projet Paperclip propre à l'agence : jamais dans la boîte de réception des missions
 
 PAGES_PAR_SEMAINE = 2
 HEURE_PLANNING = 19  # dimanche, heure de Paris : ouverture du cycle et analyse (comme noctua) ; veille et planning la nuit
@@ -593,7 +593,7 @@ def vue(chemin=None):
         s['titre'] = titres.get(s['route']);s['libelle'] = LIBELLES.get(s['statut'], s['statut']);s['reprises'] = len(json.loads(s['reprises']))
     for e in etapes:
         e['role'] = ETAPES[e['nom']][0]
-    prochain = datetime.combine(date.fromisoformat(semaine_cible()) - timedelta(days=1), datetime.min.time(), PARIS).replace(hour=HEURE_PLANNING)
+    prochain = prochaine_ouverture(chemin=chemin)
     from coordination import creneaux, quota_codex
     instant, quota = datetime.now(PARIS), quota_codex.actuel()
     attente = []
@@ -607,7 +607,7 @@ def vue(chemin=None):
         s = cycles[0]['semaine']
         rapports = {'semaine': s, 'analyse': agence_rapports.rapport(s, 'analyse', chemin), 'veille': agence_rapports.rapport(s, 'veille', chemin)}
     return {'rapports': rapports, 'attente': attente, 'nuit': f"{creneaux.NUIT_DEBUT:%H} h à {creneaux.LIBRE:%H} h", 'cycles': cycles, 'sujets': sujets, 'etapes': etapes, 'en_cours': next((e for e in etapes if e['statut'] == 'en_cours'), None),
-            'candidats': candidats(chemin), 'prochain_cycle': prochain.isoformat(), 'semaine_cible': semaine_cible(),
+            'candidats': candidats(chemin), 'prochain_cycle': prochain.isoformat() if prochain else None, 'semaine_cible': semaine_cible(),
             'reglages': {'pages_par_semaine': PAGES_PAR_SEMAINE, 'corrections': MAX_CORRECTIONS, 'reprises': MAX_REPRISES, 'plafond': PLAFOND_TOKENS_SEMAINE},
             'a_valider': sum(1 for s in sujets if s['statut'] == 'a_valider')}
 
@@ -649,3 +649,68 @@ def candidats_avec_fiche(chemin=None):
         sortie.append({**c, 'liens_permis': f['liens_permis'], 'pages_soeurs': f['pages_soeurs'], 'variantes_placees': f['variantes_placees'],
                        'search_console': f['search_console'], 'concurrents_classes': f['concurrents_classes'], 'bouton': f['bouton']})
     return sortie
+
+
+# Le calendrier de l'Atelier ------------------------------------------------------------------------------------------
+
+def prochaine_ouverture(instant=None, chemin=None):
+    """Le prochain dimanche 19 h où un cycle s'ouvrira : celui dont la semaine n'est pas déjà ouverte (un cycle lancé à la main
+    d'avance remplace celui de son dimanche)."""
+    instant = instant or datetime.now(PARIS)
+    with connecter(chemin) as db:
+        ouvertes = {r[0] for r in db.execute('SELECT semaine FROM agence_cycle')}
+    jour = instant.date()
+    for _ in range(5):
+        semaine = semaine_cible(jour)
+        dimanche = datetime.combine(date.fromisoformat(semaine) - timedelta(days=1), datetime.min.time(), PARIS).replace(hour=HEURE_PLANNING)
+        if semaine not in ouvertes and dimanche >= instant - timedelta(hours=5):
+            return dimanche
+        jour = date.fromisoformat(semaine)
+    return None
+
+def calendrier(lundi, chemin=None, instant=None):
+    """Ce que l'agence a fait et ce qu'elle a programmé, jour par jour, pour la semaine qui commence `lundi` (date).
+    Passages des agents à leur heure ; à venir : prochaine ouverture du cycle (dimanche 19 h) et étapes en attente,
+    à l'heure où leur créneau les laissera partir ; pages à valider ; publications prévues."""
+    from coordination import creneaux, quota_codex
+    instant = instant or datetime.now(PARIS)
+    jours = {lundi + timedelta(days=i): [] for i in range(7)}
+
+    def ajouter(moment, **evenement):
+        if moment is None:
+            return
+        local = (moment if isinstance(moment, datetime) else datetime.fromisoformat(moment)).astimezone(PARIS)
+        if local.date() in jours:
+            jours[local.date()].append({'heure': local, **evenement})
+    with connecter(chemin) as db:
+        titres = dict(db.execute('SELECT route, titre FROM ref_page').fetchall())
+        etapes = [dict(r) for r in db.execute('SELECT * FROM agence_etape ORDER BY debut')]
+        sujets = {r['id']: dict(r) for r in db.execute('SELECT * FROM agence_sujet')}
+    for s in sujets.values():  # le H1 écrit par le rédacteur, sinon le titre du classeur
+        if s['page']:
+            titres_page = json.loads(s['page']).get('h1')
+            if titres_page:
+                titres = {**titres, s['route']: titres_page}
+    for e in etapes:
+        s = sujets.get(e['sujet'])
+        ajouter(e['debut'], genre='etape', statut={'fait': 'fait', 'echec': 'echec', 'en_cours': 'en_cours'}[e['statut']], role=ETAPES[e['nom']][0],
+                titre={'analyse': 'Rapport de la semaine', 'veille': 'Veille concurrents et sujets', 'planning': 'Planning de la semaine'}.get(e['nom'])
+                or f"{'Rédaction' if e['nom'] == 'redaction' else 'Relecture'} : {titres.get(s['route']) if s else ''}",
+                detail=(f"{e['tokens']:,} tokens".replace(',', ' ') if e['tokens'] else '') + (f" · {e['erreur']}" if e['erreur'] else ''), lien='/cerveau?vue=agence')
+    quota = quota_codex.actuel()
+    for e in etapes_a_faire(chemin):
+        depart = instant if creneaux.peut_lancer(e['creneau'], e['echeance'], instant, quota) else creneaux.prochaine_nuit(instant)
+        s = sujets.get(e['sujet'])
+        ajouter(depart, genre='prevu', statut='prevu', role=ETAPES[e['nom']][0], titre=(titres.get(s['route']) if s else ETAPES[e['nom']][0]) or '',
+                detail='à la nuit' if e['creneau'] != 'jour' else 'dès que possible', lien='/cerveau?vue=agence')
+    prochain = prochaine_ouverture(instant, chemin)
+    if prochain:
+        ajouter(prochain, genre='prevu', statut='prevu', role='Agence SEO', titre='Ouverture du cycle : analyse, puis veille et planning la nuit', detail='automatique', lien='/cerveau?vue=agence')
+    for s in sujets.values():
+        if s['statut'] == 'a_valider':
+            ajouter(s['maj_le'], genre='valider', statut='attente', role='Vous', titre=f"À valider : {titres.get(s['route'])}", detail='aperçu prêt', lien=f"/a-valider#agence-{s['id']}")
+        if s['statut'] == 'valide' and s['publier_le']:
+            ajouter(s['publier_le'], genre='publication', statut='prevu', role='Publication', titre=titres.get(s['route']) or s['route'], detail='programmée (publication automatique : lot à venir)', lien='/cerveau?vue=agence')
+    for liste in jours.values():
+        liste.sort(key=lambda x: x['heure'])
+    return jours

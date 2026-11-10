@@ -174,6 +174,24 @@ class AgenceTests(unittest.TestCase):
         self.assertEqual(a.vue()['cycles'][0]['erreur'], 'Nina, analyste SEO : réseau')
         self.assertEqual(ar.pour_planning('2026-11-16')["Rapport de l'analyste"], 'absent cette semaine (étape en échec ou pas encore faite)')
 
+    def test_calendrier_de_l_agence(self):
+        from datetime import date
+        instant = datetime(2026, 11, 10, 16, 0, tzinfo=a.PARIS)
+        self.assertEqual(a.prochaine_ouverture(instant), datetime(2026, 11, 15, 19, 0, tzinfo=a.PARIS))
+        self.planning();self.faire('redaction', bonne_page());self.faire('relecture', {'verdict': 'PASS', 'findings': []})
+        self.assertEqual(a.prochaine_ouverture(instant), datetime(2026, 11, 22, 19, 0, tzinfo=a.PARIS))  # cycle du 16 ouvert d'avance
+        [carte] = a.a_valider();a.valider(carte['id'], '2026-11-17T09:00:00+01:00')
+        jours = a.calendrier(date(2026, 11, 16), instant=instant)
+        evenements = [(j.isoformat(), x['genre'], x['titre']) for j, l in jours.items() for x in l]
+        self.assertIn(('2026-11-17', 'publication', bonne_page()['h1']), evenements)  # le H1, pas le titre brut du classeur
+        self.assertIn(('2026-11-22', 'prevu', 'Ouverture du cycle : analyse, puis veille et planning la nuit'), evenements)
+
+    def test_projet_paperclip_distinct_des_missions(self):
+        projets = [{'id': 'INBOX', 'name': a.PROJET}]
+        with patch.object(sv, 'api', return_value=projets), patch.object(sv, 'entreprise', return_value='C'), patch.object(m, 'config', return_value={'inbox_project_id': 'INBOX'}):
+            with self.assertRaises(ValueError):
+                sv.projet()
+
     def test_echecs_techniques_bornes(self):
         self.planning()
         for _ in range(a.MAX_ESSAIS):

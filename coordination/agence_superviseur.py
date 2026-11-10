@@ -33,9 +33,13 @@ def entreprise():
 
 
 def projet():
+    """Le projet Paperclip de l'agence, créé au premier besoin. Jamais celui des missions : ses tâches n'y sont pas des demandes."""
     p = next((p for p in api('GET', '/companies/' + entreprise() + '/projects') if p['name'] == a.PROJET), None)
     if not p:
-        raise ValueError(f'Projet Paperclip « {a.PROJET} » introuvable.')
+        p = api('POST', '/companies/' + entreprise() + '/projects', {'name': a.PROJET, 'status': 'in_progress',
+                'description': "Agence SEO de La Belle Table (docs/AGENCE_SEO.md) : cycles du dimanche, pages, étapes des agents. Créé par le superviseur."})
+    if p['id'] == _m().config()['inbox_project_id']:
+        raise ValueError('Le projet de l’agence ne peut pas être la boîte de réception des missions.')
     return p['id']
 
 
