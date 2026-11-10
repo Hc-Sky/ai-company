@@ -244,7 +244,13 @@ def page_calendrier(request,semaine_demandee):
     except ValueError:lundi=None
     if lundi:lundi-=timedelta(days=lundi.weekday())
     else:lundi=tableau.semaine_active(liste,aujourdhui)
-    return rendre(request,'calendrier.html','/calendrier',etat_erreur=erreur,data=data,liste=liste,jours=tableau.semaine(liste,lundi),lundi=lundi,aujourdhui=aujourdhui,cette_semaine=cette_semaine,
+    jours=tableau.semaine(liste,lundi)
+    try:
+        from coordination import agence_seo
+        agence=agence_seo.calendrier(lundi) if agence_seo.cerveau.BASE.is_file() else {}
+    except Exception:agence={}  # l'agence ne doit jamais empêcher d'afficher les missions
+    for j in jours:j['agence']=agence.get(j['date'],[])
+    return rendre(request,'calendrier.html','/calendrier',etat_erreur=erreur,data=data,liste=liste,jours=jours,lundi=lundi,aujourdhui=aujourdhui,cette_semaine=cette_semaine,
                   precedente=lundi-timedelta(days=7),suivante=lundi+timedelta(days=7),en_cours=[f for f in liste if f['status'] in ACTIFS],brouillons=data.get('drafts',[]))
 
 

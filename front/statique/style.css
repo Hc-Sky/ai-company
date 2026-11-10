@@ -1876,3 +1876,9 @@ body.carte-plein-ecran { overflow: hidden; }
 .agence-rapports h4 .icone { width: 16px; height: 16px; }
 .agence-rapports ul { margin: 6px 0 10px; padding-left: 18px; }
 .agence-rapports li { margin: 3px 0; }
+
+/* Calendrier : cartes de l'agence SEO (une par page ou par cycle et par jour, étapes en pastilles) */
+.carte-agence { border-left: 3px solid var(--accent); }
+.carte-agence.agence-publication { border-left-color: var(--succes); }
+.etape-mini.s-prevu::before { background: var(--nuit); }
+.etape-mini.s-attente::before { background: var(--attente); }

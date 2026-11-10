@@ -174,6 +174,29 @@ class AgenceTests(unittest.TestCase):
         self.assertEqual(a.vue()['cycles'][0]['erreur'], 'Nina, analyste SEO : réseau')
         self.assertEqual(ar.pour_planning('2026-11-16')["Rapport de l'analyste"], 'absent cette semaine (étape en échec ou pas encore faite)')
 
+    def test_calendrier_de_l_agence(self):
+        from datetime import date
+        instant = datetime(2026, 11, 10, 16, 0, tzinfo=a.PARIS)
+        self.assertEqual(a.prochaine_ouverture(instant), datetime(2026, 11, 15, 19, 0, tzinfo=a.PARIS))
+        self.planning();self.faire('redaction', bonne_page());self.faire('relecture', {'verdict': 'PASS', 'findings': []})
+        self.assertEqual(a.prochaine_ouverture(instant), datetime(2026, 11, 22, 19, 0, tzinfo=a.PARIS))  # cycle du 16 ouvert d'avance
+        [carte] = a.a_valider();a.valider(carte['id'], '2026-11-17T09:00:00+01:00')
+        jours = a.calendrier(date(2026, 11, 16), instant=instant)
+        cartes = [(j.isoformat(), x['genre'], x['titre'], [e['nom'] for e in x['etapes']]) for j, l in jours.items() for x in l]
+        self.assertIn(('2026-11-17', 'publication', bonne_page()['h1'], ['Publication prévue']), cartes)  # le H1, pas le titre brut du classeur
+        self.assertIn(('2026-11-22', 'agence', 'Cycle de la semaine du 23/11', ['Analyse à 19 h, veille et planning la nuit']), cartes)
+        # Une carte par page et par jour, ses étapes en pastilles (comme noctua), pas une carte par passage d'agent.
+        from datetime import timedelta
+        aujourdhui = datetime.now(a.PARIS).date();lundi_ici = aujourdhui - timedelta(days=aujourdhui.weekday())
+        [page] = [x for x in a.calendrier(lundi_ici)[aujourdhui] if x['titre'] == bonne_page()['h1'] and x['genre'] == 'agence']
+        self.assertEqual([e['nom'] for e in page['etapes']], ['Rédaction', 'Relecture'])
+
+    def test_projet_paperclip_distinct_des_missions(self):
+        projets = [{'id': 'INBOX', 'name': a.PROJET}]
+        with patch.object(sv, 'api', return_value=projets), patch.object(sv, 'entreprise', return_value='C'), patch.object(m, 'config', return_value={'inbox_project_id': 'INBOX'}):
+            with self.assertRaises(ValueError):
+                sv.projet()
+
     def test_echecs_techniques_bornes(self):
         self.planning()
         for _ in range(a.MAX_ESSAIS):

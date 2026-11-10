@@ -5,7 +5,7 @@
 {% set dimanche = jours[-1].date %}
 {% block titre %}Calendrier{% endblock %}
 {% block largeur %}large{% endblock %}
-{% block sous_titre %}Les missions et le travail des agents, jour par jour.{% endblock %}
+{% block sous_titre %}Les missions et le travail des agents, jour par jour, avec ce que l'agence SEO a programmé.{% endblock %}
 {% block actions %}<a href="/demande" class="btn btn-secondaire">{{ icone("plus") }}<span>Nouvelle demande</span></a>{% endblock %}
 {% block contenu %}
 {% if en_cours %}<div class="alerte-bloc alerte-info">{{ icone("info") }}<span>Travail en cours ({{ en_cours|length }} mission{{ "s" if en_cours|length > 1 }}) : la page se met à jour d'elle-même.</span></div>{% endif %}
@@ -30,9 +30,15 @@
         {% if e.etapes %}<span class="etapes-mini">{% for x in e.etapes %}<span class="etape-mini s-{{ x.statut }}" title="{{ x.titre }}">{{ x.nom }}{% if x.nombre > 1 %} ×{{ x.nombre }}{% endif %}</span>{% endfor %}</span>{% endif %}
         {% if e.dernier_jour %}{{ statut_mission(f) }}{% endif %}
       </a>
-    {% else %}
-      <p class="jour-vide">Rien ce jour</p>
     {% endfor %}
+    {% for x in jour.agence %}
+      <a href="{{ x.lien }}" class="carte-jour carte-agence agence-{{ x.genre }}{{ ' attente' if x.etapes|selectattr('statut', 'equalto', 'attente')|list }}">
+        <span class="carte-jour-haut"><span class="heure">{{ x.debut.strftime("%H:%M") }}{% if x.fin.strftime("%H:%M") != x.debut.strftime("%H:%M") %} – {{ x.fin.strftime("%H:%M") }}{% endif %}</span><span class="carte-jour-id"{% if x.tokens %} title="{{ nombre(x.tokens) }} tokens"{% endif %}>Agence SEO</span></span>
+        <span class="carte-jour-titre">{{ x.titre }}</span>
+        <span class="etapes-mini">{% for e in x.etapes %}<span class="etape-mini s-{{ e.statut }}">{{ e.nom }}{% if e.nombre > 1 %} ×{{ e.nombre }}{% endif %}</span>{% endfor %}</span>
+      </a>
+    {% endfor %}
+    {% if not jour.elements and not jour.agence %}<p class="jour-vide">Rien ce jour</p>{% endif %}
     </div>
   </section>
 {% endfor %}
