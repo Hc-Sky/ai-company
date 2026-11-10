@@ -40,9 +40,9 @@ noctua gère un compte Instagram ; l'agence gère le site. Les agents ne s'appel
 
 | Quand | Étape |
 |---|---|
-| Dimanche 19 h | Analyste |
-| Dimanche 20 h | Veille |
-| Dimanche 21 h | Planning de Nina : 2 nouvelles pages par semaine au départ, plus des optimisations quand les données les justifient |
+| Dimanche 19 h | Ouverture du cycle et analyste (de jour, tout de suite) |
+| Nuit, à partir de 0 h | Veille, dans un créneau de nuit |
+| Nuit, après la veille | Planning de Nina : 2 nouvelles pages par semaine au départ, plus des optimisations quand les données les justifient |
 | Nuit | Rédaction, puis relecture, dans les créneaux où le quota Codex est libre (`quota_codex`) |
 | Lundi matin | Les pages attendent dans « À valider », avec leur aperçu |
 | Après validation | Page « programmée » à une date ; publication au lot ultérieur |
@@ -66,6 +66,6 @@ Un refus motivé renvoie la page au rédacteur avec votre motif, deux fois au pl
    - Projet et agents Paperclip, file des tâches, planificateur du dimanche.
    - Nina planifie sur l'architecture, le rédacteur écrit, le relecteur contrôle.
    - Aperçu réel, puis validation dans l'Atelier et dans Paperclip.
-2. **Analyste et veille**, qui alimentent le planning de Nina.
+2. **Analyste et veille**, qui alimentent le planning de Nina. **Fait le 10 novembre** (`coordination/agence_rapports.py`) : l'analyste est Nina (« SEO IA »), sur des chiffres calculés sans modèle ; la veille est « Recherche concurrentielle IA », recherche web publique en lecture seule, chaque observation avec son URL, mémoire d'une semaine sur l'autre. Une analyse ou une veille en échec n'arrête pas la semaine.
 3. **Optimisation des pages publiées** (title, description, textes) d'après les détecteurs. Cela suppose le nouveau site en ligne.
 4. **Publication** : PR, CI stricte, déploiement, retour arrière, selon l'hébergeur choisi.

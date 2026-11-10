@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 
 from coordination import missions as m  # en premier : missions charge front (import circulaire sinon)
-from coordination import agence_seo as a, agence_superviseur as sv, apercu_site, cerveau as c, lessons, plan_site, referentiel as r
+from coordination import agence_rapports as ar, agence_seo as a, agence_superviseur as sv, apercu_site, cerveau as c, lessons, plan_site, referentiel as r
 from tests.test_cerveau import classeur
 from tests.test_referentiel import ARCHI, HAUT, MD, MOTS, ligne
 
@@ -20,6 +20,13 @@ PAGES = (ligne(1, 'URL', 'Mot-clé principal', 'Volume/mois', 'KD', 'Niveau', 'P
          + ligne(6, NOUVELLE, 'plateau apéro chic', '720', '10', 'Sous-page', 'À terre', 'Plateaux et apéritifs', 'Phase 1', PILIER, '', '', '', '', ''))
 LIENS = (ligne(1, 'URL départ', 'Page de départ', 'Emplacement', 'Texte du lien', 'URL arrivée', "Page d'arrivée", 'Type', 'Sur toutes les pages')
          + ligne(2, NOUVELLE, 'n', 'Pages voisines, en bas', 'planche charcuterie apero', SOEUR, 's', 'Contextuel', 'non'))
+ANALYSE = {'synthese': 'Semaine calme : aucune donnée Search Console.', 'chiffres': [{'libelle': 'clics', 'valeur': '9999', 'comparaison': ''}],
+           'recommandations': [{'action': 'Créer les sous-pages À terre', 'pourquoi': 'architecture validée'}], 'limites': ['GA4 absent']}
+VEILLE = {'synthese': 'Les concurrents publient des guides de présentation.',
+          'concurrents': [{'domaine': 'exemple.fr', 'observations': 'guides saisonniers', 'url': 'https://exemple.fr/guides'}, {'domaine': 'sans-source.fr', 'observations': 'x'}],
+          'sujets': [{'sujet': 'plateau apéro chic pour Noël', 'pourquoi': 'recherches de fin d’année', 'sources': ['https://exemple.fr/noel', 'javascript:alert(1)'], 'route': NOUVELLE},
+                     {'sujet': 'location de vaisselle', 'pourquoi': 'souvent demandé', 'sources': [], 'route': '/location/'}],
+          'questions': [{'question': 'Combien de pièces par personne ?', 'source': 'https://exemple.fr/faq'}], 'recommandations': ['Soigner la présentation']}
 PROMESSES = 'Promesses autorisées : commande 24 h/24, 7 j/7 ; livraison de Monaco à Saint-Tropez.'
 
 
@@ -50,7 +57,14 @@ class AgenceTests(unittest.TestCase):
         """Une étape d'agent simulée : réservée, puis sa réponse reçue comme le ferait le worker."""
         e = a.prochaine_etape();self.assertEqual(e['nom'], nom)
         ident = a.commencer_etape(e)
-        if nom == 'planning':
+        if nom == 'analyse':
+            donnees = ar.donnees_analyse(e['semaine']);contenu, alertes = ar.lire_analyse(reponse, json.dumps(donnees, ensure_ascii=False, default=str))
+            ar.enregistrer(e['semaine'], 'analyse', contenu, donnees, alertes);a.avancer_cycle(e['semaine'], 'analyse')
+        elif nom == 'veille':
+            donnees = ar.donnees_veille(e['semaine'])
+            contenu, alertes = ar.lire_veille(reponse, {x['route'] for x in donnees['sujets_que_l_agence_peut_produire']})
+            ar.enregistrer(e['semaine'], 'veille', contenu, donnees, alertes);a.avancer_cycle(e['semaine'], 'veille')
+        elif nom == 'planning':
             a.creer_sujets(e['semaine'], a.lire_planning(reponse, a.candidats_avec_fiche()))
         elif nom == 'redaction':
             a.recevoir_page(e['sujet'], reponse)
@@ -59,8 +73,12 @@ class AgenceTests(unittest.TestCase):
         a.finir_etape(ident, 'fait', tokens=1000)
         return e
 
-    def planning(self):
+    def rapports(self):
         a.ouvrir_cycle('2026-11-16')
+        self.faire('analyse', ANALYSE);self.faire('veille', VEILLE)
+
+    def planning(self):
+        self.rapports()
         return self.faire('planning', {'sujets': [{'route': NOUVELLE, 'pourquoi': '720 recherches, porte À terre', 'intention': 'recevoir avec élégance', 'angle': 'réception chic',
                                                    'plan': ['Composer', 'Présenter'], 'points': ['livraison de Monaco à Saint-Tropez'], 'liens': [PILIER, '/cgv/', '/inconnue/'], 'bouton': 'Commander'},
                                                   {'route': '/hors-candidats/', 'pourquoi': 'x', 'intention': 'x', 'angle': 'x', 'plan': [], 'points': [], 'liens': [], 'bouton': 'x'}]})
@@ -125,6 +143,37 @@ class AgenceTests(unittest.TestCase):
             self.assertEqual(a.refuser(carte['id'], f'Encore non, essai {n}'), 'a_reprendre' if n < a.MAX_REPRISES - 1 else 'refuse')
         self.assertIsNone(a.prochaine_etape())
 
+    def test_rapports_de_l_analyste_et_de_la_veille(self):
+        a.ouvrir_cycle('2026-11-16')
+        self.assertEqual([e['nom'] for e in a.etapes_a_faire()], ['analyse'])
+        donnees = ar.donnees_analyse('2026-11-16')
+        self.assertEqual(donnees['search_console']['etat']['lignes'], 0)  # rien d'inventé quand rien n'est branché
+        self.assertIn('Aucun : premier rapport.', ar.consigne_analyse('2026-11-16', donnees))
+        self.faire('analyse', ANALYSE)
+        self.assertEqual(ar.rapport('2026-11-16', 'analyse')['alertes'], ['chiffre absent des données : 9999'])
+        self.assertEqual(a.etapes_a_faire()[0]['creneau'], 'nuit')  # la veille attend la nuit
+        consigne = ar.consigne_veille('2026-11-16', ar.donnees_veille('2026-11-16'))
+        self.assertIn('Cinq recherches au plus', consigne);self.assertIn(NOUVELLE, consigne);self.assertIn('Aucun : première veille.', consigne)
+        self.faire('veille', VEILLE)
+        v = ar.rapport('2026-11-16', 'veille')
+        self.assertEqual([x['domaine'] for x in v['contenu']['concurrents']], ['exemple.fr'])  # sans URL : écartée
+        self.assertEqual(v['contenu']['sujets'][0]['sources'], ['https://exemple.fr/noel'])  # seules les URL https
+        self.assertEqual([(s['route'], s['hors_architecture']) for s in v['contenu']['sujets']], [(NOUVELLE, False), ('', True)])
+        self.assertIn('observation sans URL écartée : sans-source.fr', v['alertes'])
+        consigne = a.consigne_planning('2026-11-16', a.candidats_avec_fiche())
+        self.assertIn("Rapport de l'analyste", consigne);self.assertIn('plateau apéro chic pour Noël', consigne)
+        # La semaine suivante, la veille relit son rapport précédent.
+        a.avancer_cycle('2026-11-16', 'planning');a.ouvrir_cycle('2026-11-23');self.faire('analyse', ANALYSE)
+        self.assertIn('Les concurrents publient des guides', ar.consigne_veille('2026-11-23', ar.donnees_veille('2026-11-23')))
+
+    def test_rapport_en_echec_n_arrete_pas_la_semaine(self):
+        a.ouvrir_cycle('2026-11-16')
+        for _ in range(a.MAX_ESSAIS):
+            a.finir_etape(a.commencer_etape(a.prochaine_etape()), 'echec', erreur='réseau')
+        self.assertEqual(a.prochaine_etape()['nom'], 'veille')
+        self.assertEqual(a.vue()['cycles'][0]['erreur'], 'Nina, analyste SEO : réseau')
+        self.assertEqual(ar.pour_planning('2026-11-16')["Rapport de l'analyste"], 'absent cette semaine (étape en échec ou pas encore faite)')
+
     def test_echecs_techniques_bornes(self):
         self.planning()
         for _ in range(a.MAX_ESSAIS):
@@ -149,11 +198,16 @@ class AgenceTests(unittest.TestCase):
         with patch.object(sv, 'reconcilier'), patch.object(sv, 'missions_actives', return_value=False), patch.object(sv.quota_codex, 'actuel', return_value=calme), \
                 patch.object(sv.lifecycle, 'maintenance', return_value=False):
             self.assertEqual(sv.planifier(datetime(2026, 11, 10, 22, 0, tzinfo=a.PARIS), lancer)['statut'], 'rien')  # mardi : pas de cycle
-            fait = sv.planifier(datetime(2026, 11, 15, 21, 5, tzinfo=a.PARIS), lancer)
-            self.assertEqual((fait['cycle_ouvert'], fait['statut']), ('2026-11-16', 'attente_nuit'))  # comme noctua : le planning attend la nuit
+            self.assertEqual(sv.planifier(datetime(2026, 11, 15, 18, 55, tzinfo=a.PARIS), lancer)['statut'], 'rien')  # dimanche avant 19 h
+            fait = sv.planifier(datetime(2026, 11, 15, 19, 5, tzinfo=a.PARIS), lancer)
+            self.assertEqual((fait['cycle_ouvert'], fait['nom']), ('2026-11-16', 'analyse'))  # comme noctua : l'analyse à 19 h
+            with a.connecter() as db:
+                db.execute("UPDATE agence_etape SET statut='fait'");db.execute("UPDATE agence_cycle SET statut='a_veiller'")
+            lances.clear()
+            self.assertEqual(sv.planifier(datetime(2026, 11, 15, 21, 0, tzinfo=a.PARIS), lancer)['statut'], 'attente_nuit')  # la veille attend la nuit
             self.assertEqual(lances, [])
             fait = sv.planifier(datetime(2026, 11, 16, 0, 10, tzinfo=a.PARIS), lancer)
-            self.assertEqual(fait['nom'], 'planning')
+            self.assertEqual(fait['nom'], 'veille')
             self.assertTrue(lances[0][1].endswith('ops/executer-agence.py'))
             self.assertEqual(sv.planifier(datetime(2026, 11, 16, 0, 11, tzinfo=a.PARIS), lancer)['statut'], 'occupee')  # un agent à la fois
             with a.connecter() as db:
@@ -163,9 +217,9 @@ class AgenceTests(unittest.TestCase):
                 self.assertEqual(sv.planifier(datetime(2026, 11, 16, 0, 12, tzinfo=a.PARIS), lancer)['statut'], 'quota')  # semaine au-delà du seuil
             with patch.object(sv, 'missions_actives', return_value=True):
                 self.assertEqual(sv.planifier(datetime(2026, 11, 16, 0, 12, tzinfo=a.PARIS), lancer)['statut'], 'mission_en_cours')
-            self.assertEqual(sv.planifier(datetime(2026, 11, 16, 0, 13, tzinfo=a.PARIS), lancer)['nom'], 'planning')
+            self.assertEqual(sv.planifier(datetime(2026, 11, 16, 0, 13, tzinfo=a.PARIS), lancer)['nom'], 'veille')
         with a.connecter() as db:
-            self.assertEqual([x['essai'] for x in db.execute('SELECT essai FROM agence_etape ORDER BY debut')], [1, 2])
+            self.assertEqual([x['essai'] for x in db.execute("SELECT essai FROM agence_etape WHERE nom='veille' ORDER BY debut")], [1, 2])
 
     def test_decision_passe_d_abord_par_paperclip(self):
         self.planning();self.faire('redaction', bonne_page());self.faire('relecture', {'verdict': 'PASS', 'findings': []})

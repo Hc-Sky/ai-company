@@ -7,7 +7,7 @@
   <div class="evaluation-entete">
     <div>
       <h2>Agence SEO : le cycle de la semaine</h2>
-      <p class="aide">Chaque dimanche à 21 h, sans intervention : Nina (agent SEO) choisit {{ ag.reglages.pages_par_semaine }} pages dans l'architecture validée et fige leur brief, le rédacteur (agent Contenus) les écrit, le relecteur (agent QA) les confronte au cerveau et les renvoie en correction ({{ ag.reglages.corrections }} fois au plus). Chaque page arrive ensuite dans « À valider » avec son aperçu réel. Les agents ne lisent que les données du cerveau, travaillent un à la fois, sous le seuil du quota Codex et dans un plafond de {{ nombre(ag.reglages.plafond) }} tokens par semaine.</p>
+      <p class="aide">Chaque dimanche à 19 h, sans intervention : Nina analyse la Search Console de la semaine ; la nuit, la veille (agent de recherche) regarde les concurrents sur le Web public, puis Nina choisit {{ ag.reglages.pages_par_semaine }} pages dans l'architecture validée et fige leur brief, le rédacteur (agent Contenus) les écrit, le relecteur (agent QA) les confronte au cerveau et les renvoie en correction ({{ ag.reglages.corrections }} fois au plus). Chaque page arrive ensuite dans « À valider » avec son aperçu réel. Les agents ne lisent que les données du cerveau, travaillent un à la fois, sous le seuil du quota Codex et dans un plafond de {{ nombre(ag.reglages.plafond) }} tokens par semaine.</p>
     </div>
     <div class="redaction-actions">
       <form method="post" action="/agence/lancer" hx-boost="false">
@@ -28,6 +28,30 @@
   {% endif %}
   {% if ag.en_cours %}<p class="commentaire nina-verifie">{{ icone("sparkle") }}<span>{{ ag.en_cours.role }} travaille ({{ ag.en_cours.nom }}, essai {{ ag.en_cours.essai }}, lancé {{ ag.en_cours.debut|depuis }}). Cette page se met à jour d'elle-même.</span></p>{% endif %}
 </section>
+
+{% set rp = ag.rapports %}
+{% if rp and (rp.analyse or rp.veille) %}
+<section class="carte bloc agence-rapports">
+  <h3>Rapports de la semaine du {{ rp.semaine[8:10] }}/{{ rp.semaine[5:7] }}</h3>
+  {% if ag.cycles and ag.cycles[0].erreur %}<p class="commentaire erreur">{{ icone("warning-circle") }}<span>{{ ag.cycles[0].erreur }}</span></p>{% endif %}
+  {% if rp.analyse %}{% set an = rp.analyse.contenu %}
+  <h4>{{ icone("chart-bar") }} Analyste (Nina) · Search Console</h4>
+  <p>{{ an.synthese }}</p>
+  {% if an.chiffres %}<ul class="evaluation-chiffres">{% for c in an.chiffres %}<li><strong>{{ c.valeur }}</strong><span>{{ c.libelle }}{% if c.comparaison %} · {{ c.comparaison }}{% endif %}</span></li>{% endfor %}</ul>{% endif %}
+  {% if an.recommandations %}<p><strong>Recommandations :</strong></p><ul>{% for r in an.recommandations %}<li>{{ r.action }} <span class="meta">({{ r.pourquoi }})</span></li>{% endfor %}</ul>{% endif %}
+  {% if an.limites %}<p class="aide"><strong>Limites :</strong> {{ an.limites|join(" · ") }}</p>{% endif %}
+  {% for x in rp.analyse.alertes %}<p class="evaluation-alerte">{{ icone("warning-circle") }}{{ x }}</p>{% endfor %}
+  {% endif %}
+  {% if rp.veille %}{% set ve = rp.veille.contenu %}
+  <h4>{{ icone("loupe") }} Veille · concurrents et sujets</h4>
+  <p>{{ ve.synthese }}</p>
+  {% if ve.concurrents %}<ul>{% for c in ve.concurrents %}<li><strong>{{ c.domaine }}</strong> : {{ c.observations }} <a href="{{ c.url }}" target="_blank" rel="noopener noreferrer">source</a></li>{% endfor %}</ul>{% endif %}
+  {% if ve.sujets %}<p><strong>Sujets repérés :</strong></p><ul>{% for s in ve.sujets %}<li>{{ s.sujet }} — {{ s.pourquoi }}{% if s.route %} · <code>{{ s.route }}</code>{% else %} · <span class="badge verdict-partiel">hors architecture : noté, pas produit</span>{% endif %}{% for u in s.sources %} <a href="{{ u }}" target="_blank" rel="noopener noreferrer">source</a>{% endfor %}</li>{% endfor %}</ul>{% endif %}
+  {% if ve.questions %}<details><summary>Questions de clients repérées ({{ ve.questions|length }})</summary><ul>{% for q in ve.questions %}<li>{{ q.question }}{% if q.source %} <a href="{{ q.source }}" target="_blank" rel="noopener noreferrer">source</a>{% endif %}</li>{% endfor %}</ul></details>{% endif %}
+  {% for x in rp.veille.alertes %}<p class="evaluation-alerte">{{ icone("warning-circle") }}{{ x }}</p>{% endfor %}
+  {% endif %}
+</section>
+{% endif %}
 
 {% if ag.sujets %}
 <section class="carte bloc">
