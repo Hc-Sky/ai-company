@@ -31,18 +31,17 @@
       {% if g.clics %}{{ g.clics }}{% else %}<p class="vide-court">Aucun clic sur la période.</p>{% endif %}
     </section>
     <section class="carte bloc">
-      <header class="bloc-entete"><h2>{{ icone("loupe") }}Ce que les gens cherchent</h2>{% if st.periode %}<span class="meta">{{ st.periode.jours }} jours</span>{% endif %}</header>
-      {% if st.requetes %}<div class="doc-tableau"><table>
-        <thead><tr><th>Recherche</th><th>Impressions</th><th>Clics</th><th>Position</th></tr></thead>
-        <tbody>{% for r in st.requetes %}<tr><td>{{ r.requete }}</td><td>{{ nombre(r.impressions) }}</td><td>{{ r.clics }}</td><td>{{ nombre(r.position, 1) }}</td></tr>{% endfor %}</tbody>
-      </table></div>{% else %}<p class="vide-court">Aucune donnée.</p>{% endif %}
+      <header class="bloc-entete"><h2>{{ icone("loupe") }}Ce que les gens cherchent</h2>{% if st.periode %}<span class="meta">impressions sur {{ st.periode.jours }} jours</span>{% endif %}</header>
+      {% if g.marque %}
+      <p class="aide">D'où viennent les impressions : les recherches du nom de la maison, ou toutes les autres (celles que le SEO doit conquérir).</p>
+      {{ g.marque }}
+      {% if st.marque and not st.marque.clics_hors_marque %}<p class="aide">{{ icone("info") }} Aucun clic hors marque pour l'instant : c'est ce que le nouveau site doit changer.</p>{% endif %}
+      {% endif %}
+      {% if g.requetes %}<h3 class="stats-sous-titre">Les recherches qui montrent le site</h3>{{ g.requetes }}{% else %}<p class="vide-court">Aucune donnée.</p>{% endif %}
     </section>
     <section class="carte bloc">
       <header class="bloc-entete"><h2>{{ icone("images") }}Pages vues dans Google</h2><a href="/cerveau?vue=site" class="lien-discret">Site actuel en détail</a></header>
-      {% if st.pages %}<div class="doc-tableau"><table>
-        <thead><tr><th>Page</th><th>Impressions</th><th>Clics</th><th>Position</th></tr></thead>
-        <tbody>{% for r in st.pages %}<tr><td><code>{{ r.route }}</code></td><td>{{ nombre(r.impressions) }}</td><td>{{ r.clics }}</td><td>{{ nombre(r.position, 1) }}</td></tr>{% endfor %}</tbody>
-      </table></div>{% else %}<p class="vide-court">Aucune donnée.</p>{% endif %}
+      {% if g.pages %}{{ g.pages }}{% else %}<p class="vide-court">Aucune donnée.</p>{% endif %}
     </section>
   </div>
   <div class="colonne-laterale">
@@ -62,16 +61,13 @@
 
 <section class="carte bloc">
   <header class="bloc-entete"><h2>{{ icone("chart-bar") }}Ce que coûte l'agence</h2><span class="meta">{{ nombre(st.agence.tokens) }} tokens au total · abonnement Codex, pas de facture au token</span></header>
-  <div class="doc-tableau"><table>
-    <thead><tr><th>Étape</th><th>Agent</th><th>Passages</th><th>Échecs</th><th>Tokens</th><th>Moyenne par passage</th></tr></thead>
-    <tbody>{% for e in st.agence.par_etape %}<tr><td>{{ e.nom|capitalize }}</td><td>{{ e.role }}</td><td>{{ e.passages }}</td><td>{{ e.echecs }}</td><td>{{ nombre(e.tokens) }}</td><td>{{ nombre(e.moyenne) if e.moyenne else "—" }}</td></tr>{% else %}<tr><td colspan="6">Aucun passage d'agent pour l'instant.</td></tr>{% endfor %}</tbody>
-  </table></div>
-  {% if st.agence.par_page %}
-  <div class="doc-tableau"><table>
-    <thead><tr><th>Page</th><th>Statut</th><th>Corrections</th><th>Reprises</th><th>Tokens</th></tr></thead>
-    <tbody>{% for s in st.agence.par_page %}<tr><td>{{ s.titre }}<br><code>{{ s.route }}</code></td><td>{{ s.libelle }}</td><td>{{ s.corrections }}</td><td>{{ s.reprises }}</td><td>{{ nombre(s.tokens) }}</td></tr>{% endfor %}</tbody>
-  </table></div>
-  {% endif %}
+  {% if g.cout %}
+  <div class="stats-cout">
+    <div><h3 class="stats-sous-titre">Par étape</h3>{{ g.cout }}
+      {% set echecs = st.agence.par_etape|sum(attribute="echecs") %}<p class="aide">{{ st.agence.par_etape|sum(attribute="passages") }} passages d'agents{% if echecs %}, dont {{ echecs }} en échec{% else %}, aucun échec{% endif %}.</p></div>
+    <div><h3 class="stats-sous-titre">Par page</h3>{{ g.cout_pages or "" }}</div>
+  </div>
+  {% else %}<p class="vide-court">Aucun passage d'agent pour l'instant.</p>{% endif %}
 </section>
 <p class="aide"><a href="/coulisses/statistiques">Statistiques des missions (coulisses de l'Atelier) →</a></p>
 {% endif %}

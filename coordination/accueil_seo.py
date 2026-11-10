@@ -95,6 +95,13 @@ def donnees(chemin=None):
     return {'search_console': search_console(chemin), 'site': site(chemin), 'agence': agence(chemin=chemin)}
 
 
+def est_marque(requete):
+    """Recherche de la marque (« la belle table », « labelle table », fautes comprises) : elle ne dit rien du SEO hors marque."""
+    from coordination.referentiel import cle
+    k = cle(requete).replace(' ', '')
+    return 'belletabl' in k or 'labelle' in k
+
+
 def statistiques(chemin=None):
     """La page Statistiques, comme celle de noctua mais pour le site : Search Console sur toute la période disponible
     (28 jours au plus), opportunités, mesures des pages publiées, et ce que coûte l'agence, étape par étape et page par page."""
@@ -110,6 +117,10 @@ def statistiques(chemin=None):
                 f'SELECT {cle}, sum(clics) AS clics, sum(impressions) AS impressions, round(sum(position*impressions)/max(sum(impressions),1), 1) AS position '
                 f'FROM gsc_ligne WHERE date BETWEEN ? AND ? GROUP BY {cle} ORDER BY impressions DESC LIMIT 15', (debut, fin))]
             sortie['requetes'], sortie['pages'] = agregat('requete'), agregat('route')
+            toutes = db.execute('SELECT requete, sum(impressions), sum(clics) FROM gsc_ligne WHERE date BETWEEN ? AND ? GROUP BY requete', (debut, fin)).fetchall()
+        marque = [r for r in toutes if est_marque(r[0])]
+        sortie['marque'] = {'marque': sum(r[1] for r in marque), 'hors_marque': sum(r[1] for r in toutes) - sum(r[1] for r in marque),
+                            'clics_marque': sum(r[2] for r in marque), 'clics_hors_marque': sum(r[2] for r in toutes) - sum(r[2] for r in marque)}
         jours = max(1, min(28, len(sc['series']) // 2))
         sortie['opportunites'] = google_seo.detecteurs(jours=jours, chemin=chemin).get('opportunites', [])[:10]
     with a.connecter(chemin) as db:

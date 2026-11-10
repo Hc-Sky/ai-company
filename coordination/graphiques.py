@@ -211,3 +211,48 @@ def courbe(points: list[tuple], unite: str) -> Markup:
                   f'aria-label="{escape(titre)}"><title>{escape(titre)}</title>'
                   f'<path d="{trace}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" '
                   f'stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>')
+
+
+# Parts d'un tout : palette catégorielle de référence (skill dataviz), cinq premiers emplacements dans l'ordre fixe,
+# validée par scripts/validate_palette.js en clair et en sombre (style.css redéfinit --part-N en sombre).
+PARTS = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4"]
+
+
+def part(i: int) -> str:
+    return f"var(--part-{i + 1}, {PARTS[i % len(PARTS)]})"
+
+
+def barres_classees(lignes: list[dict], titre: str, unite: str, maximum_lignes: int = 10) -> Markup:
+    """Barres horizontales classées, une seule teinte (l'accent) : le nom, la barre, la valeur au bout ; une ligne de détail
+    sous le nom (clics, position…). Plus lisible qu'un tableau pour comparer et classer (dataviz : ranked horizontal bars)."""
+    lignes = [l for l in lignes if l["valeur"]][:maximum_lignes]
+    if not lignes:
+        return Markup("")
+    plus_grand = max(l["valeur"] for l in lignes)
+    corps = []
+    for l in lignes:
+        info = f'{l["nom"]} · {nombre(l["valeur"])} {unite}' + (f' · {l["detail"]}' if l.get("detail") else "")
+        corps.append(f'<div class="barre-classee" title="{escape(info)}">'
+                     f'<span class="barre-classee-nom">{escape(l["nom"])}' + (f'<small>{escape(l["detail"])}</small>' if l.get("detail") else "") + '</span>'
+                     f'<span class="barre-piste"><i style="width:{max(l["valeur"] / plus_grand * 100, 1.5):.1f}%"></i></span>'
+                     f'<span class="barre-valeur">{nombre(l["valeur"])}</span></div>')
+    return Markup(f'<div class="barres-classees" role="img" aria-label="{escape(titre)}">' + "".join(corps) + "</div>")
+
+
+def barre_segmentee(parties: list[dict], titre: str, unite: str) -> Markup:
+    """Un tout découpé en parts (6 au plus) : une barre haute de 28 px, la part en % dans chaque bloc assez large,
+    puis la légende avec le nom et la valeur de chaque part (la vue « tableau » qu'exigent les couleurs claires)."""
+    parties = [p for p in parties if p["valeur"]]
+    total = sum(p["valeur"] for p in parties)
+    if not total:
+        return Markup("")
+    blocs, legende = [], []
+    for i, p in enumerate(parties):
+        part_pct = 100 * p["valeur"] / total
+        info = f'{p["nom"]} · {nombre(p["valeur"])} {unite} · {nombre(part_pct)} %'
+        blocs.append(f'<span class="segment-bloc" style="flex-grow:{p["valeur"]};background:{part(i)}" title="{escape(info)}">'
+                     + (f'<b style="color:{"#fff" if i % len(PARTS) < 2 else "#1c1917"}">{nombre(part_pct)} %</b>' if part_pct >= 9 else "") + '</span>')
+        legende.append(f'<li><i style="background:{part(i)}"></i><span>{escape(p["nom"])}</span><b>{nombre(p["valeur"])}</b><small>{nombre(part_pct)} %</small></li>')
+    return Markup(f'<figure class="barre-segmentee"><div class="segment-barre" role="img" aria-label="{escape(titre)} : '
+                  + escape(", ".join(f'{p["nom"]} {nombre(p["valeur"])}' for p in parties)) + '">' + "".join(blocs) + '</div>'
+                  f'<ul class="segment-legende">' + "".join(legende) + "</ul></figure>")

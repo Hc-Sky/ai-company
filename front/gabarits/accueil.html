@@ -103,10 +103,8 @@
     {% if sc and sc.branchee and sc.requetes %}
     <section class="carte bloc">
       <header class="bloc-entete"><h2>{{ icone("loupe") }}Ce que les gens cherchent</h2><span class="meta">7 derniers jours</span></header>
-      <div class="doc-tableau"><table>
-        <thead><tr><th>Recherche</th><th>Page</th><th>Impressions</th><th>Clics</th><th>Position</th></tr></thead>
-        <tbody>{% for r in sc.requetes %}<tr><td>{{ r.requete }}</td><td><code>{{ r.route }}</code></td><td>{{ nombre(r.impressions) }}</td><td>{{ r.clics }}</td><td>{{ nombre(r.position, 1) }}</td></tr>{% endfor %}</tbody>
-      </table></div>
+      {{ g.requetes }}
+      <p class="aide"><a href="/statistiques">Toutes les statistiques →</a></p>
     </section>
     {% endif %}
   </div>
