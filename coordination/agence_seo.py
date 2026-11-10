@@ -669,48 +669,77 @@ def prochaine_ouverture(instant=None, chemin=None):
     return None
 
 def calendrier(lundi, chemin=None, instant=None):
-    """Ce que l'agence a fait et ce qu'elle a programmé, jour par jour, pour la semaine qui commence `lundi` (date).
-    Passages des agents à leur heure ; à venir : prochaine ouverture du cycle (dimanche 19 h) et étapes en attente,
-    à l'heure où leur créneau les laissera partir ; pages à valider ; publications prévues."""
+    """Ce que l'agence a fait et programmé, pour la semaine qui commence `lundi` (date) : comme noctua, une carte par page
+    (ou par cycle) et par jour, ses étapes en pastilles (rédaction, relecture, votre décision…), pas une carte par passage.
+    À venir : étapes en attente à l'heure où leur créneau les laissera partir, prochaine ouverture du cycle, publications."""
     from coordination import creneaux, quota_codex
     instant = instant or datetime.now(PARIS)
-    jours = {lundi + timedelta(days=i): [] for i in range(7)}
+    cartes = {}
 
-    def ajouter(moment, **evenement):
-        if moment is None:
+    def local(moment):
+        return (moment if isinstance(moment, datetime) else datetime.fromisoformat(moment)).astimezone(PARIS)
+
+    def carte(moment, cle, titre, lien, genre='agence'):
+        m = local(moment)
+        if not lundi <= m.date() < lundi + timedelta(days=7):
+            return None
+        c = cartes.setdefault((m.date(), cle), {'debut': m, 'fin': m, 'titre': titre, 'lien': lien, 'genre': genre, 'etapes': [], 'tokens': 0})
+        c['debut'], c['fin'] = min(c['debut'], m), max(c['fin'], m)
+        return c
+
+    def pastille(c, nom, statut):
+        if c is None:
             return
-        local = (moment if isinstance(moment, datetime) else datetime.fromisoformat(moment)).astimezone(PARIS)
-        if local.date() in jours:
-            jours[local.date()].append({'heure': local, **evenement})
+        if c['etapes'] and c['etapes'][-1]['nom'] == nom and c['etapes'][-1]['statut'] == statut:
+            c['etapes'][-1]['nombre'] += 1
+        else:
+            c['etapes'].append({'nom': nom, 'statut': statut, 'nombre': 1})
     with connecter(chemin) as db:
         titres = dict(db.execute('SELECT route, titre FROM ref_page').fetchall())
         etapes = [dict(r) for r in db.execute('SELECT * FROM agence_etape ORDER BY debut')]
         sujets = {r['id']: dict(r) for r in db.execute('SELECT * FROM agence_sujet')}
     for s in sujets.values():  # le H1 écrit par le rédacteur, sinon le titre du classeur
-        if s['page']:
-            titres_page = json.loads(s['page']).get('h1')
-            if titres_page:
-                titres = {**titres, s['route']: titres_page}
+        s['titre'] = (json.loads(s['page']).get('h1') if s['page'] else None) or titres.get(s['route']) or s['route']
+    jour_fr = lambda semaine: f"{semaine[8:10]}/{semaine[5:7]}"
+    statuts = {'fait': 'terminé', 'echec': 'échec', 'en_cours': 'en_cours'}
+    redactions = {}
     for e in etapes:
         s = sujets.get(e['sujet'])
-        ajouter(e['debut'], genre='etape', statut={'fait': 'fait', 'echec': 'echec', 'en_cours': 'en_cours'}[e['statut']], role=ETAPES[e['nom']][0],
-                titre={'analyse': 'Rapport de la semaine', 'veille': 'Veille concurrents et sujets', 'planning': 'Planning de la semaine'}.get(e['nom'])
-                or f"{'Rédaction' if e['nom'] == 'redaction' else 'Relecture'} : {titres.get(s['route']) if s else ''}",
-                detail=(f"{e['tokens']:,} tokens".replace(',', ' ') if e['tokens'] else '') + (f" · {e['erreur']}" if e['erreur'] else ''), lien='/cerveau?vue=agence')
+        if s:
+            c = carte(e['debut'], s['id'], s['titre'], '/cerveau?vue=agence')
+            nom = 'Relecture' if e['nom'] == 'relecture' else ('Rédaction' if not redactions.get(s['id']) else 'Correction')
+            if e['nom'] == 'redaction' and e['statut'] == 'fait':
+                redactions[s['id']] = True
+        else:
+            c = carte(e['debut'], 'cycle:' + e['semaine'], f"Cycle de la semaine du {jour_fr(e['semaine'])}", '/cerveau?vue=agence')
+            nom = {'analyse': 'Analyse', 'veille': 'Veille', 'planning': 'Planning'}[e['nom']]
+        pastille(c, nom, statuts[e['statut']])
+        if c is not None:
+            c['tokens'] += e['tokens'] or 0
     quota = quota_codex.actuel()
     for e in etapes_a_faire(chemin):
         depart = instant if creneaux.peut_lancer(e['creneau'], e['echeance'], instant, quota) else creneaux.prochaine_nuit(instant)
         s = sujets.get(e['sujet'])
-        ajouter(depart, genre='prevu', statut='prevu', role=ETAPES[e['nom']][0], titre=(titres.get(s['route']) if s else ETAPES[e['nom']][0]) or '',
-                detail='à la nuit' if e['creneau'] != 'jour' else 'dès que possible', lien='/cerveau?vue=agence')
+        c = carte(depart, s['id'], s['titre'], '/cerveau?vue=agence') if s else carte(depart, 'cycle:' + e['semaine'], f"Cycle de la semaine du {jour_fr(e['semaine'])}", '/cerveau?vue=agence')
+        nom = {'analyse': 'Analyse', 'veille': 'Veille', 'planning': 'Planning', 'relecture': 'Relecture'}.get(e['nom']) or ('Correction' if redactions.get(e['sujet']) else 'Rédaction')
+        pastille(c, nom + (' cette nuit' if e['creneau'] != 'jour' else ''), 'prevu')
     prochain = prochaine_ouverture(instant, chemin)
     if prochain:
-        ajouter(prochain, genre='prevu', statut='prevu', role='Agence SEO', titre='Ouverture du cycle : analyse, puis veille et planning la nuit', detail='automatique', lien='/cerveau?vue=agence')
+        semaine = semaine_cible(prochain.date())
+        c = carte(prochain, 'cycle:' + semaine, f"Cycle de la semaine du {jour_fr(semaine)}", '/cerveau?vue=agence')
+        pastille(c, 'Analyse à 19 h, veille et planning la nuit', 'prevu')
     for s in sujets.values():
         if s['statut'] == 'a_valider':
-            ajouter(s['maj_le'], genre='valider', statut='attente', role='Vous', titre=f"À valider : {titres.get(s['route'])}", detail='aperçu prêt', lien=f"/a-valider#agence-{s['id']}")
+            c = carte(s['maj_le'], s['id'], s['titre'], f"/a-valider#agence-{s['id']}")
+            pastille(c, 'Votre décision', 'attente')
+            if c:
+                c['lien'] = f"/a-valider#agence-{s['id']}"
         if s['statut'] == 'valide' and s['publier_le']:
-            ajouter(s['publier_le'], genre='publication', statut='prevu', role='Publication', titre=titres.get(s['route']) or s['route'], detail='programmée (publication automatique : lot à venir)', lien='/cerveau?vue=agence')
+            c = carte(s['publier_le'], 'publication:' + s['id'], s['titre'], '/cerveau?vue=agence', 'publication')
+            pastille(c, 'Publication prévue', 'prevu')
+    jours = {lundi + timedelta(days=i): [] for i in range(7)}
+    for (jour, _), c in cartes.items():
+        jours[jour].append(c)
     for liste in jours.values():
-        liste.sort(key=lambda x: x['heure'])
+        liste.sort(key=lambda x: x['debut'])
     return jours

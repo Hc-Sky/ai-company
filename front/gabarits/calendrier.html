@@ -32,10 +32,10 @@
       </a>
     {% endfor %}
     {% for x in jour.agence %}
-      <a href="{{ x.lien }}" class="carte-jour carte-agence agence-{{ x.genre }} s-{{ x.statut }}">
-        <span class="carte-jour-haut"><span class="heure">{{ x.heure.strftime("%H:%M") }}</span><span class="carte-jour-id">{{ icone({"fait": "check-circle", "echec": "warning-circle", "en_cours": "sparkle", "prevu": "clock-counter-clockwise", "attente": "tray"}[x.statut]) }}{{ x.role }}</span></span>
+      <a href="{{ x.lien }}" class="carte-jour carte-agence agence-{{ x.genre }}{{ ' attente' if x.etapes|selectattr('statut', 'equalto', 'attente')|list }}">
+        <span class="carte-jour-haut"><span class="heure">{{ x.debut.strftime("%H:%M") }}{% if x.fin.strftime("%H:%M") != x.debut.strftime("%H:%M") %} – {{ x.fin.strftime("%H:%M") }}{% endif %}</span><span class="carte-jour-id"{% if x.tokens %} title="{{ nombre(x.tokens) }} tokens"{% endif %}>Agence SEO</span></span>
         <span class="carte-jour-titre">{{ x.titre }}</span>
-        <span class="carte-agence-detail">{{ {"fait": "Fait", "echec": "Échec", "en_cours": "En cours", "prevu": "Prévu", "attente": "Attend votre décision"}[x.statut] }}{% if x.detail %} · {{ x.detail }}{% endif %}</span>
+        <span class="etapes-mini">{% for e in x.etapes %}<span class="etape-mini s-{{ e.statut }}">{{ e.nom }}{% if e.nombre > 1 %} ×{{ e.nombre }}{% endif %}</span>{% endfor %}</span>
       </a>
     {% endfor %}
     {% if not jour.elements and not jour.agence %}<p class="jour-vide">Rien ce jour</p>{% endif %}

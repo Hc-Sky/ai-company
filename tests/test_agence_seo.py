@@ -182,9 +182,14 @@ class AgenceTests(unittest.TestCase):
         self.assertEqual(a.prochaine_ouverture(instant), datetime(2026, 11, 22, 19, 0, tzinfo=a.PARIS))  # cycle du 16 ouvert d'avance
         [carte] = a.a_valider();a.valider(carte['id'], '2026-11-17T09:00:00+01:00')
         jours = a.calendrier(date(2026, 11, 16), instant=instant)
-        evenements = [(j.isoformat(), x['genre'], x['titre']) for j, l in jours.items() for x in l]
-        self.assertIn(('2026-11-17', 'publication', bonne_page()['h1']), evenements)  # le H1, pas le titre brut du classeur
-        self.assertIn(('2026-11-22', 'prevu', 'Ouverture du cycle : analyse, puis veille et planning la nuit'), evenements)
+        cartes = [(j.isoformat(), x['genre'], x['titre'], [e['nom'] for e in x['etapes']]) for j, l in jours.items() for x in l]
+        self.assertIn(('2026-11-17', 'publication', bonne_page()['h1'], ['Publication prévue']), cartes)  # le H1, pas le titre brut du classeur
+        self.assertIn(('2026-11-22', 'agence', 'Cycle de la semaine du 23/11', ['Analyse à 19 h, veille et planning la nuit']), cartes)
+        # Une carte par page et par jour, ses étapes en pastilles (comme noctua), pas une carte par passage d'agent.
+        from datetime import timedelta
+        aujourdhui = datetime.now(a.PARIS).date();lundi_ici = aujourdhui - timedelta(days=aujourdhui.weekday())
+        [page] = [x for x in a.calendrier(lundi_ici)[aujourdhui] if x['titre'] == bonne_page()['h1'] and x['genre'] == 'agence']
+        self.assertEqual([e['nom'] for e in page['etapes']], ['Rédaction', 'Relecture'])
 
     def test_projet_paperclip_distinct_des_missions(self):
         projets = [{'id': 'INBOX', 'name': a.PROJET}]
