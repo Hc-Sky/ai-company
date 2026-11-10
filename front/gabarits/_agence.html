@@ -1,0 +1,69 @@
+{# Onglet « Agence » du Cerveau SEO : le cycle automatique de la semaine (docs/AGENCE_SEO.md). #}
+{% from "_macros.html" import icone %}
+{% set ag = agence %}
+<div id="agence">
+{% if ag.en_cours %}<span hx-get="/cerveau?vue=agence" hx-trigger="every 10s" hx-select="#agence" hx-target="#agence" hx-swap="outerHTML" hidden></span>{% endif %}
+<section class="carte bloc evaluation-bilan">
+  <div class="evaluation-entete">
+    <div>
+      <h2>Agence SEO : le cycle de la semaine</h2>
+      <p class="aide">Chaque dimanche à 21 h, sans intervention : Nina (agent SEO) choisit {{ ag.reglages.pages_par_semaine }} pages dans l'architecture validée et fige leur brief, le rédacteur (agent Contenus) les écrit, le relecteur (agent QA) les confronte au cerveau et les renvoie en correction ({{ ag.reglages.corrections }} fois au plus). Chaque page arrive ensuite dans « À valider » avec son aperçu réel. Les agents ne lisent que les données du cerveau, travaillent un à la fois, sous le seuil du quota Codex et dans un plafond de {{ nombre(ag.reglages.plafond) }} tokens par semaine.</p>
+    </div>
+    <div class="redaction-actions">
+      <form method="post" action="/agence/lancer" hx-boost="false">
+        <button class="btn btn-primaire" type="submit">{{ icone("sparkle") }}<span>Lancer le cycle maintenant</span></button>
+      </form>
+      {% if ag.a_valider %}<a class="btn btn-secondaire" href="/a-valider">{{ icone("check") }}<span>{{ ag.a_valider }} page{{ "s" if ag.a_valider > 1 }} à valider</span></a>{% endif %}
+    </div>
+  </div>
+  <ul class="evaluation-chiffres">
+    <li><strong>{{ ag.prochain_cycle|date_fr }}</strong><span>prochain cycle automatique</span></li>
+    <li class="{{ 'attente' if ag.a_valider else '' }}"><strong>{{ ag.a_valider }}</strong><span>pages à valider</span></li>
+    <li><strong>{{ ag.sujets|selectattr("statut", "equalto", "valide")|list|length }}</strong><span>pages validées</span></li>
+    <li><strong>{{ ag.candidats|length }}{% if ag.candidats|length >= 12 %}+{% endif %}</strong><span>pages de l'architecture prêtes à créer</span></li>
+  </ul>
+  <p class="aide">Comme noctua, le gros du travail tourne la nuit ({{ ag.nuit }}), quand l'abonnement Codex est libre : un appel ne part que si sa fenêtre de 5 heures se termine avant 8 h (9 h pour finir une page commencée). Une étape qui ne peut plus attendre la nuit suivante sans manquer le lundi midi passe en journée.</p>
+  {% if ag.attente and not ag.en_cours %}
+  <ul class="redaction-controles">{% for e in ag.attente %}<li>{{ icone("sparkle" if e.maintenant else "clock-counter-clockwise") }} {{ e.role }} · {{ e.nom }}{% if e.route %} · <code>{{ e.route }}</code>{% endif %} · {% if e.maintenant %}part au prochain battement{% else %}attend la nuit : à partir du {{ e.depart|date_fr }}{% endif %}</li>{% endfor %}</ul>
+  {% endif %}
+  {% if ag.en_cours %}<p class="commentaire nina-verifie">{{ icone("sparkle") }}<span>{{ ag.en_cours.role }} travaille ({{ ag.en_cours.nom }}, essai {{ ag.en_cours.essai }}, lancé {{ ag.en_cours.debut|depuis }}). Cette page se met à jour d'elle-même.</span></p>{% endif %}
+</section>
+
+{% if ag.sujets %}
+<section class="carte bloc">
+  <h3>Pages de l'agence</h3>
+  <div class="doc-tableau"><table>
+    <thead><tr><th>Semaine</th><th>Page</th><th>Statut</th><th>Corrections</th><th>Publication prévue</th></tr></thead>
+    <tbody>
+    {% for s in ag.sujets %}
+      <tr><td>{{ s.semaine[8:10] }}/{{ s.semaine[5:7] }}</td><td>{{ s.titre }} <code>{{ s.route }}</code></td>
+        <td>{% if s.statut == "a_valider" %}<a href="/a-valider#agence-{{ s.id }}">{{ s.libelle }}</a>{% else %}{{ s.libelle }}{% endif %}{% if s.statut == "echec" and s.remarque %} : {{ s.remarque }}{% endif %}</td>
+        <td>{{ s.corrections }}{% if s.reprises %} · {{ s.reprises }} reprise{{ "s" if s.reprises > 1 }}{% endif %}</td>
+        <td>{{ s.publier_le|date_fr if s.publier_le else "—" }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endif %}
+
+{% if ag.etapes %}
+<section class="carte bloc">
+  <h3>Derniers passages des agents</h3>
+  <div class="doc-tableau"><table>
+    <thead><tr><th>Début</th><th>Agent</th><th>Étape</th><th>Statut</th><th>Tokens</th></tr></thead>
+    <tbody>
+    {% for e in ag.etapes %}
+      <tr><td>{{ e.debut|depuis }}</td><td>{{ e.role }}</td><td>{{ e.nom }}{% if e.essai > 1 %} (essai {{ e.essai }}){% endif %}</td>
+        <td>{{ {"en_cours": "en cours", "fait": "fait", "echec": "échec"}[e.statut] }}{% if e.erreur %} : {{ e.erreur }}{% endif %}</td>
+        <td>{{ nombre(e.tokens) if e.tokens else "—" }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endif %}
+
+<details class="carte bloc redaction-prochaines">
+  <summary>Prochaines pages candidates (architecture validée, rattachées à une page construite)</summary>
+  <ol>{% for c in ag.candidats %}<li><code>{{ c.route }}</code> · {{ c.mot_cle }}{% if c.volume %} · {{ nombre(c.volume) }}/mois{% endif %} · {{ c.porte }}, {{ c.phase }} · {{ c.gabarit }}</li>{% else %}<li>Aucune : toute l'architecture prête est traitée.</li>{% endfor %}</ol>
+</details>
+</div>

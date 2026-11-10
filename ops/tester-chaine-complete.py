@@ -22,6 +22,7 @@ state={}
 INCOMING=None
 ADAPTER_CWD=None  # Surcharge opérateur, jamais fournie par une demande d'agent.
 ADAPTER_OVERRIDES=None
+DELAI=180  # secondes accordées à un passage d'agent ; la supervision attend 25 s de plus.
 
 def save():
     if state.get('status')=='RUNNING':state.pop('all_agents_paused',None)
@@ -98,7 +99,7 @@ def _launch(stage,issue,relay_role=None):
     worker=None;worker_log=None;run=None;last=None
     try:
         content=instructions(stage).replace('recette-chaine-001',OUT.name).replace('LAB-CHAINE-001',TEST)
-        configured=dict(agent['adapterConfig'],timeoutSec=180)
+        configured=dict(agent['adapterConfig'],timeoutSec=DELAI)
         if ADAPTER_CWD is not None:configured['cwd']=str(ADAPTER_CWD)
         if ADAPTER_OVERRIDES is not None:configured.update(ADAPTER_OVERRIDES)
         step['injected_instructions_sha256']=hashlib.sha256(content.encode()).hexdigest()
@@ -124,7 +125,7 @@ def _launch(stage,issue,relay_role=None):
             worker_log=open(PRIVATE/(stage+'-relay.log'),'w')
             worker=subprocess.Popen([sys.executable,str(ROOT/'ops/relais-coordination.py'),'--lease',str(leasefile)],stdout=worker_log,stderr=worker_log)
         print(stage+' lancé sur '+issue.get('identifier',''),flush=True)
-        deadline=time.monotonic()+205
+        deadline=time.monotonic()+DELAI+25
         while time.monotonic()<deadline:
             last=r.api('GET','/heartbeat-runs/'+run['id'])
             if last['status'] not in ('queued','running'):break

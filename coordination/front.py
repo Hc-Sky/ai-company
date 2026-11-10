@@ -131,10 +131,15 @@ def travail(data):
     return [m for m in tous(data) if m['status'] not in {'CANCELLED','DEFERRED_BY_USER'}]
 
 
+def agence_a_valider():
+    from coordination import agence_seo
+    return agence_seo.nombre_a_valider() if agence_seo.cerveau.BASE.is_file() else 0
+
+
 def bandeau(data,etat_erreur,liste):
     missions=travail(data)
     # Comme noctua : ce qui limite vraiment le travail, ce sont les fenêtres 5 h et semaine de l'abonnement Codex.
-    return {'nb_a_valider':sum(m['status'] in ATTENTION for m in missions),'nb_lecons':data.get('lessons_pending',0),'nb_rapport':1 if bilans.a_consulter() else 0,'nb_actifs':sum(m['status'] in ACTIFS for m in missions),
+    return {'nb_a_valider':sum(m['status'] in ATTENTION for m in missions)+agence_a_valider(),'nb_lecons':data.get('lessons_pending',0),'nb_rapport':1 if bilans.a_consulter() else 0,'nb_actifs':sum(m['status'] in ACTIFS for m in missions),
             'en_ligne':etat_erreur is None,'maintenance':data.get('maintenance',False),'disque_go':shutil.disk_usage(ROOT).free/1073741824,
             'quota':quota_codex.actuel(),'quota_seuil':QUOTA_SEUIL}
 
@@ -207,7 +212,12 @@ def a_valider(request:Request):
         except HTTPException:detail=dict(f,documents={},card=None,description='')
         document=next((detail['documents'][n] for n in ('livrable.md','cadrage.md') if detail.get('documents',{}).get(n)),None)
         cartes.append({'d':detail,'f':f,'document':document})
-    return rendre(request,'a_valider.html','/a-valider',etat_erreur=erreur,data=data,liste=liste,cartes=cartes,decisions=any(c['d'].get('card') for c in cartes))
+    agence,erreur_agence=[],None
+    try:
+        from coordination import agence_seo
+        if agence_seo.cerveau.BASE.is_file():agence=agence_seo.a_valider()
+    except Exception as exc:erreur_agence=type(exc).__name__+' : '+str(exc)[:200]
+    return rendre(request,'a_valider.html','/a-valider',etat_erreur=erreur,data=data,liste=liste,cartes=cartes,decisions=any(c['d'].get('card') for c in cartes),agence=agence,erreur_agence=erreur_agence)
 
 
 @router.post('/missions/{iid}/decision',dependencies=[Depends(garde)])
@@ -322,9 +332,16 @@ def direct():
         n=nina.activite(1);nb_nina=1 if n['en_cours_id'] else 0
         for r in n['recentes']:attentes.append({'cle':'nina:'+r['id'],'mission':None,'identifiant':'Nina','texte':'a répondu à : '+r['question'][:70] if r['statut']=='fait' else 'n’a pas pu répondre : '+r['question'][:60],'lien':'/nina/'+r['id']})
     except Exception:pass  # le suivi de Nina ne doit jamais casser le bandeau des missions
+    try:
+        from coordination import agence_seo
+        if agence_seo.cerveau.BASE.is_file():
+            with agence_seo.connecter() as db:
+                for s in db.execute("SELECT id, route, maj_le FROM agence_sujet WHERE statut='a_valider'"):
+                    attentes.append({'cle':'agence:'+s['id']+':'+s['maj_le'],'mission':None,'identifiant':'Agence SEO','texte':'page à valider : '+s['route'],'lien':'/a-valider#agence-'+s['id']})
+    except Exception:pass  # l'agence ne doit jamais casser le bandeau des missions
     lecons=data.get('lessons_pending',0)
     if lecons:attentes.append({'cle':'lecons:'+str(lecons),'mission':None,'identifiant':'Leçons','texte':'une leçon attend votre validation' if lecons==1 else str(lecons)+' leçons attendent votre validation','lien':'/lecons'})
-    return {'en_ligne':erreur is None,'attentes':attentes,'nb_a_valider':sum(m['status'] in ATTENTION for m in travail(data)),'nb_lecons':lecons,'nb_actifs':sum(m['status'] in ACTIFS for m in travail(data)),'nb_rapport':1 if nouveau else 0,'nb_nina':nb_nina}
+    return {'en_ligne':erreur is None,'attentes':attentes,'nb_a_valider':sum(m['status'] in ATTENTION for m in travail(data))+agence_a_valider(),'nb_lecons':lecons,'nb_actifs':sum(m['status'] in ACTIFS for m in travail(data)),'nb_rapport':1 if nouveau else 0,'nb_nina':nb_nina}
 
 
 @router.post('/missions/{iid}/reprendre',dependencies=[Depends(garde)])
@@ -431,8 +448,8 @@ def page_cerveau(request:Request,vue:str='graphe',serie:str=''):
     from coordination import evaluation_nina,visualisation
     try:controles=visualisation.controles();erreur_cerveau=None
     except Exception as exc:controles=[];erreur_cerveau=type(exc).__name__+' : '+str(exc)[:200]
-    vue=vue if vue in {'graphe','reseau','vecteurs','controles','evaluation','site','redaction','contenus'} else 'graphe'
-    arbre=evaluation=site=redaction=contenus=None
+    vue=vue if vue in {'graphe','reseau','vecteurs','controles','evaluation','site','redaction','contenus','agence'} else 'graphe'
+    arbre=evaluation=site=redaction=contenus=agence=None
     if vue=='graphe':
         try:arbre=visualisation.arbre()
         except Exception as exc:erreur_cerveau=type(exc).__name__+' : '+str(exc)[:200]
@@ -451,7 +468,11 @@ def page_cerveau(request:Request,vue:str='graphe',serie:str=''):
         from coordination import contenus_seo
         try:contenus=contenus_seo.vue()
         except Exception as exc:erreur_cerveau=type(exc).__name__+' : '+str(exc)[:200]
-    return rendre(request,'cerveau.html','/cerveau',controles=controles,erreur_cerveau=erreur_cerveau,vue=vue,arbre=arbre,evaluation=evaluation,site=site,redaction=redaction,contenus=contenus,
+    if vue=='agence':
+        from coordination import agence_seo
+        try:agence=agence_seo.vue()
+        except Exception as exc:erreur_cerveau=type(exc).__name__+' : '+str(exc)[:200]
+    return rendre(request,'cerveau.html','/cerveau',controles=controles,erreur_cerveau=erreur_cerveau,vue=vue,arbre=arbre,evaluation=evaluation,site=site,redaction=redaction,contenus=contenus,agence=agence,
                   carre=bool(controles) and all(c['etat']!='attention' for c in controles))
 
 
@@ -544,6 +565,47 @@ def exporter_plan_redaction():
     try:bilan=plan_site.ecrire()
     except (OSError,ValueError) as exc:return retour('/cerveau?vue=redaction',erreur='Export impossible : '+str(exc)[:200])
     return retour('/cerveau?vue=redaction',info=f"Plan exporté vers {bilan['fichier']} : {bilan['au_lancement']-bilan['sans_title']} title et {bilan['au_lancement']-bilan['sans_description']} descriptions sur {bilan['au_lancement']} pages. Rien n'est poussé ni publié.")
+
+
+@router.post('/agence/lancer',dependencies=[Depends(garde)])
+def lancer_agence():
+    """Ouvre tout de suite le cycle de la semaine qui vient (sinon : dimanche 21 h). Les agents enchaînent seuls."""
+    from coordination import agence_seo
+    semaine=agence_seo.ouvrir_cycle()
+    if not semaine:return retour('/cerveau?vue=agence',erreur='Le cycle de cette semaine est déjà ouvert.')
+    return retour('/cerveau?vue=agence',info="Cycle ouvert : Nina planifie au prochain battement, puis rédacteur et relecteur enchaînent. Les pages arriveront dans « À valider ».")
+
+
+@router.post('/agence/sujet/{ident}',dependencies=[Depends(garde)])
+async def decider_agence(request:Request,ident:str):
+    """Votre décision sur une page de l'agence : d'abord la validation native Paperclip, puis le cerveau."""
+    from coordination import agence_superviseur
+    valeurs=await champs(request);action=un(valeurs,'action')
+    publier=un(valeurs,'publier_le').strip()
+    try:
+        if publier:publier=datetime.fromisoformat(publier).replace(tzinfo=PARIS).isoformat()
+        message=await run_in_threadpool(agence_superviseur.decider,ident,action,un(valeurs,'motif'),publier or None)
+    except (ValueError,OSError,KeyError) as exc:return retour('/a-valider#agence-'+ident,erreur=str(exc)[:300])
+    return retour('/a-valider',info=message)
+
+
+APERCU_ENTETES={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Frame-Options':'SAMEORIGIN','Referrer-Policy':'same-origin',
+    # Page de l'aperçu : rendue dans un cadre isolé (sandbox), sans script ; polices et images du site permises.
+    'Content-Security-Policy':"sandbox; default-src 'self'; script-src 'none'; style-src 'self' 'unsafe-inline' https://use.typekit.net https://p.typekit.net https://fonts.googleapis.com; font-src 'self' data: https://use.typekit.net https://fonts.gstatic.com; img-src 'self' data: https:; frame-ancestors 'self'"}
+
+
+@router.get('/agence/apercu/{ident}/{chemin:path}')
+def apercu_agence(request:Request,ident:str,chemin:str=''):
+    """La page telle qu'elle sera en ligne, construite par le vrai site (Astro) avec la proposition de l'agence."""
+    from coordination import apercu_site
+    hote(request)
+    try:apercu_site.assurer(ident)
+    except ValueError as exc:return Response('<p>'+str(exc)[:400].replace('<','&lt;')+'</p>',status_code=409,media_type='text/html',headers=APERCU_ENTETES)
+    trouve=apercu_site.fichier(ident,chemin)
+    if not trouve:raise HTTPException(404)
+    cible,est_html=trouve
+    if est_html:return Response(apercu_site.html(ident,cible),media_type='text/html',headers=APERCU_ENTETES)
+    return FileResponse(cible,headers=APERCU_ENTETES)
 
 
 @router.get('/cerveau/graphe.json')
