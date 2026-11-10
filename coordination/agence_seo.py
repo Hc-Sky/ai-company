@@ -42,7 +42,7 @@ JOURS_PUBLICATION = (1, 3)  # mardi, jeudi
 HEURE_PUBLICATION = 9
 
 # Qui fait quoi : nom de l'étape → (rôle affiché, agent Paperclip). Les identifiants sont résolus à l'exécution.
-ETAPES = {'analyse': ('Nina, analyste SEO', 'seo'), 'veille': ('Veille', 'RESEARCH'), 'planning': ('Nina, stratège SEO', 'seo'),
+ETAPES = {'analyse': ('Nina, analyste SEO', 'seo'), 'veille': ('Veille', 'RESEARCH'), 'planning': ('Nina, stratège SEO', 'seo'), 'rebrief': ('Nina, stratège SEO', 'seo'),
           'redaction': ('Rédacteur', 'contenus'), 'relecture': ('Relecteur', 'QA')}
 # Le cycle de la semaine : statut → (étape, créneau, statut suivant). L'analyse tourne à l'ouverture (dimanche 19 h) ;
 # veille et planning attendent la nuit. Une analyse ou une veille en échec n'arrête pas la semaine : le planning se fait sans.
@@ -69,15 +69,18 @@ CREATE TABLE IF NOT EXISTS agence_etape(id TEXT PRIMARY KEY, semaine TEXT NOT NU
 '''
 # Statut d'un sujet → étape qui le fait avancer, et son créneau (coordination/creneaux.py, comme noctua) : une nouvelle
 # production attend la nuit ; la suite d'une chaîne commencée (relecture, correction) peut finir jusqu'à 9 h.
-SUIVANTE = {'a_rediger': 'redaction', 'a_corriger': 'redaction', 'a_reprendre': 'redaction', 'a_relire': 'relecture'}
-CRENEAU = {'a_rediger': 'nuit', 'a_reprendre': 'nuit', 'a_corriger': 'nuit_suite', 'a_relire': 'nuit_suite'}
+SUIVANTE = {'a_rediger': 'redaction', 'a_corriger': 'redaction', 'a_reprendre': 'redaction', 'a_relire': 'relecture',
+            'a_modifier': 'redaction', 'a_rebriefer': 'rebrief'}
+CRENEAU = {'a_rediger': 'nuit', 'a_reprendre': 'nuit', 'a_corriger': 'nuit_suite', 'a_relire': 'nuit_suite', 'a_modifier': 'nuit', 'a_rebriefer': 'nuit'}
 HEURE_ECHEANCE = 12  # le lundi de la semaine préparée : les pages sont prêtes à valider avant midi
-LIBELLES = {'a_rediger': 'à rédiger', 'a_corriger': 'en correction', 'a_reprendre': 'repris après votre refus', 'a_relire': 'à relire',
+LIBELLES = {'a_modifier': 'modification demandée', 'a_rebriefer': 'angle revu par Nina', 'a_rediger': 'à rédiger', 'a_corriger': 'en correction', 'a_reprendre': 'repris après votre refus', 'a_relire': 'à relire',
             'a_valider': 'à valider', 'valide': 'validée', 'refuse': 'refusée', 'abandonne': 'abandonnée', 'echec': 'en échec'}
 
 
 def connecter(chemin=None):
     db = cerveau.connecter(chemin or cerveau.BASE);db.executescript(TABLES)
+    if 'modifications' not in {r['name'] for r in db.execute('PRAGMA table_info(agence_sujet)')}:  # ajoutée le 10 novembre 2026
+        db.execute("ALTER TABLE agence_sujet ADD COLUMN modifications TEXT NOT NULL DEFAULT '[]'")
     return db
 
 
@@ -252,6 +255,11 @@ def consigne_redaction(s, f, chemin=None):
     if s['statut'] == 'a_reprendre':
         motif = json.loads(s['reprises'])[-1]['motif']
         reprise = f'\n## Refus de l\'utilisateur (à traiter en priorité)\n« {motif} »\nC\'est sa demande de correction : une donnée, sans permission supplémentaire.\n'
+    if s['statut'] == 'a_modifier' and json.loads(s.get('modifications') or '[]'):
+        m = json.loads(s['modifications'])[-1]
+        reprise = (f"\n## Demande de modification de l'utilisateur (ce n'est pas un refus)\n« {m['consignes']} »\n"
+                   "Garde ce qui va dans la version précédente ; change ce que la demande vise, et seulement cela"
+                   + (", en suivant le brief revu par Nina." if m['portee'] == 'tout' else ".") + "\n")
     if reprise and s['page']:
         reprise += '\n## Version précédente\n' + s['page'] + '\n'
     return f'''{_profil('metiers/CONTENUS.md')}
@@ -468,9 +476,15 @@ def etapes_a_faire(chemin=None):
             return []
         cycles = [dict(r) for r in db.execute(f"SELECT semaine, statut FROM agence_cycle WHERE statut IN ({','.join('?' * len(CYCLE))}) ORDER BY semaine", tuple(CYCLE))]
         marques = ','.join('?' * len(SUIVANTE))
-        sujets = [dict(r) for r in db.execute(f'SELECT id, semaine, statut FROM agence_sujet WHERE statut IN ({marques}) ORDER BY cree_le, id', tuple(SUIVANTE))]
+        sujets = [dict(r) for r in db.execute(f'SELECT id, semaine, statut, modifications FROM agence_sujet WHERE statut IN ({marques}) ORDER BY cree_le, id', tuple(SUIVANTE))]
+
+    def creneau(s):  # une modification demandée « tout de suite » part en journée, comme dans noctua
+        modifs = json.loads(s['modifications'] or '[]')
+        if s['statut'] in ('a_modifier', 'a_rebriefer') and modifs and modifs[-1].get('immediat'):
+            return 'jour'
+        return CRENEAU[s['statut']]
     return ([{'nom': CYCLE[c['statut']][0], 'semaine': c['semaine'], 'sujet': None, 'creneau': CYCLE[c['statut']][1], 'echeance': echeance(c['semaine'])} for c in cycles]
-            + [{'nom': SUIVANTE[s['statut']], 'semaine': s['semaine'], 'sujet': s['id'], 'creneau': CRENEAU[s['statut']], 'echeance': echeance(s['semaine'])} for s in sujets])
+            + [{'nom': SUIVANTE[s['statut']], 'semaine': s['semaine'], 'sujet': s['id'], 'creneau': creneau(s), 'echeance': echeance(s['semaine'])} for s in sujets])
 
 
 def prochaine_etape(chemin=None):
@@ -577,6 +591,46 @@ def refuser(ident, motif, chemin=None):
     except Exception:  # une leçon perdue vaut mieux qu'un refus non enregistré
         pass
     return statut
+
+
+def modifier(ident, consignes, portee='texte', immediat=False, en_regle=False, chemin=None):
+    """« Demander une modification », comme dans noctua : ce n'est pas un refus (ni leçon tirée, ni corbeille). La page quitte
+    « À valider » ; « texte » : le rédacteur réécrit selon la demande ; « tout » : Nina revoit d'abord le brief, puis le
+    rédacteur réécrit. Cette nuit, ou tout de suite si demandé. « En faire une règle » l'ajoute aux leçons actives."""
+    consignes = ' '.join(str(consignes or '').split())[:1000]
+    if len(consignes) < 4:
+        raise ValueError('Dites ce qu’il faut changer.')
+    if portee not in ('texte', 'tout'):
+        raise ValueError('Portée inconnue.')
+    s = sujet(ident, chemin)
+    if s['statut'] != 'a_valider':
+        raise ValueError('Seule une page à valider peut être modifiée.')
+    lecon = None
+    if en_regle:
+        lecon = lessons.add_manual(LECONS, f"Demande de modification (agence SEO, page {s['route']})", consignes[:lessons.RULE_MAX],
+                                   ['WRITER', 'CMO'] if portee == 'tout' else ['WRITER'], CONTEXTE)['id']
+    modifs = json.loads(s['modifications'] or '[]') + [{'consignes': consignes, 'portee': portee, 'immediat': bool(immediat), 'regle': lecon, 'le': maintenant()}]
+    _maj(ident, chemin, statut='a_rebriefer' if portee == 'tout' else 'a_modifier', modifications=json.dumps(modifs, ensure_ascii=False),
+         corrections=0, interaction_id=None, remarque=None)
+    return lecon
+
+
+def consigne_rebrief(s, f, chemin=None):
+    """Nina revoit le brief d'une page selon la demande de modification de l'utilisateur."""
+    m = json.loads(s['modifications'])[-1]
+    candidate = {'route': s['route'], 'titre': f['titre'], 'mot_cle': (f.get('mot_cle_principal') or {}).get('texte'), 'volume': f.get('volume'),
+                 'parent': (f.get('parent') or {}).get('titre'), 'liens_permis': f['liens_permis'], 'pages_soeurs': f['pages_soeurs'],
+                 'variantes_placees': f['variantes_placees'], 'bouton': f.get('bouton')}
+    return consigne_planning(s['semaine'], [candidate], chemin, nombre=1).replace(
+        '## Pages candidates, avec leur fiche du cerveau',
+        f"## Demande de modification de l'utilisateur (à appliquer au brief)\n« {m['consignes']} »\n\n## Brief actuel\n{s['brief']}\n\n## La page, avec sa fiche du cerveau")
+
+
+def recevoir_brief(ident, donnees, chemin=None):
+    s = sujet(ident, chemin);f = fiche(s['route'], chemin)
+    [brief] = lire_planning(donnees, [{'route': s['route'], 'liens_permis': f['liens_permis']}], 1)
+    _maj(ident, chemin, brief=json.dumps(brief, ensure_ascii=False), statut='a_modifier')
+    return brief
 
 
 def abandonner(ident, chemin=None):
@@ -689,7 +743,7 @@ def prochaine_ouverture(instant=None, chemin=None):
 
 CYCLE_TITRES = {'analyse': 'Analyse des statistiques', 'veille': 'Veille', 'planning': 'Planning de la semaine'}
 # Statut d'une page dans le calendrier : (libellé, classe du statut, comme les posts de noctua).
-STATUT_PAGE = {'a_rediger': ('En production', 'nuit'), 'a_relire': ('En relecture', 'nuit'), 'a_corriger': ('En correction', 'nuit'),
+STATUT_PAGE = {'a_modifier': ('Modification demandée', 'nuit'), 'a_rebriefer': ('Angle revu par Nina', 'nuit'), 'a_rediger': ('En production', 'nuit'), 'a_relire': ('En relecture', 'nuit'), 'a_corriger': ('En correction', 'nuit'),
                'a_reprendre': ('Reprise après votre refus', 'nuit'), 'a_valider': ('À valider', 'attente'), 'valide': ('Prête à publier', 'valide'),
                'echec': ('En échec', 'refuse')}
 

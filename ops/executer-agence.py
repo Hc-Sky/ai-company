@@ -23,7 +23,7 @@ c = importlib.util.module_from_spec(spec);spec.loader.exec_module(c)
 
 DELAI = 600  # une page longue (guide de 900 à 1 300 mots) peut demander plusieurs minutes
 EFFORT = 'medium'
-BLOCS = {'analyse': 'rapport.json', 'veille': 'veille.json', 'planning': 'planning.json', 'redaction': 'page.json', 'relecture': 'verdict.json'}
+BLOCS = {'rebrief': 'planning.json', 'analyse': 'rapport.json', 'veille': 'veille.json', 'planning': 'planning.json', 'redaction': 'page.json', 'relecture': 'verdict.json'}
 
 
 def messages_agent(run):
@@ -65,8 +65,10 @@ def preparer(e):
             raise ValueError('Aucune page candidate : toute l’architecture prête est déjà traitée.')
         return a.consigne_planning(e['semaine'], liste), sv.issue_cycle(e['semaine']), 'Planning de la semaine', liste
     s = a.sujet(e['sujet']);f = a.fiche(s['route'])
+    if e['nom'] == 'rebrief':
+        return a.consigne_rebrief(s, f), sv.issue_sujet(s['id']), f'Brief revu — {s["route"]}', None
     if e['nom'] == 'redaction':
-        titre = {'a_corriger': 'Correction', 'a_reprendre': 'Reprise après refus'}.get(s['statut'], 'Rédaction')
+        titre = {'a_corriger': 'Correction', 'a_reprendre': 'Reprise après refus', 'a_modifier': 'Modification demandée'}.get(s['statut'], 'Rédaction')
         return a.consigne_redaction(s, f), sv.issue_sujet(s['id']), f'{titre} — {s["route"]}', None
     return a.consigne_relecture(s, f, a.controles(s['route'], json.loads(s['page']))), sv.issue_sujet(s['id']), f'Relecture — {s["route"]}', None
 
@@ -86,6 +88,9 @@ def recevoir(e, donnees, liste):
             for (ident,) in db.execute('SELECT id FROM agence_sujet WHERE semaine=? AND issue_id IS NULL', (e['semaine'],)).fetchall():
                 sv.issue_sujet(ident)
         return 'Nina a choisi : ' + ', '.join(s['route'] for s in sujets) + '.'
+    if e['nom'] == 'rebrief':
+        brief = a.recevoir_brief(e['sujet'], donnees)
+        return f"Brief revu par Nina : {brief['angle']}"
     if e['nom'] == 'redaction':
         page = a.recevoir_page(e['sujet'], donnees)
         return f"Page écrite : « {page['h1']} ». Relecture à suivre."

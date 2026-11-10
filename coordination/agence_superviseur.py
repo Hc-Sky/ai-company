@@ -103,7 +103,8 @@ def ouvrir_validation(ident):
                + f"Aperçu réel de la page : {ATELIER}/a-valider#agence-{ident}")
     issue = issue_sujet(ident)
     carte = api('POST', '/issues/' + issue + '/interactions', {
-        'kind': 'request_confirmation', 'resolverPolicy': 'human_only', 'idempotencyKey': f'agence:{ident}:{len(json.loads(s["reprises"]))}',
+        'kind': 'request_confirmation', 'resolverPolicy': 'human_only',
+        'idempotencyKey': f'agence:{ident}:{len(json.loads(s["reprises"]))}:{len(json.loads(s.get("modifications") or "[]"))}',
         'title': 'Valider cette page ?', 'continuationPolicy': 'none',
         'payload': {'version': 1, 'prompt': 'Valider cette page ?', 'detailsMarkdown': details[:19500], 'acceptLabel': 'Valider', 'rejectLabel': 'Refuser',
                     'supersedeOnUserComment': True}})
@@ -148,6 +149,20 @@ def decider(ident, action, motif='', publier_le=None):
         except Exception:  # le suivi Paperclip ne doit pas annuler une décision enregistrée
             pass
     return message
+
+
+def modifier(ident, consignes, portee='texte', immediat=False, en_regle=False):
+    """« Demander une modification » depuis l'Atelier. Dans Paperclip, un commentaire remplace la validation en cours
+    (supersedeOnUserComment) : ce n'est pas un refus. La nouvelle version rouvrira une validation."""
+    s = a.sujet(ident)
+    lecon = a.modifier(ident, consignes, portee, immediat, en_regle)
+    if s['issue_id']:
+        try:
+            api('POST', '/issues/' + s['issue_id'] + '/comments', {'body': f"Modification demandée ({'angle et texte' if portee == 'tout' else 'texte seulement'}) : {consignes}"})
+        except Exception:  # le suivi Paperclip ne doit pas annuler une demande enregistrée
+            pass
+    quand = 'tout de suite' if immediat else 'cette nuit'
+    return f"Modification demandée : nouvelle version {quand}, à valider ensuite." + (f" Elle devient aussi la leçon {lecon}." if lecon else '')
 
 
 def reconcilier():

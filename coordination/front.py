@@ -672,6 +672,16 @@ async def decider_agence(request:Request,ident:str):
     return retour('/a-valider',info=message)
 
 
+@router.post('/agence/sujet/{ident}/modifier',dependencies=[Depends(garde)])
+async def modifier_agence(request:Request,ident:str):
+    """« Demander une modification », comme dans noctua : pas un refus ; une nouvelle version, cette nuit ou tout de suite."""
+    from coordination import agence_superviseur
+    valeurs=await champs(request)
+    try:message=await run_in_threadpool(agence_superviseur.modifier,ident,un(valeurs,'consignes'),un(valeurs,'portee','texte'),un(valeurs,'tout_de_suite')=='oui',un(valeurs,'en_regle')=='oui')
+    except (ValueError,OSError,KeyError) as exc:return retour('/a-valider#agence-'+ident,erreur=str(exc)[:300])
+    return retour('/a-valider',info=message)
+
+
 APERCU_ENTETES={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Frame-Options':'SAMEORIGIN','Referrer-Policy':'same-origin',
     # Page de l'aperçu : rendue dans un cadre isolé (sandbox), sans script ; polices et images du site permises.
     'Content-Security-Policy':"sandbox; default-src 'self'; script-src 'none'; style-src 'self' 'unsafe-inline' https://use.typekit.net https://p.typekit.net https://fonts.googleapis.com; font-src 'self' data: https://use.typekit.net https://fonts.gstatic.com; img-src 'self' data: https:; frame-ancestors 'self'"}
@@ -887,7 +897,7 @@ def statistiques(request:Request):
         mq=stats.get('marque') or {}
         g['marque']=graphiques.barre_segmentee([{'nom':'Recherches du nom « La Belle Table »','valeur':mq.get('marque',0)},{'nom':'Autres recherches','valeur':mq.get('hors_marque',0)}],'Impressions par type de recherche','impressions')
     if stats:
-        ag=stats['agence'];noms={'analyse':'Analyse','veille':'Veille','planning':'Planning','redaction':'Rédaction','relecture':'Relecture'}
+        ag=stats['agence'];noms={'analyse':'Analyse','veille':'Veille','planning':'Planning','rebrief':'Brief revu','redaction':'Rédaction','relecture':'Relecture'}
         g['cout']=graphiques.barre_segmentee([{'nom':noms.get(e['nom'],e['nom']),'valeur':e['tokens']} for e in ag['par_etape']],'Tokens par étape','tokens')
         g['cout_pages']=graphiques.barres_classees([{'nom':s['titre'],'valeur':s['tokens'],'statut':s['libelle'],'corrections':s['corrections']+s['reprises']} for s in ag['par_page']],
                                                    'Tokens par page','tokens',10,(('corrections','Reprises'),),'Page')
