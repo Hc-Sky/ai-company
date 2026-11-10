@@ -32,8 +32,8 @@ class RedactionTests(unittest.TestCase):
 
     def test_ordre_et_fiche(self):
         routes = [p['route'] for p in rs.prochaines()]
-        self.assertEqual(routes[:2], [PILIER, SOUS_PAGE])  # porte « À terre », phase 1, pilier avant sous-page
-        self.assertEqual(set(routes[2:]), {'/', '/cgv/'})  # Support ensuite ; la page optionnelle et la vision n'y sont pas
+        self.assertEqual(routes, ['/', PILIER, SOUS_PAGE, '/cgv/'])  # accueil, piliers et catégories d'abord ; ni l'optionnelle ni la vision
+        self.assertEqual([p['route'] for p in rs.prochaines(1)], ['/', PILIER])  # les dernières pages principales ne font pas un lot à part
         f = rs.fiche(SOUS_PAGE)
         self.assertEqual((f['h1'], f['langue'], f['parent']['titre']), ('à rédiger', 'fr', 'Plateaux et apéritifs'))
         self.assertEqual(f['mot_cle_principal']['texte'], 'planche charcuterie apero')
@@ -43,7 +43,7 @@ class RedactionTests(unittest.TestCase):
 
     def test_redaction_controles_et_validation(self):
         trop_long = 'Plateau apéritif : planches, fromages et charcuteries livrés partout | La Belle Table'
-        rs.lancer(2, self.faux([proposition(PILIER, h1='Ne doit pas remplacer le H1', title=trop_long),
+        rs.lancer(3, self.faux([proposition(PILIER, h1='Ne doit pas remplacer le H1', title=trop_long),
                                 proposition(SOUS_PAGE, h1='Planche charcuterie apero pour 48 personnes', title='Planche charcuterie apéro à partager | La Belle Table')]), attendre=True)
         consigne = self.consignes[0]
         self.assertIn(PROMESSES, consigne);self.assertIn('50 à 60 caractères', consigne);self.assertIn('"h1": "à rédiger"', consigne)
@@ -71,7 +71,7 @@ class RedactionTests(unittest.TestCase):
             rs.refuser(PILIER, 'non')
         for n in range(2):
             rs.refuser(PILIER, f'trop générique {n}')
-            self.assertEqual(rs.prochaines()[0]['route'], PILIER)  # une page refusée passe avant les autres
+            self.assertEqual(rs.prochaines()[0]['route'], PILIER)  # une page refusée passe avant les autres, même l'accueil
             rs.lancer(1, self.faux([proposition(PILIER, title=f'Plateau apéritif, version {n + 2} | La Belle Table')]), attendre=True)
             self.assertIn(f'trop générique {n}', self.consignes[-1]);self.assertIn('"refus"', self.consignes[-1])
         s = {x['route']: x for x in rs.vue()['propositions']}[PILIER]
@@ -83,14 +83,14 @@ class RedactionTests(unittest.TestCase):
             rs.refuser(PILIER, 'trop tard maintenant')
 
     def test_page_oubliee_et_echec(self):
-        rs.lancer(2, self.faux([proposition(PILIER)]), attendre=True)  # Nina oublie la sous-page : elle reste à rédiger
-        self.assertEqual(rs.prochaines()[0]['route'], SOUS_PAGE)
+        rs.lancer(2, self.faux([proposition(PILIER)]), attendre=True)  # Nina oublie l'accueil : il reste à rédiger
+        self.assertEqual(rs.prochaines()[0]['route'], '/')
 
         def panne(texte):
             raise ValueError('réponse Codex interrompue')
         rs.lancer(1, panne, attendre=True)
         lot = rs.vue()['lots'][0];self.assertEqual((lot['statut'], lot['erreur']), ('echec', 'ValueError : réponse Codex interrompue'))
-        self.assertEqual(rs.prochaines()[0]['route'], SOUS_PAGE)
+        self.assertEqual(rs.prochaines()[0]['route'], '/')
 
     def test_onglet_et_formulaires(self):
         from fastapi.testclient import TestClient
@@ -100,11 +100,11 @@ class RedactionTests(unittest.TestCase):
         for garde in [patch.object(m, 'config', return_value=CFG), patch.object(m, 'maintenance', return_value=False), patch.object(p, 'snapshot', return_value=SNAP),
                       patch.object(plan_site, 'SORTIE', Path(tmp.name) / 'seo/plan.json')]:
             garde.start();self.addCleanup(garde.stop)
-        rs.lancer(2, self.faux([proposition(PILIER), proposition(SOUS_PAGE, h1='Planche charcuterie apéro', title='Planche charcuterie apéro | La Belle Table')]), attendre=True)
+        rs.lancer(3, self.faux([proposition(PILIER), proposition(SOUS_PAGE, h1='Planche charcuterie apéro', title='Planche charcuterie apéro | La Belle Table')]), attendre=True)
         client = TestClient(m.app, base_url='http://127.0.0.1:8012', follow_redirects=False);client.get('/')
         page = client.get('/cerveau?vue=redaction').text
         self.assertIn('Balises des pages, rédigées par Nina', page);self.assertIn('H1 existant, gardé :', page);self.assertIn('name="h1"', page)
-        self.assertIn('Faire rédiger les 2 pages suivantes', page)
+        self.assertIn('Faire rédiger les 2 pages suivantes', page)  # l'accueil et la page Support
         origine = {'Origin': 'http://127.0.0.1:8012'}
         envoi = {'route': SOUS_PAGE, 'action': 'valider', 'h1': 'Planche charcuterie apéro', 'title': 'Planche charcuterie apéro | La Belle Table', 'description': 'Description.'}
         self.assertEqual(client.post('/cerveau/redaction/page', data=envoi).status_code, 403)  # sans origine : refusé
