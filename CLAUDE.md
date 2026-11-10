@@ -4,7 +4,8 @@ Ce dépôt est le projet existant de l’utilisateur. Répondre en français, av
 
 ## Reprise courte
 
-1. Lire `docs/REPRISE_DEVELOPPEMENT.md`, puis vérifier `git status --short`.
+1. Lancer `./atelier etat` (dépôts, services, cerveau SEO, suite convenue, en un écran), puis lire seulement la partie utile de `docs/REPRISE_DEVELOPPEMENT.md`.
+   Données SEO : interroger le serveur MCP `cerveau-lbt` (lecture seule, mêmes outils que Nina : `etat`, `plan_page`, `decisions_utilisateur`, `rechercher`…) plutôt que relire exports, base ou `seo/plan.json`.
 2. Lire seulement les contrats, sources et tests utiles au lot choisi. Éviter de charger tous les documents et tout l’historique dans chaque session.
 3. Les premières sections de certains documents décrivent un ancien kit. Croiser leurs ajouts datés récents avec le code et les preuves de recette.
 

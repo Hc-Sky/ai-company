@@ -84,6 +84,7 @@ case "$command" in
     exec "$VENV/bin/python" ops/installer.py "$command" "$@"
     ;;
   test) exec ops/lancer-tests.sh ;;
+  etat) exec "$VENV/bin/python" ops/etat.py "$@" ;;
   backup)
     stamp="$(date +%Y%m%d-%H%M%S)"
     mkdir -p .runtime/recettes
@@ -105,6 +106,7 @@ Usage : ./atelier <commande>
   doctor                             Vérifie la machine et les services
   start | stop | restart | status    Pilote les services
   test                               Lance la suite de tests locale
+  etat [--json]                      État du projet en un écran (dépôts, services, cerveau SEO, suite)
   backup                             Sauvegarde chiffrée et restauration de contrôle
 AIDE
     ;;
