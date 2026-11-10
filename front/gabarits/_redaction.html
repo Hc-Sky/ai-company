@@ -1,0 +1,122 @@
+{# Onglet « Rédaction » du Cerveau SEO : Nina propose H1 manquants, title et meta descriptions ; vous validez, corrigez ou refusez. #}
+{% from "_macros.html" import icone %}
+{% set rd = redaction %}{% set b = rd.bilan %}{% set lim = rd.limites %}
+<div id="redaction">
+{% if rd.en_cours %}<span hx-get="/cerveau?vue=redaction" hx-trigger="every 4s" hx-select="#redaction" hx-target="#redaction" hx-swap="outerHTML" hidden></span>{% endif %}
+<section class="carte bloc evaluation-bilan">
+  <div class="evaluation-entete">
+    <div>
+      <h2>Balises des pages, rédigées par Nina</h2>
+      <p class="aide">Nina rédige les H1 manquants, les title et les meta descriptions des pages publiées au lancement, à partir du cerveau seul : mot-clé, variantes placées, parent, enfants, gabarit, ancien site, Search Console, concurrents. Les H1 existants restent tels quels, et seules les promesses que vous avez validées le 10 novembre peuvent être écrites. Rien ne devient décision sans votre validation.</p>
+    </div>
+    <div class="redaction-actions">
+      <form method="post" action="/cerveau/redaction/lancer" hx-boost="false">
+        <button class="btn btn-primaire" type="submit"{% if rd.en_cours or not rd.prochaines %} disabled{% endif %}>{{ icone("sparkle") }}<span>{% if rd.prochaines %}Faire rédiger les {{ rd.prochaines|length }} pages suivantes{% else %}Tout est rédigé{% endif %}</span></button>
+      </form>
+      <form method="post" action="/cerveau/redaction/exporter" hx-boost="false">
+        <button class="btn btn-secondaire" type="submit">{{ icone("download-simple") }}<span>Exporter le plan vers le site</span></button>
+      </form>
+    </div>
+  </div>
+  <ul class="evaluation-chiffres">
+    <li class="{{ 'ok' if b.completes == b.au_lancement else '' }}"><strong>{{ b.completes }}/{{ b.au_lancement }}</strong><span>pages complètes (H1, title et description décidés)</span></li>
+    <li class="{{ 'attente' if b.propose else '' }}"><strong>{{ b.propose }}</strong><span>propositions à relire</span></li>
+    <li><strong>{{ b.a_reprendre }}</strong><span>refusées, que Nina reprendra</span></li>
+    <li><strong>{{ b.a_rediger }}</strong><span>pages pas encore rédigées</span></li>
+    <li><strong>{{ "{:,}".format(b.tokens).replace(",", " ") }}</strong><span>tokens consommés par la rédaction</span></li>
+  </ul>
+  {% if rd.en_cours %}<p class="commentaire nina-verifie">{{ icone("sparkle") }}<span>Nina rédige {{ rd.en_cours.routes|length }} pages (lot lancé {{ rd.en_cours.debut|depuis }}). Cette page se met à jour d'elle-même.</span></p>{% endif %}
+  {% set dernier = rd.lots[0] if rd.lots else None %}
+  {% if dernier and dernier.statut == "echec" %}<p class="commentaire erreur">{{ icone("warning-circle") }}<span>Le dernier lot a échoué : {{ dernier.erreur }}. Ses pages restent à rédiger.</span></p>{% endif %}
+  {% if rd.prochaines and not rd.en_cours %}
+  <details class="redaction-prochaines"><summary>Prochain lot : {{ rd.prochaines|length }} pages</summary>
+    <ol>{% for p in rd.prochaines %}<li><code>{{ p.route }}</code> · {{ p.niveau }} · {{ p.porte }}, {{ p.phase }}{% if p.volume %} · {{ "{:,}".format(p.volume).replace(",", " ") }} recherches/mois{% endif %}</li>{% endfor %}</ol>
+  </details>
+  {% endif %}
+  <p class="aide">Cahier des charges : title de {{ lim.title[0] }} à {{ lim.title[1] }} caractères avec le mot-clé au début ; description de {{ lim.description[0] }} à {{ lim.description[1] }} caractères ; H1 de {{ lim.h1 }} caractères au plus. Les contrôles sont indicatifs : vous décidez. Après validation, « Exporter le plan vers le site » réécrit <code>seo/plan.json</code> dans le dépôt du site, sans rien pousser ni publier.</p>
+</section>
+
+{% for s in rd.propositions %}{% set p = s.page %}
+<details class="carte bloc evaluation-question redaction-page" id="p-{{ s.ancre }}"{% if s.statut == "propose" %} open{% endif %}>
+  <summary>
+    <span class="evaluation-id">{{ loop.index }}</span>
+    <span class="evaluation-texte">{{ p.titre }} <code>{{ s.route }}</code></span>
+    <span class="evaluation-badges">
+      <span class="badge">{{ p.niveau }}</span>
+      {% if s.statut == "propose" %}<span class="badge verdict-partiel">à relire</span>{% if s.controles %}<span class="badge verdict-faux">{{ s.controles|length }} alerte{{ "s" if s.controles|length > 1 }}</span>{% else %}<span class="badge verdict-juste">contrôles OK</span>{% endif %}
+      {% elif s.statut == "a_reprendre" %}<span class="badge verdict-faux">refusée</span>
+      {% else %}<span class="badge verdict-juste">validée</span>{% endif %}
+    </span>
+  </summary>
+  <div class="evaluation-corps">
+    {% set f = s.fiche %}
+    {% if f %}
+    <div>
+      <h3>Ce que dit le cerveau</h3>
+      <p><strong>Mot-clé principal :</strong> {% if f.mot_cle_principal %}« {{ f.mot_cle_principal.texte }} »{% if f.mot_cle_principal.volume %} · {{ "{:,}".format(f.mot_cle_principal.volume).replace(",", " ") }} recherches/mois{% endif %}{% if f.mot_cle_principal.kd is not none %} · KD {{ f.mot_cle_principal.kd|int }}{% endif %}{% else %}aucun{% endif %}
+        · {{ p.porte }}, {{ p.phase }} · gabarit {{ f.gabarit }}{% if f.bouton %} · bouton « {{ f.bouton }} »{% endif %}</p>
+      {% if f.variantes_placees %}<p><strong>Variantes placées :</strong> {% for v in f.variantes_placees %}« {{ v.texte }} »{% if v.volume %} ({{ "{:,}".format(v.volume).replace(",", " ") }}){% endif %}{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+      {% if f.ancien_site %}<p><strong>Ancien site :</strong> {% for a in f.ancien_site %}« {{ a.title }} »{% endfor %}</p>{% endif %}
+      {% if f.search_console %}<p><strong>Search Console :</strong> {% for q in f.search_console %}« {{ q.requete }} » ({{ q.impressions }} impr.){% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+      {% if s.h1_existant %}<p><strong>H1 existant, gardé :</strong> {{ s.h1_existant }}</p>{% endif %}
+    </div>
+    {% endif %}
+
+    {% if s.statut == "valide" %}
+    <div class="redaction-serp">
+      <span class="redaction-url">www.labelle-table.com › {{ s.route.strip("/").replace("/", " › ") or "accueil" }}</span>
+      <span class="redaction-title">{{ s.validee.title }}</span>
+      <span class="redaction-description">{{ s.validee.description }}</span>
+    </div>
+    {% if s.validee.h1 %}<p><strong>H1 :</strong> {{ s.validee.h1 }}</p>{% endif %}
+    <p class="meta">Validée {{ s.decide_le|date_fr }} : décisions « title », « description »{% if s.validee.h1 %} et « h1 »{% endif %} enregistrées dans le cerveau.</p>
+    {% else %}
+    <div class="redaction-serp" aria-label="Aperçu dans Google">
+      <span class="redaction-url">www.labelle-table.com › {{ s.route.strip("/").replace("/", " › ") or "accueil" }}</span>
+      <span class="redaction-title">{{ s.title }}</span>
+      <span class="redaction-description">{{ s.description }}</span>
+    </div>
+    {% if s.pourquoi %}<p class="aide"><strong>Pourquoi, selon Nina :</strong> {{ s.pourquoi }}</p>{% endif %}
+    {% if s.statut == "propose" %}
+      {% if s.controles %}<ul class="redaction-controles">{% for c in s.controles %}<li class="evaluation-alerte">{{ icone("warning-circle") }}{{ c }}</li>{% endfor %}</ul>
+      {% else %}<p class="evaluation-ok">{{ icone("check-circle") }} Longueurs, mot-clé, orthographe, unicité et chiffres conformes.</p>{% endif %}
+    {% else %}
+      <p class="commentaire erreur">{{ icone("x-circle") }}<span><strong>Votre refus :</strong> {{ s.remarque }} · {% if s.precedentes|length + 1 >= 3 %}trois propositions refusées : rédigez-la vous-même ci-dessous.{% else %}Nina la reprendra au prochain lot, avec votre remarque.{% endif %}</span></p>
+    {% endif %}
+
+    <form method="post" action="/cerveau/redaction/page" hx-boost="false" class="redaction-formulaire">
+      <input type="hidden" name="route" value="{{ s.route }}">
+      {% if not s.h1_existant %}
+      <label><span>H1 <small data-compteur-de="h1-{{ s.ancre }}" data-min="1" data-max="{{ lim.h1 }}"></small></span>
+        <input type="text" id="h1-{{ s.ancre }}" name="h1" value="{{ s.h1 or '' }}" maxlength="160" required></label>
+      {% endif %}
+      <label><span>Title <small data-compteur-de="title-{{ s.ancre }}" data-min="{{ lim.title[0] }}" data-max="{{ lim.title[1] }}"></small></span>
+        <input type="text" id="title-{{ s.ancre }}" name="title" value="{{ s.title or '' }}" maxlength="120" required></label>
+      <label><span>Meta description <small data-compteur-de="description-{{ s.ancre }}" data-min="{{ lim.description[0] }}" data-max="{{ lim.description[1] }}"></small></span>
+        <textarea id="description-{{ s.ancre }}" name="description" rows="3" maxlength="320" required>{{ s.description or '' }}</textarea></label>
+      <div class="redaction-boutons">
+        <button class="btn btn-primaire" type="submit" name="action" value="valider">{{ icone("check") }}<span>Valider cette version</span></button>
+      </div>
+    </form>
+    {% if s.statut == "propose" %}
+    <form method="post" action="/cerveau/redaction/page" hx-boost="false" class="evaluation-formulaire">
+      <input type="hidden" name="route" value="{{ s.route }}"><input type="hidden" name="action" value="refuser">
+      <input type="text" name="remarque" maxlength="500" required minlength="4" placeholder="Ce qui ne va pas : Nina reprendra la page avec cette remarque" aria-label="Motif du refus">
+      <button class="btn btn-secondaire" type="submit">{{ icone("x") }}<span>Refuser</span></button>
+    </form>
+    {% endif %}
+    {% endif %}
+
+    {% for x in s.precedentes|reverse %}
+    <details class="evaluation-precedente"><summary>Proposition précédente, refusée</summary>
+      {% if x.remarque %}<p class="aide"><strong>Votre remarque :</strong> {{ x.remarque }}</p>{% endif %}
+      {% if x.h1 %}<p><strong>H1 :</strong> {{ x.h1 }}</p>{% endif %}
+      <p><strong>Title :</strong> {{ x.title }}</p><p><strong>Description :</strong> {{ x.description }}</p>
+    </details>
+    {% endfor %}
+  </div>
+</details>
+{% else %}
+<section class="carte bloc"><p>Aucune proposition pour l'instant. « Faire rédiger » lance Nina sur le premier lot : un appel Codex isolé, d'environ 30 000 tokens.</p></section>
+{% endfor %}
+</div>

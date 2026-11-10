@@ -249,12 +249,12 @@ def signature(fonction):
                      for n, p in inspect.signature(fonction).parameters.items() if n != 'chemin')
 
 
-def appeler_codex(texte):
-    """Un appel isolé : aucun réseau, aucune écriture hors d'un dossier jetable, réponse au format imposé."""
+def appeler_codex(texte, format_reponse=None):
+    """Un appel isolé : aucun réseau, aucune écriture hors d'un dossier jetable, réponse au format imposé (SCHEMA par défaut)."""
     from coordination import bilan, isolation
     TRAVAIL.mkdir(mode=0o700, parents=True, exist_ok=True);dossier_travail = TRAVAIL / uuid.uuid4().hex;dossier_travail.mkdir(mode=0o700)
     try:
-        schema = dossier_travail / 'schema.json';schema.write_text(json.dumps(SCHEMA));sortie = dossier_travail / 'reponse.json'
+        schema = dossier_travail / 'schema.json';schema.write_text(json.dumps(format_reponse or SCHEMA));sortie = dossier_travail / 'reponse.json'
         fin = subprocess.run(bilan.args_codex(dossier_travail, schema, sortie), input=texte, capture_output=True, text=True, timeout=600, env=isolation.clean_environment(os.environ))
         usage = {}
         for ligne in fin.stdout.splitlines():

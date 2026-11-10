@@ -5,8 +5,13 @@ de l'architecture, redirections décidées et à décider, gabarits et règles. 
 le site n'en a pas besoin. Le fichier produit est une source pour le site, jamais une décision : il se régénère.
 """
 from datetime import datetime, timezone
+import json
+import os
+from pathlib import Path
 
 from coordination import cerveau, outils_seo
+
+SORTIE = Path.home() / 'Documents/la-belle-table-site/seo/plan.json'
 
 CHAMPS = ('route', 'titre', 'gabarit', 'parent', 'silo', 'mot_cle', 'h1', 'title', 'description', 'bouton', 'ancienne_route')
 
@@ -61,3 +66,12 @@ def resume(plan):
             'au_lancement': sum(1 for p in plan['pages'] if p['au_lancement']),
             'sans_h1': sum(1 for p in plan['pages'] if not p['h1']), 'sans_title': sum(1 for p in plan['pages'] if p['au_lancement'] and not p['title']),
             'sans_description': sum(1 for p in plan['pages'] if p['au_lancement'] and not p['description'])}
+
+
+def ecrire(sortie=None, chemin=None):
+    """Écrit le plan dans le dépôt du site (remplacement atomique) et rend son décompte. Rien n'est poussé ni publié."""
+    sortie = Path(sortie or SORTIE).expanduser();plan = export(chemin)
+    sortie.parent.mkdir(parents=True, exist_ok=True)
+    provisoire = sortie.with_suffix('.json.tmp')
+    provisoire.write_text(json.dumps(plan, ensure_ascii=False, indent=1) + '\n');os.replace(provisoire, sortie)
+    return {'fichier': str(sortie), **resume(plan)}
