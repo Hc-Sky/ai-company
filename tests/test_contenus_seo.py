@@ -1,0 +1,116 @@
+import json
+from pathlib import Path
+import random
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+from coordination import missions as m  # en premier : missions charge front (import circulaire sinon)
+from coordination import cerveau, contenus_seo as cs, plan_site, referentiel
+from tests.test_referentiel import ConstructionTests
+
+PROMESSES = 'Promesses autorisées : commande 24 h/24, 7 j/7 ; livraison de Monaco à Saint-Tropez.'
+PILIER, SOUS_PAGE = '/plateaux-aperitifs/', '/plateaux-aperitifs/planche-charcuterie-apero/'
+
+
+def phrase(n, debut=''):
+    """Un texte de n mots, tous différents d'une page à l'autre grâce au préfixe."""
+    racine = ''.join(c for c in debut if c.isalpha())[:4] or 'x'
+    return (debut + ' ' + ' '.join(f'mot{racine}x' + 'abcdefghij'[i % 10] + 'abcdefghij'[i // 10 % 10] + 'abcdefghij'[i // 100] for i in range(n - len(debut.split())))).strip()
+
+
+def bonne_sous_page():
+    return {'route': SOUS_PAGE, 'chapo': phrase(45, 'La planche charcuterie apéro se partage'), 'pourquoi': 'mot-clé en tête',
+            'textes': [{'titre': 'En détail', 'texte': phrase(360, 'Une planche charcuterie apéro') + ' [Plateaux et apéritifs](/plateaux-aperitifs/)'}],
+            'faq': [{'question': f'Question {i} ?', 'reponse': phrase(40, f'Réponse{i} claire')} for i in range(3)]}
+
+
+class ContenusTests(unittest.TestCase):
+    def setUp(self):
+        ConstructionTests.setUp(self)  # le jeu d'essai partagé, sans rejouer ses propres tests
+        patcher = patch.object(cerveau, 'BASE', self.base);patcher.start();self.addCleanup(patcher.stop)
+        referentiel.decider('consigne', 'promesses_autorisees', {'texte': PROMESSES}, 'test', self.base);referentiel.construire(self.base)
+        self.consignes = []
+
+    def faux(self, pages):
+        def appeler(texte):
+            self.consignes.append(texte)
+            return {'pages': pages}, {'input_tokens': 1000, 'output_tokens': 300}
+        return appeler
+
+    def test_ordre_brief_et_liens_permis(self):
+        self.assertEqual([p['route'] for p in cs.prochaines()], ['/', PILIER])  # pages principales d'abord, deux par appel
+        b = cs.brief(SOUS_PAGE)
+        self.assertEqual((b['gabarit'], b['a_ecrire']['chapo'], b['a_ecrire']['textes']), ('ContentPage', '35 à 60 mots', {'En détail': '300 à 450 mots'}))
+        self.assertIn(PILIER, b['liens_permis']);self.assertNotIn('/cgv/', cs.brief('/')['liens_permis'])  # jamais vers une page légale
+        self.assertNotIn('/cgv/', [p['route'] for p in cs.pages_a_ecrire()])  # textes juridiques : fournis par La Belle Table
+
+    def test_controles_validation_et_export(self):
+        mauvaise = {'route': PILIER, 'chapo': 'Trop court.', 'pourquoi': '',
+                    'textes': [{'titre': 'Bien choisir', 'texte': phrase(520, 'Nos plateaux bio à 25 €') + ' [CGV](/cgv/)'}], 'faq': []}
+        accueil = {'route': '/', 'chapo': 'ignoré', 'pourquoi': '', 'textes': [{'titre': 'La Belle Table', 'texte': phrase(200, 'La maison')}],
+                   'faq': [{'question': 'Livrez-vous ?', 'reponse': phrase(40, 'De Monaco à Saint-Tropez')} for _ in range(3)]}
+        cs.lancer(None, self.faux([mauvaise, accueil]), attendre=True)
+        self.assertIn(PROMESSES, self.consignes[0]);self.assertIn('Questions et réponses : uniquement des faits validés', self.consignes[0])
+        v = cs.vue();props = {s['route']: s for s in v['propositions']}
+        self.assertEqual(props['/']['contenu']['chapo'], '')  # l'accueil n'a pas de chapô à écrire
+        alertes = ' | '.join(props[PILIER]['controles'])
+        for attendu in ('chapô : 2 mots', 'questions : 0', 'mot-clé « plateau apéritif » absent', 'lien non permis : /cgv/', 'chiffre absent des données : 25', 'promesse à vérifier : bio, €'):
+            self.assertIn(attendu, alertes)
+        self.assertEqual(v['groupables'], [])  # pages principales : jamais validées en groupe
+        cs.valider('/')
+        referentiel.construire(self.base)  # la décision survit à la reconstruction
+        page = {p['route']: p for p in plan_site.export(self.base)['pages']}['/']
+        self.assertEqual(page['contenu']['textes'][0]['titre'], 'La Belle Table');self.assertEqual(len(page['contenu']['faq']), 3)
+        with self.assertRaises(ValueError):
+            cs.refuser('/', 'trop tard')
+
+    def test_groupe_echantillon_et_refus(self):
+        cs.enregistrer('l1', {SOUS_PAGE: bonne_sous_page()}, tirage=random.Random(0))
+        v = cs.vue();s = {x['route']: x for x in v['propositions']}[SOUS_PAGE]
+        self.assertEqual((s['controles'], s['echantillon'], v['groupables']), ([], 1, []))  # seule du lot : tirée comme échantillon, à relire
+        with cerveau.connecter(self.base) as db:
+            db.execute('UPDATE contenu_page SET echantillon=0')
+        self.assertEqual(cs.vue()['groupables'], [SOUS_PAGE]);self.assertEqual(cs.valider_groupe([SOUS_PAGE, PILIER]), 1)
+        self.assertEqual({x['route']: x['statut'] for x in cs.vue()['propositions']}[SOUS_PAGE], 'valide')
+
+    def test_texte_trop_proche_et_reprise(self):
+        meme = bonne_sous_page()
+        cs.enregistrer('l1', {SOUS_PAGE: meme, PILIER: {**meme, 'route': PILIER, 'textes': [{'titre': 'Bien choisir', 'texte': meme['textes'][0]['texte']}]}})
+        alertes = {x['route']: x['controles'] for x in cs.vue()['propositions']}
+        self.assertTrue(any('texte trop proche de' in a for a in alertes[PILIER]))
+        cs.refuser(PILIER, 'reprendre sans copier la sous-page')
+        self.assertEqual(cs.prochaines()[0]['route'], PILIER)
+        cs.lancer(1, self.faux([]), attendre=True)  # Nina ne rend rien : la page reste à reprendre
+        self.assertIn('reprendre sans copier la sous-page', self.consignes[-1])
+        self.assertEqual(cs.prochaines()[0]['route'], PILIER)
+
+    def test_lire_faq(self):
+        self.assertEqual(cs.lire_faq('Q : Livrez-vous ?\nR : Oui, de Monaco à Saint-Tropez.\n\nQ: Et la nuit ?\nR: 24 h/24.\nQ : orpheline'),
+                         [{'question': 'Livrez-vous ?', 'reponse': 'Oui, de Monaco à Saint-Tropez.'}, {'question': 'Et la nuit ?', 'reponse': '24 h/24.'}])
+
+    def test_onglet_et_formulaires(self):
+        from fastapi.testclient import TestClient
+        from coordination import portal as p
+        from tests.test_front import CFG, SNAP
+        tmp = TemporaryDirectory();self.addCleanup(tmp.cleanup)
+        for garde in [patch.object(m, 'config', return_value=CFG), patch.object(m, 'maintenance', return_value=False), patch.object(p, 'snapshot', return_value=SNAP),
+                      patch.object(plan_site, 'SORTIE', Path(tmp.name) / 'seo/plan.json')]:
+            garde.start();self.addCleanup(garde.stop)
+        cs.enregistrer('l1', {SOUS_PAGE: bonne_sous_page()})
+        client = TestClient(m.app, base_url='http://127.0.0.1:8012', follow_redirects=False);client.get('/')
+        page = client.get('/cerveau?vue=contenus').text
+        self.assertIn('Textes des pages, écrits par Nina', page);self.assertIn('Faire écrire 2 pages', page);self.assertIn('name="faq"', page)
+        origine = {'Origin': 'http://127.0.0.1:8012'}
+        envoi = {'route': SOUS_PAGE, 'action': 'valider', 'chapo': 'Mon chapô.', 'titre': 'En détail', 'texte': 'Mon texte.', 'faq': 'Q : Une question ?\nR : Une réponse.'}
+        self.assertEqual(client.post('/cerveau/contenus/page', data=envoi).status_code, 403)  # sans origine : refusé
+        r = client.post('/cerveau/contenus/page', data=envoi, headers=origine)
+        self.assertEqual(r.headers['location'], '/cerveau?vue=contenus#p-plateaux-aperitifs-planche-charcuterie-apero')
+        self.assertIn('info=', client.post('/cerveau/contenus/exporter', headers=origine).headers['location'])
+        plan = json.loads((Path(tmp.name) / 'seo/plan.json').read_text())
+        c = {x['route']: x for x in plan['pages']}[SOUS_PAGE]['contenu']
+        self.assertEqual((c['chapo'], c['textes'], c['faq']), ('Mon chapô.', [{'titre': 'En détail', 'texte': 'Mon texte.'}], [{'question': 'Une question ?', 'reponse': 'Une réponse.'}]))
+
+
+if __name__ == '__main__':
+    unittest.main()
