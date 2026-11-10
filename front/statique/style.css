@@ -1772,6 +1772,11 @@ body.carte-plein-ecran { overflow: hidden; }
 .redaction-formulaire input, .redaction-formulaire textarea { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--bordure-forte); border-radius: var(--rayon); background: var(--surface); color: var(--texte); font: inherit; font-weight: 400; }
 .redaction-boutons { display: flex; flex-wrap: wrap; gap: 8px; }
 
+/* Cerveau SEO › Contenus : aperçu des textes de Nina. */
+.contenus-apercu { max-width: 760px; padding: 16px 20px; border: 1px solid var(--bordure); border-radius: var(--rayon); background: var(--surface); }
+.contenus-chapo { font-size: 17px; font-style: italic; }
+.contenus-faq dt { font-weight: 600; margin-top: 10px; } .contenus-faq dd { margin: 4px 0 0; }
+
 /* Cerveau SEO › Site actuel : état avant migration. */
 .site-titre { margin: 0 0 6px; font-size: 17px; }
 .carte.bloc + .carte.bloc { margin-top: 14px; }

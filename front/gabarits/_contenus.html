@@ -1,0 +1,89 @@
+{# Onglet « Contenus » du Cerveau SEO : Nina écrit les textes des pages (chapô, textes, questions) ; vous validez, corrigez ou refusez. #}
+{% from "_macros.html" import icone %}
+{% set ct = contenus %}{% set b = ct.bilan %}
+<div id="contenus">
+{% if ct.en_cours %}<span hx-get="/cerveau?vue=contenus" hx-trigger="every 5s" hx-select="#contenus" hx-target="#contenus" hx-swap="outerHTML" hidden></span>{% endif %}
+<section class="carte bloc evaluation-bilan">
+  <div class="evaluation-entete">
+    <div>
+      <h2>Textes des pages, écrits par Nina</h2>
+      <p class="aide">Pour chaque page, un brief tiré du cerveau sans modèle (mot-clé, variantes placées, parent, sous-pages, pages sœurs, Search Console, balises décidées, liens permis), puis un appel Codex isolé qui écrit le chapô, les textes du gabarit et les questions. Questions et réponses : faits validés seulement. Les pages principales se valident une par une ; les autres peuvent l'être en groupe quand les contrôles ne signalent rien, sauf l'échantillon tiré au hasard dans chaque lot.</p>
+    </div>
+    <div class="redaction-actions">
+      <form method="post" action="/cerveau/contenus/lancer" hx-boost="false">
+        <button class="btn btn-primaire" type="submit"{% if ct.en_cours or not ct.prochaines %} disabled{% endif %}>{{ icone("sparkle") }}<span>{% if ct.prochaines %}Faire écrire {{ ct.prochaines|length }} page{{ "s" if ct.prochaines|length > 1 }}{% else %}Tout est écrit{% endif %}</span></button>
+      </form>
+      {% if ct.groupables %}
+      <form method="post" action="/cerveau/contenus/groupe" hx-boost="false">
+        {% for r in ct.groupables %}<input type="hidden" name="route" value="{{ r }}">{% endfor %}
+        <button class="btn btn-secondaire" type="submit">{{ icone("check") }}<span>Valider les {{ ct.groupables|length }} pages sans alerte</span></button>
+      </form>
+      {% endif %}
+      <form method="post" action="/cerveau/contenus/exporter" hx-boost="false">
+        <button class="btn btn-secondaire" type="submit">{{ icone("download-simple") }}<span>Exporter le plan vers le site</span></button>
+      </form>
+    </div>
+  </div>
+  <ul class="evaluation-chiffres">
+    <li class="{{ 'ok' if b.valide == b.pages else '' }}"><strong>{{ b.valide }}/{{ b.pages }}</strong><span>pages aux textes validés · {{ "{:,}".format(b.mots_valides).replace(",", " ") }} mots</span></li>
+    <li class="{{ 'attente' if b.propose else '' }}"><strong>{{ b.propose }}</strong><span>propositions à relire</span></li>
+    <li><strong>{{ b.a_reprendre }}</strong><span>refusées, que Nina reprendra</span></li>
+    <li><strong>{{ b.a_ecrire }}</strong><span>pages pas encore écrites</span></li>
+    <li><strong>{{ "{:,}".format(b.tokens).replace(",", " ") }}</strong><span>tokens consommés</span></li>
+  </ul>
+  {% if ct.en_cours %}<p class="commentaire nina-verifie">{{ icone("sparkle") }}<span>Nina écrit {{ ct.en_cours.routes|length }} page(s) (lot lancé {{ ct.en_cours.debut|depuis }}). Cette page se met à jour d'elle-même.</span></p>{% endif %}
+  {% set dernier = ct.lots[0] if ct.lots else None %}
+  {% if dernier and dernier.statut == "echec" %}<p class="commentaire erreur">{{ icone("warning-circle") }}<span>Le dernier lot a échoué : {{ dernier.erreur }}. Ses pages restent à écrire.</span></p>{% endif %}
+  {% if ct.prochaines and not ct.en_cours %}
+  <details class="redaction-prochaines"><summary>Prochain lot : {{ ct.prochaines|length }} page(s)</summary>
+    <ol>{% for p in ct.prochaines %}<li><code>{{ p.route }}</code> · {{ p.gabarit }} · {{ p.niveau }} · {{ p.porte }}, {{ p.phase }}</li>{% endfor %}</ol>
+  </details>
+  {% endif %}
+  <p class="aide">Format d'édition : textes en Markdown simple (paragraphes, « ## » pour un intertitre, « - » pour une liste, liens [ancre](/route/) vers les pages permises) ; questions sous la forme « Q : … » puis « R : … ». Après validation, « Exporter le plan vers le site » réécrit <code>seo/plan.json</code> ; rien n'est poussé ni publié.</p>
+</section>
+
+{% for s in ct.propositions %}{% set p = s.page %}{% set c = s.validee or s.contenu %}
+<details class="carte bloc evaluation-question redaction-page" id="p-{{ s.ancre }}"{% if s.statut == "propose" and (s.principale or s.echantillon or s.controles) %} open{% endif %}>
+  <summary>
+    <span class="evaluation-id">{{ loop.index }}</span>
+    <span class="evaluation-texte">{{ p.titre }} <code>{{ s.route }}</code></span>
+    <span class="evaluation-badges">
+      <span class="badge">{{ p.gabarit }}</span><span class="badge">{{ s.mots }} mots</span>
+      {% if s.echantillon and s.statut == "propose" %}<span class="badge verdict-partiel">échantillon à relire</span>{% endif %}
+      {% if s.statut == "propose" %}<span class="badge verdict-partiel">à relire</span>{% if s.controles %}<span class="badge verdict-faux">{{ s.controles|length }} alerte{{ "s" if s.controles|length > 1 }}</span>{% else %}<span class="badge verdict-juste">contrôles OK</span>{% endif %}
+      {% elif s.statut == "a_reprendre" %}<span class="badge verdict-faux">refusée</span>
+      {% else %}<span class="badge verdict-juste">validée</span>{% endif %}
+    </span>
+  </summary>
+  <div class="evaluation-corps">
+    {% if s.controles %}<ul class="redaction-controles">{% for x in s.controles %}<li class="evaluation-alerte">{{ icone("warning-circle") }}{{ x }}</li>{% endfor %}</ul>
+    {% elif s.statut != "valide" %}<p class="evaluation-ok">{{ icone("check-circle") }} Longueurs, mot-clé, liens, chiffres, promesses, orthographe et originalité conformes.</p>{% endif %}
+    {% if s.pourquoi %}<p class="aide"><strong>Pourquoi, selon Nina :</strong> {{ s.pourquoi }}</p>{% endif %}
+    {% if s.statut == "a_reprendre" %}<p class="commentaire erreur">{{ icone("x-circle") }}<span><strong>Votre refus :</strong> {{ s.remarque }}</span></p>{% endif %}
+    <div class="document-apercu contenus-apercu">
+      {% if c.chapo %}<p class="contenus-chapo">{{ c.chapo }}</p>{% endif %}
+      {% for t in c.textes %}{% if t.texte %}<h3>{{ t.titre }}</h3>{{ t.texte|markdown }}{% endif %}{% endfor %}
+      {% if c.faq %}<h3>Questions</h3><dl class="contenus-faq">{% for q in c.faq %}<dt>{{ q.question }}</dt><dd>{{ q.reponse }}</dd>{% endfor %}</dl>{% endif %}
+    </div>
+    {% if s.statut != "valide" %}
+    <form method="post" action="/cerveau/contenus/page" hx-boost="false" class="redaction-formulaire">
+      <input type="hidden" name="route" value="{{ s.route }}">
+      {% if p.gabarit != "HomePage" %}<label><span>Chapô</span><textarea name="chapo" rows="3">{{ c.chapo }}</textarea></label>{% endif %}
+      {% for t in c.textes %}<input type="hidden" name="titre" value="{{ t.titre }}"><label><span>{{ t.titre }}</span><textarea name="texte" rows="12">{{ t.texte }}</textarea></label>{% endfor %}
+      {% if c.faq or s.faq_texte %}<label><span>Questions et réponses</span><textarea name="faq" rows="10">{{ s.faq_texte }}</textarea></label>{% endif %}
+      <div class="redaction-boutons"><button class="btn btn-primaire" type="submit" name="action" value="valider">{{ icone("check") }}<span>Valider cette version</span></button></div>
+    </form>
+    {% if s.statut == "propose" %}
+    <form method="post" action="/cerveau/contenus/page" hx-boost="false" class="evaluation-formulaire">
+      <input type="hidden" name="route" value="{{ s.route }}"><input type="hidden" name="action" value="refuser">
+      <input type="text" name="remarque" maxlength="600" required minlength="4" placeholder="Ce qui ne va pas : Nina reprendra la page avec cette remarque" aria-label="Motif du refus">
+      <button class="btn btn-secondaire" type="submit">{{ icone("x") }}<span>Refuser</span></button>
+    </form>
+    {% endif %}
+    {% else %}<p class="meta">Validée {{ s.decide_le|date_fr }} : décision « contenu » enregistrée dans le cerveau.</p>{% endif %}
+  </div>
+</details>
+{% else %}
+<section class="carte bloc"><p>Aucune page écrite pour l'instant. « Faire écrire » lance Nina sur le premier lot : l'accueil et le pilier « Plateaux et apéritifs ».</p></section>
+{% endfor %}
+</div>

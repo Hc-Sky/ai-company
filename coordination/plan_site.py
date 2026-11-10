@@ -36,6 +36,11 @@ def export(chemin=None):
         liens = [dict(r) for r in db.execute("SELECT depart, arrivee, ancre, emplacement, portee FROM ref_lien WHERE source='architecture' ORDER BY portee, depart, arrivee")]
         gabarits = [dict(r) for r in db.execute('SELECT nom, pages, blocs FROM ref_gabarit ORDER BY nom')]
         regles = [dict(r) for r in db.execute('SELECT section, texte FROM ref_regle ORDER BY id')]
+        # Textes validés dans l'onglet « Contenus » (décision « contenu ») : chapô, textes par bloc, questions et réponses.
+        try:
+            contenus = {r['cle']: json.loads(r['valeur']) for r in db.execute("SELECT cle, valeur FROM decision WHERE genre='contenu'")}
+        except Exception:  # base sans table des décisions (jeux d'essai anciens)
+            contenus = {}
     pages = []
     for route, p in lignes.items():
         porte = _herite(lignes, route, 'porte') or portes_silo.get(p['silo']) or 'Support'
@@ -43,7 +48,8 @@ def export(chemin=None):
         # Publication : une page optionnelle attend sa validation ; une décision « plus_tard » la garde hors du lancement.
         publication = 'apres_validation' if p['optionnelle'] else (p.get('publication') or 'lancement')
         pages.append({**{c: p.get(c) for c in CHAMPS}, 'niveau': p['niveau'] or ('Accueil' if route == '/' else 'Page'),
-                      'porte': porte, 'phase': phase, 'optionnelle': bool(p['optionnelle']), 'publication': publication, 'au_lancement': publication == 'lancement'})
+                      'porte': porte, 'phase': phase, 'optionnelle': bool(p['optionnelle']), 'publication': publication, 'au_lancement': publication == 'lancement',
+                      **({'contenu': contenus[route]} if route in contenus else {})})
     connues = set(lignes) | {'*'}
     liens = [l for l in liens if l['depart'] in connues and l['arrivee'] in lignes]
     # Adresses du site en ligne absentes du plan ; une destination hors des pages à construire mènerait à une 404.
