@@ -53,7 +53,9 @@ FORMAT = {'type': 'object', 'additionalProperties': False, 'required': ['pages']
         'faq': {'type': 'array', 'items': {'type': 'object', 'additionalProperties': False, 'required': ['question', 'reponse'],
                                            'properties': {'question': {'type': 'string'}, 'reponse': {'type': 'string'}}}}}}}}}
 # Promesses que la consigne interdit tant que les données ne les portent pas : signalées, jamais corrigées en silence.
-A_VERIFIER = re.compile(r'€|\beuros?\b|\bgratuit|\bofferte?s?\b|\bbio\b|\blocaux\b|\blocales?\b|fait[s]? maison|artisan|minimum|allerg|avis client|étoiles|depuis \d|\bans d', re.I)
+A_VERIFIER = re.compile(r'€|\beuros?\b|\bgratuit|\bofferte?s?\b|\bbio\b|(?:produits?|ingrédients?|producteurs?|fournisseurs?)\s+(?:locaux|locale?s?|régionaux)|circuits? courts?|fait[s]? maison|artisan|minimum|allerg|avis client|étoiles|depuis \d|\bans d', re.I)
+# Textes trop courts pour une comparaison juste (quelques phrases de promesses validées reviennent partout).
+MIN_COMPARAISON = 120
 LIEN = re.compile(r'\[([^\]]+)\]\(([^)\s]+)\)')
 
 
@@ -198,7 +200,7 @@ def controles(b, c, autres, reference):
         nq = len(c.get('faq', []))
         if not attendu['faq'][0] <= nq <= attendu['faq'][1]:
             alertes.append(f'questions : {nq} (visé : {attendu["faq"][0]} à {attendu["faq"][1]})')
-    if mot and b.get('langue') == 'fr' and cle(mot) not in cle(tout):
+    if mot and b.get('langue') == 'fr' and not present(mot, tout):
         alertes.append(f'mot-clé « {mot} » absent des textes')
     permis = set(b['liens_permis'])
     for _, href in LIEN.findall(tout):
@@ -215,10 +217,18 @@ def controles(b, c, autres, reference):
         if fautes:
             alertes.append('orthographe à vérifier : ' + ', '.join(fautes[:6]))
     mien = bardeaux(tout)
-    for route, leurs in autres.items():
-        if mien and leurs and len(mien & leurs) / max(1, min(len(mien), len(leurs))) > .25:
-            alertes.append(f'texte trop proche de {route}');break
+    if len(mien) >= MIN_COMPARAISON:  # part des séquences de 5 mots de cette page déjà présentes dans une autre page
+        for route, leurs in autres.items():
+            if len(leurs) >= MIN_COMPARAISON and len(mien & leurs) / len(mien) > .25:
+                alertes.append(f'texte trop proche de {route}');break
     return alertes
+
+
+def present(mot, texte):
+    """Le mot-clé dans le texte, en forme normalisée, avec au plus deux petits mots intercalés (« traiteur à Cannes »)."""
+    mots_cle = cle(mot).split()
+    motif = r'(?:\s+\w{1,3}){0,2}\s+'.join(re.escape(m) for m in mots_cle)
+    return bool(re.search(rf'\b{motif}\b', cle(texte)))
 
 
 def nettoyer(brut, b):

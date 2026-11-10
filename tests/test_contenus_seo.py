@@ -85,6 +85,12 @@ class ContenusTests(unittest.TestCase):
         self.assertIn('reprendre sans copier la sous-page', self.consignes[-1])
         self.assertEqual(cs.prochaines()[0]['route'], PILIER)
 
+    def test_mot_cle_et_promesses(self):
+        self.assertTrue(cs.present('traiteur cannes', 'Votre traiteur à Cannes livre en villa.'))
+        self.assertFalse(cs.present('traiteur cannes', 'Un traiteur haut de gamme livré dans toute la ville de Cannes.'))
+        self.assertIsNone(cs.A_VERIFIER.search('Livré dans vos locaux, au bureau.'))
+        self.assertIsNotNone(cs.A_VERIFIER.search('Des produits locaux de saison.'))
+
     def test_lire_faq(self):
         self.assertEqual(cs.lire_faq('Q : Livrez-vous ?\nR : Oui, de Monaco à Saint-Tropez.\n\nQ: Et la nuit ?\nR: 24 h/24.\nQ : orpheline'),
                          [{'question': 'Livrez-vous ?', 'reponse': 'Oui, de Monaco à Saint-Tropez.'}, {'question': 'Et la nuit ?', 'reponse': '24 h/24.'}])
