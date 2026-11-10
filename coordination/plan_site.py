@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 
 from coordination import cerveau, outils_seo
 
-CHAMPS = ('route', 'titre', 'gabarit', 'parent', 'silo', 'mot_cle', 'h1', 'bouton', 'ancienne_route')
+CHAMPS = ('route', 'titre', 'gabarit', 'parent', 'silo', 'mot_cle', 'h1', 'title', 'description', 'bouton', 'ancienne_route')
 
 
 def _herite(pages, route, champ):
@@ -35,8 +35,10 @@ def export(chemin=None):
     for route, p in lignes.items():
         porte = _herite(lignes, route, 'porte') or portes_silo.get(p['silo']) or 'Support'
         phase = _herite(lignes, route, 'phase') or 'Phase 1'
-        pages.append({**{c: p[c] for c in CHAMPS}, 'niveau': p['niveau'] or ('Accueil' if route == '/' else 'Page'),
-                      'porte': porte, 'phase': phase, 'optionnelle': bool(p['optionnelle'])})
+        # Publication : une page optionnelle attend sa validation ; une décision « plus_tard » la garde hors du lancement.
+        publication = 'apres_validation' if p['optionnelle'] else (p.get('publication') or 'lancement')
+        pages.append({**{c: p.get(c) for c in CHAMPS}, 'niveau': p['niveau'] or ('Accueil' if route == '/' else 'Page'),
+                      'porte': porte, 'phase': phase, 'optionnelle': bool(p['optionnelle']), 'publication': publication, 'au_lancement': publication == 'lancement'})
     connues = set(lignes) | {'*'}
     liens = [l for l in liens if l['depart'] in connues and l['arrivee'] in lignes]
     # Adresses du site en ligne absentes du plan ; une destination hors des pages à construire mènerait à une 404.
@@ -56,4 +58,6 @@ def resume(plan):
             'redirections_decidees': sum(1 for r in plan['redirections'] if r['nouvelle']),
             'redirections_a_decider': [r['ancienne'] for r in plan['redirections'] if not r['nouvelle']],
             'redirections_sans_page': [f"{r['ancienne']} → {r['nouvelle']}" for r in plan['redirections'] if r['destination_construite'] is False],
-            'sans_h1': sum(1 for p in plan['pages'] if not p['h1'])}
+            'au_lancement': sum(1 for p in plan['pages'] if p['au_lancement']),
+            'sans_h1': sum(1 for p in plan['pages'] if not p['h1']), 'sans_title': sum(1 for p in plan['pages'] if p['au_lancement'] and not p['title']),
+            'sans_description': sum(1 for p in plan['pages'] if p['au_lancement'] and not p['description'])}

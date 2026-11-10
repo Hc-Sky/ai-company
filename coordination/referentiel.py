@@ -19,6 +19,8 @@ BOUTIQUE = 'https://order-catering.com/'
 # Ordre de confiance des volumes et KD : mesure Keyword Overview, puis le classeur (déjà arbitré), puis les exports bruts.
 PRIORITE = ['Keyword Overview', 'Classeur', 'Keyword Strategy Builder', 'Keyword Gap', 'Organic Research']
 
+COLONNES_PAGE = ('route', 'titre', 'type', 'gabarit', 'parent', 'silo', 'statut', 'optionnelle', 'mot_cle', 'volume', 'kd', 'niveau', 'porte', 'phase', 'h1', 'bouton',
+                 'ancienne_route', 'provenance')
 TABLE_DECISION = "CREATE TABLE IF NOT EXISTS decision(id INTEGER PRIMARY KEY, genre TEXT NOT NULL, cle TEXT NOT NULL, valeur TEXT NOT NULL, decide_le TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', UNIQUE(genre, cle))"
 SCHEMA = '''
 DROP TABLE IF EXISTS ref_silo; DROP TABLE IF EXISTS ref_page; DROP TABLE IF EXISTS ref_lien; DROP TABLE IF EXISTS ref_mot_cle;
@@ -27,7 +29,8 @@ DROP TABLE IF EXISTS ref_position; DROP TABLE IF EXISTS ref_page_concurrente; DR
 DROP TABLE IF EXISTS ref_audit_probleme; DROP TABLE IF EXISTS ref_redirection; DROP TABLE IF EXISTS ref_regle; DROP TABLE IF EXISTS ref_gabarit; DROP TABLE IF EXISTS ref_anomalie;
 CREATE TABLE ref_silo(id TEXT PRIMARY KEY, nom TEXT NOT NULL, pilier TEXT, statut TEXT NOT NULL);
 CREATE TABLE ref_page(route TEXT PRIMARY KEY, titre TEXT, type TEXT, gabarit TEXT, parent TEXT, silo TEXT, statut TEXT NOT NULL, optionnelle INTEGER NOT NULL DEFAULT 0,
-  mot_cle TEXT, volume INTEGER, kd REAL, niveau TEXT, porte TEXT, phase TEXT, h1 TEXT, bouton TEXT, ancienne_route TEXT, provenance TEXT NOT NULL);
+  mot_cle TEXT, volume INTEGER, kd REAL, niveau TEXT, porte TEXT, phase TEXT, h1 TEXT, bouton TEXT, ancienne_route TEXT, provenance TEXT NOT NULL,
+  title TEXT, description TEXT, publication TEXT);
 CREATE TABLE ref_lien(depart TEXT NOT NULL, arrivee TEXT NOT NULL, ancre TEXT, emplacement TEXT, portee TEXT NOT NULL, source TEXT NOT NULL, provenance TEXT NOT NULL);
 CREATE TABLE ref_mot_cle(cle TEXT PRIMARY KEY, texte TEXT NOT NULL, volume INTEGER, kd REAL, cpc REAL, intention TEXT, source_retenue TEXT, nb_sources INTEGER NOT NULL, pertinence TEXT, motif TEXT);
 CREATE TABLE ref_mesure(cle TEXT NOT NULL, texte TEXT NOT NULL, source TEXT NOT NULL, volume INTEGER, kd REAL, cpc REAL, intention TEXT, date TEXT, detail TEXT, provenance TEXT NOT NULL);
@@ -145,6 +148,7 @@ def construire(chemin=cerveau.BASE):
         _audit(db, bilan)
         _regles(db, bilan)
         _consignes(db, bilan)
+        _contenus(db, bilan)
         _redirections(db)
         _controles(db, bilan)
         bilan['sources_absentes'] = sorted(set(ABSENTES))
@@ -200,7 +204,7 @@ def _pages(db, architecture, prov_json, pages_x, bilan):
         d = donnees_classeur(x)
         lignes.append((r, x.get('Mot-clé principal'), None, None, route(x.get('Page parente')) or None, nom_vers_id.get(x.get('Silo')), 'vision', 0,
                        d['mot_cle'], d['volume'], d['kd'], d['niveau'], d['porte'], d['phase'], d['h1'], d['bouton'], None, json.dumps([x['_prov']])))
-    db.executemany('INSERT INTO ref_page VALUES(' + ','.join('?' * 18) + ')', lignes)
+    db.executemany('INSERT INTO ref_page(' + ', '.join(COLONNES_PAGE) + ') VALUES(' + ','.join('?' * len(COLONNES_PAGE)) + ')', lignes)
     bilan['pages'] = {'a_construire': len(json_pages), 'vision': sum(l[6] == 'vision' for l in lignes), 'deplacees': deplacees}
 
 
@@ -419,6 +423,30 @@ def _regles(db, bilan):
 
 
 SECTION_DECISIONS = 'Décisions de l’utilisateur'
+# Textes de page validés par l'utilisateur (décision par route) : ils priment sur le classeur et survivent aux reconstructions.
+CONTENUS = {'titre': 'titre', 'h1': 'h1', 'title': 'title', 'description': 'description', 'publication': 'publication'}
+PUBLICATIONS = ('lancement', 'plus_tard')
+
+
+def _contenus(db, bilan):
+    """Décisions « titre », « h1 », « title », « description » (texte) et « publication » (« lancement » ou « plus_tard ») d'une page.
+    Un titre corrigé (accents, majuscules) corrige aussi les ancres qui le reprenaient : la règle veut ancre = titre de la cible.
+    Une décision sur une page absente ou une valeur de publication inconnue va dans ref_anomalie, jamais appliquée en silence."""
+    appliques, anomalies = {}, []
+    for genre, colonne in CONTENUS.items():
+        for cle_decision, (valeur, decide_le) in decisions(db, genre).items():
+            r, texte = route(cle_decision), ' '.join(str(valeur or '').split())
+            if not db.execute('SELECT 1 FROM ref_page WHERE route=?', (r,)).fetchone():
+                anomalies.append(('décision sur une page inconnue', r, f'{genre} du {decide_le}'));continue
+            if not texte or (genre == 'publication' and texte not in PUBLICATIONS):
+                anomalies.append(('décision de contenu invalide', r, f'{genre} du {decide_le} : « {texte} »'));continue
+            ancien, prov = db.execute('SELECT titre, provenance FROM ref_page WHERE route=?', (r,)).fetchone();prov = json.loads(prov)
+            db.execute(f'UPDATE ref_page SET {colonne}=?, provenance=? WHERE route=?', (texte, json.dumps(prov + [f'decision:{genre}:{decide_le}']), r))
+            if genre == 'titre' and ancien:
+                db.execute('UPDATE ref_lien SET ancre=? WHERE arrivee=? AND ancre=?', (texte, r, ancien))
+            appliques[genre] = appliques.get(genre, 0) + 1
+    db.executemany('INSERT INTO ref_anomalie VALUES(?,?,?)', anomalies)
+    bilan['contenus'] = appliques
 
 
 def _consignes(db, bilan):

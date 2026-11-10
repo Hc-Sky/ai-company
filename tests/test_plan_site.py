@@ -14,6 +14,7 @@ PAGES = [  # route, titre, gabarit, parent, silo, statut, optionnelle, mot_cle, 
     ('/en/yacht-provisioning/', 'Yacht', 'PillarPage', '/', 'yachting', 'a_construire', 0, 'yacht provisioning', 90, 'Pilier', 'À bord', 'Phase 1', 'Yacht provisioning', 'Book'),
     ('/en/yacht-provisioning/boat/', 'Boat', 'ContentPage', '/en/yacht-provisioning/', 'yachting', 'a_construire', 0, 'boat catering', 20, None, None, None, None, None),
     ('/galerie/', 'Galerie', 'GalleryPage', '/', None, 'a_construire', 0, None, None, 'Pilier', 'Support', 'Phase 1', 'Nos réalisations', None),
+    ('/plateaux-aperitifs/option/', 'Option', 'LightPage', '/plateaux-aperitifs/', 'plateaux', 'a_construire', 1, 'plateau option', 10, None, None, None, None, None),
 ]
 
 
@@ -24,6 +25,9 @@ class PlanSiteTests(unittest.TestCase):
             db.execute('CREATE TABLE ref_page(route TEXT PRIMARY KEY, titre TEXT, type TEXT, gabarit TEXT, parent TEXT, silo TEXT, statut TEXT NOT NULL, optionnelle INTEGER NOT NULL DEFAULT 0, '
                        'mot_cle TEXT, volume INTEGER, kd REAL, niveau TEXT, porte TEXT, phase TEXT, h1 TEXT, bouton TEXT, ancienne_route TEXT, provenance TEXT NOT NULL)')
             db.executemany("INSERT INTO ref_page(route, titre, gabarit, parent, silo, statut, optionnelle, mot_cle, volume, niveau, porte, phase, h1, bouton, provenance) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,'t')", PAGES)
+            db.execute("ALTER TABLE ref_page ADD COLUMN title TEXT");db.execute("ALTER TABLE ref_page ADD COLUMN description TEXT");db.execute("ALTER TABLE ref_page ADD COLUMN publication TEXT")
+            db.execute("UPDATE ref_page SET title='Planche apéro | La Belle Table', publication='lancement' WHERE route='/plateaux-aperitifs/planches-apero/'")
+            db.execute("UPDATE ref_page SET publication='plus_tard' WHERE route='/galerie/'")
             db.execute('CREATE TABLE ref_lien(depart TEXT NOT NULL, arrivee TEXT NOT NULL, ancre TEXT, emplacement TEXT, portee TEXT NOT NULL, source TEXT NOT NULL, provenance TEXT NOT NULL)')
             db.executemany("INSERT INTO ref_lien VALUES(?,?,?,?,?,?,'t')", [
                 ('*', '/plateaux-aperitifs/', 'Plateaux', 'En-tête', 'global', 'architecture'),
@@ -51,9 +55,13 @@ class PlanSiteTests(unittest.TestCase):
         r = {x['ancienne']: x for x in plan['redirections']}
         self.assertEqual((r['/gallery/']['nouvelle'], r['/gallery/']['destination_construite']), ('/galerie/', True))
         self.assertIs(r['/contact-us/']['destination_construite'], False);self.assertIsNone(r['/blog/']['nouvelle'])
+        self.assertEqual((pages['/plateaux-aperitifs/planches-apero/']['title'], pages['/plateaux-aperitifs/planches-apero/']['publication']), ('Planche apéro | La Belle Table', 'lancement'))
+        self.assertEqual((pages['/galerie/']['publication'], pages['/galerie/']['au_lancement']), ('plus_tard', False))
+        self.assertEqual((xl['publication'], xl['au_lancement'], xl['title'], xl['description']), ('lancement', True, None, None))
         resume = plan_site.resume(plan)
-        self.assertEqual(resume['par_porte'], {'Support': {'Phase 1': 2}, 'À terre': {'Phase 1': 3}, 'À bord': {'Phase 1': 2}})
-        self.assertEqual((resume['redirections_a_decider'], resume['redirections_sans_page'], resume['sans_h1']), (['/blog/'], ['/contact-us/ → /contact/'], 2))
+        self.assertEqual(resume['par_porte'], {'Support': {'Phase 1': 2}, 'À terre': {'Phase 1': 4}, 'À bord': {'Phase 1': 2}})
+        self.assertEqual((resume['redirections_a_decider'], resume['redirections_sans_page'], resume['sans_h1']), (['/blog/'], ['/contact-us/ → /contact/'], 3))
+        self.assertEqual((resume['au_lancement'], resume['sans_title'], resume['sans_description']), (6, 5, 6))
 
 
 if __name__ == '__main__':
