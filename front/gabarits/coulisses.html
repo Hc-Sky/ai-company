@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icone, statut_mission, nom_contexte, tuile_type %}
+{% set JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"] %}
+{% set MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"] %}
+{% block titre %}Coulisses de l'Atelier{% endblock %}
+{% block sous_titre %}Le fonctionnement de l'Atelier : missions, tokens, temps des agents, activité. Pour suivre la machine ; l'accueil, lui, montre le site et le SEO.{% endblock %}
+{% block largeur %}large{% endblock %}
+{% block actions %}
+  {% if bandeau.maintenance %}<span class="etat-agence pause">{{ icone("warning-circle") }}Maintenance</span>
+  {% elif not bandeau.en_ligne %}<span class="etat-agence pause">{{ icone("warning-circle") }}Paperclip absent</span>
+  {% else %}<span class="etat-agence active">{{ icone("check-circle") }}Agence active</span>{% endif %}
+{% endblock %}
+{% block contenu %}
+<span hx-get="/coulisses" hx-trigger="every 20s" hx-select="#accueil-vivant" hx-target="#accueil-vivant" hx-swap="outerHTML" hidden></span>
+<div id="accueil-vivant">
+{% if rapport_nouveau %}
+<a class="carte rapport-nouveau" href="/bilan/{{ rapport_nouveau.lundi }}/parcours">
+  <span class="rapport-nouveau-icone">{{ icone("clock-counter-clockwise") }}</span>
+  <span><span class="bilan-sur-titre">Nouveau rapport à consulter</span><strong>Rapport de la semaine du {{ rapport_nouveau.lundi[8:10] }}/{{ rapport_nouveau.lundi[5:7] }}</strong><small>Ce qui va, ce qui coince, et les recommandations à choisir · 2 minutes</small></span>
+  <span class="btn btn-primaire">Consulter</span>
+</a>
+{% endif %}
+{% if bilan and not rapport_nouveau %}{% set b = bilan %}
+<section class="carte bilan-semaine">
+  <header><span class="bilan-sur-titre">Bilan de la semaine</span><strong>du {{ b.lundi.strftime("%d/%m") }} au {{ b.dimanche.strftime("%d/%m") }}</strong></header>
+  <dl>
+    <div><dt>Missions validées</dt><dd>{{ b.validees }}</dd></div>
+    <div><dt>Corrections</dt><dd>{{ b.corrections }}</dd></div>
+    <div><dt>Leçons retenues</dt><dd>{{ b.lecons }}</dd></div>
+    <div><dt>Étapes des agents</dt><dd>{{ b.etapes }}{% if b.echecs %} <small class="bilan-echecs">· {{ b.echecs }} échec{{ "s" if b.echecs > 1 }}</small>{% endif %}</dd></div>
+    <div><dt>Tokens déclarés</dt><dd>{{ nombre(b.tokens) }}</dd></div>
+  </dl>
+  <p class="bilan-lien"><a href="/bilan">Lire le rapport de l’analyste</a></p>
+  {% if b.meilleure %}<p class="bilan-meilleur">{{ icone("sparkle") }}Dernière mission validée : {{ b.meilleure.title|truncate(80) }} — <b>{{ b.meilleure.identifier }}</b></p>{% endif %}
+</section>
+{% endif %}
+
+<section class="indicateurs">
+  <a href="/livrables" class="carte indicateur indicateur-abonnes">
+    <span class="indicateur-libelle">Missions terminées</span>
+    <strong>{{ kpi.terminees }}</strong>
+    <span class="indicateur-note">validées ou clôturées</span>
+    {{ kpi.courbe }}
+  </a>
+  <a href="/statistiques" class="carte indicateur">
+    <span class="indicateur-libelle">Tokens par mission</span>
+    <strong>{{ nombre(kpi.tokens_moyens) if kpi.tokens_moyens is not none else "—" }}</strong>
+    <span class="indicateur-note">{% if kpi.mesurees %}moyenne des {{ kpi.mesurees }} missions mesurées{% else %}aucune mesure{% endif %}</span>
+  </a>
+  <a href="/statistiques" class="carte indicateur">
+    <span class="indicateur-libelle">Temps des agents</span>
+    <strong>{{ (nombre(kpi.minutes_moyennes, 1) ~ " min") if kpi.minutes_moyennes is not none else "—" }}</strong>
+    <span class="indicateur-note">par mission, en moyenne</span>
+  </a>
+  <a href="/statistiques" class="carte indicateur">
+    <span class="indicateur-libelle">Sans correction</span>
+    <strong>{{ (kpi.sans_correction ~ " %") if kpi.sans_correction is not none else "—" }}</strong>
+    <span class="indicateur-note">des missions mesurées</span>
+  </a>
+</section>
+
+<div class="tableau-bord">
+  <div class="colonne-principale">
+    <section class="carte bloc bloc-valider">
+      <header class="bloc-entete">
+        <h2>{{ icone("tray") }}À valider{% if a_valider %}<span class="compteur">{{ a_valider|length }}</span>{% endif %}</h2>
+        {% if a_valider %}<a href="/a-valider" class="btn btn-primaire btn-petit">Tout voir</a>{% endif %}
+      </header>
+      {% if a_valider %}
+        <ul class="liste-compacte">
+        {% for f in a_valider[:4] %}
+          <li><a href="/a-valider">
+            {{ tuile_type(f.type) }}
+            <span class="liste-texte"><strong>{{ f.title|truncate(70) }}</strong><span class="meta">{{ statut_mission(f) }} {{ f.identifier }} · {{ nom_contexte(contextes, f.context) }}</span></span>
+          </a></li>
+        {% endfor %}
+        </ul>
+      {% else %}
+        <p class="vide-court">{{ icone("check-circle") }}Rien à valider : tout est à jour.</p>
+      {% endif %}
+    </section>
+    <section class="carte bloc">
+      <header class="bloc-entete"><h2>{{ icone("chart-bar") }}Tokens par mission</h2>{{ g.legende }}</header>
+      {% if g.points %}{{ g.tokens }}{% else %}<p class="vide-court">Les chiffres apparaîtront après la première mission mesurée.</p>{% endif %}
+    </section>
+    <section class="carte bloc">
+      <header class="bloc-entete"><h2>{{ icone("chart-bar") }}Temps des agents par mission</h2><a href="/statistiques" class="lien-discret">Détail des missions</a></header>
+      {% if g.points %}{{ g.minutes }}{% else %}<p class="vide-court">Les chiffres apparaîtront après la première mission mesurée.</p>{% endif %}
+    </section>
+  </div>
+  <div class="colonne-laterale">
+    <section class="carte bloc bloc-lecons">
+      <header class="bloc-entete"><h2>{{ icone("sparkle") }}Leçons à valider{% if lecons %}<span class="compteur">{{ lecons|length }}</span>{% endif %}</h2>{% if lecons %}<a href="/lecons" class="lien-discret">Ouvrir</a>{% endif %}</header>
+      {% if lecons %}
+        <ul class="liste-regles">{% for l in lecons[:3] %}<li><a href="/lecons">{{ (l.rule or l.error)|truncate(110) }}</a></li>{% endfor %}</ul>
+      {% else %}<p class="vide-court">{{ icone("check-circle") }}Aucune leçon en attente.</p>{% endif %}
+    </section>
+    <section class="carte bloc bloc-fil">
+      <header class="bloc-entete"><h2>{{ icone("arrow-counter-clockwise") }}Fil d'activité</h2></header>
+      {% if activite %}
+        <ol class="fil">
+        {% for l in activite %}
+          <li class="fil-ligne t-{{ l.ton }}"><a href="{{ '/missions/' ~ l.fiche.id if l.fiche else l.lien }}"><span class="fil-heure">{{ l.quand.strftime("%H:%M") if l.quand.date() == maintenant.date() else l.quand.strftime("%d/%m") }}</span><span class="fil-texte">{{ l.texte }}{% set ident = l.fiche.identifier if l.fiche else l.identifiant %}{% if ident %} <span class="meta">{{ ident }}</span>{% endif %}</span></a></li>
+        {% endfor %}
+        </ol>
+      {% else %}<p class="vide-court">L'activité de l'équipe apparaîtra ici.</p>{% endif %}
+    </section>
+    {% if star %}{% set s = star %}
+    <section class="carte bloc bloc-star">
+      <header class="bloc-entete"><h2>{{ icone("sparkle") }}Dernier livrable validé</h2><a href="/missions/{{ s.id }}" class="lien-discret">Ouvrir</a></header>
+      <div class="star">
+        <div class="star-chiffres">
+          {% if star_apercu %}<a href="/missions/{{ s.id }}" class="star-titre">{{ star_apercu.titre if star_apercu.titre != star_apercu.genre else s.title|truncate(90) }}</a>{% endif %}
+          <span class="meta">{{ {"analyse": "Analyse", "benchmark": "Benchmark", "contenu": "Contenu"}.get(s.type, "Mission") }} · {{ s.fin.strftime("%d/%m/%Y") if s.fin else "—" }}</span>
+          <dl>
+            <div><dt>Tokens</dt><dd>{{ nombre(s.tokens) if s.tokens else "—" }}</dd></div>
+            <div><dt>Lancements</dt><dd>{{ s.lancements or "—" }}</dd></div>
+            <div><dt>Durée</dt><dd>{{ s.duree_s|duree }}</dd></div>
+            <div><dt>Corrections</dt><dd>{{ s.corrections }}</dd></div>
+          </dl>
+        </div>
+      </div>
+    </section>
+    {% endif %}
+    <section class="carte bloc">
+      <header class="bloc-entete"><h2>{{ icone("arrow-counter-clockwise") }}Travail des agents{% if agents %}<span class="compteur">{{ agents|length }}</span>{% endif %}</h2><a href="/agents" class="lien-discret" hx-boost="false">Les agents</a></header>
+      {% if agents %}
+        <ul class="liste-taches">{% for a in agents %}<li><span class="point-etat {{ 'actif' if a.etat == 'actif' else '' }}"></span><span class="liste-texte"><strong>{{ a.nom }}</strong><span class="meta">{{ a.cible or a.demande or "En attente" }}</span></span></li>{% endfor %}</ul>
+      {% else %}<p class="vide-court">{{ icone("check-circle") }}Les agents sont au repos.</p>{% endif %}
+    </section>
+    <section class="carte bloc">
+      <header class="bloc-entete"><h2>{{ icone("chart-bar") }}Tokens par type de travail</h2></header>
+      {% if g.points %}{{ g.formats }}<p class="aide">Moyenne déclarée par mission, selon le type de travail.</p>{% else %}<p class="vide-court">Pas encore de données.</p>{% endif %}
+    </section>
+  </div>
+</div>
+
+<section class="carte bloc bloc-prochaines">
+  <header class="bloc-entete"><h2>{{ icone("calendar-blank") }}Prochaines décisions et missions récentes</h2><a href="/calendrier" class="lien-discret">Calendrier</a></header>
+  {% if prochaines %}
+    <div class="prochaines">
+    {% for f in prochaines %}
+      <a href="/missions/{{ f.id }}" class="prochaine">
+        {{ tuile_type(f.type) }}
+        <span class="prochaine-texte"><strong>{{ f.identifier }}{% if f.fin %} · {{ f.fin.strftime("%d/%m") }}{% endif %}</strong>{{ statut_mission(f) }}</span>
+      </a>
+    {% endfor %}
+    </div>
+  {% else %}<p class="vide-court">Aucune mission pour l'instant : envoyez une première demande.</p>{% endif %}
+</section>
+
+<footer class="sante" aria-label="Santé du système">
+  <span class="{{ 'ok' if sante.sauvegarde else 'alerte' }}">Sauvegarde : {{ sante.sauvegarde|depuis if sante.sauvegarde else "aucune" }}</span>
+  <span class="ok">Disque : {{ "%.1f"|format(bandeau.disque_go)|replace(".", ",") }} Go libres</span>
+  <span class="{{ 'ok' if sante.paperclip else 'alerte' }}">Paperclip : {{ "connecté" if sante.paperclip else "absent" }}</span>
+  <span class="{{ 'ok' if sante.ollama else 'alerte' }}">Ollama : {{ "disponible" if sante.ollama else "absent" }}</span>
+  <span class="eteint">Notifications : désactivées</span>
+</footer>
+</div>
+{% endblock %}

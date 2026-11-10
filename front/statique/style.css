@@ -1882,3 +1882,6 @@ body.carte-plein-ecran { overflow: hidden; }
 .carte-agence.agence-publication { border-left-color: var(--succes); }
 .etape-mini.s-prevu::before { background: var(--nuit); }
 .etape-mini.s-attente::before { background: var(--attente); }
+
+/* Accueil SEO : domaines repérés par la veille */
+.accueil-domaines { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; }
