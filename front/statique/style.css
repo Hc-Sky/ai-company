@@ -1872,3 +1872,7 @@ body.carte-plein-ecran { overflow: hidden; }
 .revue-actions form.validation:has(.agence-date) { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .agence-serp-titre { color: #8ab4f8; } }
 :root[data-theme="dark"] .agence-serp-titre { color: #8ab4f8; }
+.agence-rapports h4 { display: flex; align-items: center; gap: 6px; margin: 16px 0 6px; font-size: 14px; }
+.agence-rapports h4 .icone { width: 16px; height: 16px; }
+.agence-rapports ul { margin: 6px 0 10px; padding-left: 18px; }
+.agence-rapports li { margin: 3px 0; }

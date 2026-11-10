@@ -43,8 +43,8 @@ def agent_id(nom_etape, agents=None):
     """L'agent Paperclip de l'étape : métier SEO (Nina), métier Contenus (rédacteur), QA (relecteur). Toujours en pause hors passage."""
     from coordination import instance, metiers
     cle_agent = a.ETAPES[nom_etape][1]
-    if cle_agent == 'QA':
-        return instance.load()['agents']['QA']
+    if cle_agent in ('QA', 'RESEARCH'):  # contrôle qualité ; veille : l'agent de recherche concurrentielle (recherche web en lecture seule)
+        return instance.load()['agents'][cle_agent]
     aid = metiers.agent_id(cle_agent, agents if agents is not None else api('GET', '/companies/' + entreprise() + '/agents'))
     if not aid:
         raise ValueError(f'Agent du métier « {cle_agent} » absent ou pas en pause dans Paperclip.')

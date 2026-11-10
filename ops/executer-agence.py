@@ -16,14 +16,14 @@ import uuid
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from coordination import missions as m  # noqa: E402  (charge le portail en premier, comme le worker des missions)
-from coordination import agence_seo as a, agence_superviseur as sv, isolation  # noqa: E402
+from coordination import agence_rapports as ar, agence_seo as a, agence_superviseur as sv, isolation  # noqa: E402
 
 spec = importlib.util.spec_from_file_location('chaine', ROOT / 'ops/tester-chaine-complete.py')
 c = importlib.util.module_from_spec(spec);spec.loader.exec_module(c)
 
 DELAI = 600  # une page longue (guide de 900 à 1 300 mots) peut demander plusieurs minutes
 EFFORT = 'medium'
-BLOCS = {'planning': 'planning.json', 'redaction': 'page.json', 'relecture': 'verdict.json'}
+BLOCS = {'analyse': 'rapport.json', 'veille': 'veille.json', 'planning': 'planning.json', 'redaction': 'page.json', 'relecture': 'verdict.json'}
 
 
 def messages_agent(run):
@@ -53,6 +53,12 @@ def dossier(titre):
 
 def preparer(e):
     """Consigne, tâche parente et titre de l'étape ; les données viennent du cerveau."""
+    if e['nom'] == 'analyse':
+        donnees = ar.donnees_analyse(e['semaine'])
+        return ar.consigne_analyse(e['semaine'], donnees), sv.issue_cycle(e['semaine']), 'Rapport de la semaine', donnees
+    if e['nom'] == 'veille':
+        donnees = ar.donnees_veille(e['semaine'])
+        return ar.consigne_veille(e['semaine'], donnees), sv.issue_cycle(e['semaine']), 'Veille de la semaine', donnees
     if e['nom'] == 'planning':
         liste = a.candidats_avec_fiche()
         if not liste:
@@ -66,6 +72,14 @@ def preparer(e):
 
 
 def recevoir(e, donnees, liste):
+    if e['nom'] == 'analyse':
+        r, alertes = ar.lire_analyse(donnees, json.dumps(liste, ensure_ascii=False, default=str))
+        ar.enregistrer(e['semaine'], 'analyse', r, liste, alertes);a.avancer_cycle(e['semaine'], 'analyse')
+        return 'Rapport de la semaine : ' + r['synthese'] + (' Alertes : ' + ' ; '.join(alertes) if alertes else '')
+    if e['nom'] == 'veille':
+        r, alertes = ar.lire_veille(donnees, {c['route'] for c in liste['sujets_que_l_agence_peut_produire']})
+        ar.enregistrer(e['semaine'], 'veille', r, liste, alertes);a.avancer_cycle(e['semaine'], 'veille')
+        return 'Veille : ' + r['synthese'] + f" ({len(r['concurrents'])} concurrent(s), {len(r['sujets'])} sujet(s))."
     if e['nom'] == 'planning':
         sujets = a.lire_planning(donnees, liste);a.creer_sujets(e['semaine'], sujets)
         with a.connecter() as db:
