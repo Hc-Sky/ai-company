@@ -4,8 +4,9 @@
 {% block sous_titre %}Relisez chaque cadrage et chaque résultat. Rien n'avance sans votre accord.{% endblock %}
 {% block actions %}<a href="/demande" class="btn btn-primaire">{{ icone("plus") }}<span>Nouvelle demande</span></a>{% endblock %}
 {% block contenu %}
-{% if not cartes %}
-  {{ etat_vide("tray", "Tout est à jour", "Les cadrages et résultats des agents apparaîtront ici pour validation.", "/demande", "Nouvelle demande") }}
+{% if erreur_agence %}<p class="commentaire erreur">{{ icone("warning-circle") }}<span>Agence SEO : {{ erreur_agence }}</span></p>{% endif %}
+{% if not cartes and not agence %}
+  {{ etat_vide("tray", "Tout est à jour", "Les cadrages et résultats des agents, et les pages de l'agence SEO, apparaîtront ici pour validation.", "/demande", "Nouvelle demande") }}
 {% elif decisions %}
 <p class="raccourcis">
   <span class="raccourcis-clavier"><kbd>J</kbd> <kbd>K</kbd> suivant ou précédent · <kbd>R</kbd> refuser · <kbd>E</kbd> écarter</span>
@@ -13,6 +14,7 @@
 </p>
 {% endif %}
 <div class="liste">
+{% if agence %}{% include "_agence_valider.html" %}{% endif %}
 {% for carte in cartes %}{% set d = carte.d %}{% set c = d.card %}
   <article class="carte revue" id="post-{{ d.identifier }}" style="--i: {{ loop.index0 }}">
     <header class="revue-entete">

@@ -1,0 +1,232 @@
+from datetime import datetime
+import json
+from pathlib import Path
+import subprocess
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+from coordination import missions as m  # en premier : missions charge front (import circulaire sinon)
+from coordination import agence_seo as a, agence_superviseur as sv, apercu_site, cerveau as c, lessons, plan_site, referentiel as r
+from tests.test_cerveau import classeur
+from tests.test_referentiel import ARCHI, HAUT, MD, MOTS, ligne
+
+PILIER, SOEUR, NOUVELLE = '/plateaux-aperitifs/', '/plateaux-aperitifs/planche-charcuterie-apero/', '/plateaux-aperitifs/plateau-apero-chic/'
+PAGES = (ligne(1, 'URL', 'Mot-clé principal', 'Volume/mois', 'KD', 'Niveau', 'Porte', 'Silo', 'Phase', 'Page parente', 'Nb sous-pages', 'Nb mots-clés intégrés', 'Pages voisines', 'H1 proposé', 'Bouton principal')
+         + ligne(2, '/', 'Accueil', '40500', '', 'Accueil', '', 'Accueil', '', '', '3', '0', '', 'La table', 'Rendez-vous')
+         + ligne(3, PILIER, 'plateau apéritif', '1900', '15', 'Pilier', 'À terre', 'Plateaux et apéritifs', 'Phase 1', '/', '', '', '', 'Plateaux', 'Commander')
+         + ligne(4, '/plateaux-aperitifs/vieux/planche-charcuterie-apero/', 'planche charcuterie apero', '320', '12', 'Sous-page', 'À terre', 'Plateaux et apéritifs', 'Phase 1', PILIER, '', '', '', '', '')
+         + ligne(5, '/buffets/', 'buffet traiteur', '2400', '30', 'Pilier', 'À terre', 'Buffets', 'Phase 2', '/', '', '', '', '', '')
+         + ligne(6, NOUVELLE, 'plateau apéro chic', '720', '10', 'Sous-page', 'À terre', 'Plateaux et apéritifs', 'Phase 1', PILIER, '', '', '', '', ''))
+LIENS = (ligne(1, 'URL départ', 'Page de départ', 'Emplacement', 'Texte du lien', 'URL arrivée', "Page d'arrivée", 'Type', 'Sur toutes les pages')
+         + ligne(2, NOUVELLE, 'n', 'Pages voisines, en bas', 'planche charcuterie apero', SOEUR, 's', 'Contextuel', 'non'))
+PROMESSES = 'Promesses autorisées : commande 24 h/24, 7 j/7 ; livraison de Monaco à Saint-Tropez.'
+
+
+def phrase(n, debut):
+    racine = ''.join(ch for ch in debut if ch.isalpha())[:4]
+    return (debut + ' ' + ' '.join(f'mot{racine}' + 'abcdefghij'[i % 10] + 'abcdefghij'[i // 10 % 10] + 'abcdefghij'[i // 100] for i in range(n - len(debut.split())))).strip()
+
+
+def bonne_page(**autres):
+    return {'h1': 'Plateau apéro chic pour vos réceptions', 'title': 'Plateau apéro chic livré | La Belle Table, Côte d’Azur',
+            'description': 'Plateau apéro chic composé pièce par pièce et livré de Monaco à Saint-Tropez : commandez en ligne 24 h/24 ou demandez un devis pour votre réception.',
+            'chapo': phrase(45, 'Le plateau apéro chic se partage'), 'pourquoi': 'mot-clé en tête',
+            'textes': [{'titre': 'En détail', 'texte': phrase(360, 'Un plateau apéro chic') + f' [Plateaux et apéritifs]({PILIER})'}],
+            'faq': [{'question': f'Question {i} ?', 'reponse': phrase(40, f'Réponse{i} claire')} for i in range(3)], **autres}
+
+
+class AgenceTests(unittest.TestCase):
+    def setUp(self):
+        tmp = TemporaryDirectory();self.addCleanup(tmp.cleanup);d = Path(tmp.name);self.d = d;src = d / 'donnees';(src / 'architecture').mkdir(parents=True)
+        (src / 'LBT_plan_du_site_data.xlsx').write_bytes(classeur({'Pages': PAGES, 'Mots-clés intégrés': MOTS, 'Liens': LIENS, 'Haut de gamme': HAUT}))
+        (src / 'architecture/site-architecture.json').write_text(json.dumps(ARCHI, ensure_ascii=False));(src / 'architecture/SITE-ARCHITECTURE.md').write_text(MD)
+        for garde in (patch.multiple(c, ARCHIVE=d / 'archive', ROOT=d, BASE=d / 'cerveau.sqlite'), patch.object(a, 'LECONS', d / 'lessons.sqlite'), patch.object(a, 'PRIVE', d / 'agence')):
+            garde.start();self.addCleanup(garde.stop)
+        self.base = d / 'cerveau.sqlite';c.importer_dossier(src, self.base)
+        r.decider('consigne', 'promesses_autorisees', {'texte': PROMESSES}, 'test', self.base);r.construire(self.base)
+
+    def faire(self, nom, reponse):
+        """Une étape d'agent simulée : réservée, puis sa réponse reçue comme le ferait le worker."""
+        e = a.prochaine_etape();self.assertEqual(e['nom'], nom)
+        ident = a.commencer_etape(e)
+        if nom == 'planning':
+            a.creer_sujets(e['semaine'], a.lire_planning(reponse, a.candidats_avec_fiche()))
+        elif nom == 'redaction':
+            a.recevoir_page(e['sujet'], reponse)
+        else:
+            a.recevoir_verdict(e['sujet'], reponse)
+        a.finir_etape(ident, 'fait', tokens=1000)
+        return e
+
+    def planning(self):
+        a.ouvrir_cycle('2026-11-16')
+        return self.faire('planning', {'sujets': [{'route': NOUVELLE, 'pourquoi': '720 recherches, porte À terre', 'intention': 'recevoir avec élégance', 'angle': 'réception chic',
+                                                   'plan': ['Composer', 'Présenter'], 'points': ['livraison de Monaco à Saint-Tropez'], 'liens': [PILIER, '/cgv/', '/inconnue/'], 'bouton': 'Commander'},
+                                                  {'route': '/hors-candidats/', 'pourquoi': 'x', 'intention': 'x', 'angle': 'x', 'plan': [], 'points': [], 'liens': [], 'bouton': 'x'}]})
+
+    def test_candidats_et_maillage_dans_l_architecture(self):
+        self.assertEqual([x['route'] for x in a.candidats()], [NOUVELLE])  # le pilier /buffets/ de la vision n'est pas créable seul
+        self.assertEqual(a.candidats()[0]['gabarit'], 'ContentPage')
+        self.assertEqual(set(a.liens_permis(NOUVELLE)), {PILIER, SOEUR})  # jamais une page légale ni une page non construite
+        liens = {(l['depart'], l['arrivee'], l['emplacement']) for l in a.maillage(NOUVELLE, 'ContentPage')}
+        self.assertEqual(liens, {(NOUVELLE, PILIER, 'Fil d’Ariane + bloc « Pages liées » ↑'), (PILIER, NOUVELLE, 'Bloc « Par occasion / par besoin » (liste de liens)'),
+                                 (NOUVELLE, SOEUR, 'Bloc « Pages liées » ↔ sœur'), (SOEUR, NOUVELLE, 'Bloc « Pages liées » ↔ sœur')})  # plateau-apero : optionnelle, pas publiée
+
+    def test_planning_borne_aux_candidates_et_aux_liens_permis(self):
+        self.planning()
+        with a.connecter() as db:
+            sujets = [dict(x) for x in db.execute('SELECT * FROM agence_sujet')]
+        self.assertEqual([(s['route'], s['statut']) for s in sujets], [(NOUVELLE, 'a_rediger')])  # route hors candidates écartée
+        self.assertEqual(json.loads(sujets[0]['brief'])['liens'], [PILIER])  # liens non permis retirés
+        self.assertIsNone(a.ouvrir_cycle('2026-11-16'))  # un seul cycle par semaine
+        consigne = a.consigne_planning('2026-11-16', a.candidats_avec_fiche())
+        self.assertIn(PROMESSES, consigne);self.assertIn('Choisis exactement 2 pages', consigne);self.assertIn('<planning.json>', consigne)
+        with self.assertRaises(ValueError):
+            a.lire_planning({'sujets': [{'route': '/inconnue/'}]}, a.candidats_avec_fiche())
+
+    def test_cycle_complet_jusqu_au_plan_du_site(self):
+        self.planning()
+        self.faire('redaction', bonne_page(chapo='Trop court.'))
+        s = a.sujet(a.prochaine_etape()['sujet'])
+        self.assertIn('## Page à relire', a.consigne_relecture(s, a.fiche(NOUVELLE), a.controles(NOUVELLE, json.loads(s['page']))))
+        self.assertTrue(any('chapô' in x for x in a.controles(NOUVELLE, json.loads(s['page']))))
+        self.faire('relecture', {'verdict': 'NEEDS_REVISION', 'findings': ['chapô trop court']})
+        s = a.sujet(s['id']);self.assertEqual((s['statut'], s['corrections']), ('a_corriger', 1))
+        self.assertIn('chapô trop court', a.consigne_redaction(s, a.fiche(NOUVELLE)))
+        self.faire('redaction', bonne_page())
+        self.faire('relecture', {'verdict': 'PASS', 'findings': []})
+        self.assertIsNone(a.prochaine_etape())
+        [carte] = a.a_valider();self.assertEqual(carte['controles'], [])
+        self.assertIn(datetime.fromisoformat(carte['creneau']).weekday(), a.JOURS_PUBLICATION)
+        a.valider(carte['id'])
+        page = next(p for p in plan_site.export()['pages'] if p['route'] == NOUVELLE)
+        self.assertEqual((page['gabarit'], page['title'], page['au_lancement']), ('ContentPage', bonne_page()['title'], True))
+        self.assertEqual(page['contenu']['textes'][0]['titre'], 'En détail')
+        self.assertIn({'depart': PILIER, 'arrivee': NOUVELLE, 'ancre': 'plateau apéro chic', 'emplacement': 'Bloc « Par occasion / par besoin » (liste de liens)', 'portee': 'contenu'},
+                      plan_site.export()['liens'])
+        self.assertEqual(a.candidats(), [])  # créée : plus candidate
+        with self.assertRaises(ValueError):
+            a.valider(carte['id'])
+
+    def test_relecture_bornee_puis_refus_motive_et_lecon(self):
+        self.planning()
+        for _ in range(a.MAX_CORRECTIONS + 1):
+            self.faire('redaction', bonne_page())
+            self.faire('relecture', {'verdict': 'NEEDS_REVISION', 'findings': ['angle trop proche du pilier']})
+        [carte] = a.a_valider();self.assertEqual(carte['verdict']['findings'], ['angle trop proche du pilier'])  # vous tranchez
+        with self.assertRaises(ValueError):
+            a.refuser(carte['id'], 'non')
+        self.assertEqual(a.refuser(carte['id'], 'Trop commercial, parlez de la présentation'), 'a_reprendre')
+        s = a.sujet(carte['id']);self.assertIn('Trop commercial', a.consigne_redaction(s, a.fiche(NOUVELLE)))
+        self.assertEqual(lessons.pending_count(a.LECONS), 1)
+        for n in range(a.MAX_REPRISES):
+            self.faire('redaction', bonne_page());self.faire('relecture', {'verdict': 'PASS', 'findings': []})
+            self.assertEqual(a.refuser(carte['id'], f'Encore non, essai {n}'), 'a_reprendre' if n < a.MAX_REPRISES - 1 else 'refuse')
+        self.assertIsNone(a.prochaine_etape())
+
+    def test_echecs_techniques_bornes(self):
+        self.planning()
+        for _ in range(a.MAX_ESSAIS):
+            e = a.prochaine_etape();a.finir_etape(a.commencer_etape(e), 'echec', erreur='réseau')
+        self.assertEqual(a.sujet(e['sujet'])['statut'], 'echec');self.assertIsNone(a.prochaine_etape())
+
+    def test_reponses_entre_balises(self):
+        self.assertEqual(a.bloc_json(['avant', 'x <page.json>```json\n{"h1": "a"}\n```</page.json>'], 'page.json'), {'h1': 'a'})
+        with self.assertRaises(ValueError):
+            a.bloc_json(['rien'], 'page.json')
+        self.assertEqual(a.lire_verdict({'verdict': 'PASS', 'findings': ['un défaut']})['verdict'], 'NEEDS_REVISION')  # PASS avec défaut : incohérent
+
+    def test_superviseur_du_dimanche(self):
+        lances = []
+
+        class Proc:
+            pid = 999999
+
+        def lancer(args, **_):
+            lances.append(args);return Proc()
+        calme = {'fenetres': {'cinq_heures': {'pct': 10}, 'semaine': {'pct': 30}}}
+        with patch.object(sv, 'reconcilier'), patch.object(sv, 'missions_actives', return_value=False), patch.object(sv.quota_codex, 'actuel', return_value=calme), \
+                patch.object(sv.lifecycle, 'maintenance', return_value=False):
+            self.assertEqual(sv.planifier(datetime(2026, 11, 10, 22, 0, tzinfo=a.PARIS), lancer)['statut'], 'rien')  # mardi : pas de cycle
+            fait = sv.planifier(datetime(2026, 11, 15, 21, 5, tzinfo=a.PARIS), lancer)
+            self.assertEqual((fait['cycle_ouvert'], fait['nom']), ('2026-11-16', 'planning'))
+            self.assertTrue(lances[0][1].endswith('ops/executer-agence.py'))
+            self.assertEqual(sv.planifier(datetime(2026, 11, 15, 21, 6, tzinfo=a.PARIS), lancer)['statut'], 'occupee')  # un agent à la fois
+            with a.connecter() as db:
+                db.execute("UPDATE agence_etape SET debut='2026-01-01T00:00:00+00:00'")
+            sv.surveiller()  # processus disparu : échec, relancé ensuite
+            with patch.object(sv.quota_codex, 'actuel', return_value={'fenetres': {'cinq_heures': {'pct': 95}}}):
+                self.assertEqual(sv.planifier(datetime(2026, 11, 15, 21, 7, tzinfo=a.PARIS), lancer)['statut'], 'quota')
+            with patch.object(sv, 'missions_actives', return_value=True):
+                self.assertEqual(sv.planifier(datetime(2026, 11, 15, 21, 7, tzinfo=a.PARIS), lancer)['statut'], 'mission_en_cours')
+            self.assertEqual(sv.planifier(datetime(2026, 11, 15, 21, 8, tzinfo=a.PARIS), lancer)['nom'], 'planning')
+        with a.connecter() as db:
+            self.assertEqual([x['essai'] for x in db.execute('SELECT essai FROM agence_etape ORDER BY debut')], [1, 2])
+
+    def test_decision_passe_d_abord_par_paperclip(self):
+        self.planning();self.faire('redaction', bonne_page());self.faire('relecture', {'verdict': 'PASS', 'findings': []})
+        [carte] = a.a_valider();a._maj(carte['id'], statut='a_valider', issue_id='ISS', interaction_id='INT')
+        appels = []
+
+        def api(methode, chemin, donnees=None):
+            appels.append((methode, chemin, donnees))
+            return [{'id': 'INT', 'status': 'pending'}] if methode == 'GET' else {}
+        with patch.object(sv, 'api', side_effect=api):
+            with self.assertRaises(ValueError):
+                sv.decider(carte['id'], 'refuser', '')
+            self.assertIn('reprend', sv.decider(carte['id'], 'refuser', 'Trop long'))
+        self.assertIn(('POST', '/issues/ISS/interactions/INT/reject', {'reason': 'Trop long'}), appels)
+        self.assertEqual(a.sujet(carte['id'])['statut'], 'a_reprendre')
+
+    def test_validation_native_relue_depuis_paperclip(self):
+        self.planning();self.faire('redaction', bonne_page());self.faire('relecture', {'verdict': 'PASS', 'findings': []})
+        [carte] = a.a_valider();a._maj(carte['id'], statut='a_valider', issue_id='ISS', interaction_id='INT')
+        with patch.object(sv, 'api', return_value=[{'id': 'INT', 'status': 'accepted'}]):
+            sv.reconcilier()
+        self.assertEqual(a.sujet(carte['id'])['statut'], 'valide')
+
+    def test_apercu_avec_la_page_proposee(self):
+        self.planning();self.faire('redaction', bonne_page())
+        ident = a.sujet(a.prochaine_etape()['sujet'])['id']
+        garde = patch.object(apercu_site, 'DOSSIER', a.PRIVE / 'apercus');garde.start();self.addCleanup(garde.stop)
+        plan = apercu_site.plan_avec(ident)
+        page = next(p for p in plan['pages'] if p['route'] == NOUVELLE)
+        self.assertEqual((page['h1'], page['au_lancement'], page['porte']), (bonne_page()['h1'], True, 'À terre'))
+        self.assertIn(PILIER, {l['depart'] for l in plan['liens'] if l['arrivee'] == NOUVELLE})
+        sortie = a.PRIVE / 'apercus' / ident / NOUVELLE.strip('/');sortie.mkdir(parents=True)
+        (sortie / 'index.html').write_text('<a href="/devis/">d</a><link href="/agence/apercu/x/_astro/a.css"><a href="//cdn">c</a>')
+        cible, est_html = apercu_site.fichier(ident, NOUVELLE.strip('/'))
+        self.assertTrue(est_html)
+        self.assertEqual(apercu_site.html(ident, cible), f'<a href="/agence/apercu/{ident}/devis/">d</a><link href="/agence/apercu/x/_astro/a.css"><a href="//cdn">c</a>')
+        self.assertIsNone(apercu_site.fichier(ident, '../../cerveau.sqlite'))
+        self.assertIsNone(apercu_site.fichier('../x', ''))
+        construits = []
+
+        def executer(commande, **options):
+            construits.append(commande);(Path(commande[commande.index('--outDir') + 1]) / 'index.html').parent.mkdir(parents=True, exist_ok=True)
+            (Path(commande[commande.index('--outDir') + 1]) / 'index.html').write_text('ok')
+            return subprocess.CompletedProcess(commande, 0, '', '')
+        with patch.object(apercu_site, '_copier_source'), patch.object(apercu_site, 'SOURCE', self.d / 'source'):
+            (self.d / 'source').mkdir()
+            apercu_site.assurer(ident, executer=executer);apercu_site.assurer(ident, executer=executer)
+            self.assertEqual(len(construits), 1)  # reconstruit seulement si la page change
+            self.assertIn(f'/agence/apercu/{ident}/', construits[0])
+            self.assertIn(NOUVELLE, (self.d / 'source/seo/plan.json').read_text())
+
+
+class AgenceFrontTests(unittest.TestCase):
+    def test_onglet_et_validation_sans_cerveau(self):
+        from tests.test_front import FrontTests
+        t = FrontTests('test_pages_affichees_avec_les_donnees_reelles_et_echappees');t.setUp()
+        try:
+            self.assertEqual(t.client.get('/cerveau?vue=agence').status_code, 200)
+            self.assertEqual(t.client.get('/a-valider').status_code, 200)
+            self.assertEqual(t.client.post('/agence/lancer').status_code, 403)  # sans origine : refusé
+            self.assertEqual(t.client.get('/agence/apercu/zzz/').status_code, 409)
+        finally:
+            t.doCleanups()
+
+
+if __name__ == '__main__':
+    unittest.main()

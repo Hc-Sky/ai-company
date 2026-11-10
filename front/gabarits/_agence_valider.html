@@ -1,0 +1,66 @@
+{# Pages de l'agence SEO à valider : l'aperçu réel (le site construit avec la page), les balises, la relecture et les contrôles. #}
+{% from "_macros.html" import icone %}
+{% for s in agence %}{% set p = s.page %}{% set f = s.fiche %}
+  <article class="carte revue agence-revue" id="agence-{{ s.id }}" style="--i: {{ loop.index0 }}">
+    <header class="revue-entete">
+      <span class="badge badge-ia">{{ icone("sparkle") }}Agence SEO</span>
+      <span class="badge">{{ f.gabarit }}</span>
+      <span class="badge">{{ f.mot_cle_principal.texte if f.mot_cle_principal else "sans mot-clé" }}{% if f.volume %} · {{ nombre(f.volume) }}/mois{% endif %}</span>
+      {% if s.reprises %}<span class="badge verdict-partiel">reprise {{ s.reprises|length }}</span>{% endif %}
+      {% if s.identifiant %}<span class="meta identifiant">{{ s.identifiant }}</span>{% endif %}
+    </header>
+    <h2 class="revue-titre">{{ p.h1 }}</h2>
+    <p class="meta"><code>{{ s.route }}</code> · nouvelle page sous « {{ f.parent.titre if f.parent else "?" }} »</p>
+
+    <div class="agence-serp" aria-label="Résultat Google">
+      <span class="agence-serp-url">labelle-table.com{{ s.route }}</span>
+      <span class="agence-serp-titre">{{ p.title }}</span>
+      <span class="agence-serp-desc">{{ p.description }}</span>
+    </div>
+
+    <iframe class="agence-apercu" src="/agence/apercu/{{ s.id }}{{ s.route }}" sandbox title="Aperçu de la page {{ s.route }}" loading="lazy"></iframe>
+    <p class="aide"><a href="/agence/apercu/{{ s.id }}{{ s.route }}" target="_blank" rel="noopener">Ouvrir l'aperçu en grand</a> · construit par le vrai site avec cette page ; les autres pages restent telles qu'elles sont aujourd'hui.</p>
+
+    <details class="agence-details">
+      <summary>Pourquoi cette page, et ce qu'en dit la relecture</summary>
+      <p><strong>Nina :</strong> {{ s.brief.pourquoi }}</p>
+      <p><strong>Intention :</strong> {{ s.brief.intention }} · <strong>Angle :</strong> {{ s.brief.angle }}</p>
+      {% if p.pourquoi %}<p><strong>Rédacteur :</strong> {{ p.pourquoi }}</p>{% endif %}
+      {% if s.verdict and s.verdict.findings %}
+      <p><strong>Relecteur, défauts restants après {{ s.corrections }} correction{{ "s" if s.corrections > 1 }} :</strong></p>
+      <ul class="redaction-controles">{% for x in s.verdict.findings %}<li class="evaluation-alerte">{{ icone("warning-circle") }}{{ x }}</li>{% endfor %}</ul>
+      {% else %}<p class="evaluation-ok">{{ icone("check-circle") }} Relecture : aucun défaut.</p>{% endif %}
+      {% if s.controles %}
+      <p><strong>Contrôles sans modèle :</strong></p>
+      <ul class="redaction-controles">{% for x in s.controles %}<li class="evaluation-alerte">{{ icone("warning-circle") }}{{ x }}</li>{% endfor %}</ul>
+      {% else %}<p class="evaluation-ok">{{ icone("check-circle") }} Contrôles sans modèle : longueurs, mot-clé, liens, chiffres, promesses, orthographe et originalité conformes.</p>{% endif %}
+      {% for r in s.reprises %}<p class="commentaire">{{ icone("x-circle") }}<span>Votre refus {{ loop.index }} : {{ r.motif }}</span></p>{% endfor %}
+    </details>
+
+    <footer class="revue-actions">
+      <form method="post" action="/agence/sujet/{{ s.id }}" class="validation" hx-boost="false">
+        <input type="hidden" name="action" value="valider">
+        <label class="agence-date"><span>Publication prévue</span><input type="datetime-local" name="publier_le" value="{{ s.creneau[:16] }}"></label>
+        <button class="btn btn-primaire">{{ icone("check") }}<span>Valider</span></button>
+      </form>
+      <details class="refus">
+        <summary class="btn btn-secondaire">{{ icone("x") }}<span>Refuser</span></summary>
+        <form method="post" action="/agence/sujet/{{ s.id }}" class="champ" hx-boost="false">
+          <input type="hidden" name="action" value="refuser">
+          <label for="motif-agence-{{ s.id }}">Motif du refus</label>
+          <textarea id="motif-agence-{{ s.id }}" name="motif" required minlength="4" rows="3" placeholder="Ex. trop long, angle trop proche d'une autre page, ton trop commercial…"></textarea>
+          <p class="aide">Obligatoire : le rédacteur reprend la page avec votre motif (deux reprises au plus), et une leçon vous est proposée.</p>
+          <button class="btn btn-danger">Confirmer le refus</button>
+        </form>
+      </details>
+      <details class="refus ecart">
+        <summary class="btn btn-fantome">{{ icone("trash") }}<span>Ne pas faire cette page</span></summary>
+        <form method="post" action="/agence/sujet/{{ s.id }}" class="champ" hx-boost="false">
+          <input type="hidden" name="action" value="abandonner">
+          <p class="aide">Le sujet est écarté : l'agence ne le proposera plus. Aucune leçon n'est tirée.</p>
+          <button class="btn btn-danger">Confirmer</button>
+        </form>
+      </details>
+    </footer>
+  </article>
+{% endfor %}

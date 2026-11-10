@@ -143,6 +143,7 @@ def construire(chemin=cerveau.BASE):
         pages_x = table(db, 'LBT_plan_du_site_data.xlsx', 'Pages')
         _pages(db, architecture, prov_json, pages_x, bilan)
         _liens(db, architecture, prov_json, bilan)
+        _creations(db, bilan)
         _mots_cles(db, bilan)
         _concurrence(db, bilan)
         _audit(db, bilan)
@@ -341,6 +342,25 @@ def _appliquer_variantes(db):
         if db.execute('SELECT 1 FROM ref_page WHERE route=?', (valeur['route'],)).fetchone():
             db.execute('INSERT INTO ref_placement(cle, route, emplacement, page_propre, source, provenance, motif) VALUES(?,?,?,?,?,?,?)',
                        (k, valeur['route'], 'variante du mot-clé principal', None, 'Décision', json.dumps([f'decision:variante:{decide_le}']), valeur.get('note')))
+
+
+def _creations(db, bilan):
+    """Décision « creation » (agence SEO, page validée par l'utilisateur) : une page de la vision devient une page à construire,
+    avec son gabarit et son maillage (liens de structure ajoutés à ceux de l'architecture). Hors vision : anomalie, rien d'appliqué."""
+    faites = 0
+    for cle_decision, (valeur, decide_le) in decisions(db, 'creation').items():
+        r = route(cle_decision)
+        ligne = db.execute('SELECT statut, provenance FROM ref_page WHERE route=?', (r,)).fetchone()
+        if not ligne or ligne['statut'] != 'vision' or not isinstance(valeur, dict) or not valeur.get('gabarit'):
+            db.execute('INSERT INTO ref_anomalie VALUES(?,?,?)', ('création impossible', r, f'décision du {decide_le} : page absente de la vision ou gabarit manquant'));continue
+        prov = json.loads(ligne['provenance']) + [f'decision:creation:{decide_le}']
+        db.execute("UPDATE ref_page SET statut='a_construire', gabarit=?, type=?, provenance=? WHERE route=?",
+                   (valeur['gabarit'], valeur.get('type') or 'content', json.dumps(prov), r))
+        for l in valeur.get('liens', []):
+            db.execute('INSERT INTO ref_lien(depart, arrivee, ancre, emplacement, portee, source, provenance) VALUES(?,?,?,?,?,?,?)',
+                       (route(l['depart']), route(l['arrivee']), l.get('ancre'), l['emplacement'], 'contenu', 'architecture', json.dumps([f'decision:creation:{decide_le}'])))
+        faites += 1
+    bilan['creations'] = faites
 
 
 def _appliquer_page_dediee(db):
