@@ -22,6 +22,10 @@
     <li><strong>{{ ag.sujets|selectattr("statut", "equalto", "valide")|list|length }}</strong><span>pages validées</span></li>
     <li><strong>{{ ag.candidats|length }}{% if ag.candidats|length >= 12 %}+{% endif %}</strong><span>pages de l'architecture prêtes à créer</span></li>
   </ul>
+  <p class="aide">Comme noctua, le gros du travail tourne la nuit ({{ ag.nuit }}), quand l'abonnement Codex est libre : un appel ne part que si sa fenêtre de 5 heures se termine avant 8 h (9 h pour finir une page commencée). Une étape qui ne peut plus attendre la nuit suivante sans manquer le lundi midi passe en journée.</p>
+  {% if ag.attente and not ag.en_cours %}
+  <ul class="redaction-controles">{% for e in ag.attente %}<li>{{ icone("sparkle" if e.maintenant else "clock-counter-clockwise") }} {{ e.role }} · {{ e.nom }}{% if e.route %} · <code>{{ e.route }}</code>{% endif %} · {% if e.maintenant %}part au prochain battement{% else %}attend la nuit : à partir du {{ e.depart|date_fr }}{% endif %}</li>{% endfor %}</ul>
+  {% endif %}
   {% if ag.en_cours %}<p class="commentaire nina-verifie">{{ icone("sparkle") }}<span>{{ ag.en_cours.role }} travaille ({{ ag.en_cours.nom }}, essai {{ ag.en_cours.essai }}, lancé {{ ag.en_cours.debut|depuis }}). Cette page se met à jour d'elle-même.</span></p>{% endif %}
 </section>
 

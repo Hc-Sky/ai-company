@@ -4,7 +4,8 @@ Appelé chaque minute par le battement /tick, comme la collecte Google :
 - le dimanche à partir de 21 h, il ouvre le cycle de la semaine suivante ;
 - il relit les validations faites directement dans Paperclip (acceptée → page validée ; refusée → reprise) ;
 - il lance la prochaine étape d'agent (ops/executer-agence.py) si aucune mission ni étape ne tourne, hors maintenance,
-  sous le seuil du quota Codex et sous le plafond de tokens de la semaine.
+  dans son créneau (coordination/creneaux.py, comme noctua : production la nuit, sans entamer la matinée), sous le
+  seuil du quota Codex et sous le plafond de tokens de la semaine.
 Aucun modèle n'est appelé ici.
 """
 from datetime import datetime, timezone
@@ -12,9 +13,8 @@ import json
 import subprocess
 import sys
 
-from coordination import agence_seo as a, lifecycle, quota_codex
+from coordination import agence_seo as a, creneaux, lifecycle, quota_codex
 
-SEUIL_QUOTA = 90  # % d'une fenêtre Codex au-delà duquel l'agence attend (comme noctua)
 ACTIVES = {'FRAMING', 'EXECUTING'}
 ATELIER = 'http://127.0.0.1:8012'
 
@@ -176,11 +176,6 @@ def missions_actives():
     return False
 
 
-def quota_haut(etat=None):
-    etat = etat or quota_codex.actuel()
-    return any((f.get('pct') or 0) >= SEUIL_QUOTA for f in (etat.get('fenetres') or {}).values())
-
-
 def occupee():
     from coordination import cerveau
     if not cerveau.BASE.is_file():  # pas de cerveau (installation neuve, tests) : pas d'agence
@@ -232,11 +227,16 @@ def planifier(maintenant=None, lancer=subprocess.Popen):
         return {'statut': 'occupee', 'cycle_ouvert': ouvert}
     if missions_actives():
         return {'statut': 'mission_en_cours', 'cycle_ouvert': ouvert}
-    if quota_haut():
+    quota = quota_codex.actuel()
+    if creneaux.quota_atteint(maintenant, quota):
         return {'statut': 'quota', 'cycle_ouvert': ouvert}
-    etape = a.prochaine_etape()
-    if not etape:
+    attente = a.etapes_a_faire()
+    if not attente:
         return {'statut': 'rien', 'cycle_ouvert': ouvert}
+    # Comme noctua : le gros du travail attend la nuit ; une étape qui ne peut plus attendre passe en journée.
+    etape = next((e for e in attente if creneaux.peut_lancer(e['creneau'], e['echeance'], maintenant, quota)), None)
+    if not etape:
+        return {'statut': 'attente_nuit', 'cycle_ouvert': ouvert, 'prochaine_nuit': creneaux.prochaine_nuit(maintenant).isoformat()}
     if a.tokens_semaine(etape['semaine']) >= a.PLAFOND_TOKENS_SEMAINE:
         return {'statut': 'plafond', 'cycle_ouvert': ouvert}
     return {'statut': 'lancee', 'etape': lancer_etape(etape, lancer), 'nom': etape['nom'], 'cycle_ouvert': ouvert}

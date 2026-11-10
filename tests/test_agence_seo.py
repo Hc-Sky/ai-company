@@ -150,17 +150,20 @@ class AgenceTests(unittest.TestCase):
                 patch.object(sv.lifecycle, 'maintenance', return_value=False):
             self.assertEqual(sv.planifier(datetime(2026, 11, 10, 22, 0, tzinfo=a.PARIS), lancer)['statut'], 'rien')  # mardi : pas de cycle
             fait = sv.planifier(datetime(2026, 11, 15, 21, 5, tzinfo=a.PARIS), lancer)
-            self.assertEqual((fait['cycle_ouvert'], fait['nom']), ('2026-11-16', 'planning'))
+            self.assertEqual((fait['cycle_ouvert'], fait['statut']), ('2026-11-16', 'attente_nuit'))  # comme noctua : le planning attend la nuit
+            self.assertEqual(lances, [])
+            fait = sv.planifier(datetime(2026, 11, 16, 0, 10, tzinfo=a.PARIS), lancer)
+            self.assertEqual(fait['nom'], 'planning')
             self.assertTrue(lances[0][1].endswith('ops/executer-agence.py'))
-            self.assertEqual(sv.planifier(datetime(2026, 11, 15, 21, 6, tzinfo=a.PARIS), lancer)['statut'], 'occupee')  # un agent à la fois
+            self.assertEqual(sv.planifier(datetime(2026, 11, 16, 0, 11, tzinfo=a.PARIS), lancer)['statut'], 'occupee')  # un agent à la fois
             with a.connecter() as db:
                 db.execute("UPDATE agence_etape SET debut='2026-01-01T00:00:00+00:00'")
             sv.surveiller()  # processus disparu : échec, relancé ensuite
-            with patch.object(sv.quota_codex, 'actuel', return_value={'fenetres': {'cinq_heures': {'pct': 95}}}):
-                self.assertEqual(sv.planifier(datetime(2026, 11, 15, 21, 7, tzinfo=a.PARIS), lancer)['statut'], 'quota')
+            with patch.object(sv.quota_codex, 'actuel', return_value={'fenetres': {'cinq_heures': {'pct': 95}, 'semaine': {'pct': 91}}}):
+                self.assertEqual(sv.planifier(datetime(2026, 11, 16, 0, 12, tzinfo=a.PARIS), lancer)['statut'], 'quota')  # semaine au-delà du seuil
             with patch.object(sv, 'missions_actives', return_value=True):
-                self.assertEqual(sv.planifier(datetime(2026, 11, 15, 21, 7, tzinfo=a.PARIS), lancer)['statut'], 'mission_en_cours')
-            self.assertEqual(sv.planifier(datetime(2026, 11, 15, 21, 8, tzinfo=a.PARIS), lancer)['nom'], 'planning')
+                self.assertEqual(sv.planifier(datetime(2026, 11, 16, 0, 12, tzinfo=a.PARIS), lancer)['statut'], 'mission_en_cours')
+            self.assertEqual(sv.planifier(datetime(2026, 11, 16, 0, 13, tzinfo=a.PARIS), lancer)['nom'], 'planning')
         with a.connecter() as db:
             self.assertEqual([x['essai'] for x in db.execute('SELECT essai FROM agence_etape ORDER BY debut')], [1, 2])
 
@@ -213,6 +216,26 @@ class AgenceTests(unittest.TestCase):
             self.assertEqual(len(construits), 1)  # reconstruit seulement si la page change
             self.assertIn(f'/agence/apercu/{ident}/', construits[0])
             self.assertIn(NOUVELLE, (self.d / 'source/seo/plan.json').read_text())
+
+
+class CreneauxTests(unittest.TestCase):
+    def test_regle_de_la_nuit_comme_noctua(self):
+        from coordination import creneaux as cr
+        h = lambda j, hh, mm=0: datetime(2026, 11, j, hh, mm, tzinfo=a.PARIS)
+        sans = {'fenetres': {}}
+        self.assertEqual(cr.autorises(h(17, 15), sans), ('jour',))  # de jour : rien de gourmand
+        self.assertEqual(cr.autorises(h(17, 1), sans), cr.CRENEAUX)  # 1 h : la fenêtre ouverte finit à 6 h
+        self.assertEqual(cr.autorises(h(17, 3, 30), sans), ('jour', 'nuit_suite'))  # finirait à 8 h 30 : seulement la suite
+        self.assertEqual(cr.autorises(h(17, 4, 30), sans), ())  # finirait à 9 h 30 : la matinée serait entamée
+        fenetre = {'fenetres': {'cinq_heures': {'pct': 40, 'reprise': h(17, 7).timestamp()}}}
+        self.assertEqual(cr.autorises(h(17, 5), fenetre), cr.CRENEAUX)  # fenêtre déjà ouverte, finie à 7 h
+        self.assertEqual(cr.autorises(h(17, 6, 30), fenetre), ())  # moins de 40 min avant sa fin
+        # Échéance lundi midi : depuis le dimanche soir, la nuit suffit ; le lundi à 10 h, il faut le faire tout de suite.
+        self.assertTrue(cr.peut_lancer('nuit', h(16, 12), h(16, 0, 30), sans))
+        self.assertFalse(cr.peut_lancer('nuit', h(23, 12), h(17, 15), sans))
+        self.assertTrue(cr.peut_lancer('nuit', h(16, 12), h(16, 10), sans))  # ne peut plus attendre : journée
+        jour95 = {'fenetres': {'cinq_heures': {'pct': 95}, 'semaine': {'pct': 30}}}
+        self.assertTrue(cr.quota_atteint(h(17, 15), jour95));self.assertFalse(cr.quota_atteint(h(17, 1), jour95))  # la nuit, 5 h jusqu'à 100 %
 
 
 class AgenceFrontTests(unittest.TestCase):

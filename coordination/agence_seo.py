@@ -63,8 +63,11 @@ CREATE TABLE IF NOT EXISTS agence_etape(id TEXT PRIMARY KEY, semaine TEXT NOT NU
   essai INTEGER NOT NULL DEFAULT 1, pid INTEGER, identite TEXT, tache_id TEXT, run_id TEXT, dossier TEXT, tokens INTEGER, erreur TEXT,
   debut TEXT NOT NULL, fin TEXT);
 '''
-# Statut d'un sujet → étape qui le fait avancer.
+# Statut d'un sujet → étape qui le fait avancer, et son créneau (coordination/creneaux.py, comme noctua) : une nouvelle
+# production attend la nuit ; la suite d'une chaîne commencée (relecture, correction) peut finir jusqu'à 9 h.
 SUIVANTE = {'a_rediger': 'redaction', 'a_corriger': 'redaction', 'a_reprendre': 'redaction', 'a_relire': 'relecture'}
+CRENEAU = {'a_rediger': 'nuit', 'a_reprendre': 'nuit', 'a_corriger': 'nuit_suite', 'a_relire': 'nuit_suite'}
+HEURE_ECHEANCE = 12  # le lundi de la semaine préparée : les pages sont prêtes à valider avant midi
 LIBELLES = {'a_rediger': 'à rédiger', 'a_corriger': 'en correction', 'a_reprendre': 'repris après votre refus', 'a_relire': 'à relire',
             'a_valider': 'à valider', 'valide': 'validée', 'refuse': 'refusée', 'abandonne': 'abandonnée', 'echec': 'en échec'}
 
@@ -198,6 +201,7 @@ VERITE = '''## Règles de vérité (elles priment sur tout)
 - Le cerveau SEO est ta seule source : fiche, décisions de l'utilisateur, promesses autorisées. Rien d'autre.
 - Aucun prix, minimum de commande, nombre de pièces, allergène, ingrédient précis, délai ou zone non listés ; aucun avis client, aucune ancienneté, aucune mention « bio », « local » ou « fait maison ».
 - Si une information utile manque dans les données, ne l'invente pas : oriente vers le devis.
+- Ces règles sont pour toi, jamais pour le lecteur : n'écris pas ce que la page ne dit pas (« aucun tarif n'est annoncé ici », « ce guide ne fixe pas… »). Le lecteur lit une page de marque, pas les consignes.
 '''
 
 
@@ -427,17 +431,28 @@ def recevoir_verdict(ident, donnees, chemin=None):
     return v
 
 
-def prochaine_etape(chemin=None):
-    """La prochaine étape d'agent à lancer, une à la fois : planning d'un cycle, puis les sujets dans l'ordre d'arrivée."""
+def echeance(semaine):
+    """Le lundi midi de la semaine préparée : les pages doivent être prêtes à valider avant."""
+    return datetime.combine(date.fromisoformat(semaine), datetime.min.time(), PARIS).replace(hour=HEURE_ECHEANCE)
+
+
+def etapes_a_faire(chemin=None):
+    """Les étapes d'agent en attente, dans l'ordre (planning d'abord, puis les sujets par ancienneté), avec leur créneau
+    et leur échéance. Vide si une étape tourne déjà : un agent à la fois."""
     with connecter(chemin) as db:
         if db.execute("SELECT 1 FROM agence_etape WHERE statut='en_cours'").fetchone():
-            return None
-        c = db.execute("SELECT semaine FROM agence_cycle WHERE statut='a_planifier' ORDER BY semaine").fetchone()
-        if c:
-            return {'nom': 'planning', 'semaine': c['semaine'], 'sujet': None}
+            return []
+        cycles = [r['semaine'] for r in db.execute("SELECT semaine FROM agence_cycle WHERE statut='a_planifier' ORDER BY semaine")]
         marques = ','.join('?' * len(SUIVANTE))
-        s = db.execute(f'SELECT id, semaine, statut FROM agence_sujet WHERE statut IN ({marques}) ORDER BY cree_le, id', tuple(SUIVANTE)).fetchone()
-    return {'nom': SUIVANTE[s['statut']], 'semaine': s['semaine'], 'sujet': s['id']} if s else None
+        sujets = [dict(r) for r in db.execute(f'SELECT id, semaine, statut FROM agence_sujet WHERE statut IN ({marques}) ORDER BY cree_le, id', tuple(SUIVANTE))]
+    return ([{'nom': 'planning', 'semaine': s, 'sujet': None, 'creneau': 'nuit', 'echeance': echeance(s)} for s in cycles]
+            + [{'nom': SUIVANTE[s['statut']], 'semaine': s['semaine'], 'sujet': s['id'], 'creneau': CRENEAU[s['statut']], 'echeance': echeance(s['semaine'])} for s in sujets])
+
+
+def prochaine_etape(chemin=None):
+    """La première étape en attente, sans tenir compte de l'heure (le superviseur applique les créneaux)."""
+    etapes = etapes_a_faire(chemin)
+    return etapes[0] if etapes else None
 
 
 def tokens_semaine(semaine, chemin=None):
@@ -554,12 +569,20 @@ def vue(chemin=None):
         sujets = [dict(r) for r in db.execute('SELECT id, semaine, route, statut, corrections, reprises, publier_le, decide_le, identifiant, remarque FROM agence_sujet ORDER BY semaine DESC, cree_le')]
         etapes = [dict(r) for r in db.execute('SELECT * FROM agence_etape ORDER BY debut DESC LIMIT 20')]
         titres = dict(db.execute('SELECT route, titre FROM ref_page').fetchall())
+    titres_sujets = {s['id']: s['route'] for s in sujets}
     for s in sujets:
         s['titre'] = titres.get(s['route']);s['libelle'] = LIBELLES.get(s['statut'], s['statut']);s['reprises'] = len(json.loads(s['reprises']))
     for e in etapes:
         e['role'] = ETAPES[e['nom']][0]
     prochain = datetime.combine(date.fromisoformat(semaine_cible()) - timedelta(days=1), datetime.min.time(), PARIS).replace(hour=HEURE_PLANNING)
-    return {'cycles': cycles, 'sujets': sujets, 'etapes': etapes, 'en_cours': next((e for e in etapes if e['statut'] == 'en_cours'), None),
+    from coordination import creneaux, quota_codex
+    instant, quota = datetime.now(PARIS), quota_codex.actuel()
+    attente = []
+    for e in etapes_a_faire(chemin):
+        maintenant_ok = creneaux.peut_lancer(e['creneau'], e['echeance'], instant, quota)
+        attente.append({**e, 'role': ETAPES[e['nom']][0], 'route': titres_sujets.get(e['sujet']), 'maintenant': maintenant_ok,
+                        'depart': instant.isoformat() if maintenant_ok else creneaux.prochaine_nuit(instant).isoformat()})
+    return {'attente': attente, 'nuit': f"{creneaux.NUIT_DEBUT:%H} h à {creneaux.LIBRE:%H} h", 'cycles': cycles, 'sujets': sujets, 'etapes': etapes, 'en_cours': next((e for e in etapes if e['statut'] == 'en_cours'), None),
             'candidats': candidats(chemin), 'prochain_cycle': prochain.isoformat(), 'semaine_cible': semaine_cible(),
             'reglages': {'pages_par_semaine': PAGES_PAR_SEMAINE, 'corrections': MAX_CORRECTIONS, 'reprises': MAX_REPRISES, 'plafond': PLAFOND_TOKENS_SEMAINE},
             'a_valider': sum(1 for s in sujets if s['statut'] == 'a_valider')}
