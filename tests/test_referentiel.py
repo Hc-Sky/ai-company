@@ -88,6 +88,36 @@ class ConstructionTests(unittest.TestCase):
         ligne = self.db.execute("SELECT section, texte, provenance FROM ref_regle WHERE provenance LIKE 'decision:consigne:%'").fetchone()
         self.assertEqual(tuple(ligne[:2]), (r.SECTION_DECISIONS, 'Écrire « apéro » avec son accent.'));self.assertTrue(ligne[2].startswith('decision:consigne:orthographe:'))
 
+    def test_contenus_decides_priment_et_survivent(self):
+        r.decider('h1', '/plateaux-aperitifs/planche-charcuterie-apero/', 'Planche charcuterie apéro à partager', chemin=self.base)
+        r.decider('h1', '/plateaux-aperitifs/', 'Plateaux apéritifs livrés', chemin=self.base)  # remplace le H1 du classeur
+        r.decider('title', '/plateaux-aperitifs/', 'Plateaux apéritifs | La Belle Table', chemin=self.base)
+        r.decider('titre', '/cgv/', 'Conditions générales de vente', chemin=self.base);r.decider('titre', '/buffets/', 'Buffets', chemin=self.base)
+        r.decider('publication', '/cgv/', 'plus_tard', chemin=self.base)
+        r.decider('publication', '/', 'demain', chemin=self.base);r.decider('h1', '/inconnue/', 'X', chemin=self.base)
+        bilan = r.construire(self.base);db = sqlite3.connect(self.base)
+        self.assertEqual(db.execute("SELECT h1, title FROM ref_page WHERE route='/plateaux-aperitifs/'").fetchone(), ('Plateaux apéritifs livrés', 'Plateaux apéritifs | La Belle Table'))
+        self.assertEqual(db.execute("SELECT h1 FROM ref_page WHERE route='/plateaux-aperitifs/planche-charcuterie-apero/'").fetchone()[0], 'Planche charcuterie apéro à partager')
+        self.assertEqual(db.execute("SELECT publication FROM ref_page WHERE route='/cgv/'").fetchone()[0], 'plus_tard')
+        self.assertIsNone(db.execute("SELECT publication FROM ref_page WHERE route='/'").fetchone()[0])
+        self.assertTrue(json.loads(db.execute("SELECT provenance FROM ref_page WHERE route='/plateaux-aperitifs/'").fetchone()[0])[-1].startswith('decision:title:'))
+        self.assertEqual(db.execute("SELECT titre FROM ref_page WHERE route='/cgv/'").fetchone()[0], 'Conditions générales de vente')
+        self.assertEqual(db.execute("SELECT ancre FROM ref_lien WHERE arrivee='/buffets/'").fetchall(), [('buffets',)])  # ancre propre au menu : inchangée
+        self.assertEqual(bilan['contenus'], {'titre': 2, 'h1': 2, 'title': 1, 'publication': 1})
+        self.assertEqual(bilan['anomalies'], {'décision de contenu invalide': 1, 'décision sur une page inconnue': 1})
+
+    def test_titre_corrige_corrige_les_ancres_qui_le_reprenaient(self):
+        db = sqlite3.connect(':memory:');db.row_factory = sqlite3.Row
+        db.executescript("CREATE TABLE ref_page(route TEXT PRIMARY KEY, titre TEXT, h1 TEXT, title TEXT, description TEXT, publication TEXT, provenance TEXT);"
+                         "CREATE TABLE ref_lien(depart TEXT, arrivee TEXT, ancre TEXT);CREATE TABLE ref_anomalie(genre TEXT, cle TEXT, detail TEXT);" + r.TABLE_DECISION)
+        db.execute("INSERT INTO ref_page(route, titre, provenance) VALUES('/planche-apero-bar/', 'Planche apero bar', '[]')")
+        db.executemany('INSERT INTO ref_lien VALUES(?,?,?)', [('/a/', '/planche-apero-bar/', 'Planche apero bar'), ('/b/', '/planche-apero-bar/', 'Bar'), ('*', '/planche-apero-bar/', None)])
+        db.execute("INSERT INTO decision(genre, cle, valeur, decide_le) VALUES('titre', '/planche-apero-bar/', '\"Planche apéro bar\"', '2026-11-10')")
+        bilan = {};r._contenus(db, bilan)
+        self.assertEqual(bilan['contenus'], {'titre': 1})
+        self.assertEqual(db.execute('SELECT titre FROM ref_page').fetchone()[0], 'Planche apéro bar')
+        self.assertEqual(sorted(tuple(x) for x in db.execute('SELECT depart, ancre FROM ref_lien')), [('*', None), ('/a/', 'Planche apéro bar'), ('/b/', 'Bar')])
+
     def test_reconstruction_identique(self):
         avant = self.db.execute('SELECT count(*) FROM ref_page').fetchone()[0];r.construire(self.base)
         self.assertEqual(sqlite3.connect(self.base).execute('SELECT count(*) FROM ref_page').fetchone()[0], avant)
