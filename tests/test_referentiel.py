@@ -24,7 +24,7 @@ LIENS = (ligne(1, 'URL départ', 'Page de départ', 'Emplacement', 'Texte du lie
          + ligne(3, '/', 'a', 'Menu, en haut', 'buffets', '/buffets/', 'b', 'Menu', 'oui'))
 HAUT = ligne(1, 'Mot-clé', 'Volume/mois', 'KD', 'Source', 'Décision')
 ARCHI = {'site': 'x', 'generated': '2026-11-03', 'scope': 's', 'global': {'header': [{'label': 'Logo', 'to': '/'}], 'footer': {'legal': ['/cgv/']}, 'breadcrumb': '', 'commander': ''},
-         'pages': [{'route': '/', 'title': 'Accueil', 'type': 'home', 'template': 'HomePage', 'parent': None, 'silo': None, 'links': [{'to': '/plateaux-aperitifs/', 'where': 'Occasions', 'anchor': 'Plateaux'}, {'to': '/cgv/', 'where': 'Pied', 'anchor': 'CGV'}], 'incoming': 0},
+         'pages': [{'route': '/', 'title': 'Accueil', 'type': 'home', 'template': 'HomePage', 'parent': None, 'silo': None, 'links': [{'to': '/plateaux-aperitifs/', 'where': 'Occasions', 'anchor': 'Plateaux'}], 'incoming': 0},
                    {'route': '/plateaux-aperitifs/', 'title': 'Plateaux et apéritifs', 'type': 'pillar', 'template': 'PillarPage', 'parent': '/', 'silo': 'plateaux', 'links': [], 'incoming': 1},
                    {'route': '/plateaux-aperitifs/planche-charcuterie-apero/', 'title': 'Planche charcuterie apero', 'type': 'page', 'template': 'ContentPage', 'parent': '/plateaux-aperitifs/', 'silo': 'plateaux', 'links': [], 'incoming': 0},
                    {'route': '/plateaux-aperitifs/plateau-apero/', 'title': 'Plateau apéro', 'type': 'page', 'template': 'ContentPage', 'parent': '/plateaux-aperitifs/', 'silo': 'plateaux', 'links': [], 'incoming': 0, 'optional': True},
@@ -102,10 +102,21 @@ class ConstructionTests(unittest.TestCase):
         self.assertIsNone(db.execute("SELECT publication FROM ref_page WHERE route='/'").fetchone()[0])
         self.assertTrue(json.loads(db.execute("SELECT provenance FROM ref_page WHERE route='/plateaux-aperitifs/'").fetchone()[0])[-1].startswith('decision:title:'))
         self.assertEqual(db.execute("SELECT titre FROM ref_page WHERE route='/cgv/'").fetchone()[0], 'Conditions générales de vente')
-        self.assertEqual(db.execute("SELECT ancre FROM ref_lien WHERE depart='/' AND arrivee='/cgv/'").fetchone()[0], 'Conditions générales de vente')  # l'ancre suivait le titre
         self.assertEqual(db.execute("SELECT ancre FROM ref_lien WHERE arrivee='/buffets/'").fetchall(), [('buffets',)])  # ancre propre au menu : inchangée
         self.assertEqual(bilan['contenus'], {'titre': 2, 'h1': 2, 'title': 1, 'publication': 1})
         self.assertEqual(bilan['anomalies'], {'décision de contenu invalide': 1, 'décision sur une page inconnue': 1})
+
+    def test_titre_corrige_corrige_les_ancres_qui_le_reprenaient(self):
+        db = sqlite3.connect(':memory:');db.row_factory = sqlite3.Row
+        db.executescript("CREATE TABLE ref_page(route TEXT PRIMARY KEY, titre TEXT, h1 TEXT, title TEXT, description TEXT, publication TEXT, provenance TEXT);"
+                         "CREATE TABLE ref_lien(depart TEXT, arrivee TEXT, ancre TEXT);CREATE TABLE ref_anomalie(genre TEXT, cle TEXT, detail TEXT);" + r.TABLE_DECISION)
+        db.execute("INSERT INTO ref_page(route, titre, provenance) VALUES('/planche-apero-bar/', 'Planche apero bar', '[]')")
+        db.executemany('INSERT INTO ref_lien VALUES(?,?,?)', [('/a/', '/planche-apero-bar/', 'Planche apero bar'), ('/b/', '/planche-apero-bar/', 'Bar'), ('*', '/planche-apero-bar/', None)])
+        db.execute("INSERT INTO decision(genre, cle, valeur, decide_le) VALUES('titre', '/planche-apero-bar/', '\"Planche apéro bar\"', '2026-11-10')")
+        bilan = {};r._contenus(db, bilan)
+        self.assertEqual(bilan['contenus'], {'titre': 1})
+        self.assertEqual(db.execute('SELECT titre FROM ref_page').fetchone()[0], 'Planche apéro bar')
+        self.assertEqual(sorted(tuple(x) for x in db.execute('SELECT depart, ancre FROM ref_lien')), [('*', None), ('/a/', 'Planche apéro bar'), ('/b/', 'Bar')])
 
     def test_reconstruction_identique(self):
         avant = self.db.execute('SELECT count(*) FROM ref_page').fetchone()[0];r.construire(self.base)
