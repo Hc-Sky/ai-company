@@ -222,21 +222,25 @@ def part(i: int) -> str:
     return f"var(--part-{i + 1}, {PARTS[i % len(PARTS)]})"
 
 
-def barres_classees(lignes: list[dict], titre: str, unite: str, maximum_lignes: int = 10) -> Markup:
-    """Barres horizontales classées, une seule teinte (l'accent) : le nom, la barre, la valeur au bout ; une ligne de détail
-    sous le nom (clics, position…). Plus lisible qu'un tableau pour comparer et classer (dataviz : ranked horizontal bars)."""
+def barres_classees(lignes: list[dict], titre: str, unite: str, maximum_lignes: int = 10, colonnes: tuple = (), entete: str = "") -> Markup:
+    """Tableau à barres intégrées : une ligne par élément, le nom, la barre (une teinte, l'accent) avec la valeur au bout,
+    puis des colonnes alignées (clics, position…) ; un en-tête nomme chaque colonne. Plus lisible qu'un tableau seul pour
+    comparer et classer, plus dense qu'une liste de barres sur deux lignes (dataviz : ranked horizontal bars).
+    `colonnes` : (clé, intitulé) lus dans chaque ligne ; `detail` (texte libre) reste dans l'info-bulle."""
     lignes = [l for l in lignes if l["valeur"]][:maximum_lignes]
     if not lignes:
         return Markup("")
     plus_grand = max(l["valeur"] for l in lignes)
+    gabarit = f'style="--colonnes:{len(colonnes)}"'
+    tete = (f'<div class="bt-ligne bt-entete" {gabarit}><span>{escape(entete)}</span><span>{escape(unite.capitalize())}</span>'
+            + "".join(f'<span class="bt-col">{escape(nom)}</span>' for _, nom in colonnes) + '</div>')
     corps = []
     for l in lignes:
         info = f'{l["nom"]} · {nombre(l["valeur"])} {unite}' + (f' · {l["detail"]}' if l.get("detail") else "")
-        corps.append(f'<div class="barre-classee" title="{escape(info)}">'
-                     f'<span class="barre-classee-nom">{escape(l["nom"])}' + (f'<small>{escape(l["detail"])}</small>' if l.get("detail") else "") + '</span>'
-                     f'<span class="barre-piste"><i style="width:{max(l["valeur"] / plus_grand * 100, 1.5):.1f}%"></i></span>'
-                     f'<span class="barre-valeur">{nombre(l["valeur"])}</span></div>')
-    return Markup(f'<div class="barres-classees" role="img" aria-label="{escape(titre)}">' + "".join(corps) + "</div>")
+        corps.append(f'<div class="bt-ligne" {gabarit} title="{escape(info)}"><span class="bt-nom">{escape(l["nom"])}</span>'
+                     f'<span class="bt-barre"><i style="--p:{max(l["valeur"] / plus_grand, .015):.3f}"></i><b>{nombre(l["valeur"])}</b></span>'
+                     + "".join(f'<span class="bt-col">{escape(str(l.get(cle, "—")))}</span>' for cle, _ in colonnes) + '</div>')
+    return Markup(f'<div class="barres-tableau" role="table" aria-label="{escape(titre)}">' + tete + "".join(corps) + "</div>")
 
 
 def barre_segmentee(parties: list[dict], titre: str, unite: str) -> Markup:
@@ -252,7 +256,7 @@ def barre_segmentee(parties: list[dict], titre: str, unite: str) -> Markup:
         info = f'{p["nom"]} · {nombre(p["valeur"])} {unite} · {nombre(part_pct)} %'
         blocs.append(f'<span class="segment-bloc" style="flex-grow:{p["valeur"]};background:{part(i)}" title="{escape(info)}">'
                      + (f'<b style="color:{"#fff" if i % len(PARTS) < 2 else "#1c1917"}">{nombre(part_pct)} %</b>' if part_pct >= 9 else "") + '</span>')
-        legende.append(f'<li><i style="background:{part(i)}"></i><span>{escape(p["nom"])}</span><b>{nombre(p["valeur"])}</b><small>{nombre(part_pct)} %</small></li>')
+        legende.append(f'<li><i style="background:{part(i)}"></i><span>{escape(p["nom"])}</span> <b>{nombre(p["valeur"])}</b> <small>{nombre(part_pct)} %</small></li>')
     return Markup(f'<figure class="barre-segmentee"><div class="segment-barre" role="img" aria-label="{escape(titre)} : '
                   + escape(", ".join(f'{p["nom"]} {nombre(p["valeur"])}' for p in parties)) + '">' + "".join(blocs) + '</div>'
                   f'<ul class="segment-legende">' + "".join(legende) + "</ul></figure>")
