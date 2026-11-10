@@ -573,12 +573,13 @@ def abandonner(ident, chemin=None):
 # Ce que l'Atelier affiche ---------------------------------------------------------------------------------------------
 
 def a_valider(chemin=None):
+    creneaux = {s['id']: s['creneau'] for s in creneaux_des_pages(chemin)}
     with connecter(chemin) as db:
         lignes = [dict(r) for r in db.execute("SELECT * FROM agence_sujet WHERE statut='a_valider' ORDER BY maj_le")]
     for s in lignes:
         s['page'] = json.loads(s['page']);s['brief'] = json.loads(s['brief']);s['verdict'] = json.loads(s['verdict']) if s['verdict'] else None
         s['reprises'] = json.loads(s['reprises']);s['fiche'] = fiche(s['route'], chemin);s['controles'] = controles(s['route'], s['page'], chemin)
-        s['creneau'] = prochain_creneau(chemin=chemin);s['ancre'] = redaction_seo.ancre(s['route'])
+        s['creneau'] = creneaux[s['id']].isoformat();s['ancre'] = redaction_seo.ancre(s['route'])
     return lignes
 
 
@@ -668,78 +669,81 @@ def prochaine_ouverture(instant=None, chemin=None):
         jour = date.fromisoformat(semaine)
     return None
 
+CYCLE_TITRES = {'analyse': 'Analyse des statistiques', 'veille': 'Veille', 'planning': 'Planning de la semaine'}
+# Statut d'une page dans le calendrier : (libellé, classe du statut, comme les posts de noctua).
+STATUT_PAGE = {'a_rediger': ('En production', 'nuit'), 'a_relire': ('En relecture', 'nuit'), 'a_corriger': ('En correction', 'nuit'),
+               'a_reprendre': ('Reprise après votre refus', 'nuit'), 'a_valider': ('À valider', 'attente'), 'valide': ('Prête à publier', 'valide'),
+               'echec': ('En échec', 'refuse')}
+
+
+def creneaux_des_pages(chemin=None, instant=None):
+    """Le créneau de publication de chaque page : celui choisi à la validation, sinon le prochain mardi ou jeudi 9 h libre,
+    dans l'ordre d'arrivée des pages (comme noctua place chaque post à son horaire prévu)."""
+    instant = instant or datetime.now(PARIS)
+    with connecter(chemin) as db:
+        sujets = [dict(r) for r in db.execute("SELECT * FROM agence_sujet WHERE statut NOT IN ('abandonne', 'refuse') ORDER BY cree_le, id")]
+    pris = {s['publier_le'] for s in sujets if s['statut'] == 'valide' and s['publier_le']}
+    for s in sujets:
+        if s['statut'] == 'valide' and s['publier_le']:
+            s['creneau'] = datetime.fromisoformat(s['publier_le']).astimezone(PARIS)
+            continue
+        jour = max(instant.date() + timedelta(days=1), date.fromisoformat(s['semaine']))  # dans la semaine que le cycle prépare
+        while True:
+            creneau = datetime.combine(jour, datetime.min.time(), PARIS).replace(hour=HEURE_PUBLICATION)
+            if jour.weekday() in JOURS_PUBLICATION and creneau.isoformat() not in pris:
+                break
+            jour += timedelta(days=1)
+        pris.add(creneau.isoformat());s['creneau'] = creneau
+    return sujets
+
+
+def strategie(lundi, chemin=None):
+    """Le bandeau « Planning de la semaine » du calendrier (« Stratégie de la semaine » chez noctua)."""
+    with connecter(chemin) as db:
+        c = db.execute('SELECT * FROM agence_cycle WHERE semaine=?', (lundi.isoformat(),)).fetchone()
+        fin = db.execute("SELECT max(fin) FROM agence_etape WHERE semaine=? AND nom='planning' AND statut='fait'", (lundi.isoformat(),)).fetchone()[0]
+    if not c or not c['planning']:
+        return None
+    sujets = json.loads(c['planning'])
+    return {'planifie_le': fin, 'sujets': sujets, 'identifiant': c['identifiant']}
+
+
 def calendrier(lundi, chemin=None, instant=None):
-    """Ce que l'agence a fait et programmé, pour la semaine qui commence `lundi` (date) : comme noctua, une carte par page
-    (ou par cycle) et par jour, ses étapes en pastilles (rédaction, relecture, votre décision…), pas une carte par passage.
-    À venir : étapes en attente à l'heure où leur créneau les laissera partir, prochaine ouverture du cycle, publications."""
+    """Comme le calendrier de noctua : les étapes du cycle (analyse des statistiques, veille, planning de la semaine) à leur
+    heure, pleines si faites, en pointillés si prévues ; chaque page à son créneau de publication, avec sa vignette et son
+    statut (en production, à valider, prête à publier). Les passages de rédaction et de relecture restent dans l'onglet Agence."""
     from coordination import creneaux, quota_codex
     instant = instant or datetime.now(PARIS)
-    cartes = {}
+    jours = {lundi + timedelta(days=i): [] for i in range(7)}
 
-    def local(moment):
-        return (moment if isinstance(moment, datetime) else datetime.fromisoformat(moment)).astimezone(PARIS)
-
-    def carte(moment, cle, titre, lien, genre='agence'):
-        m = local(moment)
-        if not lundi <= m.date() < lundi + timedelta(days=7):
-            return None
-        c = cartes.setdefault((m.date(), cle), {'debut': m, 'fin': m, 'titre': titre, 'lien': lien, 'genre': genre, 'etapes': [], 'tokens': 0})
-        c['debut'], c['fin'] = min(c['debut'], m), max(c['fin'], m)
-        return c
-
-    def pastille(c, nom, statut):
-        if c is None:
-            return
-        if c['etapes'] and c['etapes'][-1]['nom'] == nom and c['etapes'][-1]['statut'] == statut:
-            c['etapes'][-1]['nombre'] += 1
-        else:
-            c['etapes'].append({'nom': nom, 'statut': statut, 'nombre': 1})
+    def ajouter(moment, element):
+        m = (moment if isinstance(moment, datetime) else datetime.fromisoformat(moment)).astimezone(PARIS)
+        if m.date() in jours:
+            jours[m.date()].append({**element, 'quand': m})
     with connecter(chemin) as db:
+        etapes = [dict(r) for r in db.execute("SELECT * FROM agence_etape WHERE sujet IS NULL ORDER BY debut")]
         titres = dict(db.execute('SELECT route, titre FROM ref_page').fetchall())
-        etapes = [dict(r) for r in db.execute('SELECT * FROM agence_etape ORDER BY debut')]
-        sujets = {r['id']: dict(r) for r in db.execute('SELECT * FROM agence_sujet')}
-    for s in sujets.values():  # le H1 écrit par le rédacteur, sinon le titre du classeur
-        s['titre'] = (json.loads(s['page']).get('h1') if s['page'] else None) or titres.get(s['route']) or s['route']
-    jour_fr = lambda semaine: f"{semaine[8:10]}/{semaine[5:7]}"
-    statuts = {'fait': 'terminé', 'echec': 'échec', 'en_cours': 'en_cours'}
-    redactions = {}
     for e in etapes:
-        s = sujets.get(e['sujet'])
-        if s:
-            c = carte(e['debut'], s['id'], s['titre'], '/cerveau?vue=agence')
-            nom = 'Relecture' if e['nom'] == 'relecture' else ('Rédaction' if not redactions.get(s['id']) else 'Correction')
-            if e['nom'] == 'redaction' and e['statut'] == 'fait':
-                redactions[s['id']] = True
-        else:
-            c = carte(e['debut'], 'cycle:' + e['semaine'], f"Cycle de la semaine du {jour_fr(e['semaine'])}", '/cerveau?vue=agence')
-            nom = {'analyse': 'Analyse', 'veille': 'Veille', 'planning': 'Planning'}[e['nom']]
-        pastille(c, nom, statuts[e['statut']])
-        if c is not None:
-            c['tokens'] += e['tokens'] or 0
+        ajouter(e['debut'], {'genre': 'tache', 'titre': CYCLE_TITRES[e['nom']], 'agent': ETAPES[e['nom']][0], 'prevu': False,
+                             'etat': {'fait': 'terminé', 'echec': 'en échec', 'en_cours': 'en cours'}[e['statut']], 'lien': '/cerveau?vue=agence'})
     quota = quota_codex.actuel()
     for e in etapes_a_faire(chemin):
+        if e['sujet']:
+            continue
         depart = instant if creneaux.peut_lancer(e['creneau'], e['echeance'], instant, quota) else creneaux.prochaine_nuit(instant)
-        s = sujets.get(e['sujet'])
-        c = carte(depart, s['id'], s['titre'], '/cerveau?vue=agence') if s else carte(depart, 'cycle:' + e['semaine'], f"Cycle de la semaine du {jour_fr(e['semaine'])}", '/cerveau?vue=agence')
-        nom = {'analyse': 'Analyse', 'veille': 'Veille', 'planning': 'Planning', 'relecture': 'Relecture'}.get(e['nom']) or ('Correction' if redactions.get(e['sujet']) else 'Rédaction')
-        pastille(c, nom + (' cette nuit' if e['creneau'] != 'jour' else ''), 'prevu')
+        ajouter(depart, {'genre': 'tache', 'titre': CYCLE_TITRES[e['nom']], 'agent': ETAPES[e['nom']][0], 'prevu': True, 'etat': 'prévu', 'lien': None})
     prochain = prochaine_ouverture(instant, chemin)
-    if prochain:
-        semaine = semaine_cible(prochain.date())
-        c = carte(prochain, 'cycle:' + semaine, f"Cycle de la semaine du {jour_fr(semaine)}", '/cerveau?vue=agence')
-        pastille(c, 'Analyse à 19 h, veille et planning la nuit', 'prevu')
-    for s in sujets.values():
-        if s['statut'] == 'a_valider':
-            c = carte(s['maj_le'], s['id'], s['titre'], f"/a-valider#agence-{s['id']}")
-            pastille(c, 'Votre décision', 'attente')
-            if c:
-                c['lien'] = f"/a-valider#agence-{s['id']}"
-        if s['statut'] == 'valide' and s['publier_le']:
-            c = carte(s['publier_le'], 'publication:' + s['id'], s['titre'], '/cerveau?vue=agence', 'publication')
-            pastille(c, 'Publication prévue', 'prevu')
-    jours = {lundi + timedelta(days=i): [] for i in range(7)}
-    for (jour, _), c in cartes.items():
-        jours[jour].append(c)
+    if prochain:  # dimanche 19 h l'analyse ; la nuit suivante, veille puis planning (créneaux de nuit)
+        nuit = prochain.replace(hour=0) + timedelta(days=1)
+        for moment, nom in ((prochain, 'analyse'), (nuit, 'veille'), (nuit, 'planning')):
+            ajouter(moment, {'genre': 'tache', 'titre': CYCLE_TITRES[nom], 'agent': ETAPES[nom][0], 'prevu': True, 'etat': 'prévu', 'lien': None})
+    for s in creneaux_des_pages(chemin, instant):
+        libelle, classe = STATUT_PAGE.get(s['statut'], (s['statut'], ''))
+        page = json.loads(s['page']) if s['page'] else {}
+        ajouter(s['creneau'], {'genre': 'page', 'titre': page.get('h1') or titres.get(s['route']) or s['route'], 'route': s['route'], 'libelle': libelle,
+                               'classe': classe, 'pret': s['statut'] == 'valide', 'vignette': f"/agence/vignette/{s['id']}.png" if s['page'] else None,
+                               'lien': f"/a-valider#agence-{s['id']}" if s['statut'] == 'a_valider' else '/cerveau?vue=agence',
+                               'detail': 'publication automatique : lot à venir' if s['statut'] == 'valide' else ''})
     for liste in jours.values():
-        liste.sort(key=lambda x: x['debut'])
+        liste.sort(key=lambda x: (x['quand'], x['genre'] != 'tache'))
     return jours

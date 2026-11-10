@@ -75,9 +75,10 @@ def agence(instant=None, chemin=None):
     for e in a.etapes_a_faire(chemin):
         maintenant_ok = creneaux.peut_lancer(e['creneau'], e['echeance'], instant, quota)
         travail.append({'role': a.ETAPES[e['nom']][0], 'quoi': (par_id[e['sujet']]['titre'] if e['sujet'] in par_id else e['nom']), 'etat': 'attente' if maintenant_ok else 'nuit'})
-    prochaines = sorted(({'quand': datetime.fromisoformat(s['publier_le']), 'titre': s['titre'], 'route': s['route'], 'etat': 'programmee', 'lien': '/cerveau?vue=agence'}
+    vignette = lambda s: f"/agence/vignette/{s['id']}.png" if s['page'] else None
+    prochaines = sorted(({'quand': datetime.fromisoformat(s['publier_le']), 'titre': s['titre'], 'route': s['route'], 'etat': 'programmee', 'lien': '/cerveau?vue=agence', 'vignette': vignette(s)}
                          for s in sujets if s['statut'] == 'valide' and s['publier_le'] and datetime.fromisoformat(s['publier_le']) >= instant), key=lambda x: x['quand'])
-    attente = [{'quand': datetime.fromisoformat(s['maj_le']).astimezone(a.PARIS), 'titre': s['titre'], 'route': s['route'], 'etat': 'a_valider', 'lien': f"/a-valider#agence-{s['id']}"}
+    attente = [{'quand': datetime.fromisoformat(s['maj_le']).astimezone(a.PARIS), 'titre': s['titre'], 'route': s['route'], 'etat': 'a_valider', 'lien': f"/a-valider#agence-{s['id']}", 'vignette': vignette(s)}
                for s in sujets if s['statut'] == 'a_valider']
     rapports = None
     if dernier:

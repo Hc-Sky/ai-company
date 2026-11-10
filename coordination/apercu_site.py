@@ -114,3 +114,31 @@ def assurer(ident, chemin=None, executer=subprocess.run):
     sortie = construire(ident, chemin, executer)
     (sortie / '.empreinte').write_text(attendu)
     return sortie
+
+
+CHROME = Path('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
+PORTAIL = 'http://127.0.0.1:8012'
+
+
+def vignette(ident, chemin=None, executer=subprocess.run):
+    """La vignette de la page (comme les visuels des posts dans le calendrier de noctua) : capture de l'aperçu réel par
+    Chrome sans fenêtre, à la largeur d'un téléphone (480 × 600, le format 4:5 des cartes de noctua) ; refaite seulement si la page a changé. Rend le chemin du PNG."""
+    sortie = assurer(ident, chemin, executer)
+    s = agence_seo.sujet(ident, chemin)
+    image, marque = sortie / '.vignette.png', sortie / '.vignette-empreinte'
+    attendu = empreinte(ident, chemin) + ':mobile-480x600'  # format de la capture dans l'empreinte : la changer refait la vignette
+    if image.is_file() and marque.is_file() and marque.read_text() == attendu:
+        return image
+    if not CHROME.is_file():
+        raise ValueError('Chrome absent : vignette impossible.')
+    provisoire = sortie / '.vignette-grande.png'
+    adresse = PORTAIL + BASE.format(ident) + s['route'].lstrip('/')  # servie par le portail : styles et polices du site compris
+    fin = executer([str(CHROME), '--headless=new', '--disable-gpu', '--hide-scrollbars', '--window-size=480,600', '--virtual-time-budget=4000',
+                    f'--screenshot={provisoire}', adresse], capture_output=True, text=True, timeout=60)
+    if fin.returncode or not provisoire.is_file():
+        raise ValueError('Capture de la vignette impossible.')
+    executer(['sips', '-Z', '480', str(provisoire), '--out', str(image)], capture_output=True, text=True, timeout=30)
+    if not image.is_file():
+        provisoire.rename(image)
+    marque.write_text(attendu)
+    return image

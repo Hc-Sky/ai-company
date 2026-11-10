@@ -182,14 +182,14 @@ class AgenceTests(unittest.TestCase):
         self.assertEqual(a.prochaine_ouverture(instant), datetime(2026, 11, 22, 19, 0, tzinfo=a.PARIS))  # cycle du 16 ouvert d'avance
         [carte] = a.a_valider();a.valider(carte['id'], '2026-11-17T09:00:00+01:00')
         jours = a.calendrier(date(2026, 11, 16), instant=instant)
-        cartes = [(j.isoformat(), x['genre'], x['titre'], [e['nom'] for e in x['etapes']]) for j, l in jours.items() for x in l]
-        self.assertIn(('2026-11-17', 'publication', bonne_page()['h1'], ['Publication prévue']), cartes)  # le H1, pas le titre brut du classeur
-        self.assertIn(('2026-11-22', 'agence', 'Cycle de la semaine du 23/11', ['Analyse à 19 h, veille et planning la nuit']), cartes)
-        # Une carte par page et par jour, ses étapes en pastilles (comme noctua), pas une carte par passage d'agent.
-        from datetime import timedelta
-        aujourdhui = datetime.now(a.PARIS).date();lundi_ici = aujourdhui - timedelta(days=aujourdhui.weekday())
-        [page] = [x for x in a.calendrier(lundi_ici)[aujourdhui] if x['titre'] == bonne_page()['h1'] and x['genre'] == 'agence']
-        self.assertEqual([e['nom'] for e in page['etapes']], ['Rédaction', 'Relecture'])
+        elements = [(j.isoformat(), x['genre'], x['titre'], x.get('libelle') or x.get('etat')) for j, l in jours.items() for x in l]
+        self.assertIn(('2026-11-17', 'page', bonne_page()['h1'], 'Prête à publier'), elements)  # à son créneau, le H1, pas le titre brut
+        # Comme noctua : les étapes du cycle prévues, une carte chacune (analyse dimanche 19 h ; veille et planning la nuit).
+        self.assertIn(('2026-11-22', 'tache', 'Analyse des statistiques', 'prévu'), elements)
+        self.assertEqual([x['titre'] for x in jours[date(2026, 11, 22)] if x['genre'] == 'tache'], ['Analyse des statistiques'])
+        self.assertEqual(a.strategie(date(2026, 11, 16))['sujets'][0]['route'], NOUVELLE)
+        # Une page pas encore validée prend le premier mardi ou jeudi libre de la semaine que le cycle prépare.
+        self.assertEqual(a.creneaux_des_pages(instant=instant)[0]['creneau'], datetime(2026, 11, 17, 9, 0, tzinfo=a.PARIS))
 
     def test_projet_paperclip_distinct_des_missions(self):
         projets = [{'id': 'INBOX', 'name': a.PROJET}]
