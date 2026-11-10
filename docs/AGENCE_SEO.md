@@ -1,6 +1,6 @@
 # Agence SEO de La Belle Table
 
-Proposition du 10 novembre 2026, d'après les décisions de l'utilisateur du même jour. **Rien n'est encore construit.**
+Décisions de l'utilisateur du 10 novembre 2026. **Lot 1 construit le même jour** (chaîne de création, aperçu, validation) : `coordination/agence_seo.py`, `coordination/agence_superviseur.py`, `coordination/apercu_site.py`, `ops/executer-agence.py`, onglet « Agence » du Cerveau SEO.
 
 Les décisions de l'utilisateur :
 - **Tout est autonome, comme noctua.** Chaque dimanche, les missions se lancent seules : analyse des statistiques, veille, planning de la semaine, puis création des contenus.
@@ -58,7 +58,7 @@ Un refus motivé renvoie la page au rédacteur avec votre motif, deux fois au pl
   - validation native `request_confirmation` en `human_only`.
 
   Elle a son propre enchaînement, sans validation de cadrage. Les agents travaillent dans le projet Paperclip « Agence SEO », visible dans le bureau Pixel.
-- **Nouveaux agents** : embauchés par le parcours natif `agent-hires`. Vous approuvez chaque embauche une fois, dans Paperclip.
+- **Agents** : ceux déjà embauchés et qualifiés servent tels quels : « SEO IA » (Nina), « Contenus IA » (rédacteur), « QA et Brand Reviewer » (relecteur), « Recherche concurrentielle IA » (veille, lot 2). Un nouveau métier passerait par le parcours natif `agent-hires`, approuvé par l'utilisateur dans Paperclip.
 
 ## Les lots
 
