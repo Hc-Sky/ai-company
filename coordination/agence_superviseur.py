@@ -224,6 +224,11 @@ def planifier(maintenant=None, lancer=subprocess.Popen):
         ouvert = a.ouvrir_cycle(a.semaine_cible(maintenant.date()))
     surveiller()
     try:
+        from coordination import corbeille
+        corbeille.purger()  # versions analysées depuis plus de 24 heures
+    except Exception:
+        pass
+    try:
         reconcilier()
     except Exception:  # Paperclip indisponible : les décisions seront relues au prochain battement
         pass

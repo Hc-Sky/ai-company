@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icone, etat_vide %}
+{# Corbeille, comme celle de noctua : versions refusées, corrigées par le relecteur ou écartées, supprimées 24 h après analyse. #}
+{% block titre %}Corbeille{% endblock %}
+{% block sous_titre %}Suppression automatique sous 24 h, après analyse des versions refusées. Restaurer une page de l'agence la remet dans « À valider ».{% endblock %}
+{% block contenu %}
+{% if not elements %}
+  {{ etat_vide("trash", "Corbeille vide", "Les versions refusées, corrigées par le relecteur ou écartées passent ici avant suppression.") }}
+{% else %}
+<div class="galerie corbeille-galerie">
+{% for e in elements %}
+  <article class="tuile" style="--i: {{ loop.index0 }}">
+    <div class="tuile-infos">
+      <span class="tuile-nom" title="{{ e.h1 }}">{{ e.h1 }}</span>
+      <code class="meta">{{ e.route }}</code>
+      <span class="meta">{{ e.libelle }} · {{ e.mis_le|date_fr }}</span>
+      {% if e.chapo %}<p class="aide corbeille-extrait">{{ e.chapo|truncate(160) }}</p>{% endif %}
+      {% if e.raison %}<p class="aide corbeille-raison">{{ icone("x-circle") }} {{ e.raison|truncate(220) }}</p>{% endif %}
+      {% if e.suppression %}<span class="statut statut-neutre">Suppression le {{ e.suppression|date_fr }}</span>
+      {% else %}<span class="statut statut-attente">Suppression après analyse</span>{% endif %}
+      <div class="tuile-actions">
+        {% if e.restaurable %}
+        <form method="post" action="/corbeille/{{ e.id }}/restaurer" hx-boost="false"><button class="btn btn-secondaire btn-petit">{{ icone("arrow-counter-clockwise") }}<span>Restaurer</span></button></form>
+        {% endif %}
+        {% if e.analyse == "en_attente" and bandeau.disque_go < seuil_disque %}
+        <form method="post" action="/corbeille/{{ e.id }}/supprimer" hx-boost="false"><button class="btn btn-danger btn-petit">Supprimer sans analyse</button></form>
+        {% endif %}
+      </div>
+    </div>
+  </article>
+{% endfor %}
+</div>
+{% endif %}
+{% endblock %}

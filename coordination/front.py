@@ -621,6 +621,34 @@ async def lancer_agence(request:Request):
     return retour(cible,info="Semaine en préparation : l'analyse des statistiques part maintenant ; veille, planning et rédaction tournent cette nuit. Les pages arriveront dans « À valider ».")
 
 
+@router.get('/corbeille')
+def page_corbeille(request:Request):
+    """Comme noctua : les versions refusées, corrigées par le relecteur ou écartées, supprimées 24 h après analyse."""
+    from coordination import cerveau,corbeille
+    return rendre(request,'corbeille.html','/reglages',elements=corbeille.elements() if cerveau.BASE.is_file() else [],seuil_disque=corbeille.SEUIL_DISQUE_GO)
+
+
+@router.post('/corbeille/{ident}/restaurer',dependencies=[Depends(garde)])
+def restaurer_corbeille(ident:str):
+    """La version revient dans « À valider », telle quelle (la validation Paperclip est rouverte au prochain battement)."""
+    from coordination import agence_seo,agence_superviseur,corbeille
+    try:sid=corbeille.restaurer(ident)
+    except ValueError as exc:return retour('/corbeille',erreur=str(exc)[:200])
+    s=agence_seo.sujet(sid)
+    if s['issue_id']:
+        try:agence_superviseur.api('PATCH','/issues/'+s['issue_id'],{'status':'in_progress','comment':'Version restaurée depuis la corbeille : elle revient à la validation.'})
+        except Exception:pass  # le suivi Paperclip ne doit pas empêcher la restauration
+    return retour('/a-valider',info='Version restaurée : elle est de retour dans « À valider ».')
+
+
+@router.post('/corbeille/{ident}/supprimer',dependencies=[Depends(garde)])
+def supprimer_corbeille(ident:str):
+    from coordination import corbeille
+    try:corbeille.supprimer(ident)
+    except ValueError as exc:return retour('/corbeille',erreur=str(exc)[:200])
+    return retour('/corbeille',info='Élément supprimé définitivement.')
+
+
 @router.get('/agence/vignette/{ident}.png')
 def vignette_agence(request:Request,ident:str):
     """La vignette d'une page de l'agence (capture de son aperçu réel), comme les visuels des posts dans le calendrier de noctua."""
@@ -1035,7 +1063,8 @@ def reglages(request:Request):
     try:google=google_seo.etat()
     except (OSError,ValueError) as exc:google={'configure':False,'derniere_erreur':str(exc)[:200]}
     historique=[m for m in tous(data) if m['status'] in CLOS]
-    return rendre(request,'reglages.html','/reglages',etat_erreur=erreur,data=data,google=google,nb_historique=len(historique))
+    from coordination import cerveau,corbeille
+    return rendre(request,'reglages.html','/reglages',etat_erreur=erreur,data=data,google=google,nb_historique=len(historique),nb_corbeille=corbeille.nombre() if cerveau.BASE.is_file() else 0)
 
 
 @router.post('/quota/actualiser',dependencies=[Depends(garde)])

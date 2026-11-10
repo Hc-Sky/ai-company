@@ -10,14 +10,15 @@
       ("/bibliotheque", "images", "Bibliothèque", "Vos apports, les rendus des agents et la mémoire de chaque activité.", None),
       ("/historique", "clock-counter-clockwise", "Historique", "Les missions validées, refusées ou fermées.", nb_historique),
       ("/cerveau?vue=controles", "check-circle", "Contrôles du cerveau", "Lignes perdues à l'import, index de recherche, cohérence des silos.", None),
-      ("/lecons", "sparkle", "Leçons", "Les consignes apprises, à valider ou à retirer.", bandeau.nb_lecons)) %}
+      ("/lecons", "sparkle", "Leçons", "Les consignes apprises, à valider ou à retirer.", bandeau.nb_lecons),
+      ("/corbeille", "trash", "Corbeille", "Versions refusées ou écartées, supprimées 24 h après analyse.", nb_corbeille)) %}
   <a href="{{ chemin }}" class="carte reglage" style="--i: {{ loop.index0 }}">
     <span class="reglage-icone">{{ icone(nom_icone) }}</span>
     <span><strong>{{ titre }}{% if compteur %}<span class="compteur">{{ compteur }}</span>{% endif %}</strong><p>{{ texte }}</p></span>
   </a>
   {% endfor %}
 
-  <div class="carte reglage reglage-etat" style="--i: 5">
+  <div class="carte reglage reglage-etat" style="--i: 6">
     <span class="reglage-icone">{{ icone("chart-bar") }}</span>
     <span>
       <strong>Abonnement Codex{% if q.formule %}<span class="compteur">{{ q.formule|capitalize }}</span>{% endif %}</strong>
@@ -33,7 +34,7 @@
     </span>
   </div>
 
-  <div class="carte reglage reglage-etat" style="--i: 5">
+  <div class="carte reglage reglage-etat" style="--i: 6">
     <span class="reglage-icone">{{ icone("loupe") }}</span>
     <span>
       <strong>Search Console et Analytics</strong>

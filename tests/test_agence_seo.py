@@ -232,6 +232,33 @@ class AgenceTests(unittest.TestCase):
         [carte] = a.a_valider();a.valider(carte['id'])
         self.assertEqual(accueil_seo.statistiques()['agence']['sans_correction'], 100)
 
+    def test_corbeille_comme_noctua(self):
+        from datetime import timedelta, timezone
+        from coordination import corbeille
+        self.planning();self.faire('redaction', bonne_page());self.faire('relecture', {'verdict': 'NEEDS_REVISION', 'findings': ['chapô trop long']})
+        self.faire('redaction', bonne_page(h1='Plateau apéro chic, seconde version'));self.faire('relecture', {'verdict': 'PASS', 'findings': []})
+        [carte] = a.a_valider();a.refuser(carte['id'], 'Ton trop commercial')
+        e = {x['motif']: x for x in corbeille.elements()}
+        self.assertEqual(set(e), {'relecteur', 'refuse'})
+        self.assertEqual((e['refuse']['h1'], e['refuse']['raison']), ('Plateau apéro chic, seconde version', 'Ton trop commercial'))
+        self.assertTrue(e['refuse']['suppression'])  # analysée (leçon proposée) : supprimée 24 h après
+        # Restaurer : la version revient dans « À valider », telle quelle.
+        corbeille.restaurer(e['relecteur']['id'])
+        s = a.sujet(carte['id'])
+        self.assertEqual((s['statut'], json.loads(s['page'])['h1']), ('a_valider', bonne_page()['h1']))
+        # Sans analyse : supprimée seulement si le disque est presque plein.
+        ident = corbeille.mettre(s, 'refuse', 'x', 'en_attente')
+        with self.assertRaises(ValueError):
+            corbeille.supprimer(ident, libre_go=100)
+        corbeille.supprimer(ident, libre_go=2)
+        # Purge du battement : 24 h après l'analyse.
+        self.assertEqual(corbeille.purger(datetime.now(timezone.utc) + timedelta(hours=1)), 0)
+        self.assertEqual(corbeille.purger(datetime.now(timezone.utc) + timedelta(hours=25)), 1)
+        # « Ne pas faire cette page » : la page part à la corbeille, sans analyse requise.
+        a.abandonner(carte['id'])
+        [x] = corbeille.elements();self.assertEqual((x['motif'], x['analyse']), ('abandonne', 'non_requise'))
+        corbeille.restaurer(x['id']);self.assertEqual(a.sujet(carte['id'])['statut'], 'a_valider')
+
     def test_echecs_techniques_bornes(self):
         self.planning()
         for _ in range(a.MAX_ESSAIS):
@@ -356,7 +383,7 @@ class AgenceFrontTests(unittest.TestCase):
         t = FrontTests('test_pages_affichees_avec_les_donnees_reelles_et_echappees');t.setUp()
         try:
             self.assertEqual(t.client.get('/cerveau?vue=agence').status_code, 303)  # l'agence a sa page
-            for page in ('/agence', '/rapport', '/statistiques', '/coulisses/statistiques', '/lecons'):
+            for page in ('/agence', '/rapport', '/statistiques', '/coulisses/statistiques', '/lecons', '/corbeille', '/reglages'):
                 self.assertEqual(t.client.get(page).status_code, 200, page)
             self.assertEqual(t.client.get('/a-valider').status_code, 200)
             self.assertEqual(t.client.post('/agence/lancer').status_code, 403)  # sans origine : refusé
