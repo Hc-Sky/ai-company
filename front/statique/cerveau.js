@@ -217,9 +217,19 @@
     document.querySelectorAll("[data-cerveau-graphe]").forEach(s => reseau(s).catch(e => { s.querySelector("[data-canevas]").textContent = "Réseau indisponible : " + e.message; }));
     document.querySelectorAll("[data-cerveau-vecteurs]").forEach(s => carte(s).catch(e => { s.querySelector("[data-chargement]").textContent = "Carte indisponible : " + e.message; }));
     // Évaluation de Nina : la question visée par l'adresse (#q-A1, retour après un verdict) s'ouvre d'elle-même.
-    const visee = location.hash.startsWith("#q-") && document.getElementById(location.hash.slice(1));
+    const visee = (location.hash.startsWith("#q-") || location.hash.startsWith("#p-")) && document.getElementById(location.hash.slice(1));
     if (visee && visee.tagName === "DETAILS") { visee.open = true; visee.scrollIntoView({ block: "start" }); }
   }
+  // Rédaction : longueur de chaque champ, comparée aux bornes du cahier des charges.
+  function compter(c) {
+    const champ = document.getElementById(c.dataset.compteurDe); if (!champ) return;
+    const n = champ.value.trim().length, min = +c.dataset.min, max = +c.dataset.max;
+    c.textContent = `${n} car. · ${min > 1 ? min + " à " : ""}${max}`; c.classList.toggle("hors-borne", n < min || n > max);
+  }
+  document.addEventListener("input", e => { if (e.target.id) document.querySelectorAll(`[data-compteur-de="${CSS.escape(e.target.id)}"]`).forEach(compter); });
+  const compteurs = () => document.querySelectorAll("[data-compteur-de]").forEach(compter);
+  document.addEventListener("DOMContentLoaded", compteurs);
+  document.addEventListener("htmx:afterSettle", compteurs);
   document.addEventListener("DOMContentLoaded", tout);
   document.addEventListener("htmx:afterSettle", tout);
 })();

@@ -431,8 +431,8 @@ def page_cerveau(request:Request,vue:str='graphe',serie:str=''):
     from coordination import evaluation_nina,visualisation
     try:controles=visualisation.controles();erreur_cerveau=None
     except Exception as exc:controles=[];erreur_cerveau=type(exc).__name__+' : '+str(exc)[:200]
-    vue=vue if vue in {'graphe','reseau','vecteurs','controles','evaluation','site'} else 'graphe'
-    arbre=evaluation=site=None
+    vue=vue if vue in {'graphe','reseau','vecteurs','controles','evaluation','site','redaction'} else 'graphe'
+    arbre=evaluation=site=redaction=None
     if vue=='graphe':
         try:arbre=visualisation.arbre()
         except Exception as exc:erreur_cerveau=type(exc).__name__+' : '+str(exc)[:200]
@@ -443,7 +443,11 @@ def page_cerveau(request:Request,vue:str='graphe',serie:str=''):
         from coordination import site_actuel
         try:site=site_actuel.rapport()
         except Exception as exc:erreur_cerveau=type(exc).__name__+' : '+str(exc)[:200]
-    return rendre(request,'cerveau.html','/cerveau',controles=controles,erreur_cerveau=erreur_cerveau,vue=vue,arbre=arbre,evaluation=evaluation,site=site,
+    if vue=='redaction':
+        from coordination import redaction_seo
+        try:redaction=redaction_seo.vue()
+        except Exception as exc:erreur_cerveau=type(exc).__name__+' : '+str(exc)[:200]
+    return rendre(request,'cerveau.html','/cerveau',controles=controles,erreur_cerveau=erreur_cerveau,vue=vue,arbre=arbre,evaluation=evaluation,site=site,redaction=redaction,
                   carre=bool(controles) and all(c['etat']!='attention' for c in controles))
 
 
@@ -457,6 +461,38 @@ async def valider_reponse_nina(request:Request,serie:str,ident:str):
     try:evaluation_nina.valider(serie,ident,un(valeurs,'verdict'),un(valeurs,'remarque'))
     except (OSError,ValueError) as exc:return retour(f'/cerveau?vue=evaluation&serie={serie}',erreur=str(exc)[:300])
     return RedirectResponse(retour_page,status_code=303)
+
+
+@router.post('/cerveau/redaction/lancer',dependencies=[Depends(garde)])
+def lancer_redaction():
+    """Nina rédige le prochain lot de pages (un appel Codex isolé) ; rien n'est décidé sans votre validation."""
+    from coordination import redaction_seo
+    try:redaction_seo.lancer()
+    except ValueError as exc:return retour('/cerveau?vue=redaction',erreur=str(exc)[:300])
+    return RedirectResponse('/cerveau?vue=redaction',status_code=303)
+
+
+@router.post('/cerveau/redaction/page',dependencies=[Depends(garde)])
+async def decider_redaction(request:Request):
+    """Valider votre version d'une page (elle devient décision du cerveau) ou la refuser avec un motif (Nina la reprend)."""
+    from coordination import redaction_seo
+    valeurs=await champs(request);route=un(valeurs,'route');action=un(valeurs,'action')
+    ancre='#p-'+''.join(c if c.isalnum() else '-' for c in route).strip('-')
+    try:
+        if action=='valider':redaction_seo.valider(route,un(valeurs,'h1'),un(valeurs,'title'),un(valeurs,'description'))
+        elif action=='refuser':redaction_seo.refuser(route,un(valeurs,'remarque'))
+        else:raise ValueError('Action inconnue.')
+    except ValueError as exc:return retour('/cerveau?vue=redaction'+ancre,erreur=str(exc)[:300])
+    return RedirectResponse('/cerveau?vue=redaction'+ancre,status_code=303)
+
+
+@router.post('/cerveau/redaction/exporter',dependencies=[Depends(garde)])
+def exporter_plan_redaction():
+    """Réécrit seo/plan.json dans le dépôt du site, avec les décisions validées ; rien n'est poussé ni publié."""
+    from coordination import plan_site
+    try:bilan=plan_site.ecrire()
+    except (OSError,ValueError) as exc:return retour('/cerveau?vue=redaction',erreur='Export impossible : '+str(exc)[:200])
+    return retour('/cerveau?vue=redaction',info=f"Plan exporté vers {bilan['fichier']} : {bilan['au_lancement']-bilan['sans_title']} title et {bilan['au_lancement']-bilan['sans_description']} descriptions sur {bilan['au_lancement']} pages. Rien n'est poussé ni publié.")
 
 
 @router.get('/cerveau/graphe.json')
