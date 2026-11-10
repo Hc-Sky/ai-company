@@ -136,12 +136,19 @@ def agence_a_valider():
     return agence_seo.nombre_a_valider() if agence_seo.cerveau.BASE.is_file() else 0
 
 
+def rapport_seo_a_lire():
+    try:
+        from coordination import agence_rapports,cerveau
+        return agence_rapports.a_lire() if cerveau.BASE.is_file() else 0
+    except Exception:return 0
+
+
 def bandeau(data,etat_erreur,liste):
     missions=travail(data)
     # Comme noctua : ce qui limite vraiment le travail, ce sont les fenêtres 5 h et semaine de l'abonnement Codex.
     return {'nb_a_valider':sum(m['status'] in ATTENTION for m in missions)+agence_a_valider(),'nb_lecons':data.get('lessons_pending',0),'nb_rapport':1 if bilans.a_consulter() else 0,'nb_actifs':sum(m['status'] in ACTIFS for m in missions),
             'en_ligne':etat_erreur is None,'maintenance':data.get('maintenance',False),'disque_go':shutil.disk_usage(ROOT).free/1073741824,
-            'quota':quota_codex.actuel(),'quota_seuil':QUOTA_SEUIL}
+            'quota':quota_codex.actuel(),'quota_seuil':QUOTA_SEUIL,'nb_rapport_seo':rapport_seo_a_lire()}
 
 
 def rendre(request,gabarit,actif,etat_erreur=None,data=None,liste=None,**contexte):
@@ -474,7 +481,8 @@ def page_cerveau(request:Request,vue:str='graphe',serie:str=''):
     from coordination import evaluation_nina,visualisation
     try:controles=visualisation.controles();erreur_cerveau=None
     except Exception as exc:controles=[];erreur_cerveau=type(exc).__name__+' : '+str(exc)[:200]
-    vue=vue if vue in {'graphe','reseau','vecteurs','controles','evaluation','site','redaction','contenus','agence'} else 'graphe'
+    if vue=='agence':return RedirectResponse('/agence',status_code=303)  # l'agence a sa page depuis le 10 novembre
+    vue=vue if vue in {'graphe','reseau','vecteurs','controles','evaluation','site','redaction','contenus'} else 'graphe'
     arbre=evaluation=site=redaction=contenus=agence=None
     if vue=='graphe':
         try:arbre=visualisation.arbre()
@@ -493,10 +501,6 @@ def page_cerveau(request:Request,vue:str='graphe',serie:str=''):
     if vue=='contenus':
         from coordination import contenus_seo
         try:contenus=contenus_seo.vue()
-        except Exception as exc:erreur_cerveau=type(exc).__name__+' : '+str(exc)[:200]
-    if vue=='agence':
-        from coordination import agence_seo
-        try:agence=agence_seo.vue()
         except Exception as exc:erreur_cerveau=type(exc).__name__+' : '+str(exc)[:200]
     return rendre(request,'cerveau.html','/cerveau',controles=controles,erreur_cerveau=erreur_cerveau,vue=vue,arbre=arbre,evaluation=evaluation,site=site,redaction=redaction,contenus=contenus,agence=agence,
                   carre=bool(controles) and all(c['etat']!='attention' for c in controles))
@@ -593,13 +597,23 @@ def exporter_plan_redaction():
     return retour('/cerveau?vue=redaction',info=f"Plan exporté vers {bilan['fichier']} : {bilan['au_lancement']-bilan['sans_title']} title et {bilan['au_lancement']-bilan['sans_description']} descriptions sur {bilan['au_lancement']} pages. Rien n'est poussé ni publié.")
 
 
+@router.get('/agence')
+def page_agence(request:Request):
+    """L'agence SEO : le cycle de la semaine, ce qui attend la nuit, les rapports, les pages et les passages des agents."""
+    from coordination import agence_seo
+    agence=erreur_agence=None
+    try:agence=agence_seo.vue() if agence_seo.cerveau.BASE.is_file() else None
+    except Exception as exc:erreur_agence=type(exc).__name__+' : '+str(exc)[:200]
+    return rendre(request,'agence.html','/agence',agence=agence,erreur_agence=erreur_agence)
+
+
 @router.post('/agence/lancer',dependencies=[Depends(garde)])
 async def lancer_agence(request:Request):
     """« Préparer la semaine maintenant », comme noctua : ouvre tout de suite le cycle de la semaine qui vient (sinon le dimanche
     à 19 h). L'analyse part au prochain battement ; veille, planning et rédaction attendent la nuit."""
     from coordination import agence_seo
     cible=un(await champs(request),'retour')
-    cible=cible if cible in {'/calendrier','/cerveau?vue=agence'} else '/cerveau?vue=agence'
+    cible=cible if cible in {'/calendrier','/agence'} else '/agence'
     semaine=agence_seo.ouvrir_cycle()
     if not semaine:return retour(cible,erreur='La semaine qui vient est déjà préparée ou en préparation.')
     return retour(cible,info="Semaine en préparation : l'analyse des statistiques part maintenant ; veille, planning et rédaction tournent cette nuit. Les pages arriveront dans « À valider ».")
@@ -740,6 +754,31 @@ def reposer_nina(ident:str):
     return retour('/nina/'+nouvelle)
 
 
+@router.get('/rapport')
+def page_rapport(request:Request,semaine:str=''):
+    """Le rapport de la semaine de l'agence SEO, comme celui de noctua : l'analyste et la veille, semaine par semaine."""
+    from coordination import agence_rapports
+    disponibles=[];analyse=veille=None;choisie='';retenues={}
+    from coordination import cerveau
+    if cerveau.BASE.is_file():
+        disponibles=agence_rapports.semaines()
+        choisie=semaine if semaine in disponibles else (disponibles[0] if disponibles else '')
+        if choisie:
+            analyse=agence_rapports.rapport(choisie,'analyse');veille=agence_rapports.rapport(choisie,'veille');retenues=agence_rapports.retenues(choisie)
+            agence_rapports.marquer_lu(choisie)
+    return rendre(request,'rapport.html','/rapport',semaines=disponibles,choisie=choisie,analyse=analyse,veille=veille,retenues=retenues)
+
+
+@router.post('/rapport/{semaine}/retenir',dependencies=[Depends(garde)])
+async def retenir_recommandation(request:Request,semaine:str):
+    """Retenir une recommandation de l'analyste : Nina l'applique en priorité au prochain planning."""
+    from coordination import agence_rapports
+    try:
+        retenue=agence_rapports.retenir(semaine,int(un(await champs(request),'indice','-1')))
+    except ValueError as exc:return retour('/rapport?semaine='+semaine[:10],erreur=str(exc)[:200])
+    return retour('/rapport?semaine='+semaine[:10],info='Recommandation retenue : Nina l’appliquera au prochain planning.' if retenue else 'Recommandation retirée du prochain planning.')
+
+
 @router.get('/bilan')
 def page_bilan(request:Request,semaine:str=''):
     """Le bilan de la semaine : les faits, puis la lecture de l'assistant local. Rien ne change sans vous."""
@@ -801,9 +840,25 @@ def pdf_bilan(semaine:str):
 
 @router.get('/statistiques')
 def statistiques(request:Request):
+    """Comme la page de noctua, pour le site : Search Console, opportunités, effet des pages publiées, coût de l'agence."""
+    stats=None;g={}
+    try:
+        from coordination import accueil_seo
+        if accueil_seo.cerveau.BASE.is_file():stats=accueil_seo.statistiques()
+    except Exception:stats=None
+    if stats and stats['search_console']['branchee']:
+        series=stats['search_console']['series']
+        g={'impressions':graphiques.colonnes_par_jour(series,'impressions','impressions'),'clics':graphiques.colonnes_par_jour(series,'clics','clics'),
+           'courbe':graphiques.courbe([(p['jour'],p['impressions']) for p in series],'impressions')}
+    return rendre(request,'statistiques.html','/statistiques',stats=stats,g=g)
+
+
+@router.get('/coulisses/statistiques')
+def statistiques_missions(request:Request):
+    """Coulisses : ce que coûte et ce que donne chaque mission."""
     data,erreur=instantane();liste=tableau.fiches(tous(data));mesurees=[f for f in liste if f['tokens']]
     politique=plafonds()
-    return rendre(request,'statistiques.html','/statistiques',etat_erreur=erreur,data=data,liste=liste,lignes=liste,kpi=tableau.indicateurs(liste),politique=politique,
+    return rendre(request,'statistiques_missions.html','/coulisses',etat_erreur=erreur,data=data,liste=liste,lignes=liste,kpi=tableau.indicateurs(liste),politique=politique,
                   total_tokens=sum(f['tokens'] for f in mesurees),total_lancements=sum(f['lancements'] or 0 for f in mesurees),total_duree=sum(f['duree_s'] or 0 for f in mesurees),total_corrections=sum(f['corrections'] for f in liste),nb_mesurees=len(mesurees))
 
 

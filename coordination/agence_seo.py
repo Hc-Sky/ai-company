@@ -429,11 +429,23 @@ def recevoir_page(ident, donnees, chemin=None):
     return page
 
 
+def lecon_du_relecteur(s, findings, tour):
+    """Comme agent_erreurs dans noctua : chaque défaut relevé par le relecteur propose une leçon au rédacteur. Elle reste
+    sans effet tant que l'utilisateur ne l'a pas validée (page Leçons, où l'assistant local suggère la règle)."""
+    texte = f"Page {s['route']} (agence SEO), relecture n° {tour} :\n" + '\n'.join('- ' + f for f in findings)
+    try:
+        lessons.propose(LECONS, f"agence-qa:{s['id']}:{tour}", 'qa', texte[:1000], ['WRITER'], CONTEXTE, s['issue_id'], s['identifiant'])
+    except Exception:  # une leçon perdue vaut mieux qu'une relecture non enregistrée
+        pass
+
+
 def recevoir_verdict(ident, donnees, chemin=None):
     """PASS → à valider. Défauts → correction par le rédacteur, deux fois au plus ; ensuite la page vous est montrée avec
     les défauts restants (vous tranchez)."""
     s = sujet(ident, chemin)
     v = lire_verdict(donnees)
+    if v['verdict'] == 'NEEDS_REVISION':
+        lecon_du_relecteur(s, v['findings'], s['corrections'] + 1)
     if v['verdict'] == 'NEEDS_REVISION' and s['corrections'] < MAX_CORRECTIONS:
         _maj(ident, chemin, verdict=json.dumps(v, ensure_ascii=False), statut='a_corriger', corrections=s['corrections'] + 1)
     else:
@@ -725,7 +737,7 @@ def calendrier(lundi, chemin=None, instant=None):
         titres = dict(db.execute('SELECT route, titre FROM ref_page').fetchall())
     for e in etapes:
         ajouter(e['debut'], {'genre': 'tache', 'titre': CYCLE_TITRES[e['nom']], 'agent': ETAPES[e['nom']][0], 'prevu': False,
-                             'etat': {'fait': 'terminé', 'echec': 'en échec', 'en_cours': 'en cours'}[e['statut']], 'lien': '/cerveau?vue=agence'})
+                             'etat': {'fait': 'terminé', 'echec': 'en échec', 'en_cours': 'en cours'}[e['statut']], 'lien': '/agence'})
     quota = quota_codex.actuel()
     for e in etapes_a_faire(chemin):
         if e['sujet']:
@@ -742,7 +754,7 @@ def calendrier(lundi, chemin=None, instant=None):
         page = json.loads(s['page']) if s['page'] else {}
         ajouter(s['creneau'], {'genre': 'page', 'titre': page.get('h1') or titres.get(s['route']) or s['route'], 'route': s['route'], 'libelle': libelle,
                                'classe': classe, 'pret': s['statut'] == 'valide', 'vignette': f"/agence/vignette/{s['id']}.png" if s['page'] else None,
-                               'lien': f"/a-valider#agence-{s['id']}" if s['statut'] == 'a_valider' else '/cerveau?vue=agence',
+                               'lien': f"/a-valider#agence-{s['id']}" if s['statut'] == 'a_valider' else '/agence',
                                'detail': 'publication automatique : lot à venir' if s['statut'] == 'valide' else ''})
     for liste in jours.values():
         liste.sort(key=lambda x: (x['quand'], x['genre'] != 'tache'))

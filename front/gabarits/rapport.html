@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icone %}
+{# Rapport de la semaine, comme celui de noctua : l'analyste (Search Console) et la veille ; retenir une recommandation la donne à Nina au planning suivant. #}
+{% block titre %}Rapport de la semaine{% endblock %}
+{% block sous_titre %}Préparé chaque dimanche : ce que disent les chiffres, ce que fait la concurrence, et les recommandations que vous choisissez de retenir.{% endblock %}
+{% block contenu %}
+{% if not semaines %}
+<section class="carte bloc"><p class="vide-court">{{ icone("clock-counter-clockwise") }}Aucun rapport encore : le premier arrive dimanche à 19 h (analyse), la veille dans la nuit.</p></section>
+{% else %}
+<nav class="onglets-semaines" aria-label="Semaines">
+  {% for s in semaines %}<a href="/rapport?semaine={{ s }}" class="onglet{% if s == choisie %} actif{% endif %}">{{ s[8:10] }}/{{ s[5:7] }}</a>{% endfor %}
+</nav>
+{% if analyse %}{% set an = analyse.contenu %}
+<section class="carte bloc rapport-seo">
+  <header class="bloc-entete"><h2>{{ icone("chart-bar") }}L'analyste · Search Console</h2><span class="meta">Nina · semaine du {{ choisie[8:10] }}/{{ choisie[5:7] }}</span></header>
+  <p class="rapport-synthese">{{ an.synthese }}</p>
+  {% if an.chiffres %}<ul class="evaluation-chiffres">{% for c in an.chiffres %}<li><strong>{{ c.valeur }}</strong><span>{{ c.libelle }}{% if c.comparaison %} · {{ c.comparaison }}{% endif %}</span></li>{% endfor %}</ul>{% endif %}
+  <div class="rapport-colonnes">
+    <div><h3>Ce qui marche</h3>{% if an.ce_qui_marche %}<ul>{% for x in an.ce_qui_marche %}<li>{{ x }}</li>{% endfor %}</ul>{% else %}<p class="aide">Rien à signaler.</p>{% endif %}</div>
+    <div><h3>Ce qui coince</h3>{% if an.ce_qui_ne_marche_pas %}<ul>{% for x in an.ce_qui_ne_marche_pas %}<li>{{ x }}</li>{% endfor %}</ul>{% else %}<p class="aide">Rien à signaler.</p>{% endif %}</div>
+  </div>
+  {% if an.opportunites %}<h3>Opportunités</h3><ul>{% for o in an.opportunites %}<li><strong>{{ o.cible }}</strong> — {{ o.pourquoi }}</li>{% endfor %}</ul>{% endif %}
+  {% if an.recommandations %}
+  <h3>Recommandations</h3>
+  <p class="aide">Retenez celles qui vous conviennent : Nina les appliquera en priorité au prochain planning. Rien ne change sans vous.</p>
+  <ul class="rapport-recos">
+  {% for r in an.recommandations %}{% set ok = loop.index0 in retenues %}
+    <li class="{{ 'retenue' if ok }}">
+      <span><strong>{{ r.action }}</strong><span class="meta">{{ r.pourquoi }}</span></span>
+      <form method="post" action="/rapport/{{ choisie }}/retenir" hx-boost="false"><input type="hidden" name="indice" value="{{ loop.index0 }}">
+        <button class="btn {{ 'btn-primaire' if ok else 'btn-secondaire' }} btn-petit">{{ icone("check" if ok else "plus") }}<span>{{ "Retenue" if ok else "Retenir pour le planning" }}</span></button></form>
+    </li>
+  {% endfor %}
+  </ul>
+  {% endif %}
+  {% if an.suivi_precedent %}<p class="aide"><strong>Depuis le rapport précédent :</strong> {{ an.suivi_precedent }}</p>{% endif %}
+  {% if an.limites %}<p class="aide"><strong>Limites :</strong> {{ an.limites|join(" · ") }}</p>{% endif %}
+  {% for x in analyse.alertes %}<p class="evaluation-alerte">{{ icone("warning-circle") }}{{ x }}</p>{% endfor %}
+</section>
+{% endif %}
+{% if veille %}{% set ve = veille.contenu %}
+<section class="carte bloc rapport-seo">
+  <header class="bloc-entete"><h2>{{ icone("loupe") }}La veille · concurrents et sujets</h2><span class="meta">recherche web publique, en lecture seule</span></header>
+  <p class="rapport-synthese">{{ ve.synthese }}</p>
+  {% if ve.concurrents %}<h3>Concurrents</h3><ul>{% for c in ve.concurrents %}<li><strong>{{ c.domaine }}</strong> — {{ c.observations }} <a href="{{ c.url }}" target="_blank" rel="noopener noreferrer">source</a></li>{% endfor %}</ul>{% endif %}
+  {% if ve.sujets %}<h3>Sujets repérés</h3><ul>{% for s in ve.sujets %}<li>{{ s.sujet }} — {{ s.pourquoi }}{% if s.route %} · <code>{{ s.route }}</code>{% else %} · <span class="badge verdict-partiel">hors architecture : noté, pas produit</span>{% endif %}{% for u in s.sources %} <a href="{{ u }}" target="_blank" rel="noopener noreferrer">source</a>{% endfor %}</li>{% endfor %}</ul>{% endif %}
+  {% if ve.questions %}<h3>Questions de clients</h3><ul>{% for q in ve.questions %}<li>{{ q.question }}{% if q.source %} <a href="{{ q.source }}" target="_blank" rel="noopener noreferrer">source</a>{% endif %}</li>{% endfor %}</ul>{% endif %}
+  {% if ve.recommandations %}<h3>Conseils pour le planning</h3><ul>{% for r in ve.recommandations %}<li>{{ r }}</li>{% endfor %}</ul>{% endif %}
+  {% for x in veille.alertes %}<p class="evaluation-alerte">{{ icone("warning-circle") }}{{ x }}</p>{% endfor %}
+</section>
+{% endif %}
+{% endif %}
+<p class="aide"><a href="/bilan">Rapport des missions (coulisses de l'Atelier) →</a></p>
+{% endblock %}

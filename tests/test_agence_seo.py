@@ -137,7 +137,8 @@ class AgenceTests(unittest.TestCase):
             a.refuser(carte['id'], 'non')
         self.assertEqual(a.refuser(carte['id'], 'Trop commercial, parlez de la présentation'), 'a_reprendre')
         s = a.sujet(carte['id']);self.assertIn('Trop commercial', a.consigne_redaction(s, a.fiche(NOUVELLE)))
-        self.assertEqual(lessons.pending_count(a.LECONS), 1)
+        origines = sorted(l['origin'] for l in lessons.listing(a.LECONS, 'proposed'))
+        self.assertEqual(origines, ['qa', 'qa', 'qa', 'result'])  # trois relectures en défaut, puis votre refus motivé
         for n in range(a.MAX_REPRISES):
             self.faire('redaction', bonne_page());self.faire('relecture', {'verdict': 'PASS', 'findings': []})
             self.assertEqual(a.refuser(carte['id'], f'Encore non, essai {n}'), 'a_reprendre' if n < a.MAX_REPRISES - 1 else 'refuse')
@@ -208,6 +209,28 @@ class AgenceTests(unittest.TestCase):
         d = accueil_seo.donnees()
         self.assertEqual(d['site']['creees_par_l_agence'], 1)
         self.assertEqual([(x['etat'], x['titre']) for x in d['agence']['prochaines']], [('programmee', bonne_page()['h1'])])
+
+    def test_recommandation_retenue_pour_le_planning_et_lecon_du_relecteur(self):
+        self.planning()
+        self.assertEqual(ar.semaines(), ['2026-11-16']);self.assertEqual(ar.a_lire(), 1)
+        ar.marquer_lu('2026-11-16');self.assertEqual(ar.a_lire(), 0)
+        self.assertTrue(ar.retenir('2026-11-16', 0))
+        self.assertIn('Créer les sous-pages À terre', json.dumps(ar.pour_planning('2026-11-16'), ensure_ascii=False))
+        self.assertFalse(ar.retenir('2026-11-16', 0))  # un second clic la retire
+        with self.assertRaises(ValueError):
+            ar.retenir('2026-11-16', 9)
+        self.faire('redaction', bonne_page());self.faire('relecture', {'verdict': 'NEEDS_REVISION', 'findings': ['chapô trop générique']})
+        [lecon] = lessons.listing(a.LECONS, 'proposed')  # comme agent_erreurs dans noctua
+        self.assertIn('chapô trop générique', lecon['error']);self.assertEqual((lecon['origin'], lecon['roles']), ('qa', ['WRITER']))
+
+    def test_statistiques_de_l_agence(self):
+        from coordination import accueil_seo
+        self.planning();self.faire('redaction', bonne_page());self.faire('relecture', {'verdict': 'PASS', 'findings': []})
+        s = accueil_seo.statistiques()
+        self.assertEqual([e['nom'] for e in s['agence']['par_etape']], ['analyse', 'veille', 'planning', 'redaction', 'relecture'])
+        self.assertEqual(s['agence']['tokens'], 5000);self.assertIsNone(s['agence']['sans_correction'])
+        [carte] = a.a_valider();a.valider(carte['id'])
+        self.assertEqual(accueil_seo.statistiques()['agence']['sans_correction'], 100)
 
     def test_echecs_techniques_bornes(self):
         self.planning()
@@ -332,7 +355,9 @@ class AgenceFrontTests(unittest.TestCase):
         from tests.test_front import FrontTests
         t = FrontTests('test_pages_affichees_avec_les_donnees_reelles_et_echappees');t.setUp()
         try:
-            self.assertEqual(t.client.get('/cerveau?vue=agence').status_code, 200)
+            self.assertEqual(t.client.get('/cerveau?vue=agence').status_code, 303)  # l'agence a sa page
+            for page in ('/agence', '/rapport', '/statistiques', '/coulisses/statistiques', '/lecons'):
+                self.assertEqual(t.client.get(page).status_code, 200, page)
             self.assertEqual(t.client.get('/a-valider').status_code, 200)
             self.assertEqual(t.client.post('/agence/lancer').status_code, 403)  # sans origine : refusé
             self.assertEqual(t.client.get('/agence/apercu/zzz/').status_code, 409)

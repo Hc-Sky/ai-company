@@ -76,7 +76,7 @@ def agence(instant=None, chemin=None):
         maintenant_ok = creneaux.peut_lancer(e['creneau'], e['echeance'], instant, quota)
         travail.append({'role': a.ETAPES[e['nom']][0], 'quoi': (par_id[e['sujet']]['titre'] if e['sujet'] in par_id else e['nom']), 'etat': 'attente' if maintenant_ok else 'nuit'})
     vignette = lambda s: f"/agence/vignette/{s['id']}.png" if s['page'] else None
-    prochaines = sorted(({'quand': datetime.fromisoformat(s['publier_le']), 'titre': s['titre'], 'route': s['route'], 'etat': 'programmee', 'lien': '/cerveau?vue=agence', 'vignette': vignette(s)}
+    prochaines = sorted(({'quand': datetime.fromisoformat(s['publier_le']), 'titre': s['titre'], 'route': s['route'], 'etat': 'programmee', 'lien': '/agence', 'vignette': vignette(s)}
                          for s in sujets if s['statut'] == 'valide' and s['publier_le'] and datetime.fromisoformat(s['publier_le']) >= instant), key=lambda x: x['quand'])
     attente = [{'quand': datetime.fromisoformat(s['maj_le']).astimezone(a.PARIS), 'titre': s['titre'], 'route': s['route'], 'etat': 'a_valider', 'lien': f"/a-valider#agence-{s['id']}", 'vignette': vignette(s)}
                for s in sujets if s['statut'] == 'a_valider']
@@ -93,3 +93,42 @@ def donnees(chemin=None):
     if not (chemin or cerveau.BASE).is_file():
         return None
     return {'search_console': search_console(chemin), 'site': site(chemin), 'agence': agence(chemin=chemin)}
+
+
+def statistiques(chemin=None):
+    """La page Statistiques, comme celle de noctua mais pour le site : Search Console sur toute la période disponible
+    (28 jours au plus), opportunités, mesures des pages publiées, et ce que coûte l'agence, étape par étape et page par page."""
+    from coordination import agence_rapports, google_seo
+    sc = search_console(chemin)
+    sortie = {'search_console': sc, 'opportunites': [], 'requetes': [], 'pages': [], 'periode': None}
+    if sc['branchee']:
+        debut, fin = sc['series'][0]['jour'].isoformat(), sc['series'][-1]['jour'].isoformat()
+        sortie['periode'] = {'du': debut, 'au': fin, 'jours': len(sc['series']),
+                             'clics': sum(p['clics'] for p in sc['series']), 'impressions': sum(p['impressions'] for p in sc['series'])}
+        with agence_rapports.connecter(chemin) as db:
+            agregat = lambda cle: [dict(r) for r in db.execute(
+                f'SELECT {cle}, sum(clics) AS clics, sum(impressions) AS impressions, round(sum(position*impressions)/max(sum(impressions),1), 1) AS position '
+                f'FROM gsc_ligne WHERE date BETWEEN ? AND ? GROUP BY {cle} ORDER BY impressions DESC LIMIT 15', (debut, fin))]
+            sortie['requetes'], sortie['pages'] = agregat('requete'), agregat('route')
+        jours = max(1, min(28, len(sc['series']) // 2))
+        sortie['opportunites'] = google_seo.detecteurs(jours=jours, chemin=chemin).get('opportunites', [])[:10]
+    with a.connecter(chemin) as db:
+        par_etape = [dict(r) for r in db.execute("""SELECT nom, count(*) AS passages, coalesce(sum(tokens), 0) AS tokens, sum(statut='echec') AS echecs,
+                                                     round(avg(CASE WHEN statut='fait' THEN tokens END)) AS moyenne FROM agence_etape GROUP BY nom""")]
+        par_page = [dict(r) for r in db.execute("""SELECT s.id, s.route, s.statut, s.corrections, s.reprises, s.page, s.publier_le, coalesce(sum(e.tokens), 0) AS tokens
+                                                    FROM agence_sujet s LEFT JOIN agence_etape e ON e.sujet = s.id GROUP BY s.id ORDER BY s.cree_le DESC""")]
+        titres = dict(db.execute('SELECT route, titre FROM ref_page').fetchall())
+    ordre = list(a.ETAPES)
+    par_etape.sort(key=lambda x: ordre.index(x['nom']) if x['nom'] in ordre else 99)
+    for x in par_etape:
+        x['role'] = a.ETAPES.get(x['nom'], (x['nom'],))[0]
+    for s in par_page:
+        s['titre'] = (json.loads(s['page']).get('h1') if s['page'] else None) or titres.get(s['route']) or s['route']
+        s['reprises'] = len(json.loads(s['reprises']));s['libelle'] = a.STATUT_PAGE.get(s['statut'], (a.LIBELLES.get(s['statut'], s['statut']), ''))[0]
+    decidees = [s for s in par_page if s['statut'] in ('valide', 'refuse', 'abandonne')]
+    sortie['agence'] = {'par_etape': par_etape, 'par_page': par_page, 'tokens': sum(x['tokens'] for x in par_etape),
+                        'pages_validees': sum(1 for s in par_page if s['statut'] == 'valide'),
+                        'sans_correction': round(100 * sum(1 for s in decidees if s['statut'] == 'valide' and not s['corrections'] and not s['reprises']) / len(decidees)) if decidees else None,
+                        'tokens_par_page': round(sum(s['tokens'] for s in par_page) / len(par_page)) if par_page else None}
+    sortie['mesures'] = google_seo.mesurer_modifications(chemin)[:15]
+    return sortie

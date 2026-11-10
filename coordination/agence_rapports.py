@@ -16,7 +16,10 @@ import re
 from coordination import agence_seo as a, nina, outils_seo as o
 
 TABLE = '''CREATE TABLE IF NOT EXISTS agence_rapport(semaine TEXT NOT NULL, genre TEXT NOT NULL, contenu TEXT NOT NULL, donnees TEXT, alertes TEXT,
-  cree_le TEXT NOT NULL, PRIMARY KEY(semaine, genre));'''
+  cree_le TEXT NOT NULL, PRIMARY KEY(semaine, genre));
+CREATE TABLE IF NOT EXISTS agence_retenue(semaine TEXT NOT NULL, indice INTEGER NOT NULL, action TEXT NOT NULL, pourquoi TEXT, retenue_le TEXT NOT NULL,
+  PRIMARY KEY(semaine, indice));'''
+RETENUES_JOURS = 21  # une recommandation retenue reste dans la consigne de Nina trois semaines
 URL = re.compile(r'https://[^\s<>"\')\]]+')
 LISTE_MAX = 8
 
@@ -218,11 +221,67 @@ def lire_veille(donnees, routes_possibles):
     return r, alertes
 
 
+# La page Rapport : semaines, recommandations retenues, rapport lu ------------------------------------------------------
+
+def semaines(chemin=None):
+    with connecter(chemin) as db:
+        return [r[0] for r in db.execute('SELECT DISTINCT semaine FROM agence_rapport ORDER BY semaine DESC')]
+
+
+def retenues(semaine=None, chemin=None, depuis=None):
+    """Les recommandations retenues par l'utilisateur : d'une semaine, ou toutes celles des trois dernières semaines."""
+    from datetime import datetime, timezone
+    with connecter(chemin) as db:
+        if semaine:
+            return {r['indice']: dict(r) for r in db.execute('SELECT * FROM agence_retenue WHERE semaine=?', (semaine,))}
+        limite = (depuis or datetime.now(timezone.utc)) - timedelta(days=RETENUES_JOURS)
+        return [dict(r) for r in db.execute('SELECT * FROM agence_retenue WHERE retenue_le >= ? ORDER BY retenue_le', (limite.isoformat(),))]
+
+
+def retenir(semaine, indice, chemin=None):
+    """Retenir (ou ne plus retenir) une recommandation de l'analyste : elle entre dans la consigne du prochain planning."""
+    r = rapport(semaine, 'analyse', chemin)
+    recos = (r or {}).get('contenu', {}).get('recommandations') or []
+    if not 0 <= indice < len(recos):
+        raise ValueError('Recommandation inconnue.')
+    with connecter(chemin) as db:
+        if db.execute('SELECT 1 FROM agence_retenue WHERE semaine=? AND indice=?', (semaine, indice)).fetchone():
+            db.execute('DELETE FROM agence_retenue WHERE semaine=? AND indice=?', (semaine, indice));return False
+        db.execute('INSERT INTO agence_retenue(semaine, indice, action, pourquoi, retenue_le) VALUES(?,?,?,?,?)',
+                   (semaine, indice, recos[indice]['action'], recos[indice].get('pourquoi'), a.maintenant()))
+    return True
+
+
+def a_lire(chemin=None):
+    """1 si le dernier rapport de l'analyste n'a pas encore été ouvert (pastille du menu), sinon 0."""
+    try:
+        derniere = semaines(chemin)
+    except Exception:
+        return 0
+    vu = _vu()
+    return int(bool(derniere) and (not vu.is_file() or vu.read_text().strip() < derniere[0]))
+
+
+def _vu():
+    return a.PRIVE / 'rapport-vu'  # la dernière semaine dont l'utilisateur a ouvert le rapport
+
+
+def marquer_lu(semaine):
+    a.PRIVE.mkdir(parents=True, exist_ok=True)
+    vu = _vu()
+    if not vu.is_file() or vu.read_text().strip() < semaine:
+        vu.write_text(semaine)
+
+
 # Pour le planning de Nina ---------------------------------------------------------------------------------------------
 
 def pour_planning(semaine, chemin=None):
-    """Les rapports de la semaine, tels que Nina les lit avant de choisir ; un rapport absent est dit, pas deviné."""
+    """Les rapports de la semaine, tels que Nina les lit avant de choisir ; un rapport absent est dit, pas deviné ;
+    les recommandations que l'utilisateur a retenues passent en premier."""
     sortie = {}
+    choisies = [{'action': r['action'], 'pourquoi': r['pourquoi']} for r in retenues(chemin=chemin)]
+    if choisies:
+        sortie['Recommandations retenues par l’utilisateur (à appliquer en priorité)'] = choisies
     for genre, nom in (('analyse', "Rapport de l'analyste"), ('veille', 'Rapport de veille')):
         r = rapport(semaine, genre, chemin)
         sortie[nom] = {**r['contenu'], 'alertes_du_superviseur': r['alertes']} if r else 'absent cette semaine (étape en échec ou pas encore faite)'
