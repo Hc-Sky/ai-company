@@ -690,20 +690,25 @@ APERCU_ENTETES={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X
 
 # Aperçus du back-office : sans script, mais lisibles par le portail (même origine) pour caler les deux cadres ensemble.
 APERCU_SITE_ENTETES={**APERCU_ENTETES,'Content-Security-Policy':APERCU_ENTETES['Content-Security-Policy'].replace('sandbox;','sandbox allow-same-origin;')}
+# L'accueil a besoin de son script (seuil, plateaux en 3D) : il tourne dans un cadre à origine opaque, sans accès au portail
+# (ni cookies, ni pages de l'Atelier) ; ses fichiers lui sont donc servis avec CORS ouvert (ce sont des fichiers publics du site).
+APERCU_SCRIPT_ENTETES={**APERCU_ENTETES,'Access-Control-Allow-Origin':'*','Content-Security-Policy':APERCU_ENTETES['Content-Security-Policy'].replace('sandbox;','sandbox allow-scripts;').replace("script-src 'none'","script-src 'self' 'unsafe-inline'")}
 
 
 @router.get('/site/apercu/{cle}/{chemin:path}')
-def apercu_site_plan(request:Request,cle:str,chemin:str=''):
-    """Le site construit avec un plan (avant ou après des corrections), servi page par page dans les cadres de comparaison."""
+def apercu_site_plan(request:Request,cle:str,chemin:str='',scripts:int=0):
+    """Le site construit avec un plan (avant ou après des corrections), servi page par page dans les cadres de comparaison.
+    « scripts=1 » (accueil) : page animée dans un cadre à origine opaque ; les fichiers sont alors servis avec CORS."""
     from coordination import apercu_site
     hote(request)
+    entetes=APERCU_SCRIPT_ENTETES if scripts or request.headers.get('origin')=='null' else APERCU_SITE_ENTETES
     try:apercu_site.assurer_plan(cle)
-    except ValueError as exc:return Response('<p>'+str(exc)[:400].replace('<','&lt;')+'</p>',status_code=409,media_type='text/html',headers=APERCU_SITE_ENTETES)
+    except ValueError as exc:return Response('<p>'+str(exc)[:400].replace('<','&lt;')+'</p>',status_code=409,media_type='text/html',headers=entetes)
     trouve=apercu_site.fichier_plan(cle,chemin)
     if not trouve:raise HTTPException(404)
     cible,est_html=trouve
-    if est_html:return Response(apercu_site.html_plan(cle,cible),media_type='text/html',headers=APERCU_SITE_ENTETES)
-    return FileResponse(cible,headers=APERCU_SITE_ENTETES)
+    if est_html:return Response(apercu_site.html_plan(cle,cible),media_type='text/html',headers=entetes)
+    return FileResponse(cible,headers=entetes)
 
 
 @router.get('/site/corrections/comparer')

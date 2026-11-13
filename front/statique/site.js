@@ -126,10 +126,18 @@
     const zone = document.querySelector("[data-apercu-zone]"), note = document.querySelector("[data-apercu-note]");
     const noteBase = note ? note.textContent : "";
     let largeur = 390, doc = null, actif = null;
+    // Accueil : une vraie hauteur d'écran (téléphone 844, ordinateur 860), réduite pour tenir dans le cadre.
     const echelle = () => {
-      const k = Math.min(1, zone.clientWidth / largeur);
-      Object.assign(cadre.style, { width: largeur + "px", height: zone.clientHeight / k + "px", transform: `scale(${k})`, left: Math.max(0, (zone.clientWidth - largeur * k) / 2) + "px" });
+      const anime = cadre.hasAttribute("data-anime"), haut = largeur < 600 ? 844 : 860;
+      const k = Math.min(1, zone.clientWidth / largeur, anime ? zone.clientHeight / haut : 1);
+      Object.assign(cadre.style, { width: largeur + "px", height: (anime ? haut : zone.clientHeight / k) + "px", transform: `scale(${k})`, left: Math.max(0, (zone.clientWidth - largeur * k) / 2) + "px" });
     };
+    const grand = document.querySelector("[data-agrandir]");
+    if (grand) grand.addEventListener("click", () => {
+      const ouvert = zone.classList.toggle("sb-grand"); grand.textContent = ouvert ? "Réduire" : "Agrandir"; grand.classList.toggle("sb-grand-bouton", ouvert);
+      requestAnimationFrame(echelle);
+    });
+    addEventListener("keydown", e => { if (e.key === "Escape" && zone.classList.contains("sb-grand")) grand.click(); });
     const esc = t => t.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
     const enLigne = t => esc(t).replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a href="#">$1</a>').replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
     // Markdown du formulaire → suite de blocs, dans l'ordre où la page les affiche (intertitres, paragraphes, éléments de liste).
@@ -151,6 +159,7 @@
     const bloc = cle => doc && (cle === "title" || cle === "description" ? null : doc.querySelector(`[data-champ="${CSS.escape(cle)}"]`));
     const STYLE = "[data-lbt-actif]{outline:3px solid #713cf5;outline-offset:6px;border-radius:4px;transition:outline-color .3s}.lbt-ici{background:#ede6ff;box-shadow:0 0 0 4px #ede6ff;border-radius:3px}";
     const montrer = (cle, cible) => {
+      if (cadre.hasAttribute("data-anime")) return;
       document.querySelectorAll("[data-champ-google]").forEach(g => g.classList.toggle("sb-google-actif", cle === "title" || cle === "description"));
       if (!doc) return;
       doc.querySelectorAll("[data-lbt-actif]").forEach(x => x.removeAttribute("data-lbt-actif")); doc.querySelectorAll(".lbt-ici").forEach(x => x.classList.remove("lbt-ici"));
@@ -173,6 +182,7 @@
       return null;
     };
     const rendre = champ => {
+      if (cadre.hasAttribute("data-anime")) return;
       const cle = champ.dataset.champForm, el = bloc(cle); if (!el) return;
       const v = champ.value;
       if (cle === "h1") { const m = v.trim().split(/\s+/), der = m.pop() || ""; el.innerHTML = (m.length ? esc(m.join(" ")) + " " : "") + "<i>" + esc(der) + "</i>"; }
@@ -194,7 +204,9 @@
       doc.querySelectorAll("details").forEach(x => { if (!x.closest("header, nav")) x.open = true; });
       document.querySelectorAll("[data-champ-form]").forEach(rendre);
     };
-    if (cadre.contentDocument && cadre.contentDocument.readyState === "complete" && cadre.contentDocument.body && cadre.contentDocument.body.childElementCount) pret(); else cadre.addEventListener("load", pret);
+    if (cadre.hasAttribute("data-anime")) {  // accueil animé : cadre isolé, pas d'accès à la page depuis l'éditeur
+      cadre.addEventListener("load", () => { const a = document.querySelector("[data-apercu-attente]"); if (a) a.hidden = true; });
+    } else if (cadre.contentDocument && cadre.contentDocument.readyState === "complete" && cadre.contentDocument.body && cadre.contentDocument.body.childElementCount) pret(); else cadre.addEventListener("load", pret);
     document.querySelectorAll("[data-champ-form]").forEach(champ => {
       const suivre = () => { actif = champ; montrer(champ.dataset.champForm, sousBloc(champ)); };
       champ.addEventListener("focus", suivre); champ.addEventListener("click", suivre); champ.addEventListener("keyup", e => { if (e.key.startsWith("Arrow") || e.key === "Enter") suivre(); });

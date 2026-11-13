@@ -105,10 +105,11 @@
           <label class="segment"><input type="radio" name="_largeur" value="390" checked><span>Téléphone</span></label>
           <label class="segment"><input type="radio" name="_largeur" value="1280"><span>Ordinateur</span></label>
         </div>
+        <button class="btn btn-secondaire btn-petit" type="button" data-agrandir>Agrandir</button>
       </div>
-      <div class="sb-apercu-zone" data-apercu-zone><iframe data-apercu-page sandbox="allow-same-origin" src="/site/apercu/{{ p.apercu }}{{ p.route }}" title="Aperçu de la page"></iframe>
+      <div class="sb-apercu-zone" data-apercu-zone>{% if p.route == '/' %}<iframe data-apercu-page data-anime sandbox="allow-scripts" src="/site/apercu/{{ p.apercu }}/?scripts=1" title="Aperçu de l'accueil"></iframe>{% else %}<iframe data-apercu-page sandbox="allow-same-origin" src="/site/apercu/{{ p.apercu }}{{ p.route }}" title="Aperçu de la page"></iframe>{% endif %}
         <p class="aide sb-apercu-attente" data-apercu-attente>Préparation de l'aperçu… (quelques secondes la première fois)</p></div>
-      <p class="aide sb-apercu-note" data-apercu-note>Cliquez dans un champ : la page montre où il se trouve. Vos changements s'y affichent en direct ; ils ne sont publiés qu'à l'enregistrement.</p>
+      <p class="aide sb-apercu-note" data-apercu-note>{% if p.route == '/' %}L'accueil s'affiche avec ses animations, comme sur le site (faites-le défiler dans le cadre). Vos changements y apparaîtront après l'enregistrement.{% else %}Cliquez dans un champ : la page montre où il se trouve. Vos changements s'y affichent en direct ; ils ne sont publiés qu'à l'enregistrement.{% endif %}</p>
       <p class="sb-etiquette">Aperçu dans Google</p>
       <div class="sb-google" data-champ-google>
         <span class="sb-google-url">labelle-table.com{% if p.route != '/' %} › {{ p.route.strip('/').replace('/', ' › ') }}{% endif %}</span>
