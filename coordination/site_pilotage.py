@@ -57,21 +57,61 @@ def pages(chemin=None):
         c = contenus.get(p['route']) or {}
         attendus = TEXTES.get(p['gabarit'], [])
         ecrits = {t.get('titre') for t in c.get('textes', []) if t.get('texte')}
-        p['textes_complets'] = p['gabarit'] in ('ProductPage', 'LegalPage') or (bool(c.get('chapo')) and all(t in ecrits for t in attendus))
+        p['textes_complets'] = p['gabarit'] in ('ProductPage', 'LegalPage') or ((bool(c.get('chapo')) or p['gabarit'] == 'HomePage') and all(t in ecrits for t in attendus))  # l'accueil n'a pas de chapô
         p['balises_completes'] = bool(p['h1'] and p['title'] and p['description'])
     return lignes
 
 
+TYPES = {'HomePage': 'Accueil', 'PillarPage': 'Pilier', 'CategoryPage': 'Catégorie', 'ContentPage': 'Page', 'LightPage': 'Page courte', 'CityPage': 'Ville',
+         'GuidePage': 'Guide', 'ProductPage': 'Fiche produit', 'StaticPage': 'À propos', 'FaqPage': 'FAQ', 'GalleryPage': 'Galerie', 'QuoteFormPage': 'Devis', 'LegalPage': 'Légal'}
+
+
+# Ordre du menu du site, puis les pages générales et les fiches produit : on retrouve une page là où on la voit sur le site.
+ORDRE_SILOS = ['plateaux', 'entreprise', 'brunch', 'anniversaire', 'noel', 'zones', 'devis', 'yachting', 'guides', 'general', 'produits']
+
+
+def _arbre(liste):
+    """Pages dans l'ordre de l'arborescence (parent puis enfants), avec leur profondeur."""
+    routes = {p['route'] for p in liste}
+    enfants = {}
+    for p in liste:
+        enfants.setdefault(p['parent'] if p['parent'] in routes and p['parent'] != p['route'] else None, []).append(p)
+    ordre = []
+
+    def descendre(parent, niveau):
+        for p in sorted(enfants.get(parent, []), key=lambda x: (x['gabarit'] == 'ProductPage', x['titre'] or '')):
+            ordre.append({**p, 'niveau': niveau});descendre(p['route'], niveau + 1)
+    descendre(None, 0)
+    return ordre
+
+
 def vue(chemin=None):
     toutes = pages(chemin)
-    groupes = {}
+    with cerveau.connecter(chemin or cerveau.BASE) as db:
+        silos = dict(db.execute('SELECT id, nom FROM ref_silo').fetchall())
     for p in toutes:
-        if p['etat'] != 'fusionnee':
-            groupes.setdefault(p['silo'] or 'pages', []).append(p)
+        p['type'] = TYPES.get(p['gabarit'], p['gabarit'])
+        p['a_completer'] = p['etat'] != 'fusionnee' and not (p['textes_complets'] and p['balises_completes'])
+    visibles = [p for p in toutes if p['etat'] != 'fusionnee']
+    groupes = {}
+    for p in visibles:
+        cle = 'produits' if p['gabarit'] == 'ProductPage' else (p['silo'] or 'general')
+        groupes.setdefault(cle, []).append(p)
+    noms = {**silos, 'general': 'Pages générales', 'produits': 'Fiches produit', 'devis': 'Tarifs et devis', 'yachting': 'Yachting (EN)'}
+    rang = {k: i for i, k in enumerate(ORDRE_SILOS)}
+    ordre = sorted(groupes, key=lambda k: (rang.get(k, len(rang)), noms.get(k, k)))
     compte = {e: sum(p['etat'] == e for p in toutes) for e in ('en_ligne', 'retiree', 'fusionnee', 'en_attente')}
-    return {'groupes': sorted(groupes.items(), key=lambda g: (g[0] == 'pages', g[0])), 'fusionnees': [p for p in toutes if p['etat'] == 'fusionnee'],
-            'compte': compte, 'a_ecrire': sum(1 for p in toutes if p['etat'] == 'en_ligne' and not p['textes_complets']),
-            'produits': produits(chemin), 'mise_en_ligne': derniere_mise_en_ligne()}
+    compte['a_completer'] = sum(p['a_completer'] and p['etat'] == 'en_ligne' for p in toutes)
+    return {'groupes': [(noms.get(k, k), _arbre(groupes[k])) for k in ordre], 'fusionnees': [p for p in toutes if p['etat'] == 'fusionnee'],
+            'compte': compte, 'produits': produits(chemin), 'mise_en_ligne': derniere_mise_en_ligne()}
+
+
+def photo(pid):
+    """Vignette d'un plateau, prise dans le site (public/plateaux/<id>/photo-480.webp)."""
+    if not pid.replace('-', '').isalnum():
+        return None
+    f = SITE / 'public/plateaux' / pid / 'photo-480.webp'
+    return f if f.is_file() else None
 
 
 def page(route, chemin=None):
@@ -88,6 +128,8 @@ def page(route, chemin=None):
     p['textes'] = [{'titre': t, 'texte': ecrits.get(t, '')} for t in titres]
     p['faq'] = '\n\n'.join(f"Q : {q['question']}\nR : {q['reponse']}" for q in c.get('faq', []))
     p['avec_faq'] = p['gabarit'] not in SANS_FAQ
+    p['type'] = TYPES.get(p['gabarit'], p['gabarit'])
+    p['etat'] = next((x['etat'] for x in pages(chemin) if x['route'] == route), 'en_ligne')
     return p
 
 
