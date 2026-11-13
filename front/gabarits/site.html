@@ -65,31 +65,31 @@
   <input type="hidden" name="route" value="{{ p.route }}">
   <div class="sb-editeur-principal">
     <a class="sb-retour" href="/site">{{ icone("caret-left") }}<span>Toutes les pages</span></a>
-    {% if p.alertes %}<div class="commentaire sb-alertes">{{ icone("warning-circle") }}<div><strong>À revoir dans cette page</strong><ul>{% for a in p.alertes %}<li><em>{{ a.champ }}</em> — {{ a.raison }} : « {{ a.extrait }} »</li>{% endfor %}</ul></div></div>{% endif %}
+    {% if p.alertes %}<div class="commentaire sb-alertes">{{ icone("warning-circle") }}<div><strong>À revoir dans cette page</strong><ul>{% for a in p.alertes %}<li><button type="button" class="sb-alerte-lien" data-aller-champ="{{ a.cle }}" data-phrase="{{ a.phrase }}"><em>{{ a.champ }}</em> — {{ a.raison }} : « {{ a.extrait }} »</button></li>{% endfor %}</ul><p class="aide">Cliquez sur une ligne : le champ s'ouvre sur la phrase, et la page montre l'endroit.</p></div></div>{% endif %}
 
     <section class="carte sb-carte">
       <h2>Dans Google et les menus</h2>
       <label class="champ">Nom dans les menus et les liens
         <input name="titre" value="{{ p.titre or '' }}" maxlength="80" data-compteur="40">
         <span class="aide">Court et naturel (« Plateaux de fromage »). Le mot-clé reste dans le titre de la page.</span></label>
-      <label class="champ">Titre de la page (H1)<input name="h1" value="{{ p.h1 or '' }}" maxlength="120" data-compteur="70"></label>
-      <label class="champ">Titre dans Google<input name="title" value="{{ p.title or '' }}" maxlength="80" data-compteur="60" data-apercu="titre"></label>
-      <label class="champ">Description dans Google<textarea name="description" rows="3" maxlength="220" data-compteur="155" data-apercu="description">{{ p.description or '' }}</textarea></label>
+      <label class="champ">Titre de la page (H1)<input name="h1" value="{{ p.h1 or '' }}" maxlength="120" data-compteur="70" data-champ-form="h1"></label>
+      <label class="champ">Titre dans Google<input name="title" value="{{ p.title or '' }}" maxlength="80" data-compteur="60" data-apercu="titre" data-champ-form="title"></label>
+      <label class="champ">Description dans Google<textarea name="description" rows="3" maxlength="220" data-compteur="155" data-apercu="description" data-champ-form="description">{{ p.description or '' }}</textarea></label>
     </section>
 
     {% if p.gabarit not in ("ProductPage", "LegalPage") %}
     <section class="carte sb-carte">
       <h2>Contenu de la page</h2>
-      <label class="champ">Introduction (chapô)<textarea name="chapo" rows="3" data-compteur="320">{{ p.chapo }}</textarea></label>
+      <label class="champ">Introduction (chapô)<textarea name="chapo" rows="3" data-compteur="320" data-champ-form="chapo">{{ p.chapo }}</textarea></label>
       {% for t in p.textes %}
-      <label class="champ">{{ t.titre }}<input type="hidden" name="bloc" value="{{ t.titre }}"><textarea class="sb-texte-long" name="texte" rows="14" data-mots>{{ t.texte }}</textarea></label>
+      <label class="champ">{{ t.titre }}<input type="hidden" name="bloc" value="{{ t.titre }}"><textarea class="sb-texte-long" name="texte" rows="14" data-mots data-champ-form="texte:{{ t.titre }}">{{ t.texte }}</textarea></label>
       {% endfor %}
       {% if p.textes %}<p class="aide">Mise en forme : une ligne vide entre deux paragraphes, <code>## Intertitre</code>, <code>- élément de liste</code>, <code>[texte du lien](/adresse/)</code>.</p>{% endif %}
     </section>
     {% if p.avec_faq %}
     <section class="carte sb-carte">
       <h2>Questions fréquentes</h2>
-      <label class="champ"><span class="aide">Une question par ligne « Q : … », sa réponse juste en dessous « R : … ».</span><textarea name="faq" rows="10" placeholder="Q : Livrez-vous le dimanche ?&#10;R : Oui, 7 jours sur 7.">{{ p.faq }}</textarea></label>
+      <label class="champ"><span class="aide">Une question par ligne « Q : … », sa réponse juste en dessous « R : … ».</span><textarea name="faq" rows="10" data-champ-form="faq" placeholder="Q : Livrez-vous le dimanche ?&#10;R : Oui, 7 jours sur 7.">{{ p.faq }}</textarea></label>
     </section>
     {% endif %}
     {% else %}
@@ -99,8 +99,18 @@
 
   <aside class="sb-editeur-cote">
     <div class="carte sb-carte sb-collant">
+      <div class="sb-apercu-tete">
+        <p class="sb-etiquette">La page, en direct</p>
+        <div class="segments" role="radiogroup" aria-label="Affichage">
+          <label class="segment"><input type="radio" name="_largeur" value="390" checked><span>Téléphone</span></label>
+          <label class="segment"><input type="radio" name="_largeur" value="1280"><span>Ordinateur</span></label>
+        </div>
+      </div>
+      <div class="sb-apercu-zone" data-apercu-zone><iframe data-apercu-page sandbox="allow-same-origin" src="/site/apercu/{{ p.apercu }}{{ p.route }}" title="Aperçu de la page"></iframe>
+        <p class="aide sb-apercu-attente" data-apercu-attente>Préparation de l'aperçu… (quelques secondes la première fois)</p></div>
+      <p class="aide sb-apercu-note" data-apercu-note>Cliquez dans un champ : la page montre où il se trouve. Vos changements s'y affichent en direct ; ils ne sont publiés qu'à l'enregistrement.</p>
       <p class="sb-etiquette">Aperçu dans Google</p>
-      <div class="sb-google">
+      <div class="sb-google" data-champ-google>
         <span class="sb-google-url">labelle-table.com{% if p.route != '/' %} › {{ p.route.strip('/').replace('/', ' › ') }}{% endif %}</span>
         <span class="sb-google-titre" data-apercu-cible="titre">{{ p.title or p.h1 or p.titre }}</span>
         <span class="sb-google-desc" data-apercu-cible="description">{{ p.description or '' }}</span>

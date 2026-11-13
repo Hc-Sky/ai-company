@@ -149,7 +149,7 @@ def vignette(ident, chemin=None, executer=subprocess.run):
 # telle qu'elle est, et telle qu'elle sera, côte à côte. Même source recopiée, même verrou que les aperçus de l'agence.
 DOSSIER_SITE = Path(__file__).resolve().parents[1] / '.runtime/site/apercus'
 BASE_SITE = '/site/apercu/{}/'
-CLE = re.compile(r'(?:avant|apres)-[0-9a-f]{12}')
+CLE = re.compile(r'(?:avant|apres|actuel)-[0-9a-f]{12}')
 
 
 def cle_plan(sorte, plan):

@@ -284,16 +284,16 @@ ALERTES = [
 
 def alertes(p, contenu):
     """Phrases à revoir dans les balises et les textes d'une page : (champ, extrait, motif)."""
-    champs = [('Titre dans Google', p.get('title')), ('Description dans Google', p.get('description')), ('H1', p.get('h1')), ('Chapô', contenu.get('chapo'))]
-    champs += [(t.get('titre') or 'Texte', t.get('texte')) for t in contenu.get('textes', [])]
-    champs += [('Question fréquente', f"{q.get('question', '')} {q.get('reponse', '')}") for q in contenu.get('faq', [])]
+    champs = [('Titre dans Google', 'title', p.get('title')), ('Description dans Google', 'description', p.get('description')), ('H1', 'h1', p.get('h1')),
+              ('Chapô', 'chapo', contenu.get('chapo'))]
+    champs += [(t.get('titre') or 'Texte', f"texte:{t.get('titre')}", t.get('texte')) for t in contenu.get('textes', [])]
+    champs += [('Question fréquente', 'faq', f"{q.get('question', '')} {q.get('reponse', '')}") for q in contenu.get('faq', [])]
     vues = []
-    for champ, texte in champs:
+    for champ, cle, texte in champs:
         for motif, raison in ALERTES:
-            m = motif.search(texte or '')
-            if m:
+            for m in motif.finditer(texte or ''):
                 debut = max(0, m.start() - 40)
-                vues.append({'champ': champ, 'extrait': ('…' if debut else '') + (texte or '')[debut:m.end() + 40].strip() + '…', 'raison': raison})
+                vues.append({'champ': champ, 'cle': cle, 'phrase': m.group(0), 'extrait': ('…' if debut else '') + (texte or '')[debut:m.end() + 40].strip() + '…', 'raison': raison})
     return vues
 
 
