@@ -379,10 +379,12 @@ class SiteFrontTests(unittest.TestCase):
         from coordination import site_pilotage,apercu_site,plan_site
         p={'route':'/brunch/','titre':'Brunch <b>','gabarit':'PillarPage','type':'Pilier','etat':'en_ligne','h1':'H','title':'T','description':'D','chapo':'C',
            'textes':[{'titre':'Bien choisir','texte':'Un texte.'}],'faq':'Q : q ?\nR : r.','avec_faq':True,'alertes':[]}
-        with patch.object(site_pilotage,'page',return_value=dict(p)),patch.object(plan_site,'export',return_value={'pages':[]}),patch.object(apercu_site,'cle_plan',return_value='actuel-'+'a'*12):
+        vue={'groupes':[('Accueil',[{'route':'/','titre':'Accueil','etat':'en_ligne'}])]}
+        with patch.object(site_pilotage,'page',return_value=dict(p)),patch.object(plan_site,'export',return_value={'pages':[]}),patch.object(apercu_site,'cle_plan',return_value='actuel-'+'a'*12),\
+             patch.object(site_pilotage,'vue',return_value=vue),patch.object(site_pilotage,'produits',return_value=[{'id':'x','nom':'Plateau X','prix_ttc':1.0}]):
             visuel=self.client.get('/site/page?route=/brunch/').text
-            self.assertIn('data-editeur-page',visuel);self.assertIn('Cliquez sur un texte de la page',visuel);self.assertIn('Brunch &lt;b&gt;',visuel)
-            self.assertIn('data-valeur="texte:Bien choisir"',visuel)
+            self.assertIn('data-editeur-page',visuel);self.assertIn('Cliquez sur ce que vous voulez changer',visuel);self.assertIn('Brunch &lt;b&gt;',visuel)
+            self.assertIn('data-valeur="texte:Bien choisir"',visuel);self.assertIn('Aller à une page',visuel);self.assertIn('Plateau X',visuel)
             formulaire=self.client.get('/site/page/formulaire?route=/brunch/').text
             self.assertNotIn('data-editeur-page',formulaire);self.assertIn('name="_formulaire"',formulaire)
 

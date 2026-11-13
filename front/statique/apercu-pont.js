@@ -111,28 +111,59 @@
     }
     return debuts;
   };
-  // Un clic dans la page : quel champ, et quel paragraphe ou quelle question (indice), pour y mener l'éditeur.
+  // Un clic dans la page : un texte à modifier (champ et paragraphe ou question), un plateau, ou un lien vers une autre page.
   function cibleDuClic(doc, noeud) {
-    const el = noeud && noeud.closest ? noeud.closest("[data-champ]") : null; if (!el) return null;
-    const cle = el.getAttribute("data-champ");
-    if (cle === "faq") { const d = noeud.closest("details"); return { cle, index: d ? [...el.querySelectorAll("details")].indexOf(d) : 0 }; }
-    if (cle.startsWith("texte:")) {
-      const els = elementsTexte(el), x = els.find(e => e === noeud || e.contains(noeud)) || els.find(e => noeud.contains && noeud.contains(e));
-      return { cle, index: Math.max(0, els.indexOf(x)) };
+    if (!noeud || !noeud.closest) return null;
+    const el = noeud.closest("[data-champ]");
+    if (el) {
+      const cle = el.getAttribute("data-champ");
+      if (cle === "faq") { const d = noeud.closest("details"); return { cle, index: d ? [...el.querySelectorAll("details")].indexOf(d) : 0 }; }
+      if (cle.startsWith("texte:")) {
+        const els = elementsTexte(el), x = els.find(e => e === noeud || e.contains(noeud)) || els.find(e => noeud.contains && noeud.contains(e));
+        return { cle, index: Math.max(0, els.indexOf(x)) };
+      }
+      return { cle, index: 0 };
     }
-    return { cle, index: 0 };
+    const produit = noeud.closest("[data-produit]");
+    if (produit) return { produit: produit.getAttribute("data-produit") };
+    const lien = noeud.closest("a[href]");
+    if (lien) return { aller: lien.href };
+    return null;
   }
   function ecouterClics(doc, rappel) {
     if (!doc || doc.documentElement.dataset.lbtClics) return; doc.documentElement.dataset.lbtClics = "1";
     doc.addEventListener("click", e => {
       const c = cibleDuClic(doc, e.target); if (!c) return;
-      e.preventDefault(); e.stopPropagation(); rappel(c);   // un lien du texte ne quitte pas l'aperçu : il mène au champ
+      e.preventDefault(); e.stopPropagation(); rappel(c);   // rien ne quitte l'aperçu : l'éditeur décide (modifier, ouvrir, naviguer)
     }, true);
-    const st = doc.createElement("style"); st.textContent = "[data-champ]{cursor:text}[data-champ] :is(p,li,h3,h4,summary):hover{background:rgba(113,60,245,.08);border-radius:3px}";
+    const st = doc.createElement("style");
+    st.textContent = "[data-champ],[data-produit]{cursor:text}[data-champ] :is(p,li,h3,h4,summary):hover,[data-champ].acc-seuil-h1:hover,[data-produit]:hover{background:rgba(113,60,245,.08);border-radius:3px}[data-produit]{cursor:pointer}";
     doc.head.append(st);
   }
+  // Un plateau modifié : toutes ses apparitions dans la page (cartes, fiche, galerie, collection).
+  function rendreProduit(doc, id, v) {
+    const prix = n => (Number.isFinite(n) ? n.toFixed(2).replace(".", ",") + " € TTC" : "");
+    const resume = t => { const p = (t || "").split(". ")[0].replace(/\.$/, ""); return p ? p + "." : ""; };
+    const sel = `[data-produit="${CSS.escape(id)}"][data-produit-champ], [data-produit="${CSS.escape(id)}"] [data-produit-champ]`;
+    doc.querySelectorAll(sel).forEach(x => {
+      const champ = x.getAttribute("data-produit-champ"), cible = x.querySelector("a") || x;
+      if (champ === "nom" && v.nom != null) cible.textContent = v.nom;
+      if (champ === "prix" && v.prix_ttc != null) x.textContent = prix(Number(String(v.prix_ttc).replace(",", ".")));
+      if (champ === "composition" && v.composition != null) x.textContent = v.composition;
+      if (champ === "resume" && v.composition != null) x.textContent = resume(v.composition);
+    });
+    return "ok";
+  }
+  function montrerProduit(doc, win, id) {
+    preparer(doc);
+    doc.querySelectorAll("[data-lbt-actif]").forEach(x => x.removeAttribute("data-lbt-actif"));
+    const el = doc.querySelector(`[data-produit="${CSS.escape(id)}"]`); if (!el) return "absent";
+    el.setAttribute("data-lbt-actif", "1");
+    win.scrollTo({ top: el.getBoundingClientRect().top + win.scrollY - win.innerHeight / 4, behavior: "smooth" });
+    return "ok";
+  }
 
-  window.LBTPont = { preparer, montrer, rendre, debutsBlocs, ecouterClics };
+  window.LBTPont = { preparer, montrer, rendre, debutsBlocs, ecouterClics, rendreProduit, montrerProduit };
 
   // Relais dans le cadre isolé de l'accueil : consignes du portail seulement, réponse à la même fenêtre.
   if (window.LBT_PARENT && window.parent !== window) {
@@ -141,9 +172,11 @@
       const d = e.data || {}; let etat = "absent";
       if (d.type === "montrer") etat = montrer(document, window, String(d.cle || ""), d.avant == null ? null : String(d.avant), Number.isInteger(d.index) ? d.index : null);
       else if (d.type === "rendre") etat = rendre(document, String(d.cle || ""), String(d.valeur || ""));
+      else if (d.type === "produit") etat = rendreProduit(document, String(d.id || ""), d.valeurs || {});
+      else if (d.type === "montrerProduit") etat = montrerProduit(document, window, String(d.id || ""));
       window.parent.postMessage({ lbt: true, type: d.type, cle: d.cle, etat }, window.LBT_PARENT);
     });
-    ecouterClics(document, c => window.parent.postMessage({ lbt: true, type: "clic", cle: c.cle, index: c.index }, window.LBT_PARENT));
+    ecouterClics(document, c => window.parent.postMessage({ lbt: true, type: "clic", cle: c.cle, index: c.index, produit: c.produit, aller: c.aller }, window.LBT_PARENT));
     const pret = () => window.parent.postMessage({ lbt: true, type: "pret" }, window.LBT_PARENT);
     if (document.readyState === "complete") pret(); else addEventListener("load", pret);
   }
