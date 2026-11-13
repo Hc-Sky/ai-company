@@ -66,20 +66,40 @@ TYPES = {'HomePage': 'Accueil', 'PillarPage': 'Pilier', 'CategoryPage': 'Catégo
          'GuidePage': 'Guide', 'ProductPage': 'Fiche produit', 'StaticPage': 'À propos', 'FaqPage': 'FAQ', 'GalleryPage': 'Galerie', 'QuoteFormPage': 'Devis', 'LegalPage': 'Légal'}
 
 
-# Ordre du menu du site, puis les pages générales et les fiches produit : on retrouve une page là où on la voit sur le site.
-ORDRE_SILOS = ['plateaux', 'entreprise', 'brunch', 'anniversaire', 'noel', 'zones', 'devis', 'yachting', 'guides', 'general', 'produits']
+# Ordre de navigation d'un visiteur : l'accueil, le menu de gauche à droite, puis le bas de page (guides, informations,
+# pages légales). Dans une rubrique, les sous-pages suivent l'ordre des liens de leur page parente (menus, cartes).
+SECTIONS = [('/', 'Accueil'), ('/plateaux-aperitifs/', None), ('/traiteur-entreprise/', None), ('/brunch/', None), ('/anniversaire/', None),
+            ('/noel-reveillon/', None), ('/zones-livrees/', None), ('/devis-et-tarifs/', None), ('/en/yacht-provisioning/', 'Yachting (EN)'),
+            ('guides', 'Guides'), ('infos', 'Informations'), ('legal', 'Pages légales')]
+PAR_GABARIT = {'GuidePage': 'guides', 'StaticPage': 'infos', 'FaqPage': 'infos', 'GalleryPage': 'infos', 'QuoteFormPage': 'infos', 'LegalPage': 'legal'}
+ORDRE_INFOS = ['/a-propos/', '/faq/', '/galerie/', '/devis/']
 
 
-def _arbre(liste):
-    """Pages dans l'ordre de l'arborescence (parent puis enfants), avec leur profondeur."""
+def _section(p, parents):
+    if p['route'] == '/':
+        return '/'
+    if p['gabarit'] in PAR_GABARIT:
+        return PAR_GABARIT[p['gabarit']]
+    r, vues = p['route'], set()
+    while parents.get(r) not in (None, '/') and r not in vues:  # remonter jusqu'à la page sous l'accueil
+        vues.add(r);r = parents[r]
+    return r
+
+
+def _arbre(liste, rang_lien):
+    """Pages dans l'ordre de navigation (parent puis enfants, fiches produit après les catégories), avec leur profondeur."""
     routes = {p['route'] for p in liste}
     enfants = {}
     for p in liste:
         enfants.setdefault(p['parent'] if p['parent'] in routes and p['parent'] != p['route'] else None, []).append(p)
     ordre = []
 
+    def cle(x):
+        infos = ORDRE_INFOS.index(x['route']) if x['route'] in ORDRE_INFOS else len(ORDRE_INFOS)
+        return (x['gabarit'] == 'ProductPage', infos, rang_lien.get((x['parent'], x['route']), 10 ** 9), x['titre'] or '')
+
     def descendre(parent, niveau):
-        for p in sorted(enfants.get(parent, []), key=lambda x: (x['gabarit'] == 'ProductPage', x['titre'] or '')):
+        for p in sorted(enfants.get(parent, []), key=cle):
             ordre.append({**p, 'niveau': niveau});descendre(p['route'], niveau + 1)
     descendre(None, 0)
     return ordre
@@ -88,21 +108,24 @@ def _arbre(liste):
 def vue(chemin=None):
     toutes = pages(chemin)
     with cerveau.connecter(chemin or cerveau.BASE) as db:
-        silos = dict(db.execute('SELECT id, nom FROM ref_silo').fetchall())
+        rang_lien = {}
+        for i, (d, a) in enumerate(db.execute('SELECT depart, arrivee FROM ref_lien ORDER BY rowid')):
+            rang_lien.setdefault((d, a), i)
+        titres = dict(db.execute("SELECT route, titre FROM ref_page").fetchall())
     for p in toutes:
         p['type'] = TYPES.get(p['gabarit'], p['gabarit'])
         p['a_completer'] = p['etat'] != 'fusionnee' and not (p['textes_complets'] and p['balises_completes'])
     visibles = [p for p in toutes if p['etat'] != 'fusionnee']
+    parents = {p['route']: p['parent'] for p in visibles}
     groupes = {}
     for p in visibles:
-        cle = 'produits' if p['gabarit'] == 'ProductPage' else (p['silo'] or 'general')
-        groupes.setdefault(cle, []).append(p)
-    noms = {**silos, 'general': 'Pages générales', 'produits': 'Fiches produit', 'devis': 'Tarifs et devis', 'yachting': 'Yachting (EN)'}
-    rang = {k: i for i, k in enumerate(ORDRE_SILOS)}
-    ordre = sorted(groupes, key=lambda k: (rang.get(k, len(rang)), noms.get(k, k)))
+        groupes.setdefault(_section(p, parents), []).append(p)
+    rang = {k: i for i, (k, _n) in enumerate(SECTIONS)}
+    noms = {k: n or titres.get(k, k) for k, n in SECTIONS}
+    ordre = sorted(groupes, key=lambda k: (rang.get(k, len(rang)), titres.get(k, k)))
     compte = {e: sum(p['etat'] == e for p in toutes) for e in ('en_ligne', 'retiree', 'fusionnee', 'en_attente')}
     compte['a_completer'] = sum(p['a_completer'] and p['etat'] == 'en_ligne' for p in toutes)
-    return {'groupes': [(noms.get(k, k), _arbre(groupes[k])) for k in ordre], 'fusionnees': [p for p in toutes if p['etat'] == 'fusionnee'],
+    return {'groupes': [(noms.get(k) or titres.get(k, k), _arbre(groupes[k], rang_lien)) for k in ordre], 'fusionnees': [p for p in toutes if p['etat'] == 'fusionnee'],
             'compte': compte, 'produits': produits(chemin), 'mise_en_ligne': derniere_mise_en_ligne()}
 
 

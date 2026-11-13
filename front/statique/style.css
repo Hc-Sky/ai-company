@@ -1998,7 +1998,8 @@ body.carte-plein-ecran { overflow: hidden; }
 .sb-interrupteur input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .sb-interrupteur input:focus-visible + .sb-glissiere { outline: 2px solid var(--accent); outline-offset: 2px; }
 .sb-vide { padding: 20px; text-align: center; }
-.sb-fixe { cursor: default; color: var(--texte-pale); justify-content: flex-start; padding-left: 48px; }
+.sb-fixe { box-sizing: border-box; cursor: default; color: var(--texte-pale); justify-content: flex-start; padding-left: 48px; }
+.sb-interrupteur-bouton { box-sizing: border-box; }
 @media (max-width: 800px) { .sb-ligne { grid-template-columns: minmax(0, 1fr) auto; } .sb-type, .sb-signaux { display: none; } }
 /* Plateaux */
 .sb-plateaux { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr)); gap: 12px; align-items: start; }
