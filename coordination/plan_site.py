@@ -48,7 +48,8 @@ def export(chemin=None):
         porte = _herite(lignes, route, 'porte') or portes_silo.get(p['silo']) or 'Support'
         phase = _herite(lignes, route, 'phase') or 'Phase 1'
         # Publication : une page optionnelle attend sa validation ; une décision « plus_tard » la garde hors du lancement.
-        publication = 'apres_validation' if p['optionnelle'] else (p.get('publication') or 'lancement')
+        # Une décision « publication » (back-office du site) prime, même sur une page optionnelle.
+        publication = p.get('publication') or ('apres_validation' if p['optionnelle'] else 'lancement')
         pages.append({**{c: p.get(c) for c in CHAMPS}, 'niveau': p['niveau'] or ('Accueil' if route == '/' else 'Page'),
                       'porte': porte, 'phase': phase, 'optionnelle': bool(p['optionnelle']), 'publication': publication, 'au_lancement': publication == 'lancement',
                       **({'contenu': contenus[route]} if route in contenus else {})})

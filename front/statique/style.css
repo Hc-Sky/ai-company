@@ -1951,3 +1951,20 @@ body.carte-plein-ecran { overflow: hidden; }
 .corbeille-raison .icone { flex: none; width: 14px; height: 14px; margin-top: 2px; }
 .corbeille-galerie { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
 .corbeille-galerie code.meta { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+/* ---------- Back-office du site ---------- */
+.site-entete { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; flex-wrap: wrap; margin-bottom: 18px; }
+.site-entete h2 { margin: 0 0 6px; }
+.site-entete form { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; max-width: 320px; text-align: right; }
+.site-groupe { margin-bottom: 16px; }
+.site-silo { margin: 0; font-size: 15px; display: flex; gap: 10px; align-items: baseline; background: var(--surface-douce); cursor: default; }
+details.site-groupe > summary { cursor: pointer; list-style: none; }
+.site-ligne code { font-size: 12px; }
+.site-actions { display: flex; gap: 6px; align-items: center; }
+.site-actions form { margin: 0; }
+.site-produit { display: grid; grid-template-columns: 1.4fr .7fr .9fr .6fr; gap: 10px 14px; align-items: end; }
+.site-composition { grid-column: 1 / -2; }
+.site-produit-actions { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding-bottom: 2px; }
+.site-interrupteur { display: flex; gap: 8px; align-items: center; font-weight: 500; }
+@media (max-width: 900px) { .site-produit { grid-template-columns: 1fr 1fr; } .site-composition { grid-column: 1 / -1; } }
+.site-edition { max-width: 980px; }

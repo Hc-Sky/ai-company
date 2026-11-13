@@ -60,6 +60,13 @@ def decider(genre, cle_decision, valeur, note='', chemin=cerveau.BASE):
                    (genre, cle_decision, json.dumps(valeur, ensure_ascii=False), date.today().isoformat(), note))
 
 
+def retirer_decision(genre, cle_decision, chemin=cerveau.BASE):
+    """Annule une décision (ex. rouvrir une page fusionnée) ; la prochaine reconstruction revient à l'état sans elle."""
+    with cerveau.connecter(chemin) as db:
+        db.execute(TABLE_DECISION)
+        return db.execute('DELETE FROM decision WHERE genre=? AND cle=?', (genre, cle_decision)).rowcount
+
+
 def decisions(db, genre):
     return {r['cle']: (json.loads(r['valeur']), r['decide_le']) for r in db.execute('SELECT cle, valeur, decide_le FROM decision WHERE genre=?', (genre,))}
 
@@ -575,6 +582,16 @@ def _produits(db, bilan):
     for cle_decision, (valeur, decide_le) in decisions(db, 'photo_produit').items():
         if not db.execute('UPDATE ref_produit SET photo=?, provenance=provenance || ? WHERE id=?', (valeur['photo'], f' decision:photo_produit:{decide_le}', cle_decision)).rowcount:
             anomalies.append(('photo pour un produit inconnu', cle_decision, f"photo_produit du {decide_le} : {valeur['photo']}"))
+    # Décision « produit » (back-office du site, 13 novembre 2026) : nom, prix TTC, quantité, convives, composition corrigés ;
+    # « en_ligne » faux retire le plateau du site (cartes et fiche). Le catalogue brut reste intact.
+    for pid, (v, decide_le) in decisions(db, 'produit').items():
+        if not db.execute('SELECT 1 FROM ref_produit WHERE id=?', (pid,)).fetchone():
+            anomalies.append(('décision sur un produit inconnu', pid, f'produit du {decide_le}'));continue
+        if v.get('en_ligne') is False:
+            db.execute('DELETE FROM ref_produit WHERE id=?', (pid,));continue
+        for champ in ('nom', 'prix_ttc', 'quantite', 'convives', 'composition'):
+            if champ in v and v[champ] not in (None, ''):
+                db.execute(f'UPDATE ref_produit SET {champ}=?, provenance=provenance || ? WHERE id=?', (v[champ], f' decision:produit:{decide_le}', pid))
     for (pid,) in db.execute('SELECT id FROM ref_produit WHERE photo IS NULL'):
         anomalies.append(('produit sans photo', pid, 'aucune décision photo_produit'))
     for (pid,) in db.execute('SELECT id FROM ref_produit WHERE prix_ttc IS NULL'):
