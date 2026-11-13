@@ -147,6 +147,7 @@ def construire(chemin=cerveau.BASE):
         _liens(db, architecture, prov_json, bilan)
         _creations(db, bilan)
         _mots_cles(db, bilan)
+        _fusions(db, bilan)
         _concurrence(db, bilan)
         _audit(db, bilan)
         _regles(db, bilan)
@@ -337,6 +338,42 @@ def pertinence(cle_mot, place):
     if mots & GENERAL:
         return 'hors_sujet', 'vocabulaire trop général'
     return 'hors_sujet', 'aucun mot du métier'
+
+
+def _fusions(db, bilan):
+    """Décisions « fusion » (13 novembre 2026) : une page qui répète la recherche d'une autre (« plat de charcuterie » et
+    « plateau de charcuterie ») ou sans produit derrière (« planche apéro bois ») est absorbée par sa page principale.
+    Elle passe au statut « fusionnee » (hors du site), son mot-clé devient une variante de la page principale, les liens
+    qui la visaient visent la page principale, ses enfants y sont rattachés. Une cible inconnue ou une boucle : anomalie."""
+    fusions = {route(k): route(v['dans']) for k, (v, _d) in decisions(db, 'fusion').items() if isinstance(v, dict) and v.get('dans')}
+    dates = {route(k): d for k, (_v, d) in decisions(db, 'fusion').items()}
+
+    def cible(r):
+        vues = [r]
+        while r in fusions:
+            r = fusions[r]
+            if r in vues:
+                return None
+            vues.append(r)
+        return r
+    faites, anomalies = 0, []
+    for r in sorted(fusions):
+        dans = cible(r)
+        page = db.execute('SELECT statut, provenance FROM ref_page WHERE route=?', (r,)).fetchone()
+        if not page or not dans or not db.execute("SELECT 1 FROM ref_page WHERE route=? AND statut='a_construire'", (dans,)).fetchone():
+            anomalies.append(('fusion impossible', r, f"décision du {dates[r]} : page ou cible absente des pages à construire, ou boucle"));continue
+        prov = json.loads(page['provenance']) + [f'decision:fusion:{dates[r]}:{dans}']
+        db.execute("UPDATE ref_page SET statut='fusionnee', provenance=? WHERE route=?", (json.dumps(prov), r))
+        db.execute('UPDATE ref_page SET parent=? WHERE parent=?', (dans, r))
+        db.execute("UPDATE ref_placement SET route=?, emplacement='variante (page fusionnée)', motif=? WHERE route=?", (dans, f'absorbée depuis {r}', r))
+        db.execute('UPDATE ref_lien SET arrivee=?, ancre=(SELECT titre FROM ref_page WHERE route=?) WHERE arrivee=?', (dans, dans, r))  # ancre = titre de la cible
+        db.execute('DELETE FROM ref_lien WHERE depart=?', (r,))
+        faites += 1
+    # Liens devenus inutiles : une page vers elle-même, ou deux fois le même lien au même emplacement.
+    db.execute('DELETE FROM ref_lien WHERE depart=arrivee')
+    db.execute('DELETE FROM ref_lien WHERE rowid NOT IN (SELECT min(rowid) FROM ref_lien GROUP BY depart, arrivee, emplacement)')
+    db.executemany('INSERT INTO ref_anomalie VALUES(?,?,?)', anomalies)
+    bilan['fusions'] = faites
 
 
 def _appliquer_variantes(db):

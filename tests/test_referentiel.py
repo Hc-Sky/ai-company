@@ -178,6 +178,21 @@ class CatalogueTests(unittest.TestCase):
         self.assertEqual(db.execute("SELECT count(*) FROM ref_lien WHERE depart='/plateaux-aperitifs/' AND emplacement=?", (r.EMPLACEMENT_FICHES,)).fetchone()[0], 2)
         self.assertFalse(db.execute("SELECT 1 FROM ref_anomalie WHERE cle LIKE '/plateaux-aperitifs/l%'").fetchone())
 
+    def test_fusion_absorbe_la_page_et_ses_liens(self):
+        r.decider('fusion', '/plateaux-aperitifs/planche-charcuterie-apero/', {'dans': '/plateaux-aperitifs/'}, chemin=self.base)
+        r.decider('fusion', '/boucle-a/', {'dans': '/boucle-b/'}, chemin=self.base);r.decider('fusion', '/boucle-b/', {'dans': '/boucle-a/'}, chemin=self.base)
+        bilan = r.construire(self.base);db = sqlite3.connect(self.base)
+        self.assertEqual(bilan['fusions'], 1)
+        self.assertEqual(db.execute("SELECT statut FROM ref_page WHERE route='/plateaux-aperitifs/planche-charcuterie-apero/'").fetchone()[0], 'fusionnee')
+        self.assertFalse(db.execute("SELECT 1 FROM ref_placement WHERE route='/plateaux-aperitifs/planche-charcuterie-apero/'").fetchone())
+        self.assertFalse(db.execute("SELECT 1 FROM ref_lien WHERE arrivee='/plateaux-aperitifs/planche-charcuterie-apero/' OR depart='/plateaux-aperitifs/planche-charcuterie-apero/'").fetchone())
+        self.assertFalse(db.execute("SELECT 1 FROM ref_lien WHERE depart=arrivee").fetchone())
+        self.assertEqual({k for (k,) in db.execute("SELECT cle FROM ref_anomalie WHERE genre='fusion impossible'")}, {'/boucle-a/', '/boucle-b/'})
+        from coordination import plan_site, outils_seo
+        with patch.object(outils_seo, 'redirections_a_prevoir', return_value=[]):
+            routes = {p['route'] for p in plan_site.export(self.base)['pages']}
+        self.assertNotIn('/plateaux-aperitifs/planche-charcuterie-apero/', routes);self.assertIn('/plateaux-aperitifs/', routes)
+
     def test_catalogue_absent_signale_sans_bloquer(self):
         tmp = TemporaryDirectory();self.addCleanup(tmp.cleanup);d = Path(tmp.name);src = d / 'donnees';(src / 'architecture').mkdir(parents=True)
         (src / 'LBT_plan_du_site_data.xlsx').write_bytes(classeur({'Pages': PAGES, 'Mots-clés intégrés': MOTS, 'Liens': LIENS, 'Haut de gamme': HAUT}))
