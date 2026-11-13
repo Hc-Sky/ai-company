@@ -1,14 +1,48 @@
 {% extends "base.html" %}
 {% from "_macros.html" import icone %}
-{% block titre %}{% if page_site %}{{ page_site.titre }}{% elif nouvelle %}{{ 'Nouvel article' if nouvelle.genre == 'article' else 'Nouvelle page' }}{% else %}Site{% endif %}{% endblock %}
+{% block titre %}{% if page_site %}{{ page_site.titre }}{% elif nouvelle %}{{ 'Nouvel article' if nouvelle.genre == 'article' else 'Nouvelle page' }}{% elif corrections is not none %}Corrections proposées{% else %}Site{% endif %}{% endblock %}
 {% block sous_titre %}{% if page_site %}{{ page_site.type }} · <code>{{ page_site.route }}</code>{% else %}Le site de La Belle Table : ses pages, ses plateaux, son contrôle avant publication.{% endif %}{% endblock %}
 {% block largeur %}large{% endblock %}
 {% block scripts %}<script src="/statique/site.js" defer></script>{% endblock %}
 {% block contenu %}
 {% if erreur_site %}<p class="commentaire erreur">{{ icone("warning-circle") }}<span>{{ erreur_site }}</span></p>{% endif %}
 
+{# ------------------------------------------------------------------ Corrections : avant / après #}
+{% if corrections is not none %}
+<a class="sb-retour" href="/site?onglet=a_completer">{{ icone("caret-left") }}<span>Retour aux pages</span></a>
+{% if not corrections or not corrections.pages %}
+<section class="carte sb-carte"><p>Aucune correction en attente.</p>
+  <form method="post" action="/site/corrections/preparer" hx-boost="false"><button class="btn btn-secondaire" type="submit">{{ icone("sparkle") }}<span>Chercher les textes à revoir</span></button></form></section>
+{% else %}
+<form method="post" action="/site/corrections/valider" hx-boost="false" class="sb-corrections">
+  <div class="sb-corrections-barre carte">
+    <p><strong>{{ corrections.pages|length }} page(s)</strong> · « commande en ligne » remplacée par la commande par téléphone ou sur devis. <span class="aide">Barré : retiré · surligné : ajouté. Décochez une page pour la laisser telle quelle.</span></p>
+    <button class="btn btn-primaire" type="submit">{{ icone("check") }}<span>Valider la sélection</span></button>
+  </div>
+  {% for pr in corrections.pages %}
+  <section class="carte sb-correction">
+    <header class="sb-correction-tete">
+      <label class="sb-coche"><input type="checkbox" name="route" value="{{ pr.route }}"{% if pr.champs %} checked{% else %} disabled{% endif %}><strong>{{ pr.titre }}</strong></label>
+      <span class="aide">{{ pr.type }} · <code>{{ pr.route }}</code></span>
+      <a class="pousser btn btn-fantome btn-petit" href="/site/page?route={{ pr.route|urlencode }}">{{ icone("pencil-simple-line") }}<span>Retoucher à la main</span></a>
+    </header>
+    {% if pr.a_la_main %}<p class="commentaire">{{ icone("warning-circle") }}<span>À reprendre à la main : {{ pr.a_la_main|join(", ") }}.</span></p>{% endif %}
+    {% for ch in pr.champs %}
+    <div class="sb-ecart">
+      <p class="sb-etiquette">{{ ch.nom }}</p>
+      <div class="sb-ecart-colonnes">
+        <div class="sb-avant"><span class="sb-ecart-titre">Avant</span><p>{{ ch.gauche|safe }}</p></div>
+        <div class="sb-apres"><span class="sb-ecart-titre">Après</span><p>{{ ch.droite|safe }}</p></div>
+      </div>
+    </div>
+    {% endfor %}
+  </section>
+  {% endfor %}
+</form>
+{% endif %}
+
 {# ------------------------------------------------------------------ Création #}
-{% if nouvelle %}
+{% elif nouvelle %}
 <form class="carte sb-carte sb-nouvelle" method="post" action="/site/nouvelle" hx-boost="false">
   <a class="sb-retour" href="/site">{{ icone("caret-left") }}<span>Toutes les pages</span></a>
   <div class="segments" role="radiogroup" aria-label="Type">
@@ -160,6 +194,12 @@
     <a class="btn btn-primaire btn-petit" href="/site/nouvelle">{{ icone("plus") }}<span>Nouvelle page</span></a>
   </span>
 </div>
+{% if vue_onglet == 'a_completer' %}
+<div class="carte sb-corrections-appel">
+  <span>{{ icone("sparkle") }} Les pages marquées « à revoir » parlent encore de commande en ligne. Préparez des corrections et relisez l'avant / après avant de valider.</span>
+  <form method="post" action="/site/corrections/preparer" hx-boost="false"><button class="btn btn-primaire btn-petit" type="submit">Préparer les corrections</button></form>
+</div>
+{% endif %}
 {% for nom, liste in site.groupes %}
 {% if vue_onglet == 'publiees' %}{% set lignes = liste|selectattr("etat", "equalto", "en_ligne")|list %}
 {% elif vue_onglet == 'a_completer' %}{% set lignes = liste|selectattr("etat", "equalto", "en_ligne")|selectattr("a_completer")|list %}

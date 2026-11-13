@@ -109,6 +109,24 @@ class SitePilotageLot2Tests(SitePilotageTests):
         self.assertEqual([a['champ'] for a in p['alertes']], ['Description dans Google'])
         self.assertTrue(next(x for x in s.pages(self.base) if x['route'] == route)['alertes'])
 
+    def test_corrections_avant_apres(self):
+        self.assertEqual(s.corriger('Commandez en ligne ou demandez un devis.'), 'Commandez par téléphone ou demandez un devis.')
+        self.assertEqual(s.corriger('La commande en ligne est accessible 24 h/24.'), 'La commande est accessible 24 h/24.')
+        self.assertEqual(s.corriger('Commandez en ligne avant minuit.'), 'Commandez avant minuit.')
+        self.assertEqual(s.corriger('Traiteur Antibes : commande en ligne | La Belle Table'), 'Traiteur Antibes : livraison et devis | La Belle Table')
+        gauche, droite = s.ecart('Commandez en ligne ou demandez un devis.', 'Commandez par téléphone ou demandez un devis.')
+        self.assertIn('<del>en ligne</del>', gauche);self.assertIn('<ins>par téléphone</ins>', droite)
+        route = '/plateaux-aperitifs/'
+        s.enregistrer_page(route, {'description': 'Commandez en ligne avant minuit.', 'chapo': 'Un chapô <b>.', 'bloc': [], 'texte': [], 'faq': ''}, self.base)
+        with patch.object(s, 'CORRECTIONS', self.base.parent / 'corrections.json'):
+            props = s.preparer_corrections(self.base)
+            self.assertEqual([p['route'] for p in props], [route])
+            self.assertEqual(s.page(route, self.base)['description'], 'Commandez en ligne avant minuit.')  # rien n'est appliqué avant validation
+            faites, ignorees = s.valider_corrections([route], self.base)
+            self.assertEqual((faites, ignorees), ([route], []))
+            self.assertEqual(s.page(route, self.base)['description'], 'Commandez avant minuit.')
+            self.assertEqual(s.corrections()['pages'], [])
+
     def test_photo_d_un_plateau(self):
         import os, struct, zlib
 

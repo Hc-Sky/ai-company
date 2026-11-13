@@ -607,7 +607,7 @@ def page_site(request:Request,onglet:str='pages'):
     try:site=site_pilotage.vue()
     except Exception as exc:erreur_site=type(exc).__name__+' : '+str(exc)[:200]
     onglet=onglet if onglet in {'publiees','a_completer','non_publiees','plateaux','fusionnees'} else 'publiees'
-    return rendre(request,'site.html','/site',site=site,erreur_site=erreur_site,page_site=None,onglet=onglet,nouvelle=None)
+    return rendre(request,'site.html','/site',site=site,erreur_site=erreur_site,page_site=None,onglet=onglet,nouvelle=None,corrections=None)
 
 
 @router.get('/site/photo/{pid}.webp')
@@ -624,7 +624,7 @@ def page_site_edition(request:Request,route:str='/'):
     from coordination import site_pilotage
     try:p=site_pilotage.page(route)
     except ValueError as exc:return retour('/site',erreur=str(exc))
-    return rendre(request,'site.html','/site',site=None,erreur_site=None,page_site=p,onglet='publiees',nouvelle=None)
+    return rendre(request,'site.html','/site',site=None,erreur_site=None,page_site=p,onglet='publiees',nouvelle=None,corrections=None)
 
 
 @router.get('/site/nouvelle')
@@ -632,7 +632,7 @@ def page_site_nouvelle(request:Request,genre:str='page'):
     from coordination import site_pilotage
     try:parents=site_pilotage.parents_possibles()
     except Exception as exc:return retour('/site',erreur=type(exc).__name__+' : '+str(exc)[:200])
-    return rendre(request,'site.html','/site',site=None,erreur_site=None,page_site=None,onglet='publiees',nouvelle={'genre':'article' if genre=='article' else 'page','parents':parents})
+    return rendre(request,'site.html','/site',site=None,erreur_site=None,page_site=None,onglet='publiees',nouvelle={'genre':'article' if genre=='article' else 'page','parents':parents},corrections=None)
 
 
 @router.post('/site/nouvelle',dependencies=[Depends(garde)])
@@ -653,6 +653,29 @@ async def changer_photo_site(request:Request,pid:str):
     try:await run_in_threadpool(site_pilotage.changer_photo,pid,fichier.filename,contenu)
     except (OSError,ValueError) as exc:return retour('/site?onglet=plateaux',erreur=str(exc)[:300])
     return retour('/site?onglet=plateaux',info='Photo enregistrée : le relief 3D se recalcule en arrière-plan (quelques minutes), le site garde l’ancienne d’ici là.')
+
+
+@router.get('/site/corrections')
+def page_site_corrections(request:Request):
+    from coordination import site_pilotage
+    return rendre(request,'site.html','/site',site=None,erreur_site=None,page_site=None,onglet='a_completer',nouvelle=None,corrections=site_pilotage.corrections())
+
+
+@router.post('/site/corrections/preparer',dependencies=[Depends(garde)])
+async def preparer_corrections_site():
+    from coordination import site_pilotage
+    props=await run_in_threadpool(site_pilotage.preparer_corrections)
+    return retour('/site/corrections',info=f'{len(props)} page(s) : relisez l’avant / après, puis validez. Rien n’est encore modifié.')
+
+
+@router.post('/site/corrections/valider',dependencies=[Depends(garde)])
+async def valider_corrections_site(request:Request):
+    from coordination import site_pilotage
+    valeurs=await champs(request)
+    try:faites,ignorees=await run_in_threadpool(site_pilotage.valider_corrections,valeurs.get('route',[]))
+    except (OSError,ValueError) as exc:return retour('/site/corrections',erreur=str(exc)[:300])
+    message=f'{len(faites)} page(s) corrigée(s).'+(f' {len(ignorees)} ignorée(s) : modifiées depuis la proposition.' if ignorees else '')
+    return retour('/site/corrections',info=message)
 
 
 @router.post('/site/page',dependencies=[Depends(garde)])
