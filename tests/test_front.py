@@ -357,3 +357,19 @@ class FrontTests(unittest.TestCase):
     def test_ancien_portail_toujours_servi(self):
         self.assertEqual(self.client.get('/atelier').status_code,200)
         self.assertEqual(self.client.get('/atelier/bibliotheque').status_code,200)
+
+
+class SiteFrontTests(unittest.TestCase):
+    setUp=FrontTests.setUp;post=FrontTests.post
+
+    def test_back_office_du_site(self):
+        from coordination import site_pilotage
+        vue={'groupes':[('plateaux',[{'route':'/plateaux-aperitifs/','titre':'Plateaux <b>','gabarit':'PillarPage','etat':'en_ligne','textes_complets':True,'balises_completes':True}])],
+             'fusionnees':[],'compte':{'en_ligne':1,'retiree':0,'fusionnee':0,'en_attente':0},'a_ecrire':0,'produits':[],'mise_en_ligne':None}
+        with patch.object(site_pilotage,'vue',return_value=vue):
+            page=self.client.get('/site');self.assertEqual(page.status_code,200);self.assertIn('Plateaux &lt;b&gt;',page.text);self.assertIn('Mettre en ligne',page.text)
+        with patch.object(site_pilotage,'retirer') as retirer:
+            rep=self.post('/site/retirer',route='/plateaux-aperitifs/');self.assertEqual(rep.status_code,303);retirer.assert_called_once_with('/plateaux-aperitifs/')
+        self.assertEqual(self.post('/site/supprimer',route='/').status_code,404)
+        self.assertEqual(TestClient(m.app,base_url='http://127.0.0.1:8012').post('/site/retirer',data={'route':'/'}).status_code,403)  # sans origine : refusé
+
