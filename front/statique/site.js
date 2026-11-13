@@ -32,6 +32,17 @@
       const cible = document.querySelector(`[data-apercu-cible="${champ.dataset.apercu}"]`);
       if (cible) champ.addEventListener("input", () => { cible.textContent = champ.value; });
     });
+    const titre = document.querySelector("[data-adresse]"), apercu = document.querySelector("[data-adresse-apercu]");
+    if (titre && apercu && !titre.dataset.branche) {
+      titre.dataset.branche = "1";
+      const form = titre.form, parent = form.querySelector("select[name=parent]");
+      const maj = () => {
+        const slug = titre.value.replace(/[’'‘`]/g, " ").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 70);
+        const article = form.querySelector("input[name=genre]:checked")?.value === "article";
+        apercu.textContent = slug ? (article ? `/guides/${slug}/` : `${parent ? parent.value : "/"}${slug}/`) : "—";
+      };
+      form.addEventListener("input", maj); form.addEventListener("change", maj); maj();
+    }
     const form = document.querySelector("[data-garde-modifs]");
     if (form && !form.dataset.branche) {
       form.dataset.branche = "1"; let modifie = false;

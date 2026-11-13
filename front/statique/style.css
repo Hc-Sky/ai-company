@@ -2033,3 +2033,16 @@ body.carte-plein-ecran { overflow: hidden; }
 .sb-etat-ligne { display: flex; justify-content: space-between; align-items: center; font-size: 13.5px; }
 .sb-modifs { margin: 0; color: var(--attente); text-align: center; }
 @media (max-width: 1000px) { .sb-editeur { grid-template-columns: 1fr; } .sb-collant { position: static; } }
+.sb-barre-actions { display: flex; align-items: center; gap: 10px; }
+.sb-nouvelle { max-width: 760px; }
+.sb-nouvelle:has(input[value="article"]:checked) .sb-si-page { display: none; }
+.sb-alertes { background: var(--attente-doux); color: var(--texte); margin: 0; }
+.sb-alertes ul { margin: 6px 0 0; padding-left: 18px; font-size: 13px; }
+.sb-alertes em { font-style: normal; font-weight: 600; }
+.sb-plateau-etats { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.sb-photo { display: flex; align-items: flex-end; gap: 12px; padding: 12px 14px 14px; border-top: 1px dashed var(--bordure); }
+.sb-photo .champ { flex: 1; }
+.sb-photo input[type=file] { font-size: 13px; }
+.sb-plateau[open] { grid-column: 1 / -1; }
+.sb-photo input[type=file]::file-selector-button { margin-right: 10px; padding: 6px 12px; border: 1px solid var(--bordure-forte); border-radius: 8px; background: var(--surface); color: var(--texte); font: inherit; font-size: 13px; cursor: pointer; }
+.sb-photo input[type=file]::file-selector-button:hover { background: var(--surface-douce); }

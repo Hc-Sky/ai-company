@@ -82,5 +82,59 @@ class SitePilotageTests(unittest.TestCase):
         self.assertTrue(res['ok']);self.assertIn('Aucune erreur.', res['resume']);self.assertEqual(s.derniere_mise_en_ligne()['ok'], True)
 
 
+class SitePilotageLot2Tests(SitePilotageTests):
+    """Création de pages et d'articles, textes à revoir, photo d'un plateau (13 novembre 2026)."""
+    test_retirer_puis_publier = test_modifier_une_page = test_plateau_corrige_puis_retire = None
+    test_publier_une_page_optionnelle = test_rouvrir_une_page_fusionnee = test_mise_en_ligne_rend_le_resultat_de_la_recette = None
+
+    def test_creer_une_page_puis_un_article(self):
+        route = s.creer_page('page', 'Plateau pot de départ', '/plateaux-aperitifs/', 'plateau pot de depart', self.base)
+        self.assertEqual(route, '/plateaux-aperitifs/plateau-pot-de-depart/')
+        self.assertEqual(self.etat(route), 'retiree');self.assertNotIn(route, self.routes_publiees())  # non publiée à la création
+        plan = json.loads(self.plan.read_text())
+        self.assertTrue(any(l['depart'] == '/plateaux-aperitifs/' and l['arrivee'] == route and l['ancre'] == 'Plateau pot de départ' for l in plan['liens']))
+        s.publier(route, self.base);self.assertIn(route, self.routes_publiees())
+        with self.assertRaises(ValueError):
+            s.creer_page('page', 'Plateau pot de départ', '/plateaux-aperitifs/', chemin=self.base)  # adresse déjà prise
+        with self.assertRaises(ValueError):
+            s.creer_page('page', 'Une page', '/inconnue/', chemin=self.base)
+        article = s.creer_page('article', 'Réussir un brunch d’été', chemin=self.base)
+        self.assertEqual(article, '/guides/reussir-un-brunch-d-ete/')
+        self.assertEqual(s.page(article, self.base)['gabarit'], 'GuidePage')
+
+    def test_textes_a_revoir(self):
+        route = '/plateaux-aperitifs/'
+        s.enregistrer_page(route, {'description': 'Commandez en ligne avant minuit.', 'chapo': 'Un chapô.', 'bloc': [], 'texte': [], 'faq': ''}, self.base)
+        p = s.page(route, self.base)
+        self.assertEqual([a['champ'] for a in p['alertes']], ['Description dans Google'])
+        self.assertTrue(next(x for x in s.pages(self.base) if x['route'] == route)['alertes'])
+
+    def test_photo_d_un_plateau(self):
+        import os, struct, zlib
+
+        def png(l, h):  # PNG valide, bruit (incompressible : assez lourd)
+            brut = b''.join(b'\x00' + os.urandom(l * 3) for _ in range(h))
+            bloc = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d))
+            return b'\x89PNG\r\n\x1a\n' + bloc(b'IHDR', struct.pack('>IIBBBBB', l, h, 8, 2, 0, 0, 0)) + bloc(b'IDAT', zlib.compress(brut)) + bloc(b'IEND', b'')
+        self.assertEqual(s.dimensions(png(900, 1200)), (900, 1200))
+        with patch.object(s, 'DONNEES_LBT', self.base.parent / 'lbt'), patch.object(s, 'RELIEF', self.base.parent / 'relief'):
+            with self.assertRaises(ValueError):
+                s.changer_photo('le-jardin-a-partager', 'photo.gif', b'x' * 30000, self.base, lancer=False)
+            with self.assertRaises(ValueError):
+                s.changer_photo('le-jardin-a-partager', 'p.png', png(400, 400), self.base, lancer=False)
+            bonne = png(900, 1200)
+            relatif = s.changer_photo('le-jardin-a-partager', 'Jardin.PNG', bonne, self.base, lancer=False)
+            self.assertTrue((self.base.parent / 'lbt' / relatif).is_file())
+            jardin = next(p for p in json.loads(self.plan.read_text())['produits'] if p['id'] == 'le-jardin-a-partager')
+            self.assertEqual(jardin['photo'], relatif)
+            appels = []
+
+            class Ok:
+                returncode, stdout, stderr = 0, '', ''
+            self.assertTrue(s.calculer_relief('le-jardin-a-partager', Path('x.png'), executer=lambda cmd, **k: appels.append(cmd[1]) or Ok()))
+            self.assertEqual([Path(a).name for a in appels], ['analyser.py', 'decouper.py', 'calques.py', 'publier.py'])
+            self.assertEqual(s.etat_relief('le-jardin-a-partager')['statut'], 'fait')
+
+
 if __name__ == '__main__':
     unittest.main()
