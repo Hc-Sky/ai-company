@@ -622,8 +622,13 @@ def photo_plateau_site(request:Request,pid:str):
 @router.get('/site/page')
 def page_site_edition(request:Request,route:str='/'):
     from coordination import site_pilotage
+    from coordination import apercu_site,plan_site
     try:p=site_pilotage.page(route)
     except ValueError as exc:return retour('/site',erreur=str(exc))
+    plan=plan_site.export()
+    for x in plan['pages']:  # une page non publiée s'affiche quand même dans son propre aperçu
+        if x['route']==p['route']:x.update(au_lancement=True,publication='lancement')
+    p['apercu']=apercu_site.cle_plan('actuel',plan)
     return rendre(request,'site.html','/site',site=None,erreur_site=None,page_site=p,onglet='publiees',nouvelle=None,corrections=None)
 
 
