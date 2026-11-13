@@ -2115,3 +2115,26 @@ body.carte-plein-ecran { overflow: hidden; }
 .sb-apercu-tete { flex-wrap: wrap; }
 .sb-champ-vise { animation: sb-vise 1.2s ease-out 2; }
 @keyframes sb-vise { 0% { box-shadow: 0 0 0 6px rgba(113,60,245,.45); } 100% { box-shadow: 0 0 0 3px rgba(113,60,245,0); } }
+/* Éditeur centré sur la page */
+.ep { display: flex; flex-direction: column; gap: 12px; }
+.ep-barre { position: sticky; top: 12px; z-index: 6; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 10px 14px; background: var(--verre); backdrop-filter: blur(8px); }
+.ep-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ep-nombre { font-variant-numeric: tabular-nums; }
+.ep-corps { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 12px; align-items: start; }
+.ep-page { position: relative; height: calc(100vh - 210px); min-height: 520px; overflow: hidden; background: #f3eee6; }
+.ep-page iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: top left; background: #fff; }
+.ep-panneau { position: sticky; top: 84px; max-height: calc(100vh - 210px); overflow: auto; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; }
+.ep-panneau [data-vue] { display: flex; flex-direction: column; gap: 12px; }
+.ep-panneau [data-vue][hidden] { display: none; }
+.ep-titre { margin: 0; font-size: 15px; font-weight: 650; }
+.ep-vide .aide { margin: 0; }
+.ep-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ep-genre { width: 100%; }
+.ep-genre .segment span { padding: 5px 9px; font-size: 12.5px; }
+.ep-boutons { display: flex; flex-wrap: wrap; gap: 6px; }
+.ep-danger { color: var(--danger); }
+.ep-alertes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.ep-alertes .sb-alerte-lien { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border: 1px solid var(--bordure); border-radius: 8px; font-size: 13.5px; }
+.ep-alertes em { font-style: normal; font-weight: 600; }
+.ep-alertes-bouton .compteur { margin-left: 4px; }
+@media (max-width: 1100px) { .ep-corps { grid-template-columns: 1fr; } .ep-panneau { position: static; max-height: none; } }

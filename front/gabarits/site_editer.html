@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icone %}
+{% set p = page_site %}
+{% block titre %}{{ p.titre }}{% endblock %}
+{% block sous_titre %}{{ p.type }} · <code>{{ p.route }}</code>{% endblock %}
+{% block largeur %}large{% endblock %}
+{% block scripts %}<script src="/statique/apercu-pont.js" defer></script><script src="/statique/site.js" defer></script>{% endblock %}
+{% block contenu %}
+{# Éditeur centré sur la page : la page en grand, un clic sur un texte ouvre le panneau de droite sur ce bloc, la page change
+   en direct. Les champs envoyés à l'enregistrement sont ceux du formulaire (cachés), tenus à jour par le panneau. #}
+<form class="ep" method="post" action="/site/page" hx-boost="false" data-editeur-page data-garde-modifs
+      data-alertes="{{ p.alertes|tojson|forceescape }}" data-gabarit="{{ p.gabarit }}">
+  <input type="hidden" name="route" value="{{ p.route }}">
+  <input type="hidden" name="titre" value="{{ p.titre or '' }}" data-valeur="titre">
+  <input type="hidden" name="h1" value="{{ p.h1 or '' }}" data-valeur="h1">
+  <input type="hidden" name="title" value="{{ p.title or '' }}" data-valeur="title">
+  <textarea name="description" hidden data-valeur="description">{{ p.description or '' }}</textarea>
+  <textarea name="chapo" hidden data-valeur="chapo">{{ p.chapo }}</textarea>
+  {% for t in p.textes %}<input type="hidden" name="bloc" value="{{ t.titre }}"><textarea name="texte" hidden data-valeur="texte:{{ t.titre }}">{{ t.texte }}</textarea>{% endfor %}
+  {% if p.avec_faq %}<textarea name="faq" hidden data-valeur="faq">{{ p.faq }}</textarea>{% endif %}
+
+  <div class="ep-barre carte">
+    <a class="sb-retour" href="/site">{{ icone("caret-left") }}<span>Pages</span></a>
+    {% if p.etat == "en_ligne" %}<span class="statut statut-valide">Publiée</span>{% elif p.etat == "retiree" %}<span class="statut statut-neutre">Masquée</span>{% else %}<span class="statut statut-attente">Non publiée</span>{% endif %}
+    <div class="segments" role="radiogroup" aria-label="Affichage">
+      <label class="segment"><input type="radio" name="_largeur" value="1280" checked><span>Ordinateur</span></label>
+      <label class="segment"><input type="radio" name="_largeur" value="390"><span>Téléphone</span></label>
+    </div>
+    <button class="btn btn-secondaire btn-petit" type="button" data-ouvrir="google">{{ icone("loupe") }}<span>Google et menus</span></button>
+    {% if p.alertes %}<button class="btn btn-secondaire btn-petit ep-alertes-bouton" type="button" data-ouvrir="alertes">{{ icone("warning-circle") }}<span>À revoir</span><span class="compteur compteur-alerte">{{ p.alertes|length }}</span></button>{% endif %}
+    <span class="pousser ep-actions">
+      <a class="btn btn-fantome btn-petit" href="/site/page/formulaire?route={{ p.route|urlencode }}">Formulaire</a>
+      <a class="btn btn-fantome btn-petit" href="http://127.0.0.1:4321{{ p.route }}" target="_blank" rel="noopener">Voir la page ↗</a>
+      <button class="btn btn-fantome btn-petit" type="button" data-annuler hidden>Annuler</button>
+      <button class="btn btn-primaire btn-petit" type="submit" data-enregistrer>{{ icone("check") }}<span>Enregistrer</span><span class="ep-nombre" data-nombre></span></button>
+    </span>
+  </div>
+
+  <div class="ep-corps">
+    <div class="ep-page carte" data-apercu-zone>
+      {% if p.route == '/' %}<iframe data-apercu-page data-anime sandbox="allow-scripts" src="/site/apercu/{{ p.apercu }}/?scripts=1" title="La page"></iframe>
+      {% else %}<iframe data-apercu-page sandbox="allow-same-origin" src="/site/apercu/{{ p.apercu }}{{ p.route }}" title="La page"></iframe>{% endif %}
+      <p class="aide sb-apercu-attente" data-apercu-attente>Préparation de la page… (quelques secondes la première fois)</p>
+    </div>
+    <aside class="ep-panneau carte" data-panneau aria-live="polite">
+      <div class="ep-vide" data-vue="vide">
+        <p class="ep-titre">Cliquez sur un texte de la page</p>
+        <p class="aide">Titre, introduction, paragraphe, intertitre ou question : il s'ouvre ici, et la page change pendant que vous écrivez.</p>
+        <p class="aide">Ce qui ne se voit pas dans la page (titre et description dans Google, nom dans les menus) : bouton « Google et menus ».</p>
+        {% if p.gabarit in ("ProductPage", "LegalPage") %}<p class="commentaire">{{ icone("info") }}<span>{% if p.gabarit == "ProductPage" %}Le contenu d'une fiche produit vient du plateau : <a href="/site?onglet=plateaux">modifier le plateau</a>.{% else %}Texte juridique fourni par La Belle Table.{% endif %}</span></p>{% endif %}
+      </div>
+      <div data-vue="edition" hidden></div>
+      <div data-vue="google" hidden>
+        <p class="ep-titre">Google et menus</p>
+        <label class="champ">Nom dans les menus et les liens<input data-lie="titre" maxlength="80" data-compteur="40"><span class="aide">Court et naturel ; le mot-clé reste dans le titre de la page.</span></label>
+        <label class="champ">Titre dans Google<input data-lie="title" maxlength="80" data-compteur="60" data-apercu="titre"></label>
+        <label class="champ">Description dans Google<textarea data-lie="description" rows="4" maxlength="220" data-compteur="155" data-apercu="description"></textarea></label>
+        <div class="sb-google">
+          <span class="sb-google-url">labelle-table.com{% if p.route != '/' %} › {{ p.route.strip('/').replace('/', ' › ') }}{% endif %}</span>
+          <span class="sb-google-titre" data-apercu-cible="titre"></span>
+          <span class="sb-google-desc" data-apercu-cible="description"></span>
+        </div>
+      </div>
+      <div data-vue="alertes" hidden>
+        <p class="ep-titre">À revoir dans cette page</p>
+        <ol class="ep-alertes">{% for a in p.alertes %}<li><button type="button" class="sb-alerte-lien" data-alerte="{{ loop.index0 }}"><em>{{ a.champ }}</em> — {{ a.raison }}<span class="aide">« {{ a.extrait }} »</span></button></li>{% endfor %}</ol>
+      </div>
+    </aside>
+  </div>
+</form>
+{% endblock %}

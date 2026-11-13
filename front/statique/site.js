@@ -49,7 +49,7 @@
       const note = form.querySelector("[data-modifs]");
       form.addEventListener("input", e => { if ((e.target.name || "").startsWith("_")) return; modifie = true; if (note) note.hidden = false; });
       form.addEventListener("submit", () => { modifie = false; });
-      window.addEventListener("beforeunload", e => { if (modifie) { e.preventDefault(); e.returnValue = ""; } });
+      window.addEventListener("beforeunload", e => { if (modifie && !form.dataset.libre) { e.preventDefault(); e.returnValue = ""; } });
     }
   }
   /* Comparaison avant / après : la liste des changements pilote les deux cadres de la vraie page (à l'échelle, défilement
@@ -123,7 +123,7 @@
      affiche en direct ; une alerte → le champ, sur la phrase, et l'endroit dans la page. Le travail sur la page est fait
      par apercu-pont.js : directement sur un cadre lisible, ou par messages pour l'accueil (cadre isolé, animé). */
   function editeur() {
-    const cadre = document.querySelector("[data-apercu-page]"); if (!cadre || cadre.dataset.branche || !window.LBTPont) return; cadre.dataset.branche = "1";
+    const cadre = document.querySelector("[data-apercu-page]"); if (!cadre || cadre.closest("[data-editeur-page]") || cadre.dataset.branche || !window.LBTPont) return; cadre.dataset.branche = "1";
     const zone = document.querySelector("[data-apercu-zone]"), note = document.querySelector("[data-apercu-note]");
     const noteBase = note ? note.textContent : "", relais = cadre.hasAttribute("data-anime");
     let largeur = 390, pret = false, actif = null;
@@ -205,6 +205,144 @@
     document.querySelectorAll("input[name=_largeur]").forEach(r => r.addEventListener("change", () => { largeur = Number(r.value); echelle(); }));
     addEventListener("resize", echelle); echelle();
   }
+  /* Éditeur centré sur la page. La page en grand ; un clic sur un texte ouvre ce bloc dans le panneau de droite ; chaque
+     frappe met à jour le champ caché du formulaire (même enregistrement qu'avant) et la page, via apercu-pont.js. */
+  function editeurPage() {
+    const form = document.querySelector("[data-editeur-page]"); if (!form || form.dataset.branche || !window.LBTPont) return; form.dataset.branche = "1";
+    const cadre = form.querySelector("[data-apercu-page]"), zone = form.querySelector("[data-apercu-zone]"), relais = cadre.hasAttribute("data-anime");
+    const panneau = form.querySelector("[data-panneau]"), vues = {}; panneau.querySelectorAll("[data-vue]").forEach(v => { vues[v.dataset.vue] = v; });
+    const valeurs = {}; form.querySelectorAll("[data-valeur]").forEach(c => { valeurs[c.dataset.valeur] = c; });
+    const initial = Object.fromEntries(Object.entries(valeurs).map(([k, c]) => [k, c.value]));
+    const alertes = JSON.parse(form.dataset.alertes || "[]");
+    let largeur = 1280, pret = false, choix = null;
+    const el = (nom, attrs, texte) => { const n = document.createElement(nom); Object.entries(attrs || {}).forEach(([k, v]) => { if (k === "class") n.className = v; else n.setAttribute(k, v); }); if (texte != null) n.textContent = texte; return n; };
+
+    // ---- Markdown d'un texte ⇄ blocs ; questions ⇄ liste
+    const lire = md => {
+      const liste = [];
+      for (const brut of md.split(/\n\s*\n/)) {
+        let para = []; const vider = () => { if (para.length) liste.push({ k: "p", t: para.join(" ") }); para = []; };
+        for (const l of brut.split("\n").map(x => x.trim()).filter(Boolean)) {
+          if (l.startsWith("## ")) { vider(); liste.push({ k: "h", t: l.slice(3) }); }
+          else if (/^[-*] /.test(l)) { vider(); liste.push({ k: "li", t: l.slice(2) }); }
+          else para.push(l);
+        }
+        vider();
+      }
+      return liste;
+    };
+    const ecrire = liste => liste.map((b, i) => (b.k === "h" ? "## " + b.t : b.k === "li" ? "- " + b.t : b.t) + (i < liste.length - 1 ? (b.k === "li" && liste[i + 1].k === "li" ? "\n" : "\n\n") : "")).join("");
+    const lireFaq = t => [...t.matchAll(/^Q\s*:\s*(.*)\n\s*R\s*:\s*(.*)$/gm)].map(m => ({ q: m[1], r: m[2] }));
+    const ecrireFaq = l => l.map(x => `Q : ${x.q}\nR : ${x.r}`).join("\n\n");
+
+    // ---- La page
+    const echelle = () => {
+      const haut = largeur < 600 ? 844 : 860, k = Math.min(1, zone.clientWidth / largeur, relais ? zone.clientHeight / haut : 1);
+      Object.assign(cadre.style, { width: largeur + "px", height: (relais ? haut : zone.clientHeight / k) + "px", transform: `scale(${k})`, left: Math.max(0, (zone.clientWidth - largeur * k) / 2) + "px" });
+    };
+    const agir = (type, cle, contenu) => {
+      if (!pret) return;
+      if (relais) return cadre.contentWindow.postMessage(type === "montrer" ? { type, cle, index: contenu } : { type, cle, valeur: contenu }, "*");
+      return type === "montrer" ? LBTPont.montrer(cadre.contentDocument, cadre.contentWindow, cle, null, contenu) : LBTPont.rendre(cadre.contentDocument, cle, contenu);
+    };
+    const changer = (cle, valeur) => {  // champ caché + page + compteur de modifications
+      valeurs[cle].value = valeur; agir("rendre", cle, valeur); compter();
+      form.dispatchEvent(new Event("input"));
+    };
+    const compter = () => {
+      const n = Object.keys(valeurs).filter(k => valeurs[k].value !== initial[k]).length;
+      const nb = form.querySelector("[data-nombre]"); nb.textContent = n ? ` (${n})` : "";
+      form.querySelector("[data-annuler]").hidden = !n;
+    };
+
+    // ---- Le panneau
+    const afficher = nom => Object.entries(vues).forEach(([k, v]) => { v.hidden = k !== nom; });
+    const compteur = (champ, max) => { const c = el("span", { class: "sb-compteur" }); const maj = () => { c.textContent = `${champ.value.length} / ${max}`; c.classList.toggle("sb-trop", champ.value.length > max); }; champ.addEventListener("input", maj); maj(); return c; };
+    const nav = (n, i, aller) => {
+      const d = el("div", { class: "ep-nav" });
+      const a = el("button", { type: "button", class: "btn btn-fantome btn-petit" }, "‹ Précédent"); a.disabled = i <= 0; a.onclick = () => aller(i - 1);
+      const b = el("button", { type: "button", class: "btn btn-fantome btn-petit" }, "Suivant ›"); b.disabled = i >= n - 1; b.onclick = () => aller(i + 1);
+      d.append(a, el("span", { class: "aide" }, `${i + 1} / ${n}`), b); return d;
+    };
+    function ouvrir(cle, index, phrase) {
+      if (!valeurs[cle]) return;
+      choix = { cle, index: index || 0 }; const v = vues.edition; v.replaceChildren(); afficher("edition");
+      const nomTexte = cle.startsWith("texte:") ? cle.slice(6) : null;
+      if (cle === "h1" || cle === "chapo") {
+        v.append(el("p", { class: "ep-titre" }, cle === "h1" ? "Titre de la page (H1)" : "Introduction (chapô)"));
+        const champ = el(cle === "h1" ? "input" : "textarea", cle === "h1" ? { maxlength: "120" } : { rows: "6" }); champ.value = valeurs[cle].value;
+        champ.addEventListener("input", () => changer(cle, champ.value));
+        v.append(champ, compteur(champ, cle === "h1" ? 70 : 320)); agir("montrer", cle, null); champ.focus(); selectionner(champ, phrase);
+      } else if (nomTexte) {
+        const liste = lire(valeurs[cle].value); if (!liste.length) liste.push({ k: "p", t: "" });
+        const i = Math.min(Math.max(0, choix.index), liste.length - 1); choix.index = i; const b = liste[i];
+        v.append(el("p", { class: "ep-titre" }, `Texte « ${nomTexte} »`), nav(liste.length, i, j => ouvrir(cle, j)));
+        const genre = el("div", { class: "segments ep-genre", role: "radiogroup", "aria-label": "Type de bloc" });
+        [["p", "Paragraphe"], ["h", "Intertitre"], ["li", "Élément de liste"]].forEach(([k, l]) => {
+          const lab = el("label", { class: "segment" }), r = el("input", { type: "radio", name: "_genre" }); r.checked = b.k === k;
+          r.onchange = () => { liste[i].k = k; changer(cle, ecrire(liste)); ouvrir(cle, i); }; lab.append(r, el("span", null, l)); genre.append(lab);
+        });
+        const champ = el("textarea", { rows: b.k === "h" ? "2" : "9" }); champ.value = b.t;
+        champ.addEventListener("input", () => { liste[i].t = champ.value.replace(/\n+/g, " "); changer(cle, ecrire(liste)); agir("montrer", cle, i); });
+        const actions = el("div", { class: "ep-boutons" });
+        const ajout = (k, l) => { const bt = el("button", { type: "button", class: "btn btn-secondaire btn-petit" }, l); bt.onclick = () => { liste.splice(i + 1, 0, { k, t: k === "h" ? "Nouvel intertitre" : "Nouveau paragraphe." }); changer(cle, ecrire(liste)); ouvrir(cle, i + 1); }; return bt; };
+        const suppr = el("button", { type: "button", class: "btn btn-fantome btn-petit ep-danger" }, "Supprimer ce bloc");
+        suppr.onclick = () => { if (liste.length <= 1) return; liste.splice(i, 1); changer(cle, ecrire(liste)); ouvrir(cle, Math.max(0, i - 1)); };
+        actions.append(ajout("p", "+ Paragraphe après"), ajout("h", "+ Intertitre après"), suppr);
+        v.append(genre, champ, actions, el("p", { class: "aide" }, "Lien : [texte du lien](/adresse/) · gras : **texte**."));
+        agir("montrer", cle, i); champ.focus(); selectionner(champ, phrase);
+      } else if (cle === "faq") {
+        const liste = lireFaq(valeurs.faq.value); if (!liste.length) liste.push({ q: "", r: "" });
+        const i = Math.min(Math.max(0, choix.index), liste.length - 1); choix.index = i;
+        v.append(el("p", { class: "ep-titre" }, "Question fréquente"), nav(liste.length, i, j => ouvrir("faq", j)));
+        const q = el("input", { maxlength: "160" }); q.value = liste[i].q; const r = el("textarea", { rows: "7" }); r.value = liste[i].r;
+        const maj = () => { liste[i] = { q: q.value.replace(/\n+/g, " "), r: r.value.replace(/\n+/g, " ") }; changer("faq", ecrireFaq(liste)); agir("montrer", "faq", i); };
+        q.addEventListener("input", maj); r.addEventListener("input", maj);
+        const lq = el("label", { class: "champ" }, "Question"); lq.append(q); const lr = el("label", { class: "champ" }, "Réponse"); lr.append(r);
+        const actions = el("div", { class: "ep-boutons" });
+        const ajout = el("button", { type: "button", class: "btn btn-secondaire btn-petit" }, "+ Question après");
+        ajout.onclick = () => { liste.splice(i + 1, 0, { q: "Nouvelle question ?", r: "Sa réponse." }); changer("faq", ecrireFaq(liste)); ouvrir("faq", i + 1); };
+        const suppr = el("button", { type: "button", class: "btn btn-fantome btn-petit ep-danger" }, "Supprimer la question");
+        suppr.onclick = () => { if (liste.length <= 1) return; liste.splice(i, 1); changer("faq", ecrireFaq(liste)); ouvrir("faq", Math.max(0, i - 1)); };
+        actions.append(ajout, suppr); v.append(lq, lr, actions);
+        agir("montrer", "faq", i); (phrase && r.value.includes(phrase) ? r : q).focus(); selectionner(phrase && r.value.includes(phrase) ? r : q, phrase);
+      }
+    }
+    const selectionner = (champ, phrase) => { if (!phrase) return; const i = champ.value.indexOf(phrase); if (i >= 0) champ.setSelectionRange(i, i + phrase.length); };
+
+    // ---- Google et menus, alertes
+    panneau.querySelectorAll("[data-lie]").forEach(c => {
+      c.value = valeurs[c.dataset.lie].value; c.dispatchEvent(new Event("input"));
+      c.addEventListener("input", () => { valeurs[c.dataset.lie].value = c.value; compter(); });
+    });
+    form.querySelectorAll("[data-ouvrir]").forEach(b => b.addEventListener("click", () => { choix = null; afficher(b.dataset.ouvrir); }));
+    panneau.querySelectorAll("[data-alerte]").forEach(b => b.addEventListener("click", () => {
+      const a = alertes[Number(b.dataset.alerte)]; if (!a) return;
+      if (a.cle === "title" || a.cle === "description") { afficher("google"); const c = panneau.querySelector(`[data-lie="${a.cle}"]`); c.focus(); selectionner(c, a.phrase); return; }
+      let index = 0;
+      if (a.cle.startsWith("texte:")) index = Math.max(0, lire(valeurs[a.cle].value).findIndex(x => x.t.includes(a.phrase)));
+      if (a.cle === "faq") index = Math.max(0, lireFaq(valeurs.faq.value).findIndex(x => (x.q + " " + x.r).includes(a.phrase)));
+      ouvrir(a.cle, index, a.phrase);
+    }));
+
+    // ---- Clics dans la page, démarrage
+    const clic = c => ouvrir(c.cle, c.index);
+    function demarrer() {
+      if (pret) return; pret = true;
+      const attente = form.querySelector("[data-apercu-attente]"); if (attente) attente.hidden = true;
+      if (!relais) { LBTPont.preparer(cadre.contentDocument); LBTPont.ecouterClics(cadre.contentDocument, clic); }
+    }
+    addEventListener("message", e => {
+      if (!relais || e.source !== cadre.contentWindow || !e.data || !e.data.lbt) return;
+      if (e.data.type === "pret") demarrer(); else if (e.data.type === "clic") clic(e.data);
+    });
+    if (!relais) { if (cadre.contentDocument && cadre.contentDocument.readyState === "complete" && cadre.contentDocument.body && cadre.contentDocument.body.childElementCount) demarrer(); else cadre.addEventListener("load", demarrer); }
+    form.querySelector("[data-annuler]").addEventListener("click", () => { if (confirm("Annuler toutes les modifications non enregistrées ?")) { form.dataset.libre = "1"; location.reload(); } });
+    form.querySelectorAll("input[name=_largeur]").forEach(r => r.addEventListener("change", () => { largeur = Number(r.value); echelle(); }));
+    addEventListener("resize", echelle); echelle();
+  }
+  document.addEventListener("DOMContentLoaded", editeurPage);
+  document.addEventListener("htmx:afterSettle", editeurPage);
   document.addEventListener("DOMContentLoaded", editeur);
   document.addEventListener("htmx:afterSettle", editeur);
   document.addEventListener("DOMContentLoaded", comparer);
