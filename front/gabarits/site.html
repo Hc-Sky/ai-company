@@ -1,98 +1,165 @@
 {% extends "base.html" %}
 {% from "_macros.html" import icone %}
 {% block titre %}{% if page_site %}{{ page_site.titre }}{% else %}Site{% endif %}{% endblock %}
-{% block sous_titre %}{% if page_site %}Modifier la page <code>{{ page_site.route }}</code> : les changements s'appliquent au site local dès l'enregistrement.{% else %}Le site de La Belle Table : pages, plateaux, mise en ligne. Chaque action devient une décision du cerveau ; pas de Git.{% endif %}{% endblock %}
+{% block sous_titre %}{% if page_site %}{{ page_site.type }} · <code>{{ page_site.route }}</code>{% else %}Le site de La Belle Table : ses pages, ses plateaux, son contrôle avant publication.{% endif %}{% endblock %}
 {% block largeur %}large{% endblock %}
+{% block scripts %}<script src="/statique/site.js" defer></script>{% endblock %}
 {% block contenu %}
 {% if erreur_site %}<p class="commentaire erreur">{{ icone("warning-circle") }}<span>{{ erreur_site }}</span></p>{% endif %}
 
+{# ------------------------------------------------------------------ Édition d'une page #}
 {% if page_site %}{% set p = page_site %}
-<p><a href="/site">← Toutes les pages</a> · <a href="http://127.0.0.1:4321{{ p.route }}" target="_blank" rel="noopener">Voir sur le site local ↗</a></p>
-<form class="carte formulaire site-edition" method="post" action="/site/page" hx-boost="false">
+<form class="sb-editeur" method="post" action="/site/page" hx-boost="false" data-garde-modifs>
   <input type="hidden" name="route" value="{{ p.route }}">
-  <div class="champs-ligne">
-    <label class="champ">Nom dans les menus et les liens<input name="titre" value="{{ p.titre or '' }}" maxlength="80"><span class="aide">Libellé naturel ; le mot-clé reste dans le H1 et le title.</span></label>
-    <label class="champ">Titre de la page (H1)<input name="h1" value="{{ p.h1 or '' }}" maxlength="120"></label>
+  <div class="sb-editeur-principal">
+    <a class="sb-retour" href="/site">{{ icone("caret-left") }}<span>Toutes les pages</span></a>
+
+    <section class="carte sb-carte">
+      <h2>Dans Google et les menus</h2>
+      <label class="champ">Nom dans les menus et les liens
+        <input name="titre" value="{{ p.titre or '' }}" maxlength="80" data-compteur="40">
+        <span class="aide">Court et naturel (« Plateaux de fromage »). Le mot-clé reste dans le titre de la page.</span></label>
+      <label class="champ">Titre de la page (H1)<input name="h1" value="{{ p.h1 or '' }}" maxlength="120" data-compteur="70"></label>
+      <label class="champ">Titre dans Google<input name="title" value="{{ p.title or '' }}" maxlength="80" data-compteur="60" data-apercu="titre"></label>
+      <label class="champ">Description dans Google<textarea name="description" rows="3" maxlength="220" data-compteur="155" data-apercu="description">{{ p.description or '' }}</textarea></label>
+    </section>
+
+    {% if p.gabarit not in ("ProductPage", "LegalPage") %}
+    <section class="carte sb-carte">
+      <h2>Contenu de la page</h2>
+      <label class="champ">Introduction (chapô)<textarea name="chapo" rows="3" data-compteur="320">{{ p.chapo }}</textarea></label>
+      {% for t in p.textes %}
+      <label class="champ">{{ t.titre }}<input type="hidden" name="bloc" value="{{ t.titre }}"><textarea class="sb-texte-long" name="texte" rows="14" data-mots>{{ t.texte }}</textarea></label>
+      {% endfor %}
+      {% if p.textes %}<p class="aide">Mise en forme : une ligne vide entre deux paragraphes, <code>## Intertitre</code>, <code>- élément de liste</code>, <code>[texte du lien](/adresse/)</code>.</p>{% endif %}
+    </section>
+    {% if p.avec_faq %}
+    <section class="carte sb-carte">
+      <h2>Questions fréquentes</h2>
+      <label class="champ"><span class="aide">Une question par ligne « Q : … », sa réponse juste en dessous « R : … ».</span><textarea name="faq" rows="10" placeholder="Q : Livrez-vous le dimanche ?&#10;R : Oui, 7 jours sur 7.">{{ p.faq }}</textarea></label>
+    </section>
+    {% endif %}
+    {% else %}
+    <section class="carte sb-carte"><p class="aide">{% if p.gabarit == "ProductPage" %}Le contenu d'une fiche produit vient du plateau : <a href="/site?onglet=plateaux">modifier le plateau</a>.{% else %}Texte juridique fourni par La Belle Table.{% endif %}</p></section>
+    {% endif %}
   </div>
-  <div class="champs-ligne">
-    <label class="champ">Title (Google)<input name="title" value="{{ p.title or '' }}" maxlength="70"><span class="aide">60 caractères environ.</span></label>
-    <label class="champ">Meta description (Google)<textarea name="description" rows="3" maxlength="200">{{ p.description or '' }}</textarea><span class="aide">155 caractères environ.</span></label>
-  </div>
-  {% if p.gabarit not in ("ProductPage", "LegalPage") %}
-  <label class="champ">Chapô<textarea name="chapo" rows="3">{{ p.chapo }}</textarea><span class="aide">L'introduction sous le titre.</span></label>
-  {% for t in p.textes %}
-  <label class="champ">Texte « {{ t.titre }} »<input type="hidden" name="bloc" value="{{ t.titre }}"><textarea name="texte" rows="12">{{ t.texte }}</textarea></label>
-  {% endfor %}
-  {% if p.textes %}<p class="aide">Markdown simple : paragraphes, « ## » pour un intertitre, « - » pour une liste, liens [ancre](/route/).</p>{% endif %}
-  {% if p.avec_faq %}<label class="champ">Questions fréquentes<textarea name="faq" rows="10" placeholder="Q : …&#10;R : …">{{ p.faq }}</textarea><span class="aide">Une question par « Q : … », sa réponse par « R : … ».</span></label>{% endif %}
-  {% else %}<p class="aide">{% if p.gabarit == "ProductPage" %}Les fiches produit tirent leur contenu du catalogue : modifiez le plateau dans la liste des plateaux.{% else %}Texte juridique fourni par La Belle Table.{% endif %}</p>{% endif %}
-  <div class="formulaire-pied"><button class="btn btn-primaire" type="submit">{{ icone("check") }}<span>Enregistrer</span></button></div>
+
+  <aside class="sb-editeur-cote">
+    <div class="carte sb-carte sb-collant">
+      <p class="sb-etiquette">Aperçu dans Google</p>
+      <div class="sb-google">
+        <span class="sb-google-url">labelle-table.com{% if p.route != '/' %} › {{ p.route.strip('/').replace('/', ' › ') }}{% endif %}</span>
+        <span class="sb-google-titre" data-apercu-cible="titre">{{ p.title or p.h1 or p.titre }}</span>
+        <span class="sb-google-desc" data-apercu-cible="description">{{ p.description or '' }}</span>
+      </div>
+      <div class="sb-etat-ligne">
+        <span>{% if p.etat == "en_ligne" %}<span class="statut statut-valide">Publiée</span>{% elif p.etat == "retiree" %}<span class="statut statut-neutre">Masquée</span>{% else %}<span class="statut statut-attente">Non publiée</span>{% endif %}</span>
+        <a href="http://127.0.0.1:4321{{ p.route }}" target="_blank" rel="noopener">Voir la page ↗</a>
+      </div>
+      <button class="btn btn-primaire btn-large" type="submit">{{ icone("check") }}<span>Enregistrer</span></button>
+      <p class="aide sb-modifs" data-modifs hidden>Modifications non enregistrées.</p>
+    </div>
+  </aside>
 </form>
 
+{# ------------------------------------------------------------------ Vue d'ensemble #}
 {% elif site %}{% set c = site.compte %}{% set m = site.mise_en_ligne %}
-<section class="carte bloc site-entete">
-  <div>
-    <h2>{{ c.en_ligne }} pages en ligne</h2>
-    <p class="aide">{{ c.retiree }} retirée(s) · {{ c.fusionnee }} fusionnée(s) dans une page principale · {{ site.a_ecrire }} page(s) en ligne aux textes incomplets.
-    {% if m %}Dernière mise en ligne {{ m.le|depuis }} : {% if m.ok %}recette sans erreur, {{ m.pages }} pages{% else %}<strong>recette en erreur</strong>{% endif %}.{% endif %}</p>
-    {% if m and not m.ok %}<pre class="erreur-code">{{ m.resume|join("\n") }}</pre>{% endif %}
+<section class="sb-resume">
+  <a class="sb-chiffre{% if onglet == 'publiees' %} actif{% endif %}" href="/site?onglet=publiees"><strong>{{ c.en_ligne }}</strong><span>pages publiées</span></a>
+  <a class="sb-chiffre{% if c.a_completer %} sb-alerte{% endif %}{% if onglet == 'a_completer' %} actif{% endif %}" href="/site?onglet=a_completer"><strong>{{ c.a_completer }}</strong><span>à compléter</span></a>
+  <a class="sb-chiffre{% if onglet == 'non_publiees' %} actif{% endif %}" href="/site?onglet=non_publiees"><strong>{{ c.retiree + c.en_attente }}</strong><span>non publiées</span></a>
+  <a class="sb-chiffre{% if onglet == 'plateaux' %} actif{% endif %}" href="/site?onglet=plateaux"><strong>{{ site.produits|selectattr("en_ligne")|list|length }}</strong><span>plateaux en vente</span></a>
+  <div class="sb-controle carte">
+    <div class="sb-controle-texte">
+      <p class="aide">{% if m %}{% if m.ok %}{{ icone("check-circle") }} Dernier contrôle {{ m.le|depuis }} : aucune erreur.{% else %}{{ icone("warning-circle") }} Dernier contrôle {{ m.le|depuis }} : <strong>erreurs</strong>.{% endif %}{% else %}Pas encore contrôlé.{% endif %}</p>
+    </div>
+    <form method="post" action="/site-mise-en-ligne" hx-boost="false">
+      <button class="btn btn-secondaire" type="submit" title="Reconstruit le site avec vos changements et vérifie les règles SEO (liens, titres, pages). Une fois l'hébergement branché, ce bouton publiera aussi le site sur Internet.">{{ icone("check-circle") }}<span>Contrôler le site</span></button>
+    </form>
   </div>
-  <form method="post" action="/site-mise-en-ligne" hx-boost="false">
-    <button class="btn btn-primaire" type="submit">{{ icone("upload-simple") }}<span>Mettre en ligne</span></button>
-    <p class="aide">Construit le site et passe la recette SEO (environ une minute). Déploiement : à brancher avec l'hébergement.</p>
-  </form>
+</section>
+{% if m and not m.ok %}<pre class="erreur-code">{{ m.resume|join("\n") }}</pre>{% endif %}
+
+{% if onglet in ("plateaux",) %}
+{# ---- Plateaux #}
+<section class="sb-plateaux">
+  {% for pr in site.produits %}
+  <details class="carte sb-plateau{% if not pr.en_ligne %} sb-hors-ligne{% endif %}">
+    <summary>
+      <img src="/site/photo/{{ pr.id }}.webp" alt="" width="96" height="128" loading="lazy">
+      <span class="sb-plateau-texte">
+        <strong>{{ pr.nom }}</strong>
+        <span class="sb-prix">{{ ('%.2f'|format(pr.prix_ttc))|replace('.', ',') if pr.prix_ttc is not none else '—' }} € TTC</span>
+        <span class="aide">{{ pr.quantite or '' }}{% if pr.convives %} · {{ pr.convives }} convives{% endif %}</span>
+      </span>
+      <span class="statut {{ 'statut-valide' if pr.en_ligne else 'statut-neutre' }}">{{ 'En vente' if pr.en_ligne else 'Retiré' }}</span>
+      <span class="btn btn-secondaire btn-petit sb-modifier">{{ icone("pencil-simple-line") }}<span>Modifier</span></span>
+    </summary>
+    <form class="sb-plateau-form" method="post" action="/site/produit/{{ pr.id }}" hx-boost="false">
+      <label class="champ">Nom<input name="nom" value="{{ pr.nom or '' }}" maxlength="80"></label>
+      <div class="champs-ligne sb-trois">
+        <label class="champ">Prix TTC (€)<input name="prix_ttc" value="{{ ('%.2f'|format(pr.prix_ttc))|replace('.', ',') if pr.prix_ttc is not none else '' }}" inputmode="decimal" pattern="[0-9]{1,4}([,.][0-9]{1,2})?"></label>
+        <label class="champ">Quantité<input name="quantite" value="{{ pr.quantite or '' }}" maxlength="40"></label>
+        <label class="champ">Convives<input name="convives" value="{{ pr.convives or '' }}" maxlength="20"></label>
+      </div>
+      <label class="champ">Composition<textarea name="composition" rows="3">{{ pr.composition or '' }}</textarea></label>
+      <div class="sb-plateau-pied">
+        <label class="sb-interrupteur"><input type="checkbox" name="en_ligne" value="oui"{% if pr.en_ligne %} checked{% endif %}><span class="sb-glissiere"></span><span>En vente sur le site</span></label>
+        <button class="btn btn-primaire btn-petit" type="submit">{{ icone("check") }}<span>Enregistrer</span></button>
+      </div>
+    </form>
+  </details>
+  {% endfor %}
 </section>
 
-{% for silo, liste in site.groupes %}
-<section class="carte tableau site-groupe">
-  <h3 class="ligne site-silo">{{ silo|capitalize }} <span class="aide">{{ liste|length }} page(s)</span></h3>
-  {% for p in liste %}
-  <div class="ligne ligne-entete site-ligne">
-    <a href="/site/page?route={{ p.route|urlencode }}"><strong>{{ p.titre }}</strong></a>
-    <code class="aide">{{ p.route }}</code>
-    <span class="badge">{{ p.gabarit }}</span>
-    {% if p.etat == "en_ligne" %}<span class="statut statut-valide">En ligne</span>{% elif p.etat == "retiree" %}<span class="statut statut-neutre">Retirée</span>{% else %}<span class="statut statut-attente">En attente</span>{% endif %}
-    {% if not p.textes_complets %}<span class="badge verdict-partiel">textes à écrire</span>{% endif %}
-    {% if not p.balises_completes %}<span class="badge verdict-faux">balises manquantes</span>{% endif %}
-    <span class="pousser site-actions">
+{% elif onglet == "fusionnees" %}
+{# ---- Pages fusionnées #}
+<p class="aide sb-intro">Ces pages répétaient une autre recherche : elles sont absorbées par leur page principale. « Rouvrir » en refait une page à part entière.</p>
+<div class="sb-barre"><label class="champ-compact sb-recherche">{{ icone("loupe") }}<input type="search" placeholder="Chercher une page…" data-filtre aria-label="Chercher une page"></label></div>
+<section class="carte sb-liste">
+  {% for p in site.fusionnees %}
+  <div class="sb-ligne" data-cherche="{{ (p.titre ~ ' ' ~ p.route)|lower }}">
+    <span class="sb-nom"><strong>{{ p.titre }}</strong><code>{{ p.route }}</code></span>
+    <span class="aide">→ {{ p.dans }}</span>
+    <form class="sb-actions" method="post" action="/site/rouvrir" hx-boost="false"><input type="hidden" name="route" value="{{ p.route }}"><input type="hidden" name="retour" value="/site?onglet=fusionnees"><button class="btn btn-fantome btn-petit" type="submit">Rouvrir</button></form>
+  </div>
+  {% endfor %}
+</section>
+
+{% else %}
+{# ---- Pages : publiées, à compléter, non publiées #}
+{% set vue_onglet = onglet %}
+<div class="sb-barre">
+  <label class="champ-compact sb-recherche">{{ icone("loupe") }}<input type="search" placeholder="Chercher une page…" data-filtre aria-label="Chercher une page"></label>
+  <a class="aide" href="/site?onglet=fusionnees">{{ c.fusionnee }} pages fusionnées</a>
+</div>
+{% for nom, liste in site.groupes %}
+{% if vue_onglet == 'publiees' %}{% set lignes = liste|selectattr("etat", "equalto", "en_ligne")|list %}
+{% elif vue_onglet == 'a_completer' %}{% set lignes = liste|selectattr("etat", "equalto", "en_ligne")|selectattr("a_completer")|list %}
+{% else %}{% set lignes = liste|rejectattr("etat", "equalto", "en_ligne")|list %}{% endif %}
+{% if lignes %}
+<section class="carte sb-liste" data-groupe>
+  <h3 class="sb-groupe">{{ nom }} <span>{{ lignes|length }}</span></h3>
+  {% for p in lignes %}
+  <div class="sb-ligne" data-cherche="{{ (p.titre ~ ' ' ~ p.route ~ ' ' ~ p.type)|lower }}" style="--niveau:{{ p.niveau if vue_onglet == 'publiees' else 0 }}">
+    <a class="sb-nom" href="/site/page?route={{ p.route|urlencode }}"><strong>{{ p.titre }}</strong><code>{{ p.route }}</code></a>
+    <span class="sb-type">{{ p.type }}</span>
+    <span class="sb-signaux">{% if p.a_completer %}<span class="badge verdict-partiel" title="{{ 'Textes à écrire' if not p.textes_complets }}{{ ' · ' if not p.textes_complets and not p.balises_completes }}{{ 'Titre ou description Google manquants' if not p.balises_completes }}">à compléter</span>{% endif %}</span>
+    <span class="sb-actions">
+      <a class="btn btn-fantome btn-petit" href="http://127.0.0.1:4321{{ p.route }}" target="_blank" rel="noopener" title="Voir sur le site local" aria-label="Voir {{ p.titre }} sur le site">↗</a>
       <a class="btn btn-secondaire btn-petit" href="/site/page?route={{ p.route|urlencode }}">{{ icone("pencil-simple-line") }}<span>Modifier</span></a>
-      {% if p.route != "/" %}
-      <form method="post" action="/site/{{ 'retirer' if p.etat == 'en_ligne' else 'publier' }}" hx-boost="false"><input type="hidden" name="route" value="{{ p.route }}">
-        <button class="btn btn-petit {{ 'btn-fantome' if p.etat == 'en_ligne' else 'btn-primaire' }}" type="submit">{{ 'Retirer' if p.etat == 'en_ligne' else 'Publier' }}</button></form>
+      {% if p.route == "/" %}<span class="sb-interrupteur sb-interrupteur-bouton sb-fixe" title="L’accueil reste toujours publié">Toujours publiée</span>{% else %}
+      <form method="post" action="/site/{{ 'retirer' if p.etat == 'en_ligne' else 'publier' }}" hx-boost="false"><input type="hidden" name="route" value="{{ p.route }}"><input type="hidden" name="retour" value="/site?onglet={{ vue_onglet }}">
+        <button class="sb-interrupteur sb-interrupteur-bouton" type="submit" role="switch" aria-checked="{{ 'true' if p.etat == 'en_ligne' else 'false' }}" title="{{ 'Masquer la page du site' if p.etat == 'en_ligne' else 'Publier la page' }}"><span class="sb-glissiere"></span><span>{{ 'Publiée' if p.etat == 'en_ligne' else ('Masquée' if p.etat == 'retiree' else 'Non publiée') }}</span></button>
+      </form>
       {% endif %}
     </span>
   </div>
   {% endfor %}
 </section>
-{% endfor %}
-
-{% if site.fusionnees %}
-<details class="carte tableau site-groupe">
-  <summary class="ligne site-silo">Pages fusionnées <span class="aide">{{ site.fusionnees|length }} page(s), absorbées par leur page principale ; « Rouvrir » en refait une page à part entière.</span></summary>
-  {% for p in site.fusionnees %}
-  <div class="ligne ligne-entete site-ligne">
-    <strong>{{ p.titre }}</strong><code class="aide">{{ p.route }}</code><span class="aide">→ {{ p.dans }}</span>
-    <form class="pousser" method="post" action="/site/rouvrir" hx-boost="false"><input type="hidden" name="route" value="{{ p.route }}"><button class="btn btn-fantome btn-petit" type="submit">Rouvrir</button></form>
-  </div>
-  {% endfor %}
-</details>
 {% endif %}
-
-<section class="carte tableau site-groupe" id="produits">
-  <h3 class="ligne site-silo">Plateaux du catalogue <span class="aide">prix TTC, hors livraison ; chaque plateau en ligne a sa fiche</span></h3>
-  {% for pr in site.produits %}
-  <form class="ligne site-produit" method="post" action="/site/produit/{{ pr.id }}" hx-boost="false">
-    <label class="champ">Nom<input name="nom" value="{{ pr.nom or '' }}" maxlength="80"></label>
-    <label class="champ">Prix TTC (€)<input name="prix_ttc" value="{{ '%.2f'|format(pr.prix_ttc)|replace('.', ',') if pr.prix_ttc is not none else '' }}" inputmode="decimal" pattern="[0-9]{1,4}([,.][0-9]{1,2})?"></label>
-    <label class="champ">Quantité<input name="quantite" value="{{ pr.quantite or '' }}" maxlength="40"></label>
-    <label class="champ">Convives<input name="convives" value="{{ pr.convives or '' }}" maxlength="20"></label>
-    <label class="champ site-composition">Composition<textarea name="composition" rows="2">{{ pr.composition or '' }}</textarea></label>
-    <div class="site-produit-actions">
-      <label class="site-interrupteur"><input type="checkbox" name="en_ligne" value="oui"{% if pr.en_ligne %} checked{% endif %}><span>En ligne</span></label>
-      <button class="btn btn-secondaire btn-petit" type="submit">{{ icone("check") }}<span>Enregistrer</span></button>
-    </div>
-  </form>
-  {% endfor %}
-</section>
+{% endfor %}
+<p class="aide sb-vide" data-vide hidden>Aucune page ne correspond.</p>
+{% endif %}
 {% endif %}
 {% endblock %}

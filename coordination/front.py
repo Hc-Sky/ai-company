@@ -600,13 +600,23 @@ def exporter_plan_redaction():
 
 
 @router.get('/site')
-def page_site(request:Request):
+def page_site(request:Request,onglet:str='pages'):
     """Back-office du site : pages (publier, retirer, rouvrir, modifier), plateaux du catalogue, mise en ligne."""
     from coordination import site_pilotage
     site=erreur_site=None
     try:site=site_pilotage.vue()
     except Exception as exc:erreur_site=type(exc).__name__+' : '+str(exc)[:200]
-    return rendre(request,'site.html','/site',site=site,erreur_site=erreur_site,page_site=None)
+    onglet=onglet if onglet in {'publiees','a_completer','non_publiees','plateaux','fusionnees'} else 'publiees'
+    return rendre(request,'site.html','/site',site=site,erreur_site=erreur_site,page_site=None,onglet=onglet)
+
+
+@router.get('/site/photo/{pid}.webp')
+def photo_plateau_site(request:Request,pid:str):
+    from coordination import site_pilotage
+    garde_lecture(request)
+    f=site_pilotage.photo(pid)
+    if not f:raise HTTPException(404)
+    return FileResponse(f,media_type='image/webp',headers={'Cache-Control':'max-age=300'})
 
 
 @router.get('/site/page')
@@ -614,7 +624,7 @@ def page_site_edition(request:Request,route:str='/'):
     from coordination import site_pilotage
     try:p=site_pilotage.page(route)
     except ValueError as exc:return retour('/site',erreur=str(exc))
-    return rendre(request,'site.html','/site',site=None,erreur_site=None,page_site=p)
+    return rendre(request,'site.html','/site',site=None,erreur_site=None,page_site=p,onglet='pages')
 
 
 @router.post('/site/page',dependencies=[Depends(garde)])
@@ -625,7 +635,7 @@ async def enregistrer_page_site(request:Request):
     donnees.update(bloc=valeurs.get('bloc',[]),texte=valeurs.get('texte',[]))
     try:await run_in_threadpool(site_pilotage.enregistrer_page,route,donnees)
     except (OSError,ValueError) as exc:return retour('/site/page?'+urlencode({'route':route}),erreur=str(exc)[:300])
-    return retour('/site/page?'+urlencode({'route':route}),info='Enregistré : le site local est à jour. « Mettre en ligne » pour publier.')
+    return retour('/site/page?'+urlencode({'route':route}),info='Enregistré. Le site local est à jour.')
 
 
 @router.post('/site/{action}',dependencies=[Depends(garde)])
@@ -635,8 +645,8 @@ async def action_page_site(request:Request,action:str):
     valeurs=await champs(request);route=un(valeurs,'route')
     try:await run_in_threadpool(getattr(site_pilotage,action),route)
     except (OSError,ValueError) as exc:return retour('/site',erreur=str(exc)[:300])
-    message={'publier':'Page publiée','retirer':'Page retirée du site','rouvrir':'Page rouverte'}[action]
-    return retour('/site',info=f'{message} : {route}. Le site local est à jour ; « Mettre en ligne » pour publier.')
+    message={'publier':'Page publiée','retirer':'Page masquée','rouvrir':'Page rouverte'}[action]
+    return retour(un(valeurs,'retour') if un(valeurs,'retour').startswith('/site') else '/site',info=f'{message} : {route}.')
 
 
 @router.post('/site/produit/{pid}',dependencies=[Depends(garde)])
@@ -645,8 +655,8 @@ async def enregistrer_produit_site(request:Request,pid:str):
     valeurs=await champs(request)
     donnees={k:un(valeurs,k) for k in ('nom','prix_ttc','quantite','convives','composition','en_ligne')}
     try:await run_in_threadpool(site_pilotage.enregistrer_produit,pid,donnees)
-    except (OSError,ValueError) as exc:return retour('/site#produits',erreur=str(exc)[:300])
-    return retour('/site',info=f"Plateau enregistré : {donnees['nom'] or pid}.")
+    except (OSError,ValueError) as exc:return retour('/site?onglet=plateaux',erreur=str(exc)[:300])
+    return retour('/site?onglet=plateaux',info=f"Plateau enregistré : {donnees['nom'] or pid}.")
 
 
 @router.post('/site-mise-en-ligne',dependencies=[Depends(garde)])
@@ -654,8 +664,8 @@ async def mettre_en_ligne_site():
     from coordination import site_pilotage
     try:r=await run_in_threadpool(site_pilotage.mettre_en_ligne)
     except Exception as exc:return retour('/site',erreur='Mise en ligne impossible : '+type(exc).__name__+' : '+str(exc)[:250])
-    if r['ok']:return retour('/site',info=f"Site construit et contrôlé : {r['pages']} pages, recette sans erreur. Prêt à déployer (hébergement à brancher).")
-    return retour('/site',erreur='La recette a trouvé des erreurs : rien n’est mis en ligne. Détail ci-dessous.')
+    if r['ok']:return retour('/site',info=f"Site contrôlé : {r['pages']} pages publiées, aucune erreur. Il sera mis sur Internet automatiquement une fois l’hébergement branché.")
+    return retour('/site',erreur='Le contrôle a trouvé des erreurs : détail ci-dessous.')
 
 
 @router.get('/agence')
