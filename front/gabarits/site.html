@@ -62,9 +62,9 @@
 {# ------------------------------------------------------------------ Édition d'une page #}
 {% elif page_site %}{% set p = page_site %}
 <form class="sb-editeur" method="post" action="/site/page" hx-boost="false" data-garde-modifs>
-  <input type="hidden" name="route" value="{{ p.route }}">
+  <input type="hidden" name="route" value="{{ p.route }}"><input type="hidden" name="_formulaire" value="1">
   <div class="sb-editeur-principal">
-    <a class="sb-retour" href="/site">{{ icone("caret-left") }}<span>Toutes les pages</span></a>
+    <span class="sb-liens-haut"><a class="sb-retour" href="/site">{{ icone("caret-left") }}<span>Toutes les pages</span></a> · <a class="sb-retour" href="/site/page?route={{ p.route|urlencode }}">Modifier sur la page</a></span>
     {% if p.alertes %}<div class="commentaire sb-alertes">{{ icone("warning-circle") }}<div><strong>À revoir dans cette page</strong><ul>{% for a in p.alertes %}<li><button type="button" class="sb-alerte-lien" data-aller-champ="{{ a.cle }}" data-phrase="{{ a.phrase }}"><em>{{ a.champ }}</em> — {{ a.raison }} : « {{ a.extrait }} »</button></li>{% endfor %}</ul><p class="aide">Cliquez sur une ligne : le champ s'ouvre sur la phrase, et la page montre l'endroit.</p></div></div>{% endif %}
 
     <section class="carte sb-carte">

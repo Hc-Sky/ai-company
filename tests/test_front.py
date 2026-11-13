@@ -375,3 +375,14 @@ class SiteFrontTests(unittest.TestCase):
         self.assertEqual(self.post('/site/supprimer',route='/').status_code,404)
         self.assertEqual(TestClient(m.app,base_url='http://127.0.0.1:8012').post('/site/retirer',data={'route':'/'}).status_code,403)  # sans origine : refusé
 
+    def test_editeur_page_et_formulaire(self):
+        from coordination import site_pilotage,apercu_site,plan_site
+        p={'route':'/brunch/','titre':'Brunch <b>','gabarit':'PillarPage','type':'Pilier','etat':'en_ligne','h1':'H','title':'T','description':'D','chapo':'C',
+           'textes':[{'titre':'Bien choisir','texte':'Un texte.'}],'faq':'Q : q ?\nR : r.','avec_faq':True,'alertes':[]}
+        with patch.object(site_pilotage,'page',return_value=dict(p)),patch.object(plan_site,'export',return_value={'pages':[]}),patch.object(apercu_site,'cle_plan',return_value='actuel-'+'a'*12):
+            visuel=self.client.get('/site/page?route=/brunch/').text
+            self.assertIn('data-editeur-page',visuel);self.assertIn('Cliquez sur un texte de la page',visuel);self.assertIn('Brunch &lt;b&gt;',visuel)
+            self.assertIn('data-valeur="texte:Bien choisir"',visuel)
+            formulaire=self.client.get('/site/page/formulaire?route=/brunch/').text
+            self.assertNotIn('data-editeur-page',formulaire);self.assertIn('name="_formulaire"',formulaire)
+

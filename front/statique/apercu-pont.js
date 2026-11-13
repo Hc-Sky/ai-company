@@ -41,13 +41,21 @@
     return null;
   }
 
-  function montrer(doc, win, cle, avant) {
+  // Le sous-bloc numéro « index » (paragraphe ou question), quand l'éditeur le désigne directement.
+  function sousBlocIndex(doc, cle, index) {
+    const el = bloc(doc, cle); if (!el || index == null) return null;
+    if (cle === "faq") { const d = el.querySelectorAll("details")[index]; if (d) d.open = true; return d || null; }
+    if (cle.startsWith("texte:")) return elementsTexte(el)[index] || null;
+    return null;
+  }
+
+  function montrer(doc, win, cle, avant, index) {
     preparer(doc);
     doc.querySelectorAll("[data-lbt-actif]").forEach(x => x.removeAttribute("data-lbt-actif"));
     doc.querySelectorAll(".lbt-ici").forEach(x => x.classList.remove("lbt-ici"));
     const el = bloc(doc, cle); if (!el) return "absent";
     el.setAttribute("data-lbt-actif", "1");
-    const sb = sousBloc(doc, cle, avant); if (sb) sb.classList.add("lbt-ici");
+    const sb = index != null ? sousBlocIndex(doc, cle, index) : sousBloc(doc, cle, avant); if (sb) sb.classList.add("lbt-ici");
     const cible = sb || el;
     win.scrollTo({ top: cible.getBoundingClientRect().top + win.scrollY - win.innerHeight / 4, behavior: "smooth" });
     return "ok";
@@ -62,15 +70,31 @@
     }
     if (cle === "chapo") { el.textContent = v; return "ok"; }
     if (cle === "faq") {
-      const qr = [...v.matchAll(/^Q\s*:\s*(.+)\n\s*R\s*:\s*(.+)$/gm)], ds = el.querySelectorAll("details");
+      const qr = [...v.matchAll(/^Q\s*:\s*(.+)\n\s*R\s*:\s*(.+)$/gm)];
+      let ds = [...el.querySelectorAll("details")];
+      if (qr.length !== ds.length && ds.length) {  // question ajoutée ou retirée : la liste est refaite sur le modèle de la première
+        const modele = ds[0];
+        ds.forEach((d, i) => { if (i >= qr.length) d.remove(); });
+        for (let i = ds.length; i < qr.length; i++) { const d = modele.cloneNode(true); d.open = true; el.querySelector("details:last-of-type").after(d); }
+        ds = [...el.querySelectorAll("details")];
+      }
       qr.forEach((m, i) => { if (ds[i]) { ds[i].querySelector("summary").textContent = m[1]; ds[i].querySelector("p").textContent = m[2]; } });
-      return qr.length === ds.length ? "ok" : "structure";
+      return "ok";
     }
     if (cle.startsWith("texte:")) {
       const b = blocs(v), els = elementsTexte(el);
-      if (b.length !== els.length) return "structure";
-      b.forEach((x, i) => { els[i].innerHTML = enLigne(x.t); });
-      return "ok";
+      if (b.length === els.length) { b.forEach((x, i) => { els[i].innerHTML = enLigne(x.t); }); return "ok"; }
+      // Paragraphe ou intertitre ajouté ou retiré : le texte est réaffiché simplement (la mise en page exacte, avec ses
+      // parties numérotées, revient à l'enregistrement).
+      const corps = doc.createElement("div"); corps.className = "m-texte acc-texte"; let liste = null;
+      for (const x of b) {
+        if (x.k === "li") { if (!liste) { liste = doc.createElement("ul"); corps.append(liste); } const li = doc.createElement("li"); li.innerHTML = enLigne(x.t); liste.append(li); continue; }
+        liste = null;
+        const n = doc.createElement(x.k === "h" ? "h3" : "p"); if (x.k === "h") n.className = "m-partie-titre"; n.innerHTML = enLigne(x.t); corps.append(n);
+      }
+      el.querySelectorAll(":scope > *:not([data-emplacement])").forEach(x => x.remove());
+      el.prepend(corps);
+      return "structure";
     }
     return "absent";
   }
@@ -115,7 +139,7 @@
     addEventListener("message", e => {
       if (e.origin !== window.LBT_PARENT || e.source !== window.parent) return;
       const d = e.data || {}; let etat = "absent";
-      if (d.type === "montrer") etat = montrer(document, window, String(d.cle || ""), d.avant == null ? null : String(d.avant));
+      if (d.type === "montrer") etat = montrer(document, window, String(d.cle || ""), d.avant == null ? null : String(d.avant), Number.isInteger(d.index) ? d.index : null);
       else if (d.type === "rendre") etat = rendre(document, String(d.cle || ""), String(d.valeur || ""));
       window.parent.postMessage({ lbt: true, type: d.type, cle: d.cle, etat }, window.LBT_PARENT);
     });

@@ -620,7 +620,18 @@ def photo_plateau_site(request:Request,pid:str):
 
 
 @router.get('/site/page')
-def page_site_edition(request:Request,route:str='/'):
+def page_site_edition_visuelle(request:Request,route:str='/'):
+    """Éditeur centré sur la page : on clique sur ce qu'on veut changer, un panneau l'ouvre, la page change en direct."""
+    return page_site_edition(request,route,gabarit='site_editer.html')
+
+
+@router.get('/site/page/formulaire')
+def page_site_formulaire(request:Request,route:str='/'):
+    """L'ancien éditeur en formulaire (toute la page d'un coup), gardé pour les longues réécritures."""
+    return page_site_edition(request,route)
+
+
+def page_site_edition(request:Request,route:str='/',gabarit:str='site.html'):
     from coordination import site_pilotage
     from coordination import apercu_site,plan_site
     try:p=site_pilotage.page(route)
@@ -629,7 +640,7 @@ def page_site_edition(request:Request,route:str='/'):
     for x in plan['pages']:  # une page non publiée s'affiche quand même dans son propre aperçu
         if x['route']==p['route']:x.update(au_lancement=True,publication='lancement')
     p['apercu']=apercu_site.cle_plan('actuel',plan)
-    return rendre(request,'site.html','/site',site=None,erreur_site=None,page_site=p,onglet='publiees',nouvelle=None,corrections=None)
+    return rendre(request,gabarit,'/site',site=None,erreur_site=None,page_site=p,onglet='publiees',nouvelle=None,corrections=None)
 
 
 @router.get('/site/nouvelle')
@@ -734,9 +745,10 @@ async def enregistrer_page_site(request:Request):
     valeurs=await champs(request);route=un(valeurs,'route')
     donnees={k:un(valeurs,k) for k in ('titre','h1','title','description','chapo','faq')}
     donnees.update(bloc=valeurs.get('bloc',[]),texte=valeurs.get('texte',[]))
+    ici=('/site/page/formulaire?' if un(valeurs,'_formulaire') else '/site/page?')+urlencode({'route':route})
     try:await run_in_threadpool(site_pilotage.enregistrer_page,route,donnees)
-    except (OSError,ValueError) as exc:return retour('/site/page?'+urlencode({'route':route}),erreur=str(exc)[:300])
-    return retour('/site/page?'+urlencode({'route':route}),info='Enregistré. Le site local est à jour.')
+    except (OSError,ValueError) as exc:return retour(ici,erreur=str(exc)[:300])
+    return retour(ici,info='Enregistré. Le site local est à jour.')
 
 
 @router.post('/site/{action}',dependencies=[Depends(garde)])
