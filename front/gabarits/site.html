@@ -20,11 +20,14 @@
     <button class="btn btn-primaire" type="submit">{{ icone("check") }}<span>Valider la sélection</span></button>
   </div>
   {% for pr in corrections.pages %}
-  <section class="carte sb-correction">
+  <section class="carte sb-correction" id="{{ pr.route }}">
     <header class="sb-correction-tete">
       <label class="sb-coche"><input type="checkbox" name="route" value="{{ pr.route }}"{% if pr.champs %} checked{% else %} disabled{% endif %}><strong>{{ pr.titre }}</strong></label>
       <span class="aide">{{ pr.type }} · <code>{{ pr.route }}</code></span>
-      <a class="pousser btn btn-fantome btn-petit" href="/site/page?route={{ pr.route|urlencode }}">{{ icone("pencil-simple-line") }}<span>Retoucher à la main</span></a>
+      <span class="pousser sb-actions">
+        <a class="btn btn-secondaire btn-petit" href="/site/corrections/comparer?route={{ pr.route|urlencode }}">{{ icone("images") }}<span>Voir la page avant / après</span></a>
+        <a class="btn btn-fantome btn-petit" href="/site/page?route={{ pr.route|urlencode }}">{{ icone("pencil-simple-line") }}<span>Retoucher à la main</span></a>
+      </span>
     </header>
     {% if pr.a_la_main %}<p class="commentaire">{{ icone("warning-circle") }}<span>À reprendre à la main : {{ pr.a_la_main|join(", ") }}.</span></p>{% endif %}
     {% for ch in pr.champs %}

@@ -76,7 +76,7 @@ def construire(ident, chemin=None, executer=subprocess.run):
     return sortie
 
 
-LIEN_INTERNE = re.compile(r'''(href|src|action)="/(?!/|agence/apercu/)''')
+LIEN_INTERNE = re.compile(r'''(href|src|action)="/(?!/|agence/apercu/|site/apercu/)''')
 
 
 def fichier(ident, chemin_demande):
@@ -142,3 +142,73 @@ def vignette(ident, chemin=None, executer=subprocess.run):
         provisoire.rename(image)
     marque.write_text(attendu)
     return image
+
+
+# ---------------------------------------------------------------------------------------------- Aperçus du back-office
+# Le site entier construit avec un plan donné (avant ou après des corrections), servi sous /site/apercu/<clé>/ : la page
+# telle qu'elle est, et telle qu'elle sera, côte à côte. Même source recopiée, même verrou que les aperçus de l'agence.
+DOSSIER_SITE = Path(__file__).resolve().parents[1] / '.runtime/site/apercus'
+BASE_SITE = '/site/apercu/{}/'
+CLE = re.compile(r'(?:avant|apres)-[0-9a-f]{12}')
+
+
+def cle_plan(sorte, plan):
+    """Clé d'un aperçu : sa sorte et l'empreinte du plan (hors date d'export) ; le plan est gardé pour la construction."""
+    corps = json.dumps({k: v for k, v in plan.items() if k != 'genere_le'}, ensure_ascii=False, sort_keys=True)
+    cle = f"{sorte}-{hashlib.sha256(corps.encode()).hexdigest()[:12]}"
+    DOSSIER_SITE.mkdir(parents=True, exist_ok=True)
+    attente = DOSSIER_SITE / f'{cle}.plan.json'
+    if not (DOSSIER_SITE / cle).is_dir() and not attente.is_file():
+        attente.write_text(json.dumps(plan, ensure_ascii=False))
+    return cle
+
+
+def assurer_plan(cle, executer=subprocess.run):
+    """Construit l'aperçu d'une clé à sa première ouverture (quelques secondes) ; ensuite il est servi tel quel."""
+    if not CLE.fullmatch(cle):
+        raise ValueError('Aperçu invalide.')
+    sortie = DOSSIER_SITE / cle
+    if sortie.is_dir():
+        return sortie
+    agence_seo.PRIVE.mkdir(parents=True, exist_ok=True)
+    with open(agence_seo.PRIVE / 'apercu.lock', 'w') as verrou:
+        fcntl.flock(verrou, fcntl.LOCK_EX)
+        if sortie.is_dir():  # construit pendant l'attente du verrou (les deux cadres arrivent ensemble)
+            return sortie
+        attente = DOSSIER_SITE / f'{cle}.plan.json'
+        if not attente.is_file():
+            raise ValueError('Aperçu expiré : rouvrez la comparaison.')
+        _copier_source()
+        (SOURCE / 'seo').mkdir(exist_ok=True)
+        shutil.copyfile(attente, SOURCE / 'seo/plan.json')
+        provisoire = DOSSIER_SITE / (cle + '.tmp');shutil.rmtree(provisoire, ignore_errors=True)
+        npx = shutil.which('npx') or '/usr/local/bin/npx'
+        env = {**os.environ, 'PATH': os.environ.get('PATH', '') + ':/usr/local/bin:/opt/homebrew/bin', 'ASTRO_TELEMETRY_DISABLED': '1'}
+        fin = executer([npx, 'astro', 'build', '--base', BASE_SITE.format(cle), '--outDir', str(provisoire)], cwd=SOURCE, env=env,
+                       capture_output=True, text=True, timeout=240)
+        if fin.returncode:
+            raise ValueError('Construction de l’aperçu impossible : ' + (fin.stderr or fin.stdout)[-600:])
+        provisoire.rename(sortie);attente.unlink(missing_ok=True)
+    for vieux in sorted((d for d in DOSSIER_SITE.iterdir() if d.is_dir() and CLE.fullmatch(d.name)), key=lambda d: d.stat().st_mtime)[:-6]:
+        shutil.rmtree(vieux, ignore_errors=True)  # on garde les six derniers aperçus
+    return sortie
+
+
+def fichier_plan(cle, chemin_demande):
+    if not CLE.fullmatch(cle):
+        return None
+    racine = (DOSSIER_SITE / cle).resolve();cible = (racine / chemin_demande).resolve()
+    if cible != racine and racine not in cible.parents:
+        return None
+    if cible.is_dir():
+        cible = cible / 'index.html'
+    return (cible, cible.suffix == '.html') if cible.is_file() else None
+
+
+# Fichiers du site cités hors des attributs href/src : fonds CSS « url(/…) », variantes « srcset », images différées « data-bg ».
+RESSOURCE = re.compile(r'(?<=[\s"\'(,])/(?=(?:_astro|accueil|plateaux|polices)/|favicon|logo-|partage)')
+
+
+def html_plan(cle, cible):
+    base = BASE_SITE.format(cle)
+    return RESSOURCE.sub(base, LIEN_INTERNE.sub(lambda m: f'{m.group(1)}="{base}', cible.read_text()))

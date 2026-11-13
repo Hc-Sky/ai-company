@@ -480,11 +480,29 @@ def _champs_page(p):
     return champs
 
 
+_MOT = _re.compile(r"[\w’'-]+|[^\w\s]|\s+")
+
+
+def _operations(avant, apres):
+    """Différences mot à mot (la ponctuation à part) ; deux changements séparés d'un simple espace n'en font qu'un."""
+    a, b = _MOT.findall(avant), _MOT.findall(apres)
+    ops = []
+    for op in _difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        if ops and op[0] != 'equal' and len(ops) >= 2 and ops[-1][0] == 'equal' and ''.join(a[ops[-1][1]:ops[-1][2]]).isspace() and ops[-2][0] != 'equal':
+            espace = ops.pop();prec = ops.pop()
+            ops.append(('replace', prec[1], op[2], prec[3], op[4]))
+        elif ops and op[0] != 'equal' and ops[-1][0] != 'equal':
+            prec = ops.pop();ops.append(('replace', prec[1], op[2], prec[3], op[4]))
+        else:
+            ops.append(op)
+    return a, b, ops
+
+
 def ecart(avant, apres):
     """Avant et après en HTML, mot à mot : retraits barrés d'un côté, ajouts surlignés de l'autre ; le reste abrégé."""
-    a, b = _re.findall(r'\s+|[^\s]+', avant), _re.findall(r'\s+|[^\s]+', apres)
+    a, b, ops = _operations(avant, apres)
     gauche, droite = [], []
-    for op, i1, i2, j1, j2 in _difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+    for op, i1, i2, j1, j2 in ops:
         x, y = _html.escape(''.join(a[i1:i2])), _html.escape(''.join(b[j1:j2]))
         if op == 'equal':
             court = x if len(x) <= 160 else x[:x.rfind(' ', 0, 80) + 1 or 80].rstrip() + ' … ' + x[x.find(' ', len(x) - 80) + 1 or -80:].lstrip()  # coupé entre deux mots
@@ -554,3 +572,63 @@ def valider_corrections(routes, chemin=None):
             c.pop('gauche', None);c.pop('droite', None)
     CORRECTIONS.write_text(json.dumps({**{k: v for k, v in d.items() if k != 'pages'}, 'pages': restantes}, ensure_ascii=False, indent=1))
     return faites, ignorees
+
+
+
+def plan_corrige(plan, props):
+    """Le plan du site avec les corrections proposées appliquées (balises et contenu des pages concernées)."""
+    from coordination import contenus_seo
+    pages_plan = {p['route']: p for p in plan['pages']}
+    for prop in props:
+        p = pages_plan.get(prop['route'])
+        if not p:
+            continue
+        contenu = dict(p.get('contenu') or {})
+        for c in prop['champs']:
+            if c['cle'] in ('title', 'description', 'h1'):
+                p[c['cle']] = c['apres']
+            elif c['cle'] == 'chapo':
+                contenu['chapo'] = c['apres']
+            elif c['cle'] == 'faq':
+                contenu['faq'] = contenus_seo.lire_faq(c['apres'])
+            elif c['cle'].startswith('texte:'):
+                titre = c['cle'][6:]
+                contenu['textes'] = [({**t, 'texte': c['apres']} if t.get('titre') == titre else t) for t in contenu.get('textes', [])]
+        p['contenu'] = contenu
+    return plan
+
+
+def apercu_corrections():
+    """Les deux aperçus à comparer : le site actuel et le site avec toutes les corrections proposées. Rend leurs clés."""
+    from coordination import apercu_site
+    d = corrections()
+    if not d or not d['pages']:
+        raise ValueError('Aucune correction en attente.')
+    avant = plan_site.export()
+    apres = plan_corrige(json.loads(json.dumps(avant)), d['pages'])
+    return apercu_site.cle_plan('avant', avant), apercu_site.cle_plan('apres', apres)
+
+
+def segments(prop):
+    """Passages retirés et ajoutés d'une proposition, chacun avec les mots qui l'entourent (« contexte ») pour ne le repérer
+    qu'à sa place dans la page ; texte brut, sans Markdown. Un retrait sans ajout laisse un repère autour de sa place."""
+    retires, ajoutes, reperes = [], [], []
+    nettoyer = lambda t: ' '.join(_re.sub(r'\[([^\]]+)\]\([^)]*\)', r'\1', t).replace('**', '').split())
+    def autour(mots, i, j, n=8):
+        return nettoyer(''.join(mots[max(0, i - n):j + n])), nettoyer(''.join(mots[i:j]))
+    for c in prop['champs']:
+        a, b, ops = _operations(c['avant'], c['apres'])
+        for op, i1, i2, j1, j2 in ops:
+            if op in ('delete', 'replace'):
+                ctx, t = autour(a, i1, i2)
+                if t.strip(' ,.;:') and t in ctx:
+                    retires.append({'c': ctx, 't': t})
+            if op in ('insert', 'replace'):
+                ctx, t = autour(b, j1, j2)
+                if t.strip(' ,.;:') and t in ctx:
+                    ajoutes.append({'c': ctx, 't': t})
+            elif op == 'delete':
+                ctx, _t = autour(b, j1, j1)
+                if len(ctx) > 6:
+                    reperes.append({'c': ctx, 't': ctx})
+    return {'retires': retires, 'ajoutes': ajoutes, 'reperes': reperes}
