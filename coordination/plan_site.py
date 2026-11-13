@@ -41,6 +41,8 @@ def export(chemin=None):
             contenus = {r['cle']: json.loads(r['valeur']) for r in db.execute("SELECT cle, valeur FROM decision WHERE genre='contenu'")}
         except Exception:  # base sans table des décisions (jeux d'essai anciens)
             contenus = {}
+        produits = [dict(r) for r in db.execute('SELECT id, nom, prix_ttc, quantite, convives, format, composition, photo FROM ref_produit ORDER BY rowid')] \
+            if db.execute("SELECT 1 FROM sqlite_master WHERE name='ref_produit'").fetchone() else []
     pages = []
     for route, p in lignes.items():
         porte = _herite(lignes, route, 'porte') or portes_silo.get(p['silo']) or 'Support'
@@ -57,7 +59,7 @@ def export(chemin=None):
                      'destination_construite': r['destination'] in lignes if r['destination'] else None} for r in outils_seo.redirections_a_prevoir(chemin)]
     return {'genere_le': datetime.now(timezone.utc).isoformat(timespec='seconds'), 'source': "Cerveau SEO de l'Atelier (architecture du 3 novembre 2026 et décisions de l'utilisateur)",
             'pages': pages, 'liens': liens, 'redirections': sorted(redirections, key=lambda r: r['ancienne']),
-            'gabarits': gabarits, 'regles': regles}
+            'gabarits': gabarits, 'regles': regles, 'produits': produits}
 
 
 def resume(plan):

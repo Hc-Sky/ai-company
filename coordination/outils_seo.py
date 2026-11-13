@@ -351,6 +351,15 @@ def ancres_vers(route, chemin=None):
         return _lignes(db, "SELECT ancre, count(*) AS fois FROM ref_lien WHERE arrivee=? GROUP BY ancre ORDER BY fois DESC", normaliser_route(route))
 
 
+def catalogue(chemin=None):
+    """Les plateaux de La Belle Table : nom, prix TTC (affiché sur le site) et HT, quantité, convives, format, composition, photo."""
+    with _db(chemin) as db:
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE name='ref_produit'").fetchone():
+            return {'produits': [], 'remarque': 'catalogue absent du cerveau'}
+        return {'produits': _lignes(db, 'SELECT id, nom, prix_ttc, prix_ht, quantite, convives, format, composition, photo FROM ref_produit ORDER BY rowid'),
+                'remarque': 'Prix affichés TTC sur le site, livraison en sus. Allergènes et régimes : non renseignés (ERP à venir), ne rien affirmer.'}
+
+
 def rechercher(question, limite=8, genre=None, chemin=None):
     """Recherche dans les fiches (pages, mots-clés, règles, gabarits, pages concurrentes) par mots et par sens."""
     from coordination import recherche
@@ -396,7 +405,8 @@ OUTILS = {
     'ancres_vers': (ancres_vers, "Ancres utilisées vers une page et leur répétition."),
     'performances_google': (performances_google, 'Search Console : opportunités (positions 8 à 20), baisses, requêtes nouvelles ou perdues, cannibalisation réelle, pages du plan jamais vues.'),
     'mesures_modifications': (mesures_modifications, 'Effet de chaque modification publiée à J+7, J+14 et J+21.'),
-    'rechercher': (rechercher, 'Recherche libre dans les fiches du cerveau (formulation approximative, sujet, règle) ; genre facultatif : page, mot_cle, regle, gabarit, page_concurrente.'),
+    'catalogue': (catalogue, 'Les plateaux du catalogue de La Belle Table : prix TTC et HT, quantité, convives, format, composition, photo.'),
+    'rechercher': (rechercher, 'Recherche libre dans les fiches du cerveau (formulation approximative, sujet, règle) ; genre facultatif : page, mot_cle, regle, gabarit, page_concurrente, produit.'),
 }
 
 
