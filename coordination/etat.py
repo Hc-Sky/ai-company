@@ -54,14 +54,15 @@ def cerveau_seo(chemin=None, plan_fichier=None):
         nina = {'questions': _une(db, 'SELECT count(*) FROM nina_echange', defaut=0), 'derniere': _une(db, 'SELECT substr(max(debut), 1, 10) FROM nina_echange')}
         gsc = {'lignes': _une(db, 'SELECT count(*) FROM gsc_ligne', defaut=0), 'du': _une(db, 'SELECT min(date) FROM gsc_ligne'), 'au': _une(db, 'SELECT max(date) FROM gsc_ligne')}
         anomalies = _une(db, 'SELECT count(*) FROM ref_anomalie', defaut=0)
+        produits = _une(db, 'SELECT count(*) FROM ref_produit', defaut=0) if _une(db, "SELECT 1 FROM sqlite_master WHERE name='ref_produit'") else 0
     fichier = Path(plan_fichier or plan_site.SORTIE)
     exporte = None
     if fichier.is_file():
         p = json.loads(fichier.read_text())
-        a_jour = all(({k: x.get(k) for k in ('route', 'titre', 'h1', 'title', 'description', 'contenu')} in [{k: y.get(k) for k in ('route', 'titre', 'h1', 'title', 'description', 'contenu')} for y in p['pages']]) for x in lancement)
+        a_jour = all(({k: x.get(k) for k in ('route', 'titre', 'h1', 'title', 'description', 'contenu')} in [{k: y.get(k) for k in ('route', 'titre', 'h1', 'title', 'description', 'contenu')} for y in p['pages']]) for x in lancement) and p.get('produits', []) == plan.get('produits', [])
         exporte = {'genere_le': p.get('genere_le'), 'a_jour': a_jour}
     return {'pages_au_lancement': len(lancement), 'avec_h1': sum(1 for p in lancement if p['h1']), 'avec_title': sum(1 for p in lancement if p['title']),
-            'avec_description': sum(1 for p in lancement if p['description']), 'decisions': decisions, 'derniere_decision': derniere_decision, 'anomalies': anomalies,
+            'avec_description': sum(1 for p in lancement if p['description']), 'decisions': decisions, 'derniere_decision': derniere_decision, 'anomalies': anomalies, 'produits': produits,
             'redaction': {**redaction, 'dernier_lot': lot, 'tokens': tokens}, 'nina': nina, 'search_console': gsc, 'plan_exporte': exporte}
 
 
@@ -94,6 +95,7 @@ def texte(e):
                    '  Décisions : ' + ', '.join(f'{g} {k}' for g, k in c['decisions'].items()) + f" (dernière le {c['derniere_decision']})" + (f" · {c['anomalies']} anomalie(s)" if c['anomalies'] else ''),
                    f"  Rédaction par Nina : {r.get('propose', 0)} à relire, {r.get('a_reprendre', 0)} refusées, {r.get('valide', 0)} validées · dernier lot {r['dernier_lot'] or 'aucun'} · {r['tokens']} tokens",
                    f"  Nina : {c['nina']['questions']} questions posées dans l'Atelier (dernière le {c['nina']['derniere']}) · Search Console : {c['search_console']['lignes']} lignes du {c['search_console']['du']} au {c['search_console']['au']}"]
+        lignes.append(f"  Catalogue : {c['produits']} plateaux" if c.get('produits') else '  Catalogue : absent')
         p = c['plan_exporte']
         lignes.append('  Plan du site : ' + ('jamais exporté' if not p else f"exporté le {p['genere_le'][:16]}, " + ('à jour' if p['a_jour'] else 'en retard sur le cerveau : réexporter')))
     if e['suite']:

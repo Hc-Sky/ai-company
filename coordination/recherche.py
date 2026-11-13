@@ -78,6 +78,12 @@ def _fiches(db):
         fiches.append(('concurrent:' + p['url'], 'page_concurrente', p['url'], p['url'],
                        f"Page concurrente {p['url']} ({p['domaine']}), {p['mots_cles']} mots-clés, trafic estimé {p['trafic']}."
                        + (f" Positions : {', '.join(positions.get(p['url'], [])[:10])}." if positions.get(p['url']) else '')))
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='ref_produit'").fetchone():
+        for p in db.execute('SELECT * FROM ref_produit'):
+            prix = f"{p['prix_ttc']:.2f} € TTC".replace('.', ',') if p['prix_ttc'] is not None else 'prix non renseigné'
+            fiches.append(('produit:' + p['id'], 'produit', p['id'], p['nom'],
+                           f"Plateau « {p['nom']} » du catalogue, {prix}, {p['quantite'] or 'quantité non renseignée'}, {p['convives'] or '?'} convives."
+                           + (f" Composition : {p['composition']}" if p['composition'] else '')))
     return fiches
 
 

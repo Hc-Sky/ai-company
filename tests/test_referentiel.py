@@ -125,3 +125,59 @@ class ConstructionTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+CATALOGUE = (ligne(1, 'LA BELLE TABLE | Carte entreprises') + ligne(3, 'Format 38 × 28 × 5,5 cm • 5 à 6 convives')
+             + ligne(5, 'Plateau', 'Prix HT', 'Prix TTC', 'Poids net / pièces', 'Convives', 'Composition proposée')
+             + ligne(6, 'Le Jardin à Partager', '59', '64.9', 'Environ 1,75 kg', '5 à 6', 'Carottes  multicolores, radis.')
+             + ligne(7, 'L’Apéritif du Marché', '79', '86.9', 'Environ 1,73 kg', '5 à 6', 'Mortadelle.'))
+COMMISSIONS = ligne(1, 'Plateau', 'Prix HT', 'Commission HT') + ligne(2, 'Le Jardin à Partager', '59', '8.85')
+
+
+class CatalogueTests(unittest.TestCase):
+    def setUp(self):
+        tmp = TemporaryDirectory();self.addCleanup(tmp.cleanup);d = Path(tmp.name);src = d / 'donnees';(src / 'architecture').mkdir(parents=True)
+        (src / 'LBT_plan_du_site_data.xlsx').write_bytes(classeur({'Pages': PAGES, 'Mots-clés intégrés': MOTS, 'Liens': LIENS, 'Haut de gamme': HAUT}))
+        (src / 'architecture/site-architecture.json').write_text(json.dumps(ARCHI, ensure_ascii=False));(src / 'architecture/SITE-ARCHITECTURE.md').write_text(MD)
+        (src / 'catalogue').mkdir();(src / 'catalogue' / r.CATALOGUE).write_bytes(classeur({'Catalogue': CATALOGUE, 'Commissions': COMMISSIONS}))
+        patcher = patch.multiple(c, ARCHIVE=d / 'archive', ROOT=d);patcher.start();self.addCleanup(patcher.stop)
+        self.base = d / 'cerveau.sqlite';c.importer_dossier(src, self.base)
+        r.decider('photo_produit', 'le-jardin-a-partager', {'photo': 'catalogue/photos/Legumes.png'}, chemin=self.base)
+        r.decider('photo_produit', 'plateau-disparu', {'photo': 'x.png'}, chemin=self.base)
+        self.bilan = r.construire(self.base);self.db = sqlite3.connect(self.base)
+
+    def test_plateaux_lus_sous_l_entete_avec_format_et_provenance(self):
+        self.assertEqual(self.bilan['produits'], 2)
+        jardin = self.db.execute("SELECT nom, prix_ttc, prix_ht, quantite, convives, format, composition, photo, provenance FROM ref_produit WHERE id='le-jardin-a-partager'").fetchone()
+        self.assertEqual(jardin[:8], ('Le Jardin à Partager', 64.9, 59.0, 'Environ 1,75 kg', '5 à 6', 'Format 38 × 28 × 5,5 cm • 5 à 6 convives', 'Carottes multicolores, radis.', 'catalogue/photos/Legumes.png'))
+        fid, onglet, numero = jardin[8].split()[0][1:].split(':')
+        self.assertEqual((onglet, numero), ('Catalogue', '6'))
+        self.assertIn('decision:photo_produit:', jardin[8])
+        self.assertTrue(self.db.execute("SELECT 1 FROM ref_produit WHERE id='l-aperitif-du-marche'").fetchone())
+
+    def test_commissions_hors_referentiel_et_anomalies(self):
+        # L'onglet « Commissions » reste dans la couche brute, jamais dans le référentiel.
+        self.assertTrue(self.db.execute("SELECT 1 FROM ligne_brute WHERE onglet='Commissions'").fetchone())
+        self.assertNotIn('8.85', json.dumps(self.db.execute('SELECT * FROM ref_produit').fetchall()))
+        anomalies = set(self.db.execute("SELECT genre, cle FROM ref_anomalie WHERE genre LIKE '%photo%'").fetchall())
+        self.assertEqual(anomalies, {('photo pour un produit inconnu', 'plateau-disparu'), ('produit sans photo', 'l-aperitif-du-marche')})
+
+    def test_catalogue_absent_signale_sans_bloquer(self):
+        tmp = TemporaryDirectory();self.addCleanup(tmp.cleanup);d = Path(tmp.name);src = d / 'donnees';(src / 'architecture').mkdir(parents=True)
+        (src / 'LBT_plan_du_site_data.xlsx').write_bytes(classeur({'Pages': PAGES, 'Mots-clés intégrés': MOTS, 'Liens': LIENS, 'Haut de gamme': HAUT}))
+        (src / 'architecture/site-architecture.json').write_text(json.dumps(ARCHI, ensure_ascii=False));(src / 'architecture/SITE-ARCHITECTURE.md').write_text(MD)
+        with patch.multiple(c, ARCHIVE=d / 'archive', ROOT=d):
+            c.importer_dossier(src, d / 'b.sqlite');bilan = r.construire(d / 'b.sqlite')
+        self.assertEqual(bilan['produits'], 0);self.assertIn(r.CATALOGUE, bilan['sources_absentes'])
+
+    def test_outil_fiches_et_export(self):
+        from coordination import outils_seo, plan_site, recherche
+        cat = outils_seo.catalogue(chemin=self.base)
+        self.assertEqual([p['nom'] for p in cat['produits']], ['Le Jardin à Partager', 'L’Apéritif du Marché']);self.assertIn('TTC', cat['remarque'])
+        self.assertIn('catalogue', outils_seo.OUTILS)
+        recherche.construire_fiches(self.base)
+        fiche = self.db.execute("SELECT texte FROM ref_fiche WHERE id='produit:le-jardin-a-partager'").fetchone()[0]
+        self.assertIn('64,90 € TTC', fiche);self.assertNotIn('59', fiche)
+        with patch.object(outils_seo, 'redirections_a_prevoir', return_value=[]):
+            produits = plan_site.export(self.base)['produits']
+        self.assertEqual(produits[0]['photo'], 'catalogue/photos/Legumes.png');self.assertNotIn('prix_ht', produits[0])

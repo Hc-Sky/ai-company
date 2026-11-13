@@ -26,7 +26,7 @@ SCHEMA = '''
 DROP TABLE IF EXISTS ref_silo; DROP TABLE IF EXISTS ref_page; DROP TABLE IF EXISTS ref_lien; DROP TABLE IF EXISTS ref_mot_cle;
 DROP TABLE IF EXISTS ref_mesure; DROP TABLE IF EXISTS ref_placement; DROP TABLE IF EXISTS ref_conflit; DROP TABLE IF EXISTS ref_concurrent;
 DROP TABLE IF EXISTS ref_position; DROP TABLE IF EXISTS ref_page_concurrente; DROP TABLE IF EXISTS ref_serp; DROP TABLE IF EXISTS ref_audit_page;
-DROP TABLE IF EXISTS ref_audit_probleme; DROP TABLE IF EXISTS ref_redirection; DROP TABLE IF EXISTS ref_regle; DROP TABLE IF EXISTS ref_gabarit; DROP TABLE IF EXISTS ref_anomalie;
+DROP TABLE IF EXISTS ref_audit_probleme; DROP TABLE IF EXISTS ref_redirection; DROP TABLE IF EXISTS ref_regle; DROP TABLE IF EXISTS ref_gabarit; DROP TABLE IF EXISTS ref_anomalie; DROP TABLE IF EXISTS ref_produit;
 CREATE TABLE ref_silo(id TEXT PRIMARY KEY, nom TEXT NOT NULL, pilier TEXT, statut TEXT NOT NULL);
 CREATE TABLE ref_page(route TEXT PRIMARY KEY, titre TEXT, type TEXT, gabarit TEXT, parent TEXT, silo TEXT, statut TEXT NOT NULL, optionnelle INTEGER NOT NULL DEFAULT 0,
   mot_cle TEXT, volume INTEGER, kd REAL, niveau TEXT, porte TEXT, phase TEXT, h1 TEXT, bouton TEXT, ancienne_route TEXT, provenance TEXT NOT NULL,
@@ -46,6 +46,8 @@ CREATE TABLE ref_redirection(ancienne TEXT PRIMARY KEY, nouvelle TEXT NOT NULL, 
 CREATE TABLE ref_regle(id INTEGER PRIMARY KEY, section TEXT NOT NULL, texte TEXT NOT NULL, provenance TEXT NOT NULL);
 CREATE TABLE ref_gabarit(nom TEXT PRIMARY KEY, pages TEXT, blocs TEXT NOT NULL, provenance TEXT NOT NULL);
 CREATE TABLE ref_anomalie(genre TEXT NOT NULL, cle TEXT NOT NULL, detail TEXT NOT NULL);
+CREATE TABLE ref_produit(id TEXT PRIMARY KEY, nom TEXT NOT NULL, prix_ttc REAL, prix_ht REAL, quantite TEXT, convives TEXT, format TEXT, composition TEXT,
+  photo TEXT, provenance TEXT NOT NULL);
 '''
 
 
@@ -150,6 +152,7 @@ def construire(chemin=cerveau.BASE):
         _regles(db, bilan)
         _consignes(db, bilan)
         _contenus(db, bilan)
+        _produits(db, bilan)
         _redirections(db)
         _controles(db, bilan)
         bilan['sources_absentes'] = sorted(set(ABSENTES))
@@ -476,6 +479,47 @@ def _consignes(db, bilan):
                  for cle_decision, (valeur, decide_le) in sorted(decisions(db, 'consigne').items())]
     db.executemany('INSERT INTO ref_regle(section, texte, provenance) VALUES(?,?,?)', consignes)
     bilan['consignes'] = len(consignes)
+
+
+CATALOGUE = 'La_Belle_Table_Catalogue_Entreprises.xlsx'
+ONGLET_CATALOGUE = 'Catalogue'
+
+
+def _produits(db, bilan):
+    """Catalogue de La Belle Table (carte entreprises, reçue le 13 novembre 2026) : un plateau par ligne sous l'en-tête « Plateau ».
+    Seul l'onglet « Catalogue » est lu : les autres onglets (commissions, repères concurrents) restent dans la couche brute, hors des
+    outils de Nina et du site. La photo d'un plateau vient d'une décision « photo_produit » (rapprochement vérifié par l'utilisateur).
+    Allergènes et régimes : absents à dessein, ils viendront de l'ERP."""
+    try:
+        fid = _dernier(db, CATALOGUE)
+    except cerveau.ImportRefuse:
+        ABSENTES.append(CATALOGUE);bilan['produits'] = 0;return
+    lignes = [(r['numero'], json.loads(r['cellules'])) for r in db.execute('SELECT numero, cellules FROM ligne_brute WHERE fichier_id=? AND onglet=? ORDER BY numero', (fid, ONGLET_CATALOGUE))]
+    entete, format_, produits = None, None, []
+    for numero, cellules in lignes:
+        premiere = (cellules[0] if cellules else '').strip()
+        if premiere.startswith('Format'):
+            format_ = premiere
+        elif premiere == 'Plateau':
+            entete = [c.strip() for c in cellules]
+        elif entete and premiere:
+            d = dict(zip(entete, cellules + [''] * (len(entete) - len(cellules))))
+            produits.append((cle(premiere).replace(' ', '-'), ' '.join(premiere.split()), nombre(d.get('Prix TTC'), entier=False), nombre(d.get('Prix HT'), entier=False),
+                             d.get('Poids net / pièces') or None, d.get('Convives') or None, format_, ' '.join((d.get('Composition proposée') or '').split()) or None,
+                             None, f'f{fid}:{ONGLET_CATALOGUE}:{numero}'))
+    if not entete:
+        raise cerveau.ImportRefuse(f'{CATALOGUE} : en-tête « Plateau » introuvable dans l’onglet {ONGLET_CATALOGUE}')
+    db.executemany('INSERT INTO ref_produit VALUES(?,?,?,?,?,?,?,?,?,?)', produits)
+    anomalies = []
+    for cle_decision, (valeur, decide_le) in decisions(db, 'photo_produit').items():
+        if not db.execute('UPDATE ref_produit SET photo=?, provenance=provenance || ? WHERE id=?', (valeur['photo'], f' decision:photo_produit:{decide_le}', cle_decision)).rowcount:
+            anomalies.append(('photo pour un produit inconnu', cle_decision, f"photo_produit du {decide_le} : {valeur['photo']}"))
+    for (pid,) in db.execute('SELECT id FROM ref_produit WHERE photo IS NULL'):
+        anomalies.append(('produit sans photo', pid, 'aucune décision photo_produit'))
+    for (pid,) in db.execute('SELECT id FROM ref_produit WHERE prix_ttc IS NULL'):
+        anomalies.append(('produit sans prix TTC', pid, 'prix TTC illisible dans le catalogue'))
+    db.executemany('INSERT INTO ref_anomalie VALUES(?,?,?)', anomalies)
+    bilan['produits'] = len(produits)
 
 
 def _controles(db, bilan):
