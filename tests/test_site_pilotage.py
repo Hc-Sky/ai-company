@@ -133,6 +133,16 @@ class SitePilotageLot2Tests(SitePilotageTests):
             self.assertEqual(s.page(route, self.base)['description'], 'Commandez avant minuit.')
             self.assertEqual(s.corrections()['pages'], [])
 
+    def test_changements_lisibles(self):
+        prop = {'champs': [{'cle': 'texte:Bien choisir', 'nom': 'Bien choisir', 'avant': '## Prévoir\n\nUne phrase. La commande en ligne est ouverte 24 h/24.', 'apres': '## Prévoir\n\nUne phrase. La commande est ouverte 24 h/24.'},
+                           {'cle': 'faq', 'nom': 'Questions fréquentes', 'avant': 'Q : Peut-on commander ?\nR : Oui, commandez en ligne.', 'apres': 'Q : Peut-on commander ?\nR : Oui, commandez par téléphone ou par devis.'},
+                           {'cle': 'description', 'nom': 'Description dans Google', 'avant': 'Commandez en ligne avant minuit.', 'apres': 'Commandez avant minuit.'}]}
+        l = s.changements(prop)
+        self.assertEqual([c['ou'] for c in l], ['Texte « Bien choisir » › Prévoir', 'Question fréquente « Peut-on commander ? »', 'Description dans Google'])
+        self.assertEqual(l[0]['gauche'], 'La commande<del> en ligne</del> est ouverte 24 h/24.')  # la phrase seule, sans la précédente
+        self.assertEqual(l[1]['droite'], 'Oui, commandez <ins>par téléphone ou par devis</ins>.')
+        self.assertTrue(l[2]['google']);self.assertIsNone(l[0]['ajout']);self.assertIn('La commande est ouverte', l[0]['repere']['c'])
+
     def test_photo_d_un_plateau(self):
         import os, struct, zlib
 

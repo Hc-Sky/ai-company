@@ -1,30 +1,47 @@
 {% extends "base.html" %}
 {% from "_macros.html" import icone %}
-{% block titre %}{{ prop.titre }} : avant / après{% endblock %}
-{% block sous_titre %}La vraie page du site, telle qu'elle est et telle qu'elle sera avec les corrections. Rien n'est encore modifié.{% endblock %}
+{% block titre %}{{ prop.titre }} : ce qui change{% endblock %}
+{% block sous_titre %}{{ changements|length }} changement{{ 's' if changements|length > 1 }} sur cette page. Cliquez sur un changement pour le voir dans la vraie page, avant et après. Rien n'est encore modifié.{% endblock %}
 {% block largeur %}large{% endblock %}
 {% block scripts %}<script src="/statique/site.js" defer></script>{% endblock %}
 {% block contenu %}
-<div class="sb-comparer-barre carte" data-comparer data-segments="{{ segments|tojson|forceescape }}">
-  <a class="sb-retour" href="/site/corrections#{{ prop.route }}">{{ icone("caret-left") }}<span>Corrections</span></a>
+<div class="sb-comparer-barre carte" data-comparer data-changements="{{ changements|tojson|forceescape }}">
+  <a class="sb-retour" href="/site/corrections#{{ prop.route }}">{{ icone("caret-left") }}<span>Toutes les corrections</span></a>
   <span class="aide">Page {{ rang }} / {{ total }} · <code>{{ prop.route }}</code></span>
   <div class="segments" role="radiogroup" aria-label="Affichage">
     <label class="segment"><input type="radio" name="largeur" value="1280" checked><span>Ordinateur</span></label>
     <label class="segment"><input type="radio" name="largeur" value="390"><span>Téléphone</span></label>
   </div>
-  <button class="btn btn-secondaire btn-petit" type="button" data-suivant>{{ icone("caret-right") }}<span>Changement suivant</span> <span class="aide" data-compte></span></button>
   <span class="pousser sb-comparer-nav">
     {% if precedente %}<a class="btn btn-fantome btn-petit" href="/site/corrections/comparer?route={{ precedente|urlencode }}">{{ icone("caret-left") }}<span>Page précédente</span></a>{% endif %}
     {% if suivante %}<a class="btn btn-fantome btn-petit" href="/site/corrections/comparer?route={{ suivante|urlencode }}"><span>Page suivante</span>{{ icone("caret-right") }}</a>{% endif %}
   </span>
 </div>
+
+<ol class="sb-changements">
+  {% for c in changements %}
+  <li class="carte sb-changement" data-changement="{{ c.id }}">
+    <div class="sb-changement-tete">
+      <span class="sb-changement-num">{{ loop.index }}</span>
+      <strong>{{ c.ou }}</strong>
+      {% if c.google %}<span class="badge">visible seulement dans Google</span>{% else %}<span class="badge verdict-partiel" data-introuvable hidden>pas repéré dans la page</span>{% endif %}
+      {% if not c.google %}<button class="btn btn-secondaire btn-petit pousser" type="button" data-aller="{{ c.id }}">{{ icone("loupe") }}<span>Voir dans la page</span></button>{% endif %}
+    </div>
+    <div class="sb-changement-phrases">
+      <p class="sb-avant"><span class="sb-ecart-titre">Avant</span>{{ c.gauche|safe }}</p>
+      <p class="sb-apres"><span class="sb-ecart-titre">Après</span>{{ c.droite|safe }}</p>
+    </div>
+  </li>
+  {% endfor %}
+</ol>
+
 <div class="sb-comparer">
   <section class="sb-cadre-bloc">
-    <p class="sb-cadre-titre"><span class="statut statut-neutre">Avant</span> le site actuel <span class="aide">· retraits en rouge</span></p>
+    <p class="sb-cadre-titre"><span class="statut statut-neutre">Avant</span> la page actuelle</p>
     <div class="sb-cadre-zone"><iframe data-cadre="avant" sandbox="allow-same-origin" src="/site/apercu/{{ avant }}{{ prop.route }}" title="Page avant les corrections" loading="eager"></iframe></div>
   </section>
   <section class="sb-cadre-bloc">
-    <p class="sb-cadre-titre"><span class="statut statut-valide">Après</span> avec les corrections <span class="aide">· ajouts en vert, endroits modifiés encadrés</span></p>
+    <p class="sb-cadre-titre"><span class="statut statut-valide">Après</span> la page corrigée</p>
     <div class="sb-cadre-zone"><iframe data-cadre="apres" sandbox="allow-same-origin" src="/site/apercu/{{ apres }}{{ prop.route }}" title="Page après les corrections" loading="eager"></iframe></div>
   </section>
 </div>
