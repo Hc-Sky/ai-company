@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icone %}
+{% block titre %}{{ prop.titre }} : avant / après{% endblock %}
+{% block sous_titre %}La vraie page du site, telle qu'elle est et telle qu'elle sera avec les corrections. Rien n'est encore modifié.{% endblock %}
+{% block largeur %}large{% endblock %}
+{% block scripts %}<script src="/statique/site.js" defer></script>{% endblock %}
+{% block contenu %}
+<div class="sb-comparer-barre carte" data-comparer data-segments="{{ segments|tojson|forceescape }}">
+  <a class="sb-retour" href="/site/corrections#{{ prop.route }}">{{ icone("caret-left") }}<span>Corrections</span></a>
+  <span class="aide">Page {{ rang }} / {{ total }} · <code>{{ prop.route }}</code></span>
+  <div class="segments" role="radiogroup" aria-label="Affichage">
+    <label class="segment"><input type="radio" name="largeur" value="1280" checked><span>Ordinateur</span></label>
+    <label class="segment"><input type="radio" name="largeur" value="390"><span>Téléphone</span></label>
+  </div>
+  <button class="btn btn-secondaire btn-petit" type="button" data-suivant>{{ icone("caret-right") }}<span>Changement suivant</span> <span class="aide" data-compte></span></button>
+  <span class="pousser sb-comparer-nav">
+    {% if precedente %}<a class="btn btn-fantome btn-petit" href="/site/corrections/comparer?route={{ precedente|urlencode }}">{{ icone("caret-left") }}<span>Page précédente</span></a>{% endif %}
+    {% if suivante %}<a class="btn btn-fantome btn-petit" href="/site/corrections/comparer?route={{ suivante|urlencode }}"><span>Page suivante</span>{{ icone("caret-right") }}</a>{% endif %}
+  </span>
+</div>
+<div class="sb-comparer">
+  <section class="sb-cadre-bloc">
+    <p class="sb-cadre-titre"><span class="statut statut-neutre">Avant</span> le site actuel <span class="aide">· retraits en rouge</span></p>
+    <div class="sb-cadre-zone"><iframe data-cadre="avant" sandbox="allow-same-origin" src="/site/apercu/{{ avant }}{{ prop.route }}" title="Page avant les corrections" loading="eager"></iframe></div>
+  </section>
+  <section class="sb-cadre-bloc">
+    <p class="sb-cadre-titre"><span class="statut statut-valide">Après</span> avec les corrections <span class="aide">· ajouts en vert, endroits modifiés encadrés</span></p>
+    <div class="sb-cadre-zone"><iframe data-cadre="apres" sandbox="allow-same-origin" src="/site/apercu/{{ apres }}{{ prop.route }}" title="Page après les corrections" loading="eager"></iframe></div>
+  </section>
+</div>
+<p class="aide sb-comparer-attente" data-attente>Construction des deux versions du site… (quelques secondes la première fois)</p>
+{% endblock %}

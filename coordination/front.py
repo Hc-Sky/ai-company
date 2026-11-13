@@ -678,6 +678,40 @@ async def valider_corrections_site(request:Request):
     return retour('/site/corrections',info=message)
 
 
+APERCU_ENTETES={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Frame-Options':'SAMEORIGIN','Referrer-Policy':'same-origin',
+    # Page de l'aperçu : rendue dans un cadre isolé (sandbox), sans script ; polices et images du site permises.
+    'Content-Security-Policy':"sandbox; default-src 'self'; script-src 'none'; style-src 'self' 'unsafe-inline' https://use.typekit.net https://p.typekit.net https://fonts.googleapis.com; font-src 'self' data: https://use.typekit.net https://fonts.gstatic.com; img-src 'self' data: https:; frame-ancestors 'self'"}
+
+
+# Aperçus du back-office : sans script, mais lisibles par le portail (même origine) pour caler les deux cadres ensemble.
+APERCU_SITE_ENTETES={**APERCU_ENTETES,'Content-Security-Policy':APERCU_ENTETES['Content-Security-Policy'].replace('sandbox;','sandbox allow-same-origin;')}
+
+
+@router.get('/site/apercu/{cle}/{chemin:path}')
+def apercu_site_plan(request:Request,cle:str,chemin:str=''):
+    """Le site construit avec un plan (avant ou après des corrections), servi page par page dans les cadres de comparaison."""
+    from coordination import apercu_site
+    hote(request)
+    try:apercu_site.assurer_plan(cle)
+    except ValueError as exc:return Response('<p>'+str(exc)[:400].replace('<','&lt;')+'</p>',status_code=409,media_type='text/html',headers=APERCU_SITE_ENTETES)
+    trouve=apercu_site.fichier_plan(cle,chemin)
+    if not trouve:raise HTTPException(404)
+    cible,est_html=trouve
+    if est_html:return Response(apercu_site.html_plan(cle,cible),media_type='text/html',headers=APERCU_SITE_ENTETES)
+    return FileResponse(cible,headers=APERCU_SITE_ENTETES)
+
+
+@router.get('/site/corrections/comparer')
+def comparer_correction_site(request:Request,route:str='/'):
+    from coordination import site_pilotage
+    try:avant,apres=site_pilotage.apercu_corrections()
+    except ValueError as exc:return retour('/site/corrections',erreur=str(exc))
+    d=site_pilotage.corrections();prop=next((p for p in d['pages'] if p['route']==route),None)
+    if not prop:return retour('/site/corrections',erreur='Page sans correction en attente.')
+    autres=[p['route'] for p in d['pages']];i=autres.index(route)
+    return rendre(request,'site_comparer.html','/site',prop=prop,avant=avant,apres=apres,segments=site_pilotage.segments(prop),precedente=autres[i-1] if i else None,suivante=autres[i+1] if i+1<len(autres) else None,rang=i+1,total=len(autres))
+
+
 @router.post('/site/page',dependencies=[Depends(garde)])
 async def enregistrer_page_site(request:Request):
     from coordination import site_pilotage
@@ -801,10 +835,6 @@ async def modifier_agence(request:Request,ident:str):
     except (ValueError,OSError,KeyError) as exc:return retour('/a-valider#agence-'+ident,erreur=str(exc)[:300])
     return retour('/a-valider',info=message)
 
-
-APERCU_ENTETES={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Frame-Options':'SAMEORIGIN','Referrer-Policy':'same-origin',
-    # Page de l'aperçu : rendue dans un cadre isolé (sandbox), sans script ; polices et images du site permises.
-    'Content-Security-Policy':"sandbox; default-src 'self'; script-src 'none'; style-src 'self' 'unsafe-inline' https://use.typekit.net https://p.typekit.net https://fonts.googleapis.com; font-src 'self' data: https://use.typekit.net https://fonts.gstatic.com; img-src 'self' data: https:; frame-ancestors 'self'"}
 
 
 @router.get('/agence/apercu/{ident}/{chemin:path}')

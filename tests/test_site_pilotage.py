@@ -116,6 +116,12 @@ class SitePilotageLot2Tests(SitePilotageTests):
         self.assertEqual(s.corriger('Traiteur Antibes : commande en ligne | La Belle Table'), 'Traiteur Antibes : livraison et devis | La Belle Table')
         gauche, droite = s.ecart('Commandez en ligne ou demandez un devis.', 'Commandez par téléphone ou demandez un devis.')
         self.assertIn('<del>en ligne</del>', gauche);self.assertIn('<ins>par téléphone</ins>', droite)
+        seg = s.segments({'champs': [{'avant': 'Votre plateau de fromage en ligne, livré fermé.', 'apres': 'Votre plateau de fromage, livré fermé.'}]})
+        self.assertEqual(seg['retires'][0]['t'], 'en ligne');self.assertIn('fromage en ligne, livré', seg['retires'][0]['c'])
+        self.assertIn('fromage, livré', seg['reperes'][0]['c'])  # retrait seul : repère autour de sa place dans la page « après »
+        plan = s.plan_corrige({'pages': [{'route': '/x/', 'description': 'a', 'contenu': {'textes': [{'titre': 'T', 'texte': 'b'}]}}]},
+                              [{'route': '/x/', 'champs': [{'cle': 'description', 'apres': 'A'}, {'cle': 'texte:T', 'apres': 'B'}, {'cle': 'faq', 'apres': 'Q : q ?\nR : r.'}]}])
+        self.assertEqual((plan['pages'][0]['description'], plan['pages'][0]['contenu']['textes'][0]['texte'], plan['pages'][0]['contenu']['faq'][0]['question']), ('A', 'B', 'q ?'))
         route = '/plateaux-aperitifs/'
         s.enregistrer_page(route, {'description': 'Commandez en ligne avant minuit.', 'chapo': 'Un chapô <b>.', 'bloc': [], 'texte': [], 'faq': ''}, self.base)
         with patch.object(s, 'CORRECTIONS', self.base.parent / 'corrections.json'):
