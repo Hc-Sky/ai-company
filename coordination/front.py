@@ -607,7 +607,7 @@ def page_site(request:Request,onglet:str='pages'):
     try:site=site_pilotage.vue()
     except Exception as exc:erreur_site=type(exc).__name__+' : '+str(exc)[:200]
     onglet=onglet if onglet in {'publiees','a_completer','non_publiees','plateaux','fusionnees'} else 'publiees'
-    return rendre(request,'site.html','/site',site=site,erreur_site=erreur_site,page_site=None,onglet=onglet)
+    return rendre(request,'site.html','/site',site=site,erreur_site=erreur_site,page_site=None,onglet=onglet,nouvelle=None)
 
 
 @router.get('/site/photo/{pid}.webp')
@@ -616,7 +616,7 @@ def photo_plateau_site(request:Request,pid:str):
     garde_lecture(request)
     f=site_pilotage.photo(pid)
     if not f:raise HTTPException(404)
-    return FileResponse(f,media_type='image/webp',headers={'Cache-Control':'max-age=300'})
+    return FileResponse(f,media_type='image/webp' if f.suffix=='.webp' else 'image/jpeg',headers={'Cache-Control':'no-cache'})
 
 
 @router.get('/site/page')
@@ -624,7 +624,35 @@ def page_site_edition(request:Request,route:str='/'):
     from coordination import site_pilotage
     try:p=site_pilotage.page(route)
     except ValueError as exc:return retour('/site',erreur=str(exc))
-    return rendre(request,'site.html','/site',site=None,erreur_site=None,page_site=p,onglet='pages')
+    return rendre(request,'site.html','/site',site=None,erreur_site=None,page_site=p,onglet='publiees',nouvelle=None)
+
+
+@router.get('/site/nouvelle')
+def page_site_nouvelle(request:Request,genre:str='page'):
+    from coordination import site_pilotage
+    try:parents=site_pilotage.parents_possibles()
+    except Exception as exc:return retour('/site',erreur=type(exc).__name__+' : '+str(exc)[:200])
+    return rendre(request,'site.html','/site',site=None,erreur_site=None,page_site=None,onglet='publiees',nouvelle={'genre':'article' if genre=='article' else 'page','parents':parents})
+
+
+@router.post('/site/nouvelle',dependencies=[Depends(garde)])
+async def creer_page_site(request:Request):
+    from coordination import site_pilotage
+    valeurs=await champs(request);genre=un(valeurs,'genre')
+    try:route=await run_in_threadpool(site_pilotage.creer_page,'article' if genre=='article' else 'page',un(valeurs,'titre'),un(valeurs,'parent'),un(valeurs,'mot_cle'))
+    except (OSError,ValueError) as exc:return retour('/site/nouvelle?'+urlencode({'genre':genre}),erreur=str(exc)[:300])
+    return retour('/site/page?'+urlencode({'route':route}),info='Page créée, non publiée : écrivez-la, puis publiez-la depuis la liste.')
+
+
+@router.post('/site/produit/{pid}/photo',dependencies=[Depends(garde)])
+async def changer_photo_site(request:Request,pid:str):
+    from coordination import site_pilotage
+    formulaire=await request.form();fichier=formulaire.get('photo')
+    if not fichier or not getattr(fichier,'filename',''):return retour('/site?onglet=plateaux',erreur='Choisissez une photo.')
+    contenu=await fichier.read()
+    try:await run_in_threadpool(site_pilotage.changer_photo,pid,fichier.filename,contenu)
+    except (OSError,ValueError) as exc:return retour('/site?onglet=plateaux',erreur=str(exc)[:300])
+    return retour('/site?onglet=plateaux',info='Photo enregistrée : le relief 3D se recalcule en arrière-plan (quelques minutes), le site garde l’ancienne d’ici là.')
 
 
 @router.post('/site/page',dependencies=[Depends(garde)])

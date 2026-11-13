@@ -59,6 +59,7 @@ def pages(chemin=None):
         ecrits = {t.get('titre') for t in c.get('textes', []) if t.get('texte')}
         p['textes_complets'] = p['gabarit'] in ('ProductPage', 'LegalPage') or ((bool(c.get('chapo')) or p['gabarit'] == 'HomePage') and all(t in ecrits for t in attendus))  # l'accueil n'a pas de chapô
         p['balises_completes'] = bool(p['h1'] and p['title'] and p['description'])
+        p['alertes'] = alertes(p, c)
     return lignes
 
 
@@ -114,7 +115,7 @@ def vue(chemin=None):
         titres = dict(db.execute("SELECT route, titre FROM ref_page").fetchall())
     for p in toutes:
         p['type'] = TYPES.get(p['gabarit'], p['gabarit'])
-        p['a_completer'] = p['etat'] != 'fusionnee' and not (p['textes_complets'] and p['balises_completes'])
+        p['a_completer'] = p['etat'] != 'fusionnee' and (not (p['textes_complets'] and p['balises_completes']) or bool(p['alertes']))
     visibles = [p for p in toutes if p['etat'] != 'fusionnee']
     parents = {p['route']: p['parent'] for p in visibles}
     groupes = {}
@@ -133,8 +134,10 @@ def photo(pid):
     """Vignette d'un plateau, prise dans le site (public/plateaux/<id>/photo-480.webp)."""
     if not pid.replace('-', '').isalnum():
         return None
-    f = SITE / 'public/plateaux' / pid / 'photo-480.webp'
-    return f if f.is_file() else None
+    for f in (SITE / 'public/plateaux' / pid / 'photo-480.webp', SITE / 'public/accueil/t-p5.jpg'):  # sans relief : la photo du site
+        if f.is_file():
+            return f
+    return None
 
 
 def page(route, chemin=None):
@@ -151,6 +154,7 @@ def page(route, chemin=None):
     p['textes'] = [{'titre': t, 'texte': ecrits.get(t, '')} for t in titres]
     p['faq'] = '\n\n'.join(f"Q : {q['question']}\nR : {q['reponse']}" for q in c.get('faq', []))
     p['avec_faq'] = p['gabarit'] not in SANS_FAQ
+    p['alertes'] = alertes(p, c)
     p['type'] = TYPES.get(p['gabarit'], p['gabarit'])
     p['etat'] = next((x['etat'] for x in pages(chemin) if x['route'] == route), 'en_ligne')
     return p
@@ -206,6 +210,7 @@ def produits(chemin=None):
     liste = list(en_ligne.values())
     for p in liste:
         p['en_ligne'] = True
+        p['relief'] = etat_relief(p['id'])
     for pid, v in corrections.items():
         if v.get('en_ligne') is False and pid not in en_ligne:
             liste.append({'id': pid, 'nom': v.get('nom') or pid, 'prix_ttc': v.get('prix_ttc'), 'quantite': v.get('quantite'), 'convives': v.get('convives'),
@@ -264,3 +269,179 @@ def mettre_en_ligne(chemin=None, executer=subprocess.run):
     JOURNAL.parent.mkdir(parents=True, exist_ok=True)
     JOURNAL.write_text(json.dumps(resultat, ensure_ascii=False, indent=1))
     return resultat
+
+
+# ---------------------------------------------------------------------------------------------- Textes à revoir
+import re as _re
+# Formules devenues fausses avec les décisions du 13 novembre 2026 (pas de boutique, pas de paiement en ligne) : repérées dans
+# les textes publiés, jamais corrigées sans l'utilisateur.
+ALERTES = [
+    (_re.compile(r'command\w*\s+(?:directement\s+)?en\s+ligne|commande\s+en\s+ligne', _re.I), 'parle de commande en ligne : pas de boutique pour l’instant'),
+    (_re.compile(r'boutique\s+en\s+ligne|order-catering', _re.I), 'renvoie à une boutique en ligne qui n’existe pas encore'),
+    (_re.compile(r'paiement\s+en\s+ligne|payez\s+en\s+ligne', _re.I), 'parle de paiement en ligne'),
+]
+
+
+def alertes(p, contenu):
+    """Phrases à revoir dans les balises et les textes d'une page : (champ, extrait, motif)."""
+    champs = [('Titre dans Google', p.get('title')), ('Description dans Google', p.get('description')), ('H1', p.get('h1')), ('Chapô', contenu.get('chapo'))]
+    champs += [(t.get('titre') or 'Texte', t.get('texte')) for t in contenu.get('textes', [])]
+    champs += [('Question fréquente', f"{q.get('question', '')} {q.get('reponse', '')}") for q in contenu.get('faq', [])]
+    vues = []
+    for champ, texte in champs:
+        for motif, raison in ALERTES:
+            m = motif.search(texte or '')
+            if m:
+                debut = max(0, m.start() - 40)
+                vues.append({'champ': champ, 'extrait': ('…' if debut else '') + (texte or '')[debut:m.end() + 40].strip() + '…', 'raison': raison})
+    return vues
+
+
+# ---------------------------------------------------------------------------------------------- Créer une page
+import unicodedata as _ud
+# Bloc de la page parente qui liste ses sous-pages, selon son gabarit (src/data/gabarits.ts du site).
+BLOC_ENFANTS = {'PillarPage': 'Bloc « Par occasion / par besoin » (liste de liens)', 'CategoryPage': 'Bloc « Trouvez le bon format » (liste de liens)',
+                'CityPage': 'Bloc « Services dans cette ville »', 'ContentPage': 'Bloc « Pages liées » ↓ format précis'}
+
+
+def adresse(titre):
+    """« Idées d'apéro pour 10 » → « idees-d-apero-pour-10 »."""
+    t = _ud.normalize('NFKD', _re.sub(r"[’'‘`]", ' ', titre)).encode('ascii', 'ignore').decode().lower()
+    return _re.sub(r'[^a-z0-9]+', '-', t).strip('-')[:70].strip('-')
+
+
+def parents_possibles(chemin=None):
+    """Rubriques où ranger une nouvelle page : piliers, catégories, villes et pages publiées."""
+    ordre = [p for _nom, liste in vue(chemin)['groupes'] for p in liste]  # ordre de navigation, comme la liste
+    return [p for p in ordre if p['etat'] == 'en_ligne' and p['gabarit'] in BLOC_ENFANTS]
+
+
+def creer_page(genre, titre, parent=None, mot_cle=None, chemin=None):
+    """Nouvelle page (rangée dans une rubrique) ou nouvel article de guide, non publiée : on l'écrit, puis on la publie.
+    Décisions « page_ajoutee » puis « creation » (liens de structure), « publication » plus_tard. Rend sa route."""
+    base = chemin or cerveau.BASE
+    titre = ' '.join((titre or '').split())
+    if len(titre) < 3:
+        raise ValueError('Donnez un titre d’au moins trois caractères.')
+    slug = adresse(titre)
+    with cerveau.connecter(base) as db:
+        if genre == 'article':
+            route, gab, typ, silo, porte = f'/guides/{slug}/', 'GuidePage', 'guide', None, 'À terre'
+            parent = '/'
+            guides = [r for (r,) in db.execute("SELECT route FROM ref_page WHERE gabarit='GuidePage' AND statut='a_construire' AND coalesce(publication,'lancement')='lancement' ORDER BY route")][:3]
+            liens = [{'depart': '*', 'arrivee': route, 'ancre': titre, 'emplacement': 'Pied de page › conseils'}]
+            liens += [{'depart': route, 'arrivee': g, 'ancre': None, 'emplacement': 'Bloc « Autres guides »'} for g in guides]
+        else:
+            ligne = db.execute("SELECT route, gabarit, silo, porte FROM ref_page WHERE route=? AND statut='a_construire'", (referentiel.route(parent or ''),)).fetchone()
+            if not ligne or ligne['gabarit'] not in BLOC_ENFANTS:
+                raise ValueError('Choisissez la rubrique où ranger la page.')
+            parent = ligne['route'];route, gab, typ, silo, porte = f'{parent}{slug}/', 'ContentPage', 'page', ligne['silo'], ligne['porte']
+            liens = [{'depart': parent, 'arrivee': route, 'ancre': titre, 'emplacement': BLOC_ENFANTS[ligne['gabarit']]},
+                     {'depart': route, 'arrivee': parent, 'ancre': None, 'emplacement': 'Fil d’Ariane + bloc « Pages liées » ↑'},
+                     {'depart': route, 'arrivee': '/devis/', 'ancre': 'Demander un devis', 'emplacement': 'CTA de fin'}]
+        if db.execute('SELECT 1 FROM ref_page WHERE route=?', (route,)).fetchone():
+            raise ValueError(f'L’adresse {route} existe déjà : changez le titre.')
+        titres = dict(db.execute('SELECT route, titre FROM ref_page').fetchall())
+    for l in liens:  # ancre = titre de la page cible (règle du site)
+        l['ancre'] = l['ancre'] or titres.get(l['arrivee'])
+    note = _note('Créée')
+    referentiel.decider('page_ajoutee', route, {'titre': titre, 'parent': parent, 'silo': silo, 'gabarit': gab, 'type': typ, 'mot_cle': (mot_cle or '').strip() or None,
+                                               'porte': porte, 'phase': 'Phase 1', 'bouton': 'Demander un devis', 'niveau': 'Page'}, note, base)
+    referentiel.decider('creation', route, {'gabarit': gab, 'type': typ, 'liens': liens}, note, base)
+    referentiel.decider('h1', route, titre, note, base)
+    referentiel.decider('publication', route, 'plus_tard', note, base)
+    reconstruire(chemin)
+    return route
+
+
+# ---------------------------------------------------------------------------------------------- Photo d'un plateau
+DONNEES_LBT = Path.home() / 'Documents/LBT-donnees'
+RELIEF = Path(__file__).resolve().parents[1] / '.runtime/site/relief'
+EXTENSIONS_PHOTO = {'.png': 'PNG', '.jpg': 'JPEG', '.jpeg': 'JPEG', '.webp': 'WEBP'}
+
+
+def etat_relief(pid):
+    try:
+        return json.loads((RELIEF / f'{pid}.json').read_text())
+    except (OSError, ValueError):
+        return None
+
+
+def dimensions(octets):
+    """Largeur et hauteur d'une image PNG, JPEG ou WebP, lues dans son en-tête (sans dépendance) ; None si illisible."""
+    import struct
+    try:
+        if octets[:8] == b'\x89PNG\r\n\x1a\n' and octets[12:16] == b'IHDR':
+            return struct.unpack('>II', octets[16:24])
+        if octets[:2] == b'\xff\xd8':
+            i = 2
+            while i < len(octets) - 9:
+                if octets[i] != 0xFF:
+                    i += 1;continue
+                marque = octets[i + 1]
+                if marque in (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF):
+                    h, l = struct.unpack('>HH', octets[i + 5:i + 9]);return l, h
+                if marque in (0xD8, 0x01) or 0xD0 <= marque <= 0xD7:
+                    i += 2;continue
+                i += 2 + struct.unpack('>H', octets[i + 2:i + 4])[0]
+        if octets[:4] == b'RIFF' and octets[8:12] == b'WEBP':
+            bloc = octets[12:16]
+            if bloc == b'VP8 ':
+                l, h = struct.unpack('<HH', octets[26:30]);return l & 0x3FFF, h & 0x3FFF
+            if bloc == b'VP8L':
+                b = octets[21:25];return 1 + (((b[1] & 0x3F) << 8) | b[0]), 1 + (((b[3] & 0xF) << 10) | (b[2] << 2) | ((b[1] & 0xC0) >> 6))
+            if bloc == b'VP8X':
+                return 1 + int.from_bytes(octets[24:27], 'little'), 1 + int.from_bytes(octets[27:30], 'little')
+    except (IndexError, struct.error):
+        return None
+    return None
+
+
+def changer_photo(pid, nom_fichier, contenu, chemin=None, lancer=True):
+    """Nouvelle photo d'un plateau : rangée avec les données de La Belle Table, décision « photo_produit », puis le relief 3D
+    est recalculé en arrière-plan (analyse, découpe, étages, publication dans le site). Le site garde l'ancienne d'ici là."""
+    ext = Path(nom_fichier or '').suffix.lower()
+    if ext not in EXTENSIONS_PHOTO:
+        raise ValueError('Format accepté : PNG, JPEG ou WebP.')
+    if not 20_000 < len(contenu) < 40_000_000:
+        raise ValueError('Image trop petite ou trop lourde (40 Mo au plus).')
+    taille = dimensions(contenu)
+    if not taille:
+        raise ValueError('Ce fichier n’est pas une image lisible.')
+    largeur, hauteur = taille
+    if min(largeur, hauteur) < 800:
+        raise ValueError(f'Photo trop petite ({largeur} × {hauteur} px) : 800 px au moins de côté, vue du dessus.')
+    if pid not in {p['id'] for p in produits(chemin)}:
+        raise ValueError('Plateau inconnu.')
+    relatif = f'catalogue/photos/{pid}-{datetime.now().strftime("%Y%m%d-%H%M%S")}{ext}'
+    cible = DONNEES_LBT / relatif;cible.parent.mkdir(parents=True, exist_ok=True);cible.write_bytes(contenu)
+    referentiel.decider('photo_produit', pid, {'photo': relatif}, _note('Photo changée'), chemin or cerveau.BASE)
+    reconstruire(chemin)
+    if lancer:
+        threading.Thread(target=calculer_relief, args=(pid, cible), daemon=True).start()
+    return relatif
+
+
+def calculer_relief(pid, photo, executer=subprocess.run):
+    """Chaîne du site (scripts/plateaux-3d) pour un plateau, dans l'environnement Python du site (.outils/venv)."""
+    RELIEF.mkdir(parents=True, exist_ok=True)
+    etat = RELIEF / f'{pid}.json'
+    py = str(SITE / '.outils/venv/bin/python');s3d = SITE / 'scripts/plateaux-3d'
+    cache, decoupe, relief = SITE / '.outils/cache' / pid, SITE / '.outils/decoupe' / pid, SITE / '.outils/relief' / pid
+    groupes = s3d / 'groupes' / f'{pid}.json'
+    etapes = [('Analyse de la photo', [py, str(s3d / 'analyser.py'), str(photo), str(cache)]),
+              ('Découpe', [py, str(s3d / 'decouper.py'), str(photo), str(cache), str(decoupe)]),
+              ('Étages du relief', [py, str(s3d / 'calques.py'), str(decoupe), str(relief)] + ([str(groupes)] if groupes.is_file() else [])),
+              ('Publication dans le site', [py, str(s3d / 'publier.py')])]
+    debut = datetime.now(timezone.utc).isoformat(timespec='seconds')
+    for i, (nom, cmd) in enumerate(etapes):
+        etat.write_text(json.dumps({'statut': 'en_cours', 'etape': nom, 'n': i + 1, 'sur': len(etapes), 'debut': debut}, ensure_ascii=False))
+        if cmd[1].endswith('analyser.py') and cache.exists():
+            import shutil
+            shutil.rmtree(cache)  # nouvelle photo : l'analyse en cache ne vaut plus
+        r = executer(cmd, cwd=SITE, capture_output=True, text=True, timeout=1800)
+        if r.returncode != 0:
+            etat.write_text(json.dumps({'statut': 'echec', 'etape': nom, 'erreur': ((r.stderr or r.stdout or '')[-400:]).strip(), 'debut': debut}, ensure_ascii=False))
+            return False
+    etat.write_text(json.dumps({'statut': 'fait', 'fin': datetime.now(timezone.utc).isoformat(timespec='seconds'), 'debut': debut}, ensure_ascii=False))
+    return True

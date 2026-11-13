@@ -1,18 +1,34 @@
 {% extends "base.html" %}
 {% from "_macros.html" import icone %}
-{% block titre %}{% if page_site %}{{ page_site.titre }}{% else %}Site{% endif %}{% endblock %}
+{% block titre %}{% if page_site %}{{ page_site.titre }}{% elif nouvelle %}{{ 'Nouvel article' if nouvelle.genre == 'article' else 'Nouvelle page' }}{% else %}Site{% endif %}{% endblock %}
 {% block sous_titre %}{% if page_site %}{{ page_site.type }} · <code>{{ page_site.route }}</code>{% else %}Le site de La Belle Table : ses pages, ses plateaux, son contrôle avant publication.{% endif %}{% endblock %}
 {% block largeur %}large{% endblock %}
 {% block scripts %}<script src="/statique/site.js" defer></script>{% endblock %}
 {% block contenu %}
 {% if erreur_site %}<p class="commentaire erreur">{{ icone("warning-circle") }}<span>{{ erreur_site }}</span></p>{% endif %}
 
+{# ------------------------------------------------------------------ Création #}
+{% if nouvelle %}
+<form class="carte sb-carte sb-nouvelle" method="post" action="/site/nouvelle" hx-boost="false">
+  <a class="sb-retour" href="/site">{{ icone("caret-left") }}<span>Toutes les pages</span></a>
+  <div class="segments" role="radiogroup" aria-label="Type">
+    <label class="segment"><input type="radio" name="genre" value="page"{% if nouvelle.genre == 'page' %} checked{% endif %}><span>Page dans une rubrique</span></label>
+    <label class="segment"><input type="radio" name="genre" value="article"{% if nouvelle.genre == 'article' %} checked{% endif %}><span>Article de guide</span></label>
+  </div>
+  <label class="champ">Titre<input name="titre" required minlength="3" maxlength="80" placeholder="Ex. Plateau apéro pour un pot de départ" data-adresse><span class="aide">Il sert de nom dans les menus et de titre de la page ; vous pourrez les distinguer ensuite.</span></label>
+  <label class="champ sb-si-page">Rubrique<select name="parent">{% for p in nouvelle.parents %}<option value="{{ p.route }}">{{ "  " * p.niveau }}{{ p.titre }} ({{ p.type|lower }})</option>{% endfor %}</select><span class="aide">La page se range sous cette rubrique, qui la liste automatiquement.</span></label>
+  <label class="champ">Mot-clé visé (facultatif)<input name="mot_cle" maxlength="80" placeholder="Ex. plateau pot de départ"></label>
+  <p class="aide">Adresse : <code data-adresse-apercu>—</code> · La page est créée <strong>non publiée</strong> : vous l'écrivez, puis vous la publiez depuis la liste.</p>
+  <div class="formulaire-pied"><button class="btn btn-primaire" type="submit">{{ icone("plus") }}<span>Créer et écrire la page</span></button></div>
+</form>
+
 {# ------------------------------------------------------------------ Édition d'une page #}
-{% if page_site %}{% set p = page_site %}
+{% elif page_site %}{% set p = page_site %}
 <form class="sb-editeur" method="post" action="/site/page" hx-boost="false" data-garde-modifs>
   <input type="hidden" name="route" value="{{ p.route }}">
   <div class="sb-editeur-principal">
     <a class="sb-retour" href="/site">{{ icone("caret-left") }}<span>Toutes les pages</span></a>
+    {% if p.alertes %}<div class="commentaire sb-alertes">{{ icone("warning-circle") }}<div><strong>À revoir dans cette page</strong><ul>{% for a in p.alertes %}<li><em>{{ a.champ }}</em> — {{ a.raison }} : « {{ a.extrait }} »</li>{% endfor %}</ul></div></div>{% endif %}
 
     <section class="carte sb-carte">
       <h2>Dans Google et les menus</h2>
@@ -92,7 +108,10 @@
         <span class="sb-prix">{{ ('%.2f'|format(pr.prix_ttc))|replace('.', ',') if pr.prix_ttc is not none else '—' }} € TTC</span>
         <span class="aide">{{ pr.quantite or '' }}{% if pr.convives %} · {{ pr.convives }} convives{% endif %}</span>
       </span>
-      <span class="statut {{ 'statut-valide' if pr.en_ligne else 'statut-neutre' }}">{{ 'En vente' if pr.en_ligne else 'Retiré' }}</span>
+      <span class="sb-plateau-etats">
+        <span class="statut {{ 'statut-valide' if pr.en_ligne else 'statut-neutre' }}">{{ 'En vente' if pr.en_ligne else 'Retiré' }}</span>
+        {% set rl = pr.relief %}{% if rl and rl.statut == 'en_cours' %}<span class="statut statut-attente" title="{{ rl.etape }}">Relief {{ rl.n }}/{{ rl.sur }}</span>{% elif rl and rl.statut == 'echec' %}<span class="statut statut-refuse" title="{{ rl.etape }} : {{ rl.erreur }}">Relief en échec</span>{% endif %}
+      </span>
       <span class="btn btn-secondaire btn-petit sb-modifier">{{ icone("pencil-simple-line") }}<span>Modifier</span></span>
     </summary>
     <form class="sb-plateau-form" method="post" action="/site/produit/{{ pr.id }}" hx-boost="false">
@@ -107,6 +126,10 @@
         <label class="sb-interrupteur"><input type="checkbox" name="en_ligne" value="oui"{% if pr.en_ligne %} checked{% endif %}><span class="sb-glissiere"></span><span>En vente sur le site</span></label>
         <button class="btn btn-primaire btn-petit" type="submit">{{ icone("check") }}<span>Enregistrer</span></button>
       </div>
+    </form>
+    <form class="sb-photo" method="post" action="/site/produit/{{ pr.id }}/photo" enctype="multipart/form-data" hx-boost="false">
+      <label class="champ">Changer la photo<input type="file" name="photo" accept="image/png,image/jpeg,image/webp" required><span class="aide">Vue du dessus, plateau entier, 800 px au moins. Le relief 3D se recalcule tout seul (quelques minutes).</span></label>
+      <button class="btn btn-secondaire btn-petit" type="submit">{{ icone("upload-simple") }}<span>Envoyer</span></button>
     </form>
   </details>
   {% endfor %}
@@ -131,7 +154,11 @@
 {% set vue_onglet = onglet %}
 <div class="sb-barre">
   <label class="champ-compact sb-recherche">{{ icone("loupe") }}<input type="search" placeholder="Chercher une page…" data-filtre aria-label="Chercher une page"></label>
-  <a class="aide" href="/site?onglet=fusionnees">{{ c.fusionnee }} pages fusionnées</a>
+  <span class="sb-barre-actions">
+    <a class="aide" href="/site?onglet=fusionnees">{{ c.fusionnee }} pages fusionnées</a>
+    <a class="btn btn-secondaire btn-petit" href="/site/nouvelle?genre=article">{{ icone("plus") }}<span>Nouvel article</span></a>
+    <a class="btn btn-primaire btn-petit" href="/site/nouvelle">{{ icone("plus") }}<span>Nouvelle page</span></a>
+  </span>
 </div>
 {% for nom, liste in site.groupes %}
 {% if vue_onglet == 'publiees' %}{% set lignes = liste|selectattr("etat", "equalto", "en_ligne")|list %}
@@ -144,7 +171,7 @@
   <div class="sb-ligne" data-cherche="{{ (p.titre ~ ' ' ~ p.route ~ ' ' ~ p.type)|lower }}" style="--niveau:{{ p.niveau if vue_onglet == 'publiees' else 0 }}">
     <a class="sb-nom" href="/site/page?route={{ p.route|urlencode }}"><strong>{{ p.titre }}</strong><code>{{ p.route }}</code></a>
     <span class="sb-type">{{ p.type }}</span>
-    <span class="sb-signaux">{% if p.a_completer %}<span class="badge verdict-partiel" title="{{ 'Textes à écrire' if not p.textes_complets }}{{ ' · ' if not p.textes_complets and not p.balises_completes }}{{ 'Titre ou description Google manquants' if not p.balises_completes }}">à compléter</span>{% endif %}</span>
+    <span class="sb-signaux">{% if p.alertes %}<span class="badge verdict-faux" title="{% for a in p.alertes %}{{ a.champ }} : {{ a.raison }}. {% endfor %}">à revoir</span>{% elif p.a_completer %}<span class="badge verdict-partiel" title="{{ 'Textes à écrire' if not p.textes_complets }}{{ ' · ' if not p.textes_complets and not p.balises_completes }}{{ 'Titre ou description Google manquants' if not p.balises_completes }}">à compléter</span>{% endif %}</span>
     <span class="sb-actions">
       <a class="btn btn-fantome btn-petit" href="http://127.0.0.1:4321{{ p.route }}" target="_blank" rel="noopener" title="Voir sur le site local" aria-label="Voir {{ p.titre }} sur le site">↗</a>
       <a class="btn btn-secondaire btn-petit" href="/site/page?route={{ p.route|urlencode }}">{{ icone("pencil-simple-line") }}<span>Modifier</span></a>
