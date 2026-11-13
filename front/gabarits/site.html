@@ -3,7 +3,7 @@
 {% block titre %}{% if page_site %}{{ page_site.titre }}{% elif nouvelle %}{{ 'Nouvel article' if nouvelle.genre == 'article' else 'Nouvelle page' }}{% elif corrections is not none %}Corrections proposées{% else %}Site{% endif %}{% endblock %}
 {% block sous_titre %}{% if page_site %}{{ page_site.type }} · <code>{{ page_site.route }}</code>{% else %}Le site de La Belle Table : ses pages, ses plateaux, son contrôle avant publication.{% endif %}{% endblock %}
 {% block largeur %}large{% endblock %}
-{% block scripts %}<script src="/statique/site.js" defer></script>{% endblock %}
+{% block scripts %}<script src="/statique/apercu-pont.js" defer></script><script src="/statique/site.js" defer></script>{% endblock %}
 {% block contenu %}
 {% if erreur_site %}<p class="commentaire erreur">{{ icone("warning-circle") }}<span>{{ erreur_site }}</span></p>{% endif %}
 
@@ -80,7 +80,7 @@
     {% if p.gabarit not in ("ProductPage", "LegalPage") %}
     <section class="carte sb-carte">
       <h2>Contenu de la page</h2>
-      <label class="champ">Introduction (chapô)<textarea name="chapo" rows="3" data-compteur="320" data-champ-form="chapo">{{ p.chapo }}</textarea></label>
+      {% if p.gabarit == "HomePage" %}<input type="hidden" name="chapo" value="{{ p.chapo }}">{% else %}<label class="champ">Introduction (chapô)<textarea name="chapo" rows="3" data-compteur="320" data-champ-form="chapo">{{ p.chapo }}</textarea></label>{% endif %}
       {% for t in p.textes %}
       <label class="champ">{{ t.titre }}<input type="hidden" name="bloc" value="{{ t.titre }}"><textarea class="sb-texte-long" name="texte" rows="14" data-mots data-champ-form="texte:{{ t.titre }}">{{ t.texte }}</textarea></label>
       {% endfor %}
@@ -109,7 +109,7 @@
       </div>
       <div class="sb-apercu-zone" data-apercu-zone>{% if p.route == '/' %}<iframe data-apercu-page data-anime sandbox="allow-scripts" src="/site/apercu/{{ p.apercu }}/?scripts=1" title="Aperçu de l'accueil"></iframe>{% else %}<iframe data-apercu-page sandbox="allow-same-origin" src="/site/apercu/{{ p.apercu }}{{ p.route }}" title="Aperçu de la page"></iframe>{% endif %}
         <p class="aide sb-apercu-attente" data-apercu-attente>Préparation de l'aperçu… (quelques secondes la première fois)</p></div>
-      <p class="aide sb-apercu-note" data-apercu-note>{% if p.route == '/' %}L'accueil s'affiche avec ses animations, comme sur le site (faites-le défiler dans le cadre). Vos changements y apparaîtront après l'enregistrement.{% else %}Cliquez dans un champ : la page montre où il se trouve. Vos changements s'y affichent en direct ; ils ne sont publiés qu'à l'enregistrement.{% endif %}</p>
+      <p class="aide sb-apercu-note" data-apercu-note>Cliquez dans un champ : la page montre où il se trouve ; cliquez sur un texte de la page : le formulaire vous y amène. Vos changements s'affichent en direct ; ils ne sont publiés qu'à l'enregistrement.</p>
       <p class="sb-etiquette">Aperçu dans Google</p>
       <div class="sb-google" data-champ-google>
         <span class="sb-google-url">labelle-table.com{% if p.route != '/' %} › {{ p.route.strip('/').replace('/', ' › ') }}{% endif %}</span>

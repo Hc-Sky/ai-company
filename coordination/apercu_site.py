@@ -152,9 +152,20 @@ BASE_SITE = '/site/apercu/{}/'
 CLE = re.compile(r'(?:avant|apres|actuel)-[0-9a-f]{12}')
 
 
+def empreinte_source():
+    """L'état du code du site (commit et modifications en cours) : un aperçu se reconstruit quand le site change."""
+    try:
+        tete = subprocess.run(['git', '-C', str(SITE), 'rev-parse', 'HEAD'], capture_output=True, text=True, timeout=10).stdout
+        ecart = subprocess.run(['git', '-C', str(SITE), 'diff', 'HEAD', '--', 'src', 'public', 'astro.config.mjs'], capture_output=True, text=True, timeout=20).stdout
+        return hashlib.sha256((tete + ecart).encode()).hexdigest()
+    except (OSError, subprocess.SubprocessError):
+        return ''
+
+
 def cle_plan(sorte, plan):
-    """Clé d'un aperçu : sa sorte et l'empreinte du plan (hors date d'export) ; le plan est gardé pour la construction."""
-    corps = json.dumps({k: v for k, v in plan.items() if k != 'genere_le'}, ensure_ascii=False, sort_keys=True)
+    """Clé d'un aperçu : sa sorte, l'empreinte du plan (hors date d'export) et celle du code du site ; le plan est gardé
+    pour la construction."""
+    corps = json.dumps({k: v for k, v in plan.items() if k != 'genere_le'}, ensure_ascii=False, sort_keys=True) + empreinte_source()
     cle = f"{sorte}-{hashlib.sha256(corps.encode()).hexdigest()[:12]}"
     DOSSIER_SITE.mkdir(parents=True, exist_ok=True)
     attente = DOSSIER_SITE / f'{cle}.plan.json'
