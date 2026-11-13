@@ -325,8 +325,57 @@
       ouvrir(a.cle, index, a.phrase);
     }));
 
+    // ---- Naviguer : un lien de la page ou « Aller à une page » ; la garde avertit des modifications non enregistrées.
+    const ici = form.querySelector("input[name=route]").value;
+    const naviguer = route => { if (route && route !== ici) location.href = "/site/page?route=" + encodeURIComponent(route); };
+    const routeDuLien = href => {
+      try { const u = new URL(href, location.href); const m = u.pathname.match(/^\/site\/apercu\/[^/]+(\/.*)$/); return u.origin === location.origin && m ? m[1] : null; } catch (_) { return null; }
+    };
+    const pages = JSON.parse(form.dataset.pages || "[]"), aller = form.querySelector("[data-aller-page]");
+    if (aller) aller.addEventListener("change", () => { const p = pages.find(x => x.titre === aller.value) || pages.find(x => x.route === aller.value); if (p) naviguer(p.route); });
+
+    // ---- Les plateaux : tout ce qui les montre dans la page se modifie ici (catalogue), enregistrement à part.
+    const produits = JSON.parse(form.dataset.produits || "[]");
+    const agirProduit = (type, id, valeurs) => {
+      if (!pret) return;
+      if (relais) return cadre.contentWindow.postMessage({ type: type === "montrer" ? "montrerProduit" : "produit", id, valeurs }, "*");
+      return type === "montrer" ? LBTPont.montrerProduit(cadre.contentDocument, cadre.contentWindow, id) : LBTPont.rendreProduit(cadre.contentDocument, id, valeurs);
+    };
+    function ouvrirProduit(id) {
+      const pr = produits.find(x => x.id === id); if (!pr) return;
+      choix = null; const v = vues.produit; v.replaceChildren(); afficher("produit");
+      v.append(el("p", { class: "ep-titre" }, "Plateau du catalogue"), el("p", { class: "aide" }, "Modifié partout où il apparaît : cartes, fiche, galerie, accueil."));
+      const champ = (nom, lib, val, attrs) => { const l = el("label", { class: "champ" }, lib), c = el(nom === "composition" ? "textarea" : "input", { ...(attrs || {}), "data-pr": nom }); c.value = val == null ? "" : val; l.append(c); v.append(l); return c; };
+      const fmt = n => (n == null ? "" : Number(n).toFixed(2).replace(".", ","));
+      const c = { nom: champ("nom", "Nom", pr.nom, { maxlength: "80" }), prix_ttc: champ("prix_ttc", "Prix TTC (€)", fmt(pr.prix_ttc), { inputmode: "decimal" }),
+        quantite: champ("quantite", "Quantité", pr.quantite, { maxlength: "40" }), convives: champ("convives", "Convives", pr.convives, { maxlength: "20" }),
+        composition: champ("composition", "Composition", pr.composition, { rows: "5" }) };
+      const vente = el("label", { class: "sb-interrupteur" }), coche = el("input", { type: "checkbox" }); coche.checked = pr.en_ligne !== false;
+      vente.append(coche, el("span", { class: "sb-glissiere" }), el("span", null, "En vente sur le site")); v.append(vente);
+      const valeursActuelles = () => Object.fromEntries(Object.entries(c).map(([k, x]) => [k, x.value]));
+      Object.values(c).forEach(x => x.addEventListener("input", () => agirProduit("rendre", id, valeursActuelles())));
+      const bt = el("button", { type: "button", class: "btn btn-primaire btn-petit" }, "Enregistrer ce plateau"), etat = el("p", { class: "aide" });
+      bt.onclick = async () => {
+        const corps = new URLSearchParams({ ...valeursActuelles(), en_ligne: coche.checked ? "oui" : "" });
+        bt.disabled = true; etat.textContent = "Enregistrement…";
+        try {
+          const r = await fetch("/site/produit/" + encodeURIComponent(id), { method: "POST", body: corps, headers: { "Content-Type": "application/x-www-form-urlencoded" }, credentials: "same-origin" });
+          const url = new URL(r.url); const err = url.searchParams.get("erreur");
+          etat.textContent = err ? err : "Plateau enregistré : le site est à jour."; etat.classList.toggle("sb-alerte-note", !!err);
+          if (!err) Object.assign(pr, valeursActuelles(), { en_ligne: coche.checked });
+        } catch (_) { etat.textContent = "Enregistrement impossible."; }
+        bt.disabled = false;
+      };
+      v.append(el("div", { class: "ep-boutons" }), etat); v.querySelector(".ep-boutons").append(bt);
+      agirProduit("montrer", id);
+    }
+
     // ---- Clics dans la page, démarrage
-    const clic = c => ouvrir(c.cle, c.index);
+    const clic = c => {
+      if (c.aller) { const route = routeDuLien(c.aller); if (route) naviguer(route); return; }
+      if (c.produit) return ouvrirProduit(c.produit);
+      ouvrir(c.cle, c.index);
+    };
     function demarrer() {
       if (pret) return; pret = true;
       const attente = form.querySelector("[data-apercu-attente]"); if (attente) attente.hidden = true;
@@ -334,7 +383,7 @@
     }
     addEventListener("message", e => {
       if (!relais || e.source !== cadre.contentWindow || !e.data || !e.data.lbt) return;
-      if (e.data.type === "pret") demarrer(); else if (e.data.type === "clic") clic(e.data);
+      if (e.data.type === "pret") demarrer(); else if (e.data.type === "clic") clic(e.data);  // texte, plateau ou lien
     });
     if (!relais) { if (cadre.contentDocument && cadre.contentDocument.readyState === "complete" && cadre.contentDocument.body && cadre.contentDocument.body.childElementCount) demarrer(); else cadre.addEventListener("load", demarrer); }
     form.querySelector("[data-annuler]").addEventListener("click", () => { if (confirm("Annuler toutes les modifications non enregistrées ?")) { form.dataset.libre = "1"; location.reload(); } });

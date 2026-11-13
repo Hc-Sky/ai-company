@@ -640,7 +640,11 @@ def page_site_edition(request:Request,route:str='/',gabarit:str='site.html'):
     for x in plan['pages']:  # une page non publiée s'affiche quand même dans son propre aperçu
         if x['route']==p['route']:x.update(au_lancement=True,publication='lancement')
     p['apercu']=apercu_site.cle_plan('actuel',plan)
-    return rendre(request,gabarit,'/site',site=None,erreur_site=None,page_site=p,onglet='publiees',nouvelle=None,corrections=None)
+    extras={}
+    if gabarit=='site_editer.html':  # navigation entre pages et plateaux modifiables sur la page
+        extras['toutes_pages']=[{'route':x['route'],'titre':x['titre'],'etat':x['etat']} for _n,l in site_pilotage.vue()['groupes'] for x in l]
+        extras['produits']=[{k:x.get(k) for k in ('id','nom','prix_ttc','quantite','convives','composition','en_ligne')} for x in site_pilotage.produits()]
+    return rendre(request,gabarit,'/site',site=None,erreur_site=None,page_site=p,onglet='publiees',nouvelle=None,corrections=None,**extras)
 
 
 @router.get('/site/nouvelle')
