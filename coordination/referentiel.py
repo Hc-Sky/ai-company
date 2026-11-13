@@ -145,6 +145,7 @@ def construire(chemin=cerveau.BASE):
         pages_x = table(db, 'LBT_plan_du_site_data.xlsx', 'Pages')
         _pages(db, architecture, prov_json, pages_x, bilan)
         _liens(db, architecture, prov_json, bilan)
+        _pages_ajoutees(db, bilan)
         _creations(db, bilan)
         _mots_cles(db, bilan)
         _fusions(db, bilan)
@@ -383,6 +384,28 @@ def _appliquer_variantes(db):
         if db.execute('SELECT 1 FROM ref_page WHERE route=?', (valeur['route'],)).fetchone():
             db.execute('INSERT INTO ref_placement(cle, route, emplacement, page_propre, source, provenance, motif) VALUES(?,?,?,?,?,?,?)',
                        (k, valeur['route'], 'variante du mot-clé principal', None, 'Décision', json.dumps([f'decision:variante:{decide_le}']), valeur.get('note')))
+
+
+def _pages_ajoutees(db, bilan):
+    """Décision « page_ajoutee » (13 novembre 2026) : une page voulue par l'utilisateur hors de l'architecture et du classeur
+    (ex. page port du yachting) entre dans la vision, avec son mot-clé principal. Une décision « creation » la publie ensuite,
+    comme toute page de la vision. Route déjà prise ou parent inconnu : anomalie, rien d'appliqué."""
+    faites, anomalies = 0, []
+    for cle_decision, (v, decide_le) in decisions(db, 'page_ajoutee').items():
+        r = route(cle_decision)
+        if not isinstance(v, dict) or not v.get('titre') or db.execute('SELECT 1 FROM ref_page WHERE route=?', (r,)).fetchone() \
+                or not db.execute('SELECT 1 FROM ref_page WHERE route=?', (route(v.get('parent') or '/'),)).fetchone():
+            anomalies.append(('page ajoutée impossible', r, f'décision du {decide_le} : route déjà prise, titre ou parent manquant'));continue
+        prov = json.dumps([f'decision:page_ajoutee:{decide_le}'])
+        db.execute('INSERT INTO ref_page(' + ', '.join(COLONNES_PAGE) + ') VALUES(' + ','.join('?' * len(COLONNES_PAGE)) + ')',
+                   (r, v['titre'], v.get('type') or 'content', v.get('gabarit'), route(v.get('parent') or '/'), v.get('silo'), 'vision', 0, v.get('mot_cle'),
+                    v.get('volume'), None, v.get('niveau') or 'Page', v.get('porte'), v.get('phase'), None, v.get('bouton'), None, prov))
+        if v.get('mot_cle'):
+            db.execute('INSERT INTO ref_placement(cle, route, emplacement, page_propre, source, provenance) VALUES(?,?,?,?,?,?)',
+                       (cle(v['mot_cle']), r, 'principal', None, 'Décision', prov))
+        faites += 1
+    db.executemany('INSERT INTO ref_anomalie VALUES(?,?,?)', anomalies)
+    bilan['pages_ajoutees'] = faites
 
 
 def _creations(db, bilan):

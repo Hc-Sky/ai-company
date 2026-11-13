@@ -193,6 +193,16 @@ class CatalogueTests(unittest.TestCase):
             routes = {p['route'] for p in plan_site.export(self.base)['pages']}
         self.assertNotIn('/plateaux-aperitifs/planche-charcuterie-apero/', routes);self.assertIn('/plateaux-aperitifs/', routes)
 
+    def test_page_ajoutee_puis_creee(self):
+        r.decider('page_ajoutee', '/plateaux-aperitifs/nouvelle/', {'titre': 'Nouvelle', 'parent': '/plateaux-aperitifs/', 'silo': 'plateaux', 'gabarit': 'ContentPage', 'mot_cle': 'mot nouveau'}, chemin=self.base)
+        r.decider('page_ajoutee', '/orpheline/', {'titre': 'X', 'parent': '/inconnu/'}, chemin=self.base)
+        r.decider('creation', '/plateaux-aperitifs/nouvelle/', {'gabarit': 'ContentPage', 'liens': [{'depart': '/plateaux-aperitifs/', 'arrivee': '/plateaux-aperitifs/nouvelle/', 'ancre': 'Nouvelle', 'emplacement': 'Bloc'}]}, chemin=self.base)
+        bilan = r.construire(self.base);db = sqlite3.connect(self.base)
+        self.assertEqual((bilan['pages_ajoutees'], bilan['creations']), (1, 1))
+        self.assertEqual(db.execute("SELECT statut, mot_cle FROM ref_page WHERE route='/plateaux-aperitifs/nouvelle/'").fetchone(), ('a_construire', 'mot nouveau'))
+        self.assertTrue(db.execute("SELECT 1 FROM ref_placement WHERE route='/plateaux-aperitifs/nouvelle/' AND emplacement='principal'").fetchone())
+        self.assertTrue(db.execute("SELECT 1 FROM ref_anomalie WHERE genre='page ajoutée impossible' AND cle='/orpheline/'").fetchone())
+
     def test_catalogue_absent_signale_sans_bloquer(self):
         tmp = TemporaryDirectory();self.addCleanup(tmp.cleanup);d = Path(tmp.name);src = d / 'donnees';(src / 'architecture').mkdir(parents=True)
         (src / 'LBT_plan_du_site_data.xlsx').write_bytes(classeur({'Pages': PAGES, 'Mots-clés intégrés': MOTS, 'Liens': LIENS, 'Haut de gamme': HAUT}))
