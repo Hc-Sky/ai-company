@@ -69,3 +69,29 @@ class VerdictGateTests(unittest.TestCase):
                 self.assertFalse(writes)
 
 if __name__=='__main__':unittest.main()
+
+
+class RemiseEnPauseTests(unittest.TestCase):
+    def faux_paperclip(self,runs,agents):
+        appels=[]
+        def api(methode,chemin,corps=None):
+            appels.append((methode,chemin))
+            if chemin.startswith('/heartbeat-runs/') and methode=='GET':return {'status':runs.pop(0) if len(runs)>1 else runs[0]}
+            if chemin.startswith('/agents/') and methode=='GET':return {'status':agents.pop(0) if len(agents)>1 else agents[0]}
+            return {}
+        return api,appels
+
+    def test_attend_la_fin_de_l_annulation_puis_confirme_la_pause(self):
+        # Le passage tourne encore, l'annulation met un temps à aboutir, et l'agent repasse « idle » juste après la première pause.
+        api,appels=self.faux_paperclip(['running','running','cancelled'],['idle','paused'])
+        with patch.object(c.r,'api',side_effect=api),patch.object(c.time,'sleep'):
+            self.assertTrue(c.terminer_et_pauser('A',{'id':'R'}))
+        self.assertIn(('POST','/heartbeat-runs/R/cancel'),appels)
+        self.assertLess(appels.index(('POST','/heartbeat-runs/R/cancel')),appels.index(('POST','/agents/A/pause')))
+        self.assertEqual(appels.count(('POST','/agents/A/pause')),2)
+
+    def test_pause_non_confirmee_signalee(self):
+        api,_=self.faux_paperclip(['succeeded'],['idle'])
+        with patch.object(c.r,'api',side_effect=api),patch.object(c.time,'sleep'):
+            self.assertFalse(c.terminer_et_pauser('A',{'id':'R'},essais=3))
+

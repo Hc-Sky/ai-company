@@ -144,16 +144,29 @@ def _launch(stage,issue,relay_role=None):
         print(stage+' terminé : '+last['status'],flush=True)
         return child
     finally:
-        if run:
-            current=r.api('GET','/heartbeat-runs/'+run['id'])
-            if current['status'] in ('queued','running'):r.api('POST','/heartbeat-runs/'+run['id']+'/cancel',{})
         if worker and worker.poll() is None:worker.terminate();worker.wait(timeout=10)
         if worker_log:worker_log.close()
-        r.api('POST','/agents/'+aid+'/pause',{})
+        en_pause=terminer_et_pauser(aid,run)
         r.api('PATCH','/agents/'+aid,{'adapterConfig':agent['adapterConfig'],'runtimeConfig':agent['runtimeConfig']})
         now=r.api('GET','/agents/'+aid+'/instructions-bundle/file?path=AGENTS.md')
         if now['content']!=original['content']:r.api('PUT','/agents/'+aid+'/instructions-bundle/file',{'path':'AGENTS.md','content':original['content'],'baseHash':now['contentHash']})
-        step['restored_and_paused']=True;save()
+        # Pause non confirmée : l'étape reste à examiner, et le contrôle de démarrage du laboratoire refusera de reprendre.
+        step['restored_and_paused']=en_pause;save()
+
+def terminer_et_pauser(aid,run,essais=10,attente=60):
+    """Annule le passage s'il tourne encore, attend qu'il soit vraiment fini, puis met l'agent en pause et le vérifie.
+    Nuit du 10 novembre 2026 : la fin d'une annulation, arrivée après la pause, avait repassé l'agent en « idle » ; l'étape
+    suivante de l'agence et le démarrage de l'Atelier avaient alors été refusés. Rend True si la pause est confirmée."""
+    if run:
+        if r.api('GET','/heartbeat-runs/'+run['id'])['status'] in ('queued','running'):r.api('POST','/heartbeat-runs/'+run['id']+'/cancel',{})
+        fin=time.monotonic()+attente
+        while r.api('GET','/heartbeat-runs/'+run['id'])['status'] in ('queued','running') and time.monotonic()<fin:time.sleep(1)
+    for _ in range(essais):
+        r.api('POST','/agents/'+aid+'/pause',{})
+        if r.api('GET','/agents/'+aid)['status']=='paused':return True
+        time.sleep(1)
+    print('Agent '+aid+' : pause non confirmée, à remettre en pause avant toute reprise.',flush=True)
+    return False
 
 def launch(stage,issue,relay_role=None):
     if not INCOMING:return _launch(stage,issue,relay_role)

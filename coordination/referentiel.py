@@ -151,8 +151,9 @@ def construire(chemin=cerveau.BASE):
         _audit(db, bilan)
         _regles(db, bilan)
         _consignes(db, bilan)
-        _contenus(db, bilan)
         _produits(db, bilan)
+        _fiches_produit(db, bilan)
+        _contenus(db, bilan)
         _redirections(db)
         _controles(db, bilan)
         bilan['sources_absentes'] = sorted(set(ABSENTES))
@@ -522,11 +523,70 @@ def _produits(db, bilan):
     bilan['produits'] = len(produits)
 
 
+FICHES = 'fiches_produit'
+EMPLACEMENT_FICHES = 'Bloc « Produits »'
+
+
+def _prix(v):
+    return f'{v:.2f}'.replace('.', ',') + ' €'
+
+
+def balises_fiche(p):
+    """Title et description d'une fiche produit, tirés du catalogue seul (nom, prix TTC, quantité, convives, composition) : aucune
+    promesse hors des données. Une décision « title » ou « description » sur la route les remplace."""
+    nom = p['nom'];title = f'{nom} : plateau traiteur à partager'
+    if len(title) > 60:
+        title = f'{nom}, plateau traiteur'
+    debut = nom + (f", {_prix(p['prix_ttc'])} TTC hors livraison" if p['prix_ttc'] is not None else '')
+    debut += f", pour {p['convives']} convives" if p['convives'] else ''  # la quantité reste sur la page : place à la composition
+    fin = ' Livré de Monaco à Saint-Tropez.'
+    # La composition, élément par élément, tant que la description tient en 155 caractères.
+    elements, retenus = re.split(r'[,;.]\s*', (p['composition'] or '').rstrip('.')), []
+    for e in (x.strip() for x in elements if x.strip()):
+        essai = debut + ' : ' + ', '.join(retenus + [e]) + '.' + fin
+        if len(essai) > 155:
+            break
+        retenus.append(e)
+    description = debut + (' : ' + ', '.join(retenus) + '.' if retenus else '.') + fin
+    return title, description
+
+
+def _fiches_produit(db, bilan):
+    """Décision « fiches_produit » (accord de l'utilisateur du 13 novembre 2026) : une page par plateau du catalogue, sous le parent
+    décidé, gabarit décidé (ProductPage). H1 = nom du plateau ; title et description tirés du catalogue (balises_fiche).
+    Pages transverses, sans silo, comme la FAQ et la galerie : les cartes produits de tout le site peuvent les lier sans traverser
+    un silo. Le parent les liste (lien de structure, ancre = nom). Une route déjà prise ou un parent absent : anomalie, rien d'appliqué."""
+    decision = decisions(db, FICHES).get('catalogue')
+    if not decision:
+        bilan['fiches_produit'] = 0;return
+    valeur, decide_le = decision
+    parent = route(valeur.get('parent') or '/plateaux-aperitifs/');gabarit = valeur.get('gabarit') or 'ProductPage'
+    ligne = db.execute("SELECT porte, phase FROM ref_page WHERE route=? AND statut='a_construire'", (parent,)).fetchone()
+    if not ligne:
+        db.execute('INSERT INTO ref_anomalie VALUES(?,?,?)', ('fiches produit impossibles', parent, f'décision du {decide_le} : parent absent des pages à construire'))
+        bilan['fiches_produit'] = 0;return
+    pages, liens, anomalies = [], [], []
+    for p in db.execute('SELECT * FROM ref_produit ORDER BY rowid').fetchall():
+        r = route(parent + p['id'])
+        if db.execute('SELECT 1 FROM ref_page WHERE route=?', (r,)).fetchone():
+            anomalies.append(('fiche produit en conflit', r, 'route déjà occupée par une page du plan'));continue
+        title, description = balises_fiche(p)
+        prov = json.dumps([p['provenance'], f'decision:{FICHES}:{decide_le}'])
+        pages.append((r, p['nom'], 'product', gabarit, parent, None, 'a_construire', 0, None, None, None, 'Page', ligne['porte'], ligne['phase'], p['nom'], 'Commander', None, prov, title, description, None))
+        liens.append((parent, r, p['nom'], EMPLACEMENT_FICHES, 'contenu', 'architecture', prov))
+    db.executemany('INSERT INTO ref_page(' + ', '.join(COLONNES_PAGE) + ', title, description, publication) VALUES(' + ','.join('?' * (len(COLONNES_PAGE) + 3)) + ')', pages)
+    db.executemany('INSERT INTO ref_lien VALUES(?,?,?,?,?,?,?)', liens)
+    db.executemany('INSERT INTO ref_anomalie VALUES(?,?,?)', anomalies)
+    db.execute('INSERT OR REPLACE INTO ref_gabarit VALUES(?,?,?,?)', (gabarit, str(len(pages)), 'Fil d’Ariane · Fiche (plateau en relief, H1 = nom, composition, prix TTC, quantité, '
+               'convives, Commander, devis) · Pièces du plateau · Autres plateaux · CTA devis', f'decision:{FICHES}:{decide_le}'))
+    bilan['fiches_produit'] = len(pages)
+
+
 def _controles(db, bilan):
     """Ce qui mérite un regard humain : jamais corrigé en silence."""
     anomalies = []
     pages = {r for (r,) in db.execute('SELECT route FROM ref_page')}
-    for (r,) in db.execute("SELECT route FROM ref_page WHERE statut='a_construire' AND mot_cle IS NULL AND type NOT IN ('static','home')"):
+    for (r,) in db.execute("SELECT route FROM ref_page WHERE statut='a_construire' AND mot_cle IS NULL AND type NOT IN ('static','home','product')"):
         anomalies.append(('page sans mot-clé', r, 'aucun mot-clé dans le classeur ni de titre identique à un mot-clé Semrush'))
     for (a, b) in db.execute("SELECT DISTINCT depart, arrivee FROM ref_lien WHERE arrivee LIKE '/%'"):
         if b not in pages:

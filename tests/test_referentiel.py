@@ -162,6 +162,22 @@ class CatalogueTests(unittest.TestCase):
         anomalies = set(self.db.execute("SELECT genre, cle FROM ref_anomalie WHERE genre LIKE '%photo%'").fetchall())
         self.assertEqual(anomalies, {('photo pour un produit inconnu', 'plateau-disparu'), ('produit sans photo', 'l-aperitif-du-marche')})
 
+    def test_fiches_produit_sur_decision(self):
+        self.assertEqual(self.bilan['fiches_produit'], 0)
+        r.decider('fiches_produit', 'catalogue', {'parent': '/plateaux-aperitifs/', 'gabarit': 'ProductPage'}, chemin=self.base)
+        r.decider('description', '/plateaux-aperitifs/l-aperitif-du-marche/', 'Description validée.', chemin=self.base)
+        bilan = r.construire(self.base);db = sqlite3.connect(self.base);db.row_factory = sqlite3.Row
+        self.assertEqual(bilan['fiches_produit'], 2)
+        p = db.execute("SELECT * FROM ref_page WHERE route='/plateaux-aperitifs/le-jardin-a-partager/'").fetchone()
+        self.assertEqual((p['titre'], p['h1'], p['gabarit'], p['parent'], p['silo'], p['statut'], p['type']),
+                         ('Le Jardin à Partager', 'Le Jardin à Partager', 'ProductPage', '/plateaux-aperitifs/', None, 'a_construire', 'product'))
+        self.assertLessEqual(len(p['title']), 60);self.assertLessEqual(len(p['description']), 160)
+        self.assertIn('64,90 € TTC', p['description']);self.assertIn('Carottes multicolores', p['description']);self.assertNotIn('59', p['description'])
+        # Une décision « description » prime sur la description tirée du catalogue.
+        self.assertEqual(db.execute("SELECT description FROM ref_page WHERE route='/plateaux-aperitifs/l-aperitif-du-marche/'").fetchone()[0], 'Description validée.')
+        self.assertEqual(db.execute("SELECT count(*) FROM ref_lien WHERE depart='/plateaux-aperitifs/' AND emplacement=?", (r.EMPLACEMENT_FICHES,)).fetchone()[0], 2)
+        self.assertFalse(db.execute("SELECT 1 FROM ref_anomalie WHERE cle LIKE '/plateaux-aperitifs/l%'").fetchone())
+
     def test_catalogue_absent_signale_sans_bloquer(self):
         tmp = TemporaryDirectory();self.addCleanup(tmp.cleanup);d = Path(tmp.name);src = d / 'donnees';(src / 'architecture').mkdir(parents=True)
         (src / 'LBT_plan_du_site_data.xlsx').write_bytes(classeur({'Pages': PAGES, 'Mots-clés intégrés': MOTS, 'Liens': LIENS, 'Haut de gamme': HAUT}))
