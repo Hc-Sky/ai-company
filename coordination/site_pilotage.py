@@ -160,7 +160,7 @@ def page(route, chemin=None):
     return p
 
 
-def enregistrer_page(route, champs, chemin=None):
+def enregistrer_page(route, champs, chemin=None, reconstruire_apres=True):
     """Écrit les décisions de la page (titre, h1, title, description, contenu) puis reconstruit. Un champ vidé n'efface rien."""
     from coordination import contenus_seo
     route = referentiel.route(route);base = chemin or cerveau.BASE
@@ -176,7 +176,7 @@ def enregistrer_page(route, champs, chemin=None):
     ancien = {'chapo': actuelle['chapo'], 'textes': [t for t in actuelle['textes'] if t['texte']], 'faq': contenus_seo.lire_faq(actuelle['faq'])}
     if contenu != ancien and (contenu['chapo'] or contenu['textes'] or contenu['faq']):
         referentiel.decider('contenu', route, contenu, note, base)
-    return reconstruire(chemin)
+    return reconstruire(chemin) if reconstruire_apres else None
 
 
 def publier(route, chemin=None):
@@ -445,3 +445,112 @@ def calculer_relief(pid, photo, executer=subprocess.run):
             return False
     etat.write_text(json.dumps({'statut': 'fait', 'fin': datetime.now(timezone.utc).isoformat(timespec='seconds'), 'debut': debut}, ensure_ascii=False))
     return True
+
+
+# ---------------------------------------------------------------------------------------------- Corrections proposées
+import difflib as _difflib
+import html as _html
+CORRECTIONS = Path(__file__).resolve().parents[1] / '.runtime/site/corrections.json'
+_COMMANDER = r'(command(?:ez|er))((?:\s[^.,;:?!\n«»*\[]{0,45}?)?)'
+# Réécritures de « commande en ligne » (13 novembre 2026 : pas de boutique, commande par téléphone, e-mail ou devis).
+# Ordre important : la plus précise d'abord. Une phrase qui garde une formule fautive reste « à reprendre à la main ».
+REECRITURES = [
+    (_re.compile(r'(:\s*)commande en ligne(\s*\|)', _re.I), r'\1livraison et devis\2'),  # title : « Traiteur Antibes : commande en ligne | … »
+    (_re.compile(r'commande en ligne ou par devis', _re.I), 'commande par téléphone ou par devis'),
+    (_re.compile(r'(commande) est accessible en ligne', _re.I), r'\1 est accessible'),
+    (_re.compile(r'(commande) en ligne', _re.I), r'\1'),
+    (_re.compile(_COMMANDER + r'\sen ligne(?=\s+ou\s)', _re.I), r'\1\2 par téléphone'),
+    (_re.compile(_COMMANDER + r'\sen ligne(?=\s*(?:[.?!]|$))', _re.I | _re.M), r'\1\2 par téléphone ou par devis'),
+    (_re.compile(_COMMANDER + r'\sen ligne', _re.I), r'\1\2'),
+]
+
+
+def corriger(texte):
+    for motif, remplacement in REECRITURES:
+        texte = motif.sub(remplacement, texte)
+    return texte
+
+
+def _champs_page(p):
+    """Les champs modifiables d'une page, sous une clé stable : balises, chapô, chaque texte, questions."""
+    champs = [('title', 'Titre dans Google', p.get('title') or ''), ('description', 'Description dans Google', p.get('description') or ''),
+              ('h1', 'Titre de la page (H1)', p.get('h1') or ''), ('chapo', 'Chapô', p.get('chapo') or '')]
+    champs += [(f"texte:{t['titre']}", t['titre'], t['texte']) for t in p.get('textes', [])]
+    champs += [('faq', 'Questions fréquentes', p.get('faq') or '')]
+    return champs
+
+
+def ecart(avant, apres):
+    """Avant et après en HTML, mot à mot : retraits barrés d'un côté, ajouts surlignés de l'autre ; le reste abrégé."""
+    a, b = _re.findall(r'\s+|[^\s]+', avant), _re.findall(r'\s+|[^\s]+', apres)
+    gauche, droite = [], []
+    for op, i1, i2, j1, j2 in _difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        x, y = _html.escape(''.join(a[i1:i2])), _html.escape(''.join(b[j1:j2]))
+        if op == 'equal':
+            court = x if len(x) <= 160 else x[:x.rfind(' ', 0, 80) + 1 or 80].rstrip() + ' … ' + x[x.find(' ', len(x) - 80) + 1 or -80:].lstrip()  # coupé entre deux mots
+            gauche.append(court);droite.append(court)
+        else:
+            if x:
+                gauche.append(f'<del>{x}</del>')
+            if y:
+                droite.append(f'<ins>{y}</ins>')
+    fusion = lambda h, b: _re.sub(rf'</{b}>(\s+)<{b}>', r'\1', h)  # « <del>en</del> <del>ligne</del> » → « <del>en ligne</del> »
+    return fusion(''.join(gauche), 'del'), fusion(''.join(droite), 'ins')
+
+
+def preparer_corrections(chemin=None):
+    """Une proposition par page publiée à revoir : champs changés (avant, après), et ce qui reste à reprendre à la main."""
+    props = []
+    for x in pages(chemin):
+        if x['etat'] != 'en_ligne' or not x['alertes']:
+            continue
+        p = page(x['route'], chemin);changes, restes = [], []
+        for cle, nom, avant in _champs_page(p):
+            apres = corriger(avant)
+            if apres != avant:
+                changes.append({'cle': cle, 'nom': nom, 'avant': avant, 'apres': apres})
+            if any(m.search(apres) for m, _r in ALERTES):
+                restes.append(nom)
+        if changes or restes:
+            props.append({'route': p['route'], 'titre': p['titre'], 'type': TYPES.get(p['gabarit'], p['gabarit']), 'champs': changes, 'a_la_main': restes})
+    CORRECTIONS.parent.mkdir(parents=True, exist_ok=True)
+    CORRECTIONS.write_text(json.dumps({'le': datetime.now(timezone.utc).isoformat(timespec='seconds'), 'pages': props}, ensure_ascii=False, indent=1))
+    return props
+
+
+def corrections():
+    try:
+        d = json.loads(CORRECTIONS.read_text())
+    except (OSError, ValueError):
+        return None
+    for prop in d['pages']:
+        for c in prop['champs']:
+            c['gauche'], c['droite'] = ecart(c['avant'], c['apres'])
+    return d
+
+
+def valider_corrections(routes, chemin=None):
+    """Applique les propositions des pages cochées (décisions comme une modification dans l'éditeur), une seule
+    reconstruction à la fin. Une page modifiée entre-temps n'est pas écrasée : sa proposition est ignorée."""
+    d = corrections() or {'pages': []};faites, ignorees = [], []
+    choisies = set(routes);restantes = []
+    for prop in d['pages']:
+        if prop['route'] not in choisies:
+            restantes.append(prop);continue
+        p = page(prop['route'], chemin);actuel = {cle: v for cle, _n, v in _champs_page(p)}
+        if any(actuel.get(c['cle']) != c['avant'] for c in prop['champs']):
+            ignorees.append(prop['route']);continue
+        nouveau = {**actuel, **{c['cle']: c['apres'] for c in prop['champs']}}
+        champs = {k: nouveau[k] for k in ('title', 'description', 'h1', 'chapo', 'faq')}
+        champs['titre'] = p['titre'];champs['bloc'] = [t['titre'] for t in p['textes']];champs['texte'] = [nouveau[f"texte:{t['titre']}"] for t in p['textes']]
+        enregistrer_page(prop['route'], champs, chemin, reconstruire_apres=False)
+        faites.append(prop['route'])
+        if prop['a_la_main']:
+            restantes.append({**prop, 'champs': []})
+    if faites:
+        reconstruire(chemin)
+    for prop in restantes:
+        for c in prop['champs']:
+            c.pop('gauche', None);c.pop('droite', None)
+    CORRECTIONS.write_text(json.dumps({**{k: v for k, v in d.items() if k != 'pages'}, 'pages': restantes}, ensure_ascii=False, indent=1))
+    return faites, ignorees
