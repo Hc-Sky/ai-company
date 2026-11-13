@@ -632,3 +632,48 @@ def segments(prop):
                 if len(ctx) > 6:
                     reperes.append({'c': ctx, 't': ctx})
     return {'retires': retires, 'ajoutes': ajoutes, 'reperes': reperes}
+
+
+
+FIN_PHRASE = _re.compile(r'[.?!]|\s*\n\s*')
+VISIBLES_GOOGLE = {'title', 'description'}
+
+
+def changements(prop):
+    """Chaque changement d'une page, lisible : où (champ, intertitre ou question), la phrase avant et après (HTML, retrait
+    barré, ajout surligné) et de quoi le retrouver dans les deux aperçus (contexte du retrait, de l'ajout ou de la place)."""
+    nettoyer = lambda t: ' '.join(_re.sub(r'\[([^\]]+)\]\([^)]*\)', r'\1', t).replace('**', '').replace('## ', '').split())
+    liste = []
+    for c in prop['champs']:
+        a, b, ops = _operations(c['avant'], c['apres'])
+        for op, i1, i2, j1, j2 in ops:
+            if op == 'equal':
+                continue
+            def phrase(mots, i, j):  # de la fin de la phrase précédente à la fin de celle-ci
+                d = i
+                while d > 0 and not FIN_PHRASE.fullmatch(mots[d - 1]):
+                    d -= 1
+                f = j
+                while f < len(mots) and not FIN_PHRASE.fullmatch(mots[f]):
+                    f += 1
+                return d, min(len(mots), f + 1)
+            da, fa = phrase(a, i1, i2);db, fb = phrase(b, j1, j2)
+            debut_ligne = _re.compile(r'^(?:##\s*|[QR]\s*:\s*|-\s+)')
+            pa, pb = debut_ligne.sub('', ''.join(a[da:fa]).strip()), debut_ligne.sub('', ''.join(b[db:fb]).strip())
+            gauche, droite = ecart(pa, pb)
+            # Où : le champ, précisé par l'intertitre (texte) ou la question (FAQ) qui précède le changement.
+            ou = c['nom']
+            avant_texte = ''.join(a[:i1])
+            if c['cle'].startswith('texte:'):
+                inter = _re.findall(r'^##\s*(.+)$', avant_texte, _re.M)
+                ou = f"Texte « {c['nom']} »" + (f" › {inter[-1].strip()}" if inter else '')
+            elif c['cle'] == 'faq':
+                q = _re.findall(r'^Q\s*:\s*(.+)$', avant_texte, _re.M)
+                ou = 'Question fréquente' + (f" « {q[-1].strip()} »" if q else '')
+            ctx = lambda mots, i, j, n=8: nettoyer(''.join(mots[max(0, i - n):j + n]))
+            t_a, t_b = nettoyer(''.join(a[i1:i2])), nettoyer(''.join(b[j1:j2]))
+            liste.append({'id': len(liste), 'ou': ou, 'google': c['cle'] in VISIBLES_GOOGLE, 'gauche': gauche, 'droite': droite,
+                          'retire': {'c': ctx(a, i1, i2), 't': t_a} if t_a.strip(' ,.;:') else None,
+                          'ajout': {'c': ctx(b, j1, j2), 't': t_b} if t_b.strip(' ,.;:') else None,
+                          'repere': {'c': ctx(b, j1, j1), 't': ctx(b, j1, j1)} if not t_b.strip(' ,.;:') else None})
+    return liste

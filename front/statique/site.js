@@ -52,50 +52,57 @@
       window.addEventListener("beforeunload", e => { if (modifie) { e.preventDefault(); e.returnValue = ""; } });
     }
   }
-  /* Comparaison avant / après : deux cadres de la vraie page, mis à l'échelle, défilement calé, passages repérés. */
+  /* Comparaison avant / après : la liste des changements pilote les deux cadres de la vraie page (à l'échelle, défilement
+     calé) ; chaque changement est repéré à sa place, retrait barré à gauche, ajout surligné ou place encadrée à droite. */
   function comparer() {
     const barre = document.querySelector("[data-comparer]"); if (!barre || barre.dataset.branche) return; barre.dataset.branche = "1";
-    const seg = JSON.parse(barre.dataset.segments || "{}"), cadres = [...document.querySelectorAll("[data-cadre]")];
-    let largeur = 1280, prets = 0, marques = { avant: [], apres: [] }, rang = -1, calage = false;
+    const liste = JSON.parse(barre.dataset.changements || "[]"), cadres = [...document.querySelectorAll("[data-cadre]")];
+    let largeur = 1280, prets = 0, calage = false;
+    const marques = { avant: {}, apres: {} };
     const echelle = () => cadres.forEach(f => {
       const zone = f.parentElement, k = Math.min(1, zone.clientWidth / largeur);
       f.style.width = largeur + "px"; f.style.height = (zone.clientHeight / k) + "px"; f.style.transform = `scale(${k})`;
       f.style.left = Math.max(0, (zone.clientWidth - largeur * k) / 2) + "px";
     });
-    // Repère « t » seulement là où sa phrase « c » apparaît (texte de la page aplati, espaces normalisés).
-    const reperer = (doc, liste, classe) => {
-      const trouves = [];
-      if (!doc || !doc.body) return trouves;
-      if (!doc.querySelector("style[data-lbt]")) {
-        const style = doc.createElement("style"); style.dataset.lbt = "1";
-        style.textContent = ".lbt-retire{background:#fde2e4;color:#8f1d2c;text-decoration:line-through;border-radius:3px;box-shadow:0 0 0 2px #fde2e4}.lbt-ajout{background:#d9f5e3;color:#0f5b2c;border-radius:3px;box-shadow:0 0 0 2px #d9f5e3}.lbt-repere{background:none;color:inherit;outline:2px dashed #1b9e5a;outline-offset:3px;border-radius:3px}";
-        doc.head.append(style);
-      }
-      const norm = t => t.replace(/\s+/g, " ");
-      for (const { c, t } of liste) {
-        const noeuds = [], marcheur = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
-        while (marcheur.nextNode()) { const n = marcheur.currentNode; if (!n.parentElement.closest("script,style,mark")) noeuds.push(n); }
-        let plat = "", bornes = [];
-        for (const n of noeuds) { bornes.push([plat.length, n]); plat += norm(n.nodeValue); }
-        let depart = plat.indexOf(c);
-        if (depart < 0) continue;
-        const debut = depart + c.indexOf(t), fin = debut + t.length;
-        const ou = pos => { let k = bornes.length - 1; while (k > 0 && bornes[k][0] > pos) k--; return [bornes[k][1], pos - bornes[k][0]]; };
-        const [n1, o1] = ou(debut), [n2, o2] = ou(fin - 1);
-        if (n1 !== n2 || norm(n1.nodeValue) !== n1.nodeValue) continue;  // passage à cheval sur deux éléments : on laisse
-        const r = doc.createRange(); r.setStart(n1, o1); r.setEnd(n2, o2 + 1);
-        const m = doc.createElement("mark"); m.className = classe; r.surroundContents(m); trouves.push(m);
-      }
-      return trouves.sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top);
+    const STYLE = ".lbt-retire{background:#fde2e4;color:#8f1d2c;text-decoration:line-through;border-radius:3px;box-shadow:0 0 0 2px #fde2e4}.lbt-ajout{background:#d9f5e3;color:#0f5b2c;border-radius:3px;box-shadow:0 0 0 2px #d9f5e3}.lbt-repere{background:none;color:inherit;outline:2px dashed #1b9e5a;outline-offset:3px;border-radius:3px}.lbt-flash{animation:lbt-flash 1.4s ease-out 2}@keyframes lbt-flash{0%{box-shadow:0 0 0 8px rgba(113,60,245,.55)}100%{box-shadow:0 0 0 2px rgba(113,60,245,0)}}";
+    const marquer = (doc, cible, classe) => {
+      if (!doc || !doc.body || !cible) return null;
+      if (!doc.querySelector("style[data-lbt]")) { const st = doc.createElement("style"); st.dataset.lbt = "1"; st.textContent = STYLE; doc.head.append(st); }
+      const norm = t => t.replace(/\s+/g, " "), noeuds = [], marcheur = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+      while (marcheur.nextNode()) { const n = marcheur.currentNode; if (!n.parentElement.closest("script,style,mark,header,nav")) noeuds.push(n); }
+      let plat = ""; const bornes = [];
+      for (const n of noeuds) { bornes.push([plat.length, n]); plat += norm(n.nodeValue); }
+      const depart = plat.indexOf(cible.c); if (depart < 0) return null;
+      const debut = depart + cible.c.indexOf(cible.t), fin = debut + cible.t.length;
+      const ou = pos => { let k = bornes.length - 1; while (k > 0 && bornes[k][0] > pos) k--; return [bornes[k][1], pos - bornes[k][0]]; };
+      const [n1, o1] = ou(debut), [n2, o2] = ou(fin - 1);
+      if (n1 !== n2 || norm(n1.nodeValue) !== n1.nodeValue) return null;
+      const r = doc.createRange(); r.setStart(n1, o1); r.setEnd(n2, o2 + 1);
+      const m = doc.createElement("mark"); m.className = classe; r.surroundContents(m); return m;
+    };
+    const centrer = (win, m) => win.scrollTo({ top: m.getBoundingClientRect().top + win.scrollY - win.innerHeight / 3, behavior: "smooth" });
+    const aller = id => {
+      const [wa, wb] = cadres.map(f => f.contentWindow), ma = marques.avant[id], mb = marques.apres[id];
+      calage = true;
+      if (ma) centrer(wa, ma); if (mb) centrer(wb, mb);
+      [ma, mb].forEach(m => { if (m) { m.classList.remove("lbt-flash"); void m.offsetWidth; m.classList.add("lbt-flash"); } });
+      document.querySelectorAll("[data-changement]").forEach(li => li.classList.toggle("actif", li.dataset.changement === String(id)));
+      setTimeout(() => { calage = false; }, 900);
     };
     const pret = () => {
       if (++prets < cadres.length) return;
       const attente = document.querySelector("[data-attente]"); if (attente) attente.hidden = true;
       const [av, ap] = cadres.map(f => f.contentDocument);
-      marques.avant = reperer(av, seg.retires || [], "lbt-retire"); marques.apres = reperer(ap, seg.ajoutes || [], "lbt-ajout").concat(reperer(ap, seg.reperes || [], "lbt-repere"))
-        .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top);
-      const compte = barre.querySelector("[data-compte]"); const n = (marques.avant.length || marques.apres.length);
-      if (compte) compte.textContent = n ? `(${n})` : "";
+      [av, ap].forEach(d => d && d.querySelectorAll("details").forEach(x => { if (!x.closest("header, nav")) x.open = true; }));
+      for (const c of liste) {
+        if (c.google) continue;
+        marques.avant[c.id] = marquer(av, c.retire || c.repere, c.retire ? "lbt-retire" : "lbt-repere");
+        marques.apres[c.id] = marquer(ap, c.ajout || c.repere, c.ajout ? "lbt-ajout" : "lbt-repere");
+        if (!marques.avant[c.id] && !marques.apres[c.id]) {
+          const li = document.querySelector(`[data-changement="${c.id}"]`);
+          li.querySelector("[data-introuvable]").hidden = false; li.querySelector("[data-aller]").disabled = true;
+        }
+      }
       cadres.forEach(f => f.contentWindow.addEventListener("scroll", () => {   // défilement calé en proportion
         if (calage) return; calage = true;
         const src = f.contentWindow, autre = cadres.find(x => x !== f).contentWindow;
@@ -103,25 +110,12 @@
         autre.scrollTo(0, p * (autre.document.documentElement.scrollHeight - autre.innerHeight));
         requestAnimationFrame(() => { calage = false; });
       }));
-      if (n) aller(0);
-    };
-    const position = (m, win) => (m.getBoundingClientRect().top + win.scrollY) / Math.max(1, win.document.documentElement.scrollHeight);
-    const aller = i => {
-      const [wa, wb] = cadres.map(f => f.contentWindow);
-      const guide = marques.avant.length ? marques.avant : marques.apres, wg = marques.avant.length ? wa : wb, wo = marques.avant.length ? wb : wa;
-      const autres = marques.avant.length ? marques.apres : [];
-      if (!guide.length) return;
-      rang = (i + guide.length) % guide.length; calage = true;
-      const m = guide[rang], p = position(m, wg);
-      wg.scrollTo(0, m.getBoundingClientRect().top + wg.scrollY - wg.innerHeight / 3);
-      // l'autre page : le repère le plus proche en proportion de la page, sinon la même proportion
-      const proche = autres.reduce((best, x) => !best || Math.abs(position(x, wo) - p) < Math.abs(position(best, wo) - p) ? x : best, null);
-      wo.scrollTo(0, proche && Math.abs(position(proche, wo) - p) < 0.08 ? proche.getBoundingClientRect().top + wo.scrollY - wo.innerHeight / 3
-        : p * wo.document.documentElement.scrollHeight - wo.innerHeight / 3);
-      setTimeout(() => { calage = false; }, 60);
+      const premier = liste.find(c => !c.google && (marques.avant[c.id] || marques.apres[c.id])); if (premier) aller(premier.id);
     };
     cadres.forEach(f => { if (f.contentDocument && f.contentDocument.readyState === "complete" && f.contentDocument.body && f.contentDocument.body.childElementCount) pret(); else f.addEventListener("load", pret); });
-    barre.querySelector("[data-suivant]").addEventListener("click", () => aller(rang + 1));
+    document.querySelectorAll("[data-aller]").forEach(bt => bt.addEventListener("click", () => {
+      aller(Number(bt.dataset.aller)); document.querySelector(".sb-comparer").scrollIntoView({ behavior: "smooth", block: "start" });
+    }));
     barre.querySelectorAll("input[name=largeur]").forEach(r => r.addEventListener("change", () => { largeur = Number(r.value); echelle(); }));
     addEventListener("resize", echelle); echelle();
   }

@@ -709,7 +709,8 @@ def comparer_correction_site(request:Request,route:str='/'):
     d=site_pilotage.corrections();prop=next((p for p in d['pages'] if p['route']==route),None)
     if not prop:return retour('/site/corrections',erreur='Page sans correction en attente.')
     autres=[p['route'] for p in d['pages']];i=autres.index(route)
-    return rendre(request,'site_comparer.html','/site',prop=prop,avant=avant,apres=apres,segments=site_pilotage.segments(prop),precedente=autres[i-1] if i else None,suivante=autres[i+1] if i+1<len(autres) else None,rang=i+1,total=len(autres))
+    liste=site_pilotage.changements(prop)
+    return rendre(request,'site_comparer.html','/site',prop=prop,avant=avant,apres=apres,changements=liste,precedente=autres[i-1] if i else None,suivante=autres[i+1] if i+1<len(autres) else None,rang=i+1,total=len(autres))
 
 
 @router.post('/site/page',dependencies=[Depends(garde)])

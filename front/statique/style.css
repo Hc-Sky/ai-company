@@ -2074,3 +2074,21 @@ body.carte-plein-ecran { overflow: hidden; }
 .sb-cadre-zone iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: top left; background: #fff; }
 .sb-comparer-attente { text-align: center; }
 @media (max-width: 900px) { .sb-comparer { grid-template-columns: 1fr; } }
+.sb-invisibles { padding: 12px 14px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 8px; }
+.sb-invisibles .sb-etiquette { margin: 0; }
+.sb-google-mini { margin-top: 6px; padding: 10px 12px; }
+.sb-google-mini del { background: var(--danger-doux); color: var(--danger-fonce); }
+.sb-google-mini ins { background: var(--succes-doux); color: var(--succes); text-decoration: none; }
+.sb-non-trouves { margin: 0 0 8px; }
+/* Liste des changements d'une page */
+.sb-changements { list-style: none; margin: 0 0 14px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.sb-changement { padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; transition: border-color var(--transition), box-shadow var(--transition); }
+.sb-changement.actif { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-doux); }
+.sb-changement-tete { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; font-size: 14px; }
+.sb-changement-num { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--texte); color: var(--surface); font-size: 12px; font-weight: 600; flex: none; }
+.sb-changement-phrases { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.sb-changement-phrases p { margin: 0; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--bordure); font-size: 13.5px; line-height: 1.5; }
+.sb-changement-phrases .sb-ecart-titre { display: block; margin-bottom: 2px; }
+.sb-changement-phrases del { background: var(--danger-doux); color: var(--danger-fonce); border-radius: 3px; padding: 0 2px; }
+.sb-changement-phrases ins { background: var(--succes-doux); color: var(--succes); text-decoration: none; font-weight: 600; border-radius: 3px; padding: 0 2px; }
+@media (max-width: 900px) { .sb-changement-phrases { grid-template-columns: 1fr; } }
