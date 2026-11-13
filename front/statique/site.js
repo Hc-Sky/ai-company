@@ -120,17 +120,16 @@
     addEventListener("resize", echelle); echelle();
   }
   /* Éditeur : la vraie page à côté du formulaire. Un champ → son bloc dans la page (défilement, cadre) ; la saisie s'y
-     affiche en direct (rendu simplifié du Markdown) ; une alerte → le champ, sur la phrase, et l'endroit dans la page. */
+     affiche en direct ; une alerte → le champ, sur la phrase, et l'endroit dans la page. Le travail sur la page est fait
+     par apercu-pont.js : directement sur un cadre lisible, ou par messages pour l'accueil (cadre isolé, animé). */
   function editeur() {
-    const cadre = document.querySelector("[data-apercu-page]"); if (!cadre || cadre.dataset.branche) return; cadre.dataset.branche = "1";
+    const cadre = document.querySelector("[data-apercu-page]"); if (!cadre || cadre.dataset.branche || !window.LBTPont) return; cadre.dataset.branche = "1";
     const zone = document.querySelector("[data-apercu-zone]"), note = document.querySelector("[data-apercu-note]");
-    const noteBase = note ? note.textContent : "";
-    let largeur = 390, doc = null, actif = null;
-    // Accueil : une vraie hauteur d'écran (téléphone 844, ordinateur 860), réduite pour tenir dans le cadre.
+    const noteBase = note ? note.textContent : "", relais = cadre.hasAttribute("data-anime");
+    let largeur = 390, pret = false, actif = null;
     const echelle = () => {
-      const anime = cadre.hasAttribute("data-anime"), haut = largeur < 600 ? 844 : 860;
-      const k = Math.min(1, zone.clientWidth / largeur, anime ? zone.clientHeight / haut : 1);
-      Object.assign(cadre.style, { width: largeur + "px", height: (anime ? haut : zone.clientHeight / k) + "px", transform: `scale(${k})`, left: Math.max(0, (zone.clientWidth - largeur * k) / 2) + "px" });
+      const haut = largeur < 600 ? 844 : 860, k = Math.min(1, zone.clientWidth / largeur, relais ? zone.clientHeight / haut : 1);
+      Object.assign(cadre.style, { width: largeur + "px", height: (relais ? haut : zone.clientHeight / k) + "px", transform: `scale(${k})`, left: Math.max(0, (zone.clientWidth - largeur * k) / 2) + "px" });
     };
     const grand = document.querySelector("[data-agrandir]");
     if (grand) grand.addEventListener("click", () => {
@@ -138,86 +137,70 @@
       requestAnimationFrame(echelle);
     });
     addEventListener("keydown", e => { if (e.key === "Escape" && zone.classList.contains("sb-grand")) grand.click(); });
-    const esc = t => t.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-    const enLigne = t => esc(t).replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a href="#">$1</a>').replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
-    // Markdown du formulaire → suite de blocs, dans l'ordre où la page les affiche (intertitres, paragraphes, éléments de liste).
-    const blocs = md => {
-      const liste = [];
-      for (const brut of md.split(/\n\s*\n/)) {
-        const lignes = brut.split("\n").map(l => l.trim()).filter(Boolean); let para = [];
-        const vider = () => { if (para.length) liste.push({ k: "p", t: para.join(" ") }); para = []; };
-        for (const l of lignes) {
-          if (l.startsWith("## ")) { vider(); liste.push({ k: "h", t: l.slice(3) }); }
-          else if (/^[-*] /.test(l)) { vider(); liste.push({ k: "li", t: l.slice(2) }); }
-          else para.push(l);
-        }
-        vider();
-      }
-      return liste;
+    const google = cle => cle === "title" || cle === "description";
+    const etat = (cle, valeur) => {  // réponse de la page : on explique ce qu'on voit
+      if (!note) return;
+      const textes = { absent: "Ce bloc n'apparaît pas dans cette page.", structure: "Paragraphe ou question ajouté ou retiré : la page complète se met à jour à l'enregistrement." };
+      note.textContent = google(cle) ? "Ce champ ne s'affiche pas dans la page : il apparaît seulement dans Google (aperçu ci-dessous)." : textes[valeur] || noteBase;
+      note.classList.toggle("sb-alerte-note", !!textes[valeur]);
     };
-    const elementsTexte = el => [...el.querySelectorAll("p, h3, h4, li")].filter(x => !x.closest(".m-plan, [data-emplacement]") && !x.querySelector("p, li"));
-    const bloc = cle => doc && (cle === "title" || cle === "description" ? null : doc.querySelector(`[data-champ="${CSS.escape(cle)}"]`));
-    const STYLE = "[data-lbt-actif]{outline:3px solid #713cf5;outline-offset:6px;border-radius:4px;transition:outline-color .3s}.lbt-ici{background:#ede6ff;box-shadow:0 0 0 4px #ede6ff;border-radius:3px}";
-    const montrer = (cle, cible) => {
-      if (cadre.hasAttribute("data-anime")) return;
-      document.querySelectorAll("[data-champ-google]").forEach(g => g.classList.toggle("sb-google-actif", cle === "title" || cle === "description"));
-      if (!doc) return;
-      doc.querySelectorAll("[data-lbt-actif]").forEach(x => x.removeAttribute("data-lbt-actif")); doc.querySelectorAll(".lbt-ici").forEach(x => x.classList.remove("lbt-ici"));
-      const el = cible || bloc(cle);
-      if (note) { note.textContent = cle === "title" || cle === "description" ? "Ce champ ne s'affiche pas dans la page : il apparaît seulement dans Google (aperçu ci-dessous)." : el ? noteBase : "Ce bloc n'apparaît pas dans cette page."; note.classList.toggle("sb-alerte-note", !el && !(cle === "title" || cle === "description")); }
-      if (!el) return;
-      (cible ? el : el).setAttribute(cible ? "class" : "data-lbt-actif", cible ? (el.className + " lbt-ici").trim() : "1");
-      if (cible) bloc(cle) && bloc(cle).setAttribute("data-lbt-actif", "1");
-      const win = cadre.contentWindow; win.scrollTo({ top: el.getBoundingClientRect().top + win.scrollY - win.innerHeight / 4, behavior: "smooth" });
+    // Une consigne à la page : sur le document du cadre, ou par message au cadre isolé (réponse asynchrone).
+    const agir = (type, cle, contenu) => {
+      if (!pret) return;
+      if (relais) { cadre.contentWindow.postMessage(type === "montrer" ? { type, cle, avant: contenu } : { type, cle, valeur: contenu }, "*"); return; }
+      const doc = cadre.contentDocument;
+      etat(cle, type === "montrer" ? LBTPont.montrer(doc, cadre.contentWindow, cle, contenu) : LBTPont.rendre(doc, cle, contenu));
     };
-    // Le bloc de la page qui correspond à la position du curseur dans un texte long ou dans les questions.
-    const sousBloc = (champ) => {
-      const cle = champ.dataset.champForm, el = bloc(cle); if (!el) return null;
-      const avant = champ.value.slice(0, champ.selectionStart || 0);
-      if (cle === "faq") {
-        const n = (avant.match(/^Q\s*:/gm) || []).length - 1, d = el.querySelectorAll("details")[Math.max(0, n)];
-        if (d) d.open = true; return d || null;
-      }
-      if (cle.startsWith("texte:")) { const i = blocs(avant + "x").length - 1, els = elementsTexte(el); return els[Math.max(0, i)] || null; }
-      return null;
+    addEventListener("message", e => {
+      if (!relais || e.source !== cadre.contentWindow || !e.data || !e.data.lbt) return;  // seulement le cadre de l'aperçu
+      if (e.data.type === "pret") return demarrer();
+      if (e.data.type === "clic") return allerAuChamp(e.data);
+      if (e.data.type === "montrer" || e.data.etat !== "ok") etat(e.data.cle, e.data.etat);
+    });
+    const champs = [...document.querySelectorAll("[data-champ-form]")];
+    const avantCurseur = champ => champ.value.slice(0, champ.selectionStart || 0);
+    const montrer = champ => {
+      const cle = champ.dataset.champForm; actif = champ;
+      document.querySelectorAll("[data-champ-google]").forEach(g => g.classList.toggle("sb-google-actif", google(cle)));
+      if (google(cle)) return etat(cle, "ok");
+      agir("montrer", cle, cle === "faq" || cle.startsWith("texte:") ? avantCurseur(champ) : null);
     };
-    const rendre = champ => {
-      if (cadre.hasAttribute("data-anime")) return;
-      const cle = champ.dataset.champForm, el = bloc(cle); if (!el) return;
-      const v = champ.value;
-      if (cle === "h1") { const m = v.trim().split(/\s+/), der = m.pop() || ""; el.innerHTML = (m.length ? esc(m.join(" ")) + " " : "") + "<i>" + esc(der) + "</i>"; }
-      else if (cle === "chapo") el.textContent = v;
-      else if (cle === "faq") {
-        const qr = [...v.matchAll(/^Q\s*:\s*(.+)\n\s*R\s*:\s*(.+)$/gm)], ds = el.querySelectorAll("details");
-        qr.forEach((m, i) => { if (ds[i]) { ds[i].querySelector("summary").textContent = m[1]; ds[i].querySelector("p").textContent = m[2]; } });
-        if (note && qr.length !== ds.length) { note.textContent = "Question ajoutée ou retirée : elle apparaîtra à l'enregistrement."; note.classList.add("sb-alerte-note"); }
-      } else if (cle.startsWith("texte:")) {
-        const b = blocs(v), els = elementsTexte(el);
-        if (b.length === els.length) b.forEach((x, i) => { els[i].innerHTML = enLigne(x.t); });
-        else if (note) { note.textContent = "Paragraphe ou intertitre ajouté ou retiré : la page complète se met à jour à l'enregistrement."; note.classList.add("sb-alerte-note"); }
-      }
-    };
-    const pret = () => {
-      doc = cadre.contentDocument; if (!doc || !doc.body) return;
+    // Un clic sur un texte de la page : le champ correspondant, curseur au début du paragraphe ou de la question.
+    function allerAuChamp(c) {
+      const champ = document.querySelector(`[data-champ-form="${CSS.escape(String(c.cle))}"]`); if (!champ) return;
+      let pos = 0;
+      if (c.cle === "faq") { const qs = [...champ.value.matchAll(/^Q\s*:/gm)]; pos = qs[c.index] ? qs[c.index].index : 0; }
+      else if (String(c.cle).startsWith("texte:")) { const d = LBTPont.debutsBlocs(champ.value); pos = d[c.index] != null ? d[c.index] : 0; }
+      champ.scrollIntoView({ behavior: "smooth", block: "center" }); champ.focus({ preventScroll: true });
+      champ.setSelectionRange(pos, pos);
+      if (champ.tagName === "TEXTAREA") champ.scrollTop = Math.max(0, (champ.value.slice(0, pos).split("\n").length - 2) * 24);
+      champ.classList.remove("sb-champ-vise"); void champ.offsetWidth; champ.classList.add("sb-champ-vise");
+      montrer(champ);
+    }
+    function demarrer() {
+      if (pret) return; pret = true;
       const attente = document.querySelector("[data-apercu-attente]"); if (attente) attente.hidden = true;
-      const st = doc.createElement("style"); st.textContent = STYLE; doc.head.append(st);
-      doc.querySelectorAll("details").forEach(x => { if (!x.closest("header, nav")) x.open = true; });
-      document.querySelectorAll("[data-champ-form]").forEach(rendre);
-    };
-    if (cadre.hasAttribute("data-anime")) {  // accueil animé : cadre isolé, pas d'accès à la page depuis l'éditeur
-      cadre.addEventListener("load", () => { const a = document.querySelector("[data-apercu-attente]"); if (a) a.hidden = true; });
-    } else if (cadre.contentDocument && cadre.contentDocument.readyState === "complete" && cadre.contentDocument.body && cadre.contentDocument.body.childElementCount) pret(); else cadre.addEventListener("load", pret);
-    document.querySelectorAll("[data-champ-form]").forEach(champ => {
-      const suivre = () => { actif = champ; montrer(champ.dataset.champForm, sousBloc(champ)); };
-      champ.addEventListener("focus", suivre); champ.addEventListener("click", suivre); champ.addEventListener("keyup", e => { if (e.key.startsWith("Arrow") || e.key === "Enter") suivre(); });
-      champ.addEventListener("input", () => { rendre(champ); if (actif === champ) montrer(champ.dataset.champForm, sousBloc(champ)); });
+      if (!relais) { LBTPont.preparer(cadre.contentDocument); LBTPont.ecouterClics(cadre.contentDocument, allerAuChamp); }
+      champs.filter(c => !google(c.dataset.champForm)).forEach(c => agir("rendre", c.dataset.champForm, c.value));
+    }
+    if (!relais) {
+      if (cadre.contentDocument && cadre.contentDocument.readyState === "complete" && cadre.contentDocument.body && cadre.contentDocument.body.childElementCount) demarrer();
+      else cadre.addEventListener("load", demarrer);
+    }
+    champs.forEach(champ => {
+      champ.addEventListener("focus", () => montrer(champ)); champ.addEventListener("click", () => montrer(champ));
+      champ.addEventListener("keyup", e => { if (e.key.startsWith("Arrow") || e.key === "Enter") montrer(champ); });
+      champ.addEventListener("input", () => {
+        if (!google(champ.dataset.champForm)) agir("rendre", champ.dataset.champForm, champ.value);
+        if (actif === champ) montrer(champ);
+      });
     });
     document.querySelectorAll("[data-aller-champ]").forEach(bt => bt.addEventListener("click", () => {
       const champ = document.querySelector(`[data-champ-form="${CSS.escape(bt.dataset.allerChamp)}"]`); if (!champ) return;
       const i = champ.value.indexOf(bt.dataset.phrase);
       champ.scrollIntoView({ behavior: "smooth", block: "center" }); champ.focus();
-      if (i >= 0) { champ.setSelectionRange(i, i + bt.dataset.phrase.length); const avant = champ.value.slice(0, i); champ.scrollTop = Math.max(0, (avant.split("\n").length - 3) * 24); }
-      actif = champ; montrer(champ.dataset.champForm, sousBloc(champ));
+      if (i >= 0) { champ.setSelectionRange(i, i + bt.dataset.phrase.length); champ.scrollTop = Math.max(0, (champ.value.slice(0, i).split("\n").length - 3) * 24); }
+      montrer(champ);
     }));
     document.querySelectorAll("input[name=_largeur]").forEach(r => r.addEventListener("change", () => { largeur = Number(r.value); echelle(); }));
     addEventListener("resize", echelle); echelle();

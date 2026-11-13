@@ -707,7 +707,12 @@ def apercu_site_plan(request:Request,cle:str,chemin:str='',scripts:int=0):
     trouve=apercu_site.fichier_plan(cle,chemin)
     if not trouve:raise HTTPException(404)
     cible,est_html=trouve
-    if est_html:return Response(apercu_site.html_plan(cle,cible),media_type='text/html',headers=entetes)
+    if est_html:
+        page=apercu_site.html_plan(cle,cible)
+        if entetes is APERCU_SCRIPT_ENTETES:  # accueil animé : le relais de l'éditeur (consignes du portail seulement)
+            relais='<script>window.LBT_PARENT='+json.dumps(hote(request))+';</script><script>'+(STATIC/'apercu-pont.js').read_text()+'</script>'
+            page=page.replace('</body>',relais+'</body>',1) if '</body>' in page else page+relais
+        return Response(page,media_type='text/html',headers=entetes)
     return FileResponse(cible,headers=entetes)
 
 
