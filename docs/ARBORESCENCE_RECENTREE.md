@@ -48,3 +48,18 @@ Décisions « fusion » et « titre » du cerveau, prises sur demande de l'utili
 - `/zones-livrees/traiteur-autour-de-moi/` : Traiteur près de chez vous
 - `/zones-livrees/traiteur-a-domicile/` : Livraison à domicile
 - `/devis-et-tarifs/` : Tarifs et devis
+
+## Pages en projet de l'agence (16 novembre 2026)
+
+Même règle appliquée aux pages « vision » que l'agence SEO peut créer, après validation de l'utilisateur : 22 pages qui répétaient la recherche d'une page existante sont fusionnées (sauvegarde : `.runtime/cerveau/lbt.avant-fusions-projets-2026-11-16.sqlite`). LAB-162 (Idée planche apéro dînatoire) est abandonnée.
+
+- **Brunch** ← Brunch livraison
+- **Plateaux repas entreprise** ← Plateau repas (4 400/mois, plus que la page : renommage possible), Entreprise plateaux repas
+- **Traiteur Cannes** ← Cannes traiteur, Traiteur à Cannes
+- **Guide Apéro dînatoire** ← Idée apéro dînatoire, Apéritif dînatoire, Apéritif dînatoire idée, Idée pour apéritif dînatoire, Idées apéros dînatoires
+- **Guide Idées apéro** ← Idée apéritif, Idées apéro, Idée pour apéro, Apéritif idées
+- **Planches apéro** ← Idée planche apéro, Idée planche apéro dînatoire
+- **Plateau apéro dînatoire** ← Idée plateau apéro dînatoire
+- **Guide Présenter un plateau** ← Buffet présentation plateau charcuterie, Présentation planche apéro, Décor plateau de charcuterie, Présentation plateau de fromage, Idée plateau fromage (ces deux dernières iraient dans « Idée décoration plateau de fromage » une fois créée : une fusion ne vise qu'une page construite)
+
+Restent créables par l'agence (7) : Apéro dînatoire facile pour 10 personnes, Apéro dînatoire original, Idée apéro simple, Apéritif dînatoire froid facile et rapide, Apéritif léger, Idée décoration plateau de fromage, Cocktail apéritif pour 30 personnes. Apéro dînatoire chic est gardé mais de niveau « Catégorie », hors des niveaux créables. Les 27 pages des offres futures (Mariage, Buffets, Desserts et mignardises, Traiteur haut de gamme, Contact) ne sont pas triées.
