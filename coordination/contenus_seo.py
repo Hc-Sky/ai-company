@@ -38,6 +38,10 @@ BLOCS = {
 CHAPO = (35, 60)
 REPONSE = (25, 90)
 MAX_PROPOSITIONS = 3
+# Lot 3 (16 novembre 2026) : une page publiée dont le texte ignore des variantes absorbées (pages fusionnées) est reprise
+# par Nina à partir du texte en ligne ; la nouvelle version passe par la même validation.
+ENRICHIR = 'a_enrichir'
+VARIANTE_FUSIONNEE = 'variante (page fusionnée)'
 VERROU = threading.Lock()
 TABLES = '''
 CREATE TABLE IF NOT EXISTS contenu_page(route TEXT PRIMARY KEY, lot TEXT NOT NULL, statut TEXT NOT NULL, contenu TEXT NOT NULL, pourquoi TEXT,
@@ -81,14 +85,16 @@ def prochaines(taille=None, chemin=None, pages=None):
     """Le prochain lot : refusées d'abord, puis pages principales (2 par appel, textes longs), puis les autres (4 par appel)."""
     with connecter(chemin) as db:
         suivies = {r['route']: dict(r) for r in db.execute('SELECT route, statut, precedentes FROM contenu_page')}
-    a_reprendre, nouvelles = [], []
+    a_reprendre, a_enrichir, nouvelles = [], [], []
     for p in sorted(pages if pages is not None else pages_a_ecrire(chemin), key=redaction_seo.priorite):
         s = suivies.get(p['route'])
         if s is None:
             nouvelles.append(p)
         elif s['statut'] == 'a_reprendre' and len(json.loads(s['precedentes'])) + 1 < MAX_PROPOSITIONS:
             a_reprendre.append(p)
-    file = a_reprendre + nouvelles
+        elif s['statut'] == ENRICHIR:
+            a_enrichir.append(p)
+    file = a_reprendre + a_enrichir + nouvelles
     if not file:
         return []
     principale = file[0]['niveau'] in PRINCIPAUX or file[0]['gabarit'] in ('GuidePage', 'CityPage', 'HomePage', 'FaqPage')
@@ -153,6 +159,11 @@ def consigne(briefs, chemin=None):
 - Liens internes : 2 à 4 par texte long, sous la forme [ancre](/route/), uniquement vers « liens_permis », avec pour ancre le titre de la page cible ou une formulation naturelle qui le contient.
 - Chaque page est unique : ne recopie pas les phrases d'une autre page du lot ; varie les angles (usage, moment, format, nombre de convives, présentation).
 - Pages dont la langue est « en » : tout en anglais.
+
+## Pages à enrichir (champ « enrichir » d'un brief)
+- Repars du « texte_en_ligne » : garde sa structure, ses intertitres, ses faits, ses liens et ce qui se lit bien. Ce n'est pas une réécriture.
+- Intègre naturellement chaque recherche de « variantes_a_integrer » (pages fusionnées dans celle-ci) : dans une phrase utile, une question de la FAQ, ou un intertitre « ## » pour les plus recherchées. Une ou deux fois chacune, jamais en liste de mots-clés.
+- Ajoute au besoin un paragraphe ou une partie qui répond vraiment à ces recherches, dans les longueurs demandées. Le « pourquoi » dit où chaque variante est placée.
 
 ## Règles de vérité (elles priment)
 - Uniquement les faits des briefs et les promesses autorisées ci-dessous. Aucun prix, minimum de commande, nombre de pièces, allergène, ingrédient précis, délai ou zone non listés ; aucun avis client, aucune ancienneté, aucune mention « bio », « local » ou « fait maison ».
@@ -241,6 +252,51 @@ def nettoyer(brut, b):
                     for q in brut.get('faq', []) if q.get('question') and q.get('reponse')][:14] if attendu['faq'] else []}
 
 
+def contenu_en_ligne(route, chemin=None):
+    """Le texte publié d'une page (décision « contenu »), dans le format des propositions."""
+    from coordination import site_pilotage
+    p = site_pilotage.page(route, chemin)
+    return {'chapo': p['chapo'] or '', 'textes': [t for t in p['textes'] if t['texte']], 'faq': lire_faq(p['faq'] or '')}
+
+
+def variantes_absentes(route, chemin=None, contenu=None):
+    """Les variantes absorbées par la page (pages fusionnées) que son texte en ligne n'emploie pas encore."""
+    texte = texte_complet(contenu or contenu_en_ligne(route, chemin))
+    return [v for v in redaction_seo.fiche(route, chemin)['variantes_placees'] if v['emplacement'] == VARIANTE_FUSIONNEE and not present(v['texte'], texte)]
+
+
+def a_enrichir(chemin=None):
+    """Les pages publiées et validées à enrichir, par priorité, avec leurs variantes absentes."""
+    with connecter(chemin) as db:
+        suivies = {r['route']: r['statut'] for r in db.execute('SELECT route, statut FROM contenu_page')}
+    liste = []
+    for p in sorted(pages_a_ecrire(chemin), key=redaction_seo.priorite):
+        if suivies.get(p['route']) in ('propose', 'a_reprendre', ENRICHIR):
+            continue  # déjà en cours : la version en attente sera d'abord décidée
+        contenu = contenu_en_ligne(p['route'], chemin)
+        if not texte_complet(contenu).strip():
+            continue  # page pas encore écrite : la rédaction normale s'en charge
+        absentes = variantes_absentes(p['route'], chemin, contenu)
+        if absentes:
+            liste.append({'route': p['route'], 'variantes': absentes})
+    return liste
+
+
+def preparer_enrichissement(routes=None, chemin=None):
+    """Met les pages dans la file de Nina (statut « a_enrichir ») ; le texte en ligne sert de base. Rien n'est publié."""
+    choisies = [x for x in a_enrichir(chemin) if routes is None or x['route'] in routes]
+    with connecter(chemin) as db:
+        for x in choisies:
+            base = json.dumps(contenu_en_ligne(x['route'], chemin), ensure_ascii=False)
+            remarque = 'Enrichir avec : ' + ', '.join(v['texte'] for v in x['variantes'])
+            if db.execute('SELECT 1 FROM contenu_page WHERE route=?', (x['route'],)).fetchone():
+                db.execute('UPDATE contenu_page SET statut=?, contenu=?, remarque=?, decide_le=? WHERE route=?', (ENRICHIR, base, remarque, maintenant(), x['route']))
+            else:
+                db.execute('INSERT INTO contenu_page(route, lot, statut, contenu, propose_le, remarque) VALUES(?,?,?,?,?,?)',
+                           (x['route'], 'enrichissement', ENRICHIR, base, maintenant(), remarque))
+    return [x['route'] for x in choisies]
+
+
 def rediger(routes, appeler=None, chemin=None):
     appeler = appeler or (lambda texte: nina.appeler_codex(texte, FORMAT))
     with connecter(chemin) as db:
@@ -251,6 +307,8 @@ def rediger(routes, appeler=None, chemin=None):
         s = suivies.get(r)
         if s and s['statut'] == 'a_reprendre':
             b['refus'] = {'proposition': json.loads(s['contenu']), 'remarque': s['remarque']}
+        elif s and s['statut'] == ENRICHIR:
+            b['enrichir'] = {'texte_en_ligne': json.loads(s['contenu']), 'variantes_a_integrer': [v['texte'] for v in variantes_absentes(r, chemin)]}
         briefs.append(b)
     brut, usage = appeler(consigne(briefs, chemin))
     rendues = {(p.get('route') or '').strip(): p for p in brut.get('pages', [])}
@@ -382,14 +440,15 @@ def vue(chemin=None):
     for l in lots:
         l['routes'] = json.loads(l['routes']);u = json.loads(l['usage']) if l['usage'] else {}
         l['tokens'] = (u.get('input_tokens') or 0) + (u.get('output_tokens') or 0)
-    ordre = {'propose': 0, 'a_reprendre': 1, 'valide': 2}
+    ordre = {'propose': 0, 'a_reprendre': 1, ENRICHIR: 1, 'valide': 2}
     propositions.sort(key=lambda s: (ordre.get(s['statut'], 3), not s['principale'], not s['echantillon'], bool(s['controles']), redaction_seo.priorite(s['page'])))
     suivies_routes = {s['route'] for s in propositions}
     groupables = [s['route'] for s in propositions if s['statut'] == 'propose' and not s['principale'] and not s['echantillon'] and not s['controles']]
     return {'propositions': propositions, 'lots': lots, 'en_cours': next((l for l in lots if l['statut'] == 'en_cours'), None),
             'prochaines': prochaines(chemin=chemin, pages=list(pages.values())), 'groupables': groupables,
             'bilan': {'pages': len(pages), 'propose': sum(1 for s in propositions if s['statut'] == 'propose'),
-                      'a_reprendre': sum(1 for s in propositions if s['statut'] == 'a_reprendre'), 'valide': sum(1 for s in propositions if s['statut'] == 'valide'),
+                      'a_reprendre': sum(1 for s in propositions if s['statut'] == 'a_reprendre'),
+                      'a_enrichir': sum(1 for s in propositions if s['statut'] == ENRICHIR), 'valide': sum(1 for s in propositions if s['statut'] == 'valide'),
                       'a_ecrire': sum(1 for r in pages if r not in suivies_routes),
                       'tokens': sum((u.get('input_tokens') or 0) + (u.get('output_tokens') or 0) for u in usages),
                       'mots_valides': sum(s['mots'] for s in propositions if s['statut'] == 'valide')}}

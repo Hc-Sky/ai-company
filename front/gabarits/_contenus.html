@@ -28,6 +28,7 @@
     <li class="{{ 'ok' if b.valide == b.pages else '' }}"><strong>{{ b.valide }}/{{ b.pages }}</strong><span>pages aux textes validés · {{ "{:,}".format(b.mots_valides).replace(",", " ") }} mots</span></li>
     <li class="{{ 'attente' if b.propose else '' }}"><strong>{{ b.propose }}</strong><span>propositions à relire</span></li>
     <li><strong>{{ b.a_reprendre }}</strong><span>refusées, que Nina reprendra</span></li>
+    {% if b.a_enrichir %}<li><strong>{{ b.a_enrichir }}</strong><span>à enrichir des variantes absorbées</span></li>{% endif %}
     <li><strong>{{ b.a_ecrire }}</strong><span>pages pas encore écrites</span></li>
     <li><strong>{{ "{:,}".format(b.tokens).replace(",", " ") }}</strong><span>tokens consommés</span></li>
   </ul>
@@ -52,6 +53,7 @@
       {% if s.echantillon and s.statut == "propose" %}<span class="badge verdict-partiel">échantillon à relire</span>{% endif %}
       {% if s.statut == "propose" %}<span class="badge verdict-partiel">à relire</span>{% if s.controles %}<span class="badge verdict-faux">{{ s.controles|length }} alerte{{ "s" if s.controles|length > 1 }}</span>{% else %}<span class="badge verdict-juste">contrôles OK</span>{% endif %}
       {% elif s.statut == "a_reprendre" %}<span class="badge verdict-faux">refusée</span>
+      {% elif s.statut == "a_enrichir" %}<span class="badge verdict-partiel">à enrichir</span>
       {% else %}<span class="badge verdict-juste">validée</span>{% endif %}
     </span>
   </summary>
