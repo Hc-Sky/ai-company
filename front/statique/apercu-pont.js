@@ -64,6 +64,8 @@
   function rendre(doc, cle, v) {
     preparer(doc);
     const el = bloc(doc, cle); if (!el) return "absent";
+    // Un bloc encore « à rédiger » prend l'allure d'un vrai texte dès qu'on écrit.
+    [el, ...el.querySelectorAll("[data-a-rediger]")].forEach(x => { x.classList.remove("m-a-rediger", "acc-a-rediger"); x.removeAttribute("data-a-rediger"); });
     if (cle === "h1") {
       if (el.classList.contains("acc-seuil-h1")) { el.textContent = v; return "ok"; }  // accueil : le titre tel quel
       const m = v.trim().split(/\s+/), der = m.pop() || ""; el.innerHTML = (m.length ? esc(m.join(" ")) + " " : "") + "<i>" + esc(der) + "</i>"; return "ok";
@@ -72,6 +74,10 @@
     if (cle === "faq") {
       const qr = [...v.matchAll(/^Q\s*:\s*(.+)\n\s*R\s*:\s*(.+)$/gm)];
       let ds = [...el.querySelectorAll("details")];
+      if (!ds.length && qr.length) {  // page sans question : la première remplace la mention « à rédiger »
+        el.querySelectorAll(":scope > *:not([data-emplacement])").forEach(x => x.remove());
+        const d = doc.createElement("details"); d.open = true; d.append(doc.createElement("summary"), doc.createElement("p")); el.prepend(d); ds = [d];
+      }
       if (qr.length !== ds.length && ds.length) {  // question ajoutée ou retirée : la liste est refaite sur le modèle de la première
         const modele = ds[0];
         ds.forEach((d, i) => { if (i >= qr.length) d.remove(); });

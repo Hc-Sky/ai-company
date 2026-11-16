@@ -48,6 +48,17 @@ class SitePilotageTests(unittest.TestCase):
         s.enregistrer_page(route, {'h1': '', 'bloc': ['Bien choisir'], 'texte': ['Un texte.'], 'chapo': 'Un chapô.', 'faq': p['faq']}, self.base)
         self.assertEqual(s.page(route, self.base)['h1'], 'Plateaux apéritifs livrés')
 
+    def test_texte_juridique_modifiable(self):
+        # Une page juridique a un bloc de texte sans intertitre : le texte fourni par La Belle Table s'y colle.
+        self.assertEqual(s.TEXTES['LegalPage'], [''])
+        gabarit = s.page('/cgv/', self.base)['gabarit']  # « Legal » dans les données de test, « LegalPage » dans le vrai cerveau
+        self.enterContext(patch.dict(s.TEXTES, {gabarit: ['']}))
+        self.assertEqual(s.page('/cgv/', self.base)['textes'], [{'titre': '', 'texte': ''}])
+        s.enregistrer_page('/cgv/', {'chapo': '', 'bloc': [''], 'texte': ['Article 1 : objet.'], 'faq': ''}, self.base)
+        self.assertEqual(s.page('/cgv/', self.base)['textes'], [{'titre': '', 'texte': 'Article 1 : objet.'}])
+        exporte = next(x for x in json.loads(self.plan.read_text())['pages'] if x['route'] == '/cgv/')
+        self.assertEqual(exporte['contenu']['textes'], [{'titre': '', 'texte': 'Article 1 : objet.'}])
+
     def test_plateau_corrige_puis_retire(self):
         s.enregistrer_produit('le-jardin-a-partager', {'nom': 'Le Jardin', 'prix_ttc': '66,50', 'en_ligne': 'oui'}, self.base)
         jardin = next(p for p in json.loads(self.plan.read_text())['produits'] if p['id'] == 'le-jardin-a-partager')

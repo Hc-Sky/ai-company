@@ -51,7 +51,7 @@
         <p class="aide">Un texte (titre, introduction, paragraphe, question) ou un plateau (nom, prix, composition) : il s'ouvre ici, et la page change pendant que vous écrivez.</p>
         <p class="aide">Un lien, un menu ou une carte vers une autre page : l'éditeur passe sur cette page.</p>
         <p class="aide">Ce qui ne se voit pas dans la page (titre et description dans Google, nom dans les menus) : bouton « Google et menus ».</p>
-        {% if p.gabarit in ("ProductPage", "LegalPage") %}<p class="commentaire">{{ icone("info") }}<span>{% if p.gabarit == "ProductPage" %}Le contenu d'une fiche produit vient du plateau : <a href="/site?onglet=plateaux">modifier le plateau</a>.{% else %}Texte juridique fourni par La Belle Table.{% endif %}</span></p>{% endif %}
+        {% if p.gabarit in ("ProductPage", "LegalPage") %}<p class="commentaire">{{ icone("info") }}<span>{% if p.gabarit == "ProductPage" %}Le contenu d'une fiche produit vient du plateau : <a href="/site?onglet=plateaux">modifier le plateau</a>.{% else %}Le texte juridique est fourni par La Belle Table : cliquez dessus dans la page pour le coller ou le corriger.{% endif %}</span></p>{% endif %}
       </div>
       <div data-vue="edition" hidden></div>
       <div data-vue="produit" hidden></div>

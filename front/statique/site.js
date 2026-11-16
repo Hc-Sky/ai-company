@@ -267,7 +267,7 @@
     function ouvrir(cle, index, phrase) {
       if (!valeurs[cle]) return;
       choix = { cle, index: index || 0 }; const v = vues.edition; v.replaceChildren(); afficher("edition");
-      const nomTexte = cle.startsWith("texte:") ? cle.slice(6) : null;
+      const nomTexte = cle.startsWith("texte:") ? (cle.slice(6) ? `Texte « ${cle.slice(6)} »` : form.dataset.gabarit === "LegalPage" ? "Texte juridique" : "Texte") : null;
       if (cle === "h1" || cle === "chapo") {
         v.append(el("p", { class: "ep-titre" }, cle === "h1" ? "Titre de la page (H1)" : "Introduction (chapô)"));
         const champ = el(cle === "h1" ? "input" : "textarea", cle === "h1" ? { maxlength: "120" } : { rows: "6" }); champ.value = valeurs[cle].value;
@@ -276,7 +276,7 @@
       } else if (nomTexte) {
         const liste = lire(valeurs[cle].value); if (!liste.length) liste.push({ k: "p", t: "" });
         const i = Math.min(Math.max(0, choix.index), liste.length - 1); choix.index = i; const b = liste[i];
-        v.append(el("p", { class: "ep-titre" }, `Texte « ${nomTexte} »`), nav(liste.length, i, j => ouvrir(cle, j)));
+        v.append(el("p", { class: "ep-titre" }, nomTexte), nav(liste.length, i, j => ouvrir(cle, j)));
         const genre = el("div", { class: "segments ep-genre", role: "radiogroup", "aria-label": "Type de bloc" });
         [["p", "Paragraphe"], ["h", "Intertitre"], ["li", "Élément de liste"]].forEach(([k, l]) => {
           const lab = el("label", { class: "segment" }), r = el("input", { type: "radio", name: "_genre" }); r.checked = b.k === k;

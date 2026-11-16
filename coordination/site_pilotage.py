@@ -17,7 +17,8 @@ from coordination import cerveau, plan_site, referentiel
 SITE = plan_site.SORTIE.parents[1]
 # Blocs de texte de chaque gabarit, tels que le site les affiche (titre du bloc → texte de la décision « contenu »).
 TEXTES = {'HomePage': ['La Belle Table'], 'PillarPage': ['Bien choisir'], 'CategoryPage': ['À savoir'], 'CityPage': ['Où nous livrons', 'Votre traiteur sur place'],
-          'ContentPage': ['En détail'], 'LightPage': ['En bref'], 'GuidePage': ['L’article'], 'StaticPage': ['Notre maison']}
+          'ContentPage': ['En détail'], 'LightPage': ['En bref'], 'GuidePage': ['L’article'], 'StaticPage': ['Notre maison'],
+          'LegalPage': ['']}  # texte juridique d'un seul tenant, sans intertitre (fourni par La Belle Table)
 SANS_FAQ = {'GalleryPage', 'QuoteFormPage', 'StaticPage', 'LegalPage', 'ProductPage', 'LightPage'}
 VERROU = threading.Lock()
 JOURNAL = Path(__file__).resolve().parents[1] / '.runtime/site/mise-en-ligne.json'
