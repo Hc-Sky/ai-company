@@ -101,7 +101,9 @@ def empreinte(ident, chemin=None):
     s = agence_seo.sujet(ident, chemin)
     if not s['page']:
         raise ValueError('Cette page n’est pas encore écrite.')
-    return hashlib.sha256((s['page'] + s['route']).encode()).hexdigest()
+    # Le code du site compte aussi : sans lui, un aperçu construit avant une évolution du site (mise en page en lecture,
+    # repères de l'éditeur…) restait affiché tel quel tant que la page ne changeait pas.
+    return hashlib.sha256((s['page'] + s['route'] + empreinte_source()).encode()).hexdigest()
 
 
 def assurer(ident, chemin=None, executer=subprocess.run):

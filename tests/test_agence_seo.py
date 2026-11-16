@@ -376,10 +376,13 @@ class AgenceTests(unittest.TestCase):
             construits.append(commande);(Path(commande[commande.index('--outDir') + 1]) / 'index.html').parent.mkdir(parents=True, exist_ok=True)
             (Path(commande[commande.index('--outDir') + 1]) / 'index.html').write_text('ok')
             return subprocess.CompletedProcess(commande, 0, '', '')
-        with patch.object(apercu_site, '_copier_source'), patch.object(apercu_site, 'SOURCE', self.d / 'source'):
+        with patch.object(apercu_site, '_copier_source'), patch.object(apercu_site, 'SOURCE', self.d / 'source'), \
+                patch.object(apercu_site, 'empreinte_source', return_value='site-v1') as source:
             (self.d / 'source').mkdir()
             apercu_site.assurer(ident, executer=executer);apercu_site.assurer(ident, executer=executer)
-            self.assertEqual(len(construits), 1)  # reconstruit seulement si la page change
+            self.assertEqual(len(construits), 1)  # reconstruit seulement si la page ou le site change
+            source.return_value = 'site-v2';apercu_site.assurer(ident, executer=executer)
+            self.assertEqual(len(construits), 2)  # le site a évolué (mise en page…) : l'aperçu suit
             self.assertIn(f'/agence/apercu/{ident}/', construits[0])
             self.assertIn(NOUVELLE, (self.d / 'source/seo/plan.json').read_text())
 
