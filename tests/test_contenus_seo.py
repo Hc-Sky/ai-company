@@ -117,6 +117,7 @@ class ContenusTests(unittest.TestCase):
         self.assertFalse(cs.present('traiteur cannes', 'Un traiteur haut de gamme livré dans toute la ville de Cannes.'))
         self.assertTrue(cs.present('livraison repas pour entreprise', 'La livraison de repas pour les entreprises du centre.'))  # pluriel, petits mots
         self.assertTrue(cs.present('plateaux repas', 'Un plateau repas livré.'))
+        self.assertTrue(cs.present('traiteur apéritif dinatoire 20 personnes', 'Un traiteur pour un apéritif dînatoire de 20 personnes.'))
         self.assertIsNone(cs.A_VERIFIER.search('Livré dans vos locaux, au bureau.'))
         self.assertIsNotNone(cs.A_VERIFIER.search('Des produits locaux de saison.'))
 

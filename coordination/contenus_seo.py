@@ -245,7 +245,7 @@ def present(mot, texte):
     """Le mot-clé dans le texte, en forme normalisée, au singulier, avec au plus deux petits mots intercalés
     (« traiteur à Cannes », « repas pour les entreprises »)."""
     mots_cle = _singulier(mot).split()
-    motif = r'(?:\s+\w{1,3}){0,2}\s+'.join(re.escape(m) for m in mots_cle)
+    motif = r'(?:\s+\w{1,4}){0,2}\s+'.join(re.escape(m) for m in mots_cle)  # « pour un », « avec des »…
     return bool(re.search(rf'\b{motif}\b', _singulier(texte)))
 
 
