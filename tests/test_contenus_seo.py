@@ -85,6 +85,27 @@ class ContenusTests(unittest.TestCase):
         self.assertIn('reprendre sans copier la sous-page', self.consignes[-1])
         self.assertEqual(cs.prochaines()[0]['route'], PILIER)
 
+    def test_enrichir_une_page_validee_des_variantes_absorbees(self):
+        # Le pilier validé ; puis sa sous-page lui est fusionnée : sa recherche devient une variante absente du texte en ligne.
+        pilier = {'route': PILIER, 'chapo': phrase(45, 'Le plateau apéritif se partage'), 'pourquoi': '',
+                  'textes': [{'titre': 'Bien choisir', 'texte': phrase(520, 'Un plateau apéritif') + ' [Plateaux](/plateaux-aperitifs/)'}], 'faq': []}
+        cs.enregistrer('l1', {PILIER: pilier});cs.valider(PILIER)
+        self.assertEqual(cs.a_enrichir(), [])
+        referentiel.decider('fusion', SOUS_PAGE, {'dans': PILIER}, 'test', self.base);referentiel.construire(self.base)
+        with cerveau.connecter(self.base) as db:  # le jeu d'essai n'a pas de placement pour la sous-page : celui que la fusion lui donnerait
+            db.execute("INSERT OR IGNORE INTO ref_mot_cle(cle, texte, volume) VALUES('planche charcuterie apero', 'planche charcuterie apero', 720)")
+            db.execute("INSERT INTO ref_placement(cle, route, emplacement, source, provenance, statut) VALUES('planche charcuterie apero', ?, ?, 'test', '[]', 'actif')",
+                       (PILIER, cs.VARIANTE_FUSIONNEE))
+        [x] = cs.a_enrichir();self.assertEqual(x['route'], PILIER)
+        self.assertIn('planche charcuterie apero', [v['texte'] for v in x['variantes']])
+        self.assertEqual(cs.preparer_enrichissement(), [PILIER]);self.assertEqual(cs.a_enrichir(), [])  # déjà dans la file
+        self.assertEqual(cs.prochaines()[0]['route'], PILIER)
+        enrichi = {**pilier, 'textes': [{'titre': 'Bien choisir', 'texte': pilier['textes'][0]['texte'] + '\n\n## La planche charcuterie apéro\n\nUne partie.'}]}
+        cs.lancer(1, self.faux([enrichi]), attendre=True)
+        self.assertIn('texte_en_ligne', self.consignes[-1]);self.assertIn('planche charcuterie apero', self.consignes[-1])
+        self.assertEqual({x['route']: x['statut'] for x in cs.vue()['propositions']}[PILIER], 'propose')
+        cs.valider(PILIER);self.assertEqual(cs.a_enrichir(), [])  # la nouvelle version en ligne emploie la variante
+
     def test_mot_cle_et_promesses(self):
         self.assertTrue(cs.present('traiteur cannes', 'Votre traiteur à Cannes livre en villa.'))
         self.assertFalse(cs.present('traiteur cannes', 'Un traiteur haut de gamme livré dans toute la ville de Cannes.'))
