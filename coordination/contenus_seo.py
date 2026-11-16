@@ -46,6 +46,7 @@ VERROU = threading.Lock()
 TABLES = '''
 CREATE TABLE IF NOT EXISTS contenu_page(route TEXT PRIMARY KEY, lot TEXT NOT NULL, statut TEXT NOT NULL, contenu TEXT NOT NULL, pourquoi TEXT,
   echantillon INTEGER NOT NULL DEFAULT 0, propose_le TEXT NOT NULL, remarque TEXT, validee TEXT, decide_le TEXT, precedentes TEXT NOT NULL DEFAULT '[]');
+CREATE TABLE IF NOT EXISTS contenu_variante_traitee(route TEXT NOT NULL, cle TEXT NOT NULL, le TEXT NOT NULL, PRIMARY KEY(route, cle));
 CREATE TABLE IF NOT EXISTS contenu_lot(id TEXT PRIMARY KEY, routes TEXT NOT NULL, statut TEXT NOT NULL, debut TEXT NOT NULL, fin TEXT, usage TEXT, erreur TEXT);
 '''
 FORMAT = {'type': 'object', 'additionalProperties': False, 'required': ['pages'], 'properties': {'pages': {'type': 'array', 'items': {
@@ -235,11 +236,17 @@ def controles(b, c, autres, reference):
     return alertes
 
 
+def _singulier(texte):
+    """Pluriels ramenés au singulier (« entreprises », « plateaux » → « entreprise », « plateau ») pour comparer."""
+    return ' '.join(m[:-1] if len(m) > 3 and m[-1] in 'sx' else m for m in cle(texte).split())
+
+
 def present(mot, texte):
-    """Le mot-clé dans le texte, en forme normalisée, avec au plus deux petits mots intercalés (« traiteur à Cannes »)."""
-    mots_cle = cle(mot).split()
+    """Le mot-clé dans le texte, en forme normalisée, au singulier, avec au plus deux petits mots intercalés
+    (« traiteur à Cannes », « repas pour les entreprises »)."""
+    mots_cle = _singulier(mot).split()
     motif = r'(?:\s+\w{1,3}){0,2}\s+'.join(re.escape(m) for m in mots_cle)
-    return bool(re.search(rf'\b{motif}\b', cle(texte)))
+    return bool(re.search(rf'\b{motif}\b', _singulier(texte)))
 
 
 def nettoyer(brut, b):
@@ -262,7 +269,10 @@ def contenu_en_ligne(route, chemin=None):
 def variantes_absentes(route, chemin=None, contenu=None):
     """Les variantes absorbées par la page (pages fusionnées) que son texte en ligne n'emploie pas encore."""
     texte = texte_complet(contenu or contenu_en_ligne(route, chemin))
-    return [v for v in redaction_seo.fiche(route, chemin)['variantes_placees'] if v['emplacement'] == VARIANTE_FUSIONNEE and not present(v['texte'], texte)]
+    with connecter(chemin) as db:
+        traitees = {r['cle'] for r in db.execute('SELECT cle FROM contenu_variante_traitee WHERE route=?', (route,))}
+    return [v for v in redaction_seo.fiche(route, chemin)['variantes_placees']
+            if v['emplacement'] == VARIANTE_FUSIONNEE and cle(v['texte']) not in traitees and not present(v['texte'], texte)]
 
 
 def a_enrichir(chemin=None):
@@ -395,6 +405,10 @@ def valider(route, contenu=None, chemin=None, note=None):
     with connecter(chemin) as db:
         db.execute("UPDATE contenu_page SET statut='valide', validee=?, decide_le=?, remarque=NULL WHERE route=?",
                    (json.dumps(c, ensure_ascii=False), maintenant(), route))
+        # Les variantes absorbées à ce jour sont réputées traitées par la version validée, même accordées autrement que
+        # mot pour mot : la page ne repart pas chez Nina pour elles, seulement pour une variante arrivée depuis.
+        db.executemany('INSERT OR IGNORE INTO contenu_variante_traitee(route, cle, le) VALUES(?,?,?)',
+                       [(route, cle(v['texte']), maintenant()) for v in redaction_seo.fiche(route, chemin)['variantes_placees'] if v['emplacement'] == VARIANTE_FUSIONNEE])
 
 
 def refuser(route, remarque, chemin=None):

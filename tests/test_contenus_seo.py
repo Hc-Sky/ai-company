@@ -93,7 +93,8 @@ class ContenusTests(unittest.TestCase):
         self.assertEqual(cs.a_enrichir(), [])
         referentiel.decider('fusion', SOUS_PAGE, {'dans': PILIER}, 'test', self.base);referentiel.construire(self.base)
         with cerveau.connecter(self.base) as db:  # le jeu d'essai n'a pas de placement pour la sous-page : celui que la fusion lui donnerait
-            db.execute("INSERT OR IGNORE INTO ref_mot_cle(cle, texte, volume) VALUES('planche charcuterie apero', 'planche charcuterie apero', 720)")
+            if not db.execute("SELECT 1 FROM ref_mot_cle WHERE cle='planche charcuterie apero'").fetchone():
+                db.execute("INSERT INTO ref_mot_cle SELECT 'planche charcuterie apero', 'planche charcuterie apero', 720, kd, cpc, intention, source_retenue, nb_sources, pertinence, motif FROM ref_mot_cle LIMIT 1")
             db.execute("INSERT INTO ref_placement(cle, route, emplacement, source, provenance, statut) VALUES('planche charcuterie apero', ?, ?, 'test', '[]', 'actif')",
                        (PILIER, cs.VARIANTE_FUSIONNEE))
         [x] = cs.a_enrichir();self.assertEqual(x['route'], PILIER)
@@ -105,10 +106,17 @@ class ContenusTests(unittest.TestCase):
         self.assertIn('texte_en_ligne', self.consignes[-1]);self.assertIn('planche charcuterie apero', self.consignes[-1])
         self.assertEqual({x['route']: x['statut'] for x in cs.vue()['propositions']}[PILIER], 'propose')
         cs.valider(PILIER);self.assertEqual(cs.a_enrichir(), [])  # la nouvelle version en ligne emploie la variante
+        with cerveau.connecter(self.base) as db:  # une autre variante, que le texte validé n'emploie pas : traitée quand même
+            db.execute("INSERT INTO ref_mot_cle SELECT 'planche apero bois', 'planche apero bois', 880, kd, cpc, intention, source_retenue, nb_sources, pertinence, motif FROM ref_mot_cle LIMIT 1")
+            db.execute("INSERT INTO ref_placement(cle, route, emplacement, source, provenance, statut) VALUES('planche apero bois', ?, ?, 'test', '[]', 'actif')", (PILIER, cs.VARIANTE_FUSIONNEE))
+        self.assertEqual([x['route'] for x in cs.a_enrichir()], [PILIER])  # arrivée après la validation : à enrichir
+        cs.valider(PILIER);self.assertEqual(cs.a_enrichir(), [])  # validée depuis : ne revient plus
 
     def test_mot_cle_et_promesses(self):
         self.assertTrue(cs.present('traiteur cannes', 'Votre traiteur à Cannes livre en villa.'))
         self.assertFalse(cs.present('traiteur cannes', 'Un traiteur haut de gamme livré dans toute la ville de Cannes.'))
+        self.assertTrue(cs.present('livraison repas pour entreprise', 'La livraison de repas pour les entreprises du centre.'))  # pluriel, petits mots
+        self.assertTrue(cs.present('plateaux repas', 'Un plateau repas livré.'))
         self.assertIsNone(cs.A_VERIFIER.search('Livré dans vos locaux, au bureau.'))
         self.assertIsNotNone(cs.A_VERIFIER.search('Des produits locaux de saison.'))
 
