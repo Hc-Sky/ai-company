@@ -3,7 +3,6 @@
 {% block titre %}{{ prop.titre }} : ce qui change{% endblock %}
 {% block sous_titre %}{{ changements|length }} changement{{ 's' if changements|length > 1 }} sur cette page. Cliquez sur un changement pour le voir dans la vraie page, avant et après. Rien n'est encore modifié.{% endblock %}
 {% block largeur %}large{% endblock %}
-{% block scripts %}<script src="/statique/site.js" defer></script>{% endblock %}
 {% block contenu %}
 <div class="sb-comparer-barre carte" data-comparer data-changements="{{ changements|tojson|forceescape }}">
   <a class="sb-retour" href="/site/corrections#{{ prop.route }}">{{ icone("caret-left") }}<span>Toutes les corrections</span></a>

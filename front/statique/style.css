@@ -2118,7 +2118,18 @@ body.carte-plein-ecran { overflow: hidden; }
 /* Éditeur centré sur la page */
 .ep { display: flex; flex-direction: column; gap: 12px; }
 .ep-barre { position: sticky; top: 12px; z-index: 6; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 10px 14px; background: var(--verre); backdrop-filter: blur(8px); }
-.ep-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ep-groupe { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ep-barre { justify-content: space-between; gap: 8px 10px; padding: 8px 12px; }
+.ep-actions { margin-left: auto; }  /* à la ligne sur un écran étroit, les actions restent à droite */
+.ep-actions { gap: 6px; }
+.ep-separateur { width: 1px; align-self: stretch; margin: 2px 2px; background: var(--bordure); }
+.ep-plus { position: relative; }
+.ep-plus > summary { list-style: none; }
+.ep-plus > summary::-webkit-details-marker { display: none; }
+.ep-plus-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 8; display: flex; flex-direction: column; min-width: 230px; padding: 6px; }
+.ep-plus-menu a { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px; font-size: 13.5px; color: var(--texte); text-decoration: none; }
+.ep-plus-menu a:hover, .ep-plus-menu a:focus-visible { background: var(--surface-douce); }
+.ep-plus-menu .icone { width: 16px; height: 16px; color: var(--texte-doux); }
 .ep-nombre { font-variant-numeric: tabular-nums; }
 .ep-corps { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 12px; align-items: start; }
 .ep-page { position: relative; height: calc(100vh - 210px); min-height: 520px; overflow: hidden; background: #f3eee6; }
@@ -2138,7 +2149,7 @@ body.carte-plein-ecran { overflow: hidden; }
 .ep-alertes em { font-style: normal; font-weight: 600; }
 .ep-alertes-bouton .compteur { margin-left: 4px; }
 @media (max-width: 1100px) { .ep-corps { grid-template-columns: 1fr; } .ep-panneau { position: static; max-height: none; } }
-.ep-aller { width: 240px; }
+.ep-aller { width: 190px; }
 .ep-aller input { border: 0 !important; box-shadow: none !important; padding: 5px 0 !important; background: transparent !important; }
 
 /* Historique du site : filtres, jours, changements avec avant / après et retour à l'état d'avant. */

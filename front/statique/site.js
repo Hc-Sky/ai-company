@@ -393,6 +393,10 @@
     form.querySelectorAll("input[name=_largeur]").forEach(r => r.addEventListener("change", () => { largeur = Number(r.value); echelle(); }));
     addEventListener("resize", echelle); echelle();
   }
+  // Menu « Plus » de l'éditeur : se referme au clic ailleurs ou avec Échap.
+  document.addEventListener("click", e => document.querySelectorAll("details.ep-plus[open]").forEach(d => { if (!d.contains(e.target)) d.open = false; }));
+  window.addEventListener("blur", () => document.querySelectorAll("details.ep-plus[open]").forEach(d => { d.open = false; }));  // clic dans l'aperçu (cadre)
+  document.addEventListener("keydown", e => { if (e.key === "Escape") document.querySelectorAll("details.ep-plus[open]").forEach(d => { d.open = false; d.querySelector("summary").focus(); }); });
   document.addEventListener("DOMContentLoaded", editeurPage);
   document.addEventListener("htmx:afterSettle", editeurPage);
   document.addEventListener("DOMContentLoaded", editeur);

@@ -15,6 +15,10 @@
   <script src="/statique/agence.js" defer></script>
   <script src="/statique/carte.js" defer></script>
   <script src="/statique/graphiques.js" defer></script>
+  {# Éditeur du site : chargé partout, car la navigation du portail (hx-boost) n'exécute pas les scripts propres à une page ;
+     arrivé d'une page sans eux, l'éditeur restait sur « Préparation de la page ». Ils n'agissent que là où un éditeur est présent. #}
+  <script src="/statique/apercu-pont.js" defer></script>
+  <script src="/statique/site.js" defer></script>
   {% block scripts %}{% endblock %}
 </head>
 <body hx-boost="{{ 'false' if sans_boost else 'true' }}" data-mission="{{ detail.id if detail else '' }}">
