@@ -13,7 +13,9 @@ Décisions du 17 novembre : site sur **Cloudflare**, données du site sur **Supa
 | 1.3 | Fusionner les PR du site n° 19 (sous-menus) et n° 20 (GTM) | Claude | fait |
 | 1.4 | Corriger l'accueil : « Vous pouvez également ~~demander~~ un devis » (mot perdu dans l'export du 17 novembre) | Utilisateur, dans l'onglet « Site » | à faire |
 | 1.5 | Formulaire de devis → webhook n8n → e-mail à Logan (en attendant l'ERP) | Claude | attend l'e-mail de Logan |
-| 1.6 | Créer le projet Cloudflare Pages relié au dépôt, variable `PUBLIC_INDEXABLE` en production seulement | Utilisateur + Claude | attend l'accès Cloudflare |
+| 1.6 | CI/CD : qualité (HTML, recette, tests navigateur, accessibilité), aperçu par PR, production contrôlée en ligne avec retour arrière, `master` protégé (PR du site n° 23, 24) | Claude | fait ; envoi réel inactif jusqu'aux secrets Cloudflare |
+| 1.6 b | Poser les secrets `CLOUDFLARE_API_TOKEN` et `CLOUDFLARE_ACCOUNT_ID` : le staging `la-belle-table.pages.dev` (non indexé) s'active, l'ancien site reste en ligne | Utilisateur | attend |
+| 1.6 c | Essais complets sur le staging (chaîne, aperçus, mises à jour depuis l'Atelier) avant toute bascule | Utilisateur + Claude | après 1.6 b |
 | 1.7 | Domaine : accès DNS de labelle-table.com, règle apex → www, date de bascule de l'ancien site | Utilisateur | attend |
 | 1.8 | Textes juridiques : CGV, mentions légales, confidentialité (structure du modèle shop.tableauxparis.com, texte propre à LBT) | Claude rédige, l'utilisateur valide | attend les infos de la société |
 | 1.9 | Description Google des CGV (« commande en ligne » via order-catering.com) | Utilisateur | à trancher |
@@ -40,8 +42,9 @@ Décisions du 17 novembre : site sur **Cloudflare**, données du site sur **Supa
 
 | # | Tâche | Qui | État |
 |---|---|---|---|
+| 4.0 | Historique des modifications du site, avec retour à une version (traçabilité ; chaque modification remplace aujourd'hui la précédente) | Claude | prochain lot |
 | 4.1 | Inventaire de Supabase « la table web » (tables existantes, RLS) | Claude | attend un accès |
-| 4.2 | Conception : ce qui vit dans Supabase (pages, plateaux, devis) et ce qui reste dans le cerveau SEO | Claude, validé par l'utilisateur | après 4.1 |
+| 4.2 | Conception puis migration : données du site aujourd'hui dans la base locale du cerveau SEO (`.runtime/cerveau/lbt.sqlite` : pages, textes, plateaux, publication, décisions) → Supabase ; ce qui reste local (analyses SEO, Search Console) | Claude, validé par l'utilisateur | après 4.0 et 4.1 |
 | 4.3 | Publication depuis le back-office : « Mettre en ligne » déclenche un déploiement Cloudflare (lot 4 de l'agence) | Claude | après 1.6 |
 | 4.4 | Connexion à l'ERP : catalogue, prix, allergènes, mise à jour des plateaux ; devis reçus dans l'ERP | Claude | attend le nom de l'ERP et son API |
 
