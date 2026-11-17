@@ -397,6 +397,14 @@
     form.querySelectorAll("input[name=_largeur]").forEach(r => r.addEventListener("change", () => { largeur = Number(r.value); echelle(); }));
     addEventListener("resize", echelle); echelle();
   }
+  // Formulaires longs (data-occupe) : le bouton montre que le travail est en cours, et ne part pas deux fois.
+  document.addEventListener("submit", e => {
+    const form = e.target.closest && e.target.closest("form[data-occupe]"); if (!form || e.defaultPrevented) return;
+    const b = form.querySelector("button[type=submit], button:not([type])"); if (!b) return;
+    if (b.dataset.occupe) { e.preventDefault(); return; }
+    b.dataset.occupe = "1"; b.setAttribute("aria-busy", "true"); b.classList.add("btn-occupe");
+    const libelle = b.querySelector("span"); if (libelle) libelle.textContent = form.dataset.occupe;
+  });
   // Menu « Plus » de l'éditeur : se referme au clic ailleurs ou avec Échap.
   document.addEventListener("click", e => document.querySelectorAll("details.ep-plus[open]").forEach(d => { if (!d.contains(e.target)) d.open = false; }));
   window.addEventListener("blur", () => document.querySelectorAll("details.ep-plus[open]").forEach(d => { d.open = false; }));  // clic dans l'aperçu (cadre)

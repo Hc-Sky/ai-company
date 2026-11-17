@@ -2153,8 +2153,6 @@ body.carte-plein-ecran { overflow: hidden; }
 .ep-aller input { border: 0 !important; box-shadow: none !important; padding: 5px 0 !important; background: transparent !important; }
 
 /* Historique du site : filtres, jours, changements avec avant / après et retour à l'état d'avant. */
-.sb-chiffre-lien { justify-content: center; gap: 6px; color: var(--texte-doux); }
-.sb-chiffre-lien .icone { width: 20px; height: 20px; }
 .sb-histo-filtres { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 18px; padding: 14px 16px; margin: 12px 0 18px; }
 .sb-histo-filtres label { display: flex; flex-direction: column; gap: 4px; flex: 1 1 240px; max-width: 420px; min-width: 0; }
 .sb-histo-filtres select { max-width: 100%; }
@@ -2171,3 +2169,9 @@ body.carte-plein-ecran { overflow: hidden; }
 .sb-histo-retour summary .icone { width: 14px; height: 14px; }
 .sb-histo-retour form { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 8px; padding: 10px 12px; border-radius: 8px; background: var(--surface-douce); }
 .sb-histo-retour form p { margin: 0; }
+
+/* Bouton d'un travail en cours (formulaires data-occupe). */
+.btn-occupe { cursor: progress; opacity: .75; }
+.btn-occupe .icone { animation: tourne 1s linear infinite; }
+@keyframes tourne { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .btn-occupe .icone { animation: none; } }

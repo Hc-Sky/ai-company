@@ -36,23 +36,31 @@
     </form>
 
     <nav class="nav">
-      {# Par importance : l'action principale, puis ce qui attend une décision, puis le travail, puis le suivi de l'équipe. #}
-      {{ lien_nav("/demande", "pencil-simple-line", "Demander", actif, classe="nav-principal") }}
+      {# Par usage : l'action principale et ce qui attend une décision ; le site (ce qu'on modifie) ; le SEO (ce qu'on mesure et
+         ce que fait l'agence) ; l'équipe IA (agents et production). Le moins fréquent est dans Réglages. #}
+      {% set ici = request.url.path %}{% set onglet_site = request.query_params.get('onglet', '') %}
+      {% set rubrique_site = 'editeur' if ici.startswith('/site/page') else ('historique' if ici.startswith('/site/historique') else ('plateaux' if ici == '/site' and onglet_site == 'plateaux' else ('pages' if ici.startswith('/site') else ''))) %}
+      {{ lien_nav("/demande", "plus", "Demander", actif, classe="nav-principal") }}
       {{ lien_nav("/", "house", "Accueil", actif) }}
       {{ lien_nav("/a-valider", "tray", "À valider", actif, bandeau.nb_a_valider) }}
 
-      <p class="nav-titre">Travail</p>
-      {{ lien_nav("/site/page?route=%2F", "house", "Site", "/site/page?route=%2F" if actif == "/site" else actif) }}
-      {{ lien_nav("/cerveau", "pyramide", "Cerveau SEO", actif) }}
-      {{ lien_nav("/livrables", "images", "Livrables", actif) }}
-      {{ lien_nav("/calendrier", "calendar-blank", "Calendrier", actif, bandeau.nb_actifs) }}
-      {{ lien_nav("/agence", "sparkle", "Agence SEO", actif) }}
+      <p class="nav-titre">Site</p>
+      {{ lien_nav("/site/page?route=%2F", "pencil-simple-line", "Modifier le site", "/site/page?route=%2F" if rubrique_site == 'editeur' else '') }}
+      {{ lien_nav("/site", "browser", "Pages", "/site" if rubrique_site == 'pages' else '') }}
+      {{ lien_nav("/site?onglet=plateaux", "squares-four", "Plateaux", "/site?onglet=plateaux" if rubrique_site == 'plateaux' else '') }}
+      {{ lien_nav("/site/historique", "clock-counter-clockwise", "Historique", "/site/historique" if rubrique_site == 'historique' else '') }}
 
-      <p class="nav-titre">Équipe</p>
-      {{ lien_nav("/agents", "pyramide", "Agents", actif) }}
-      {{ lien_nav("/rapport", "clock-counter-clockwise", "Rapport", actif, bandeau.nb_rapport_seo) }}
-      {{ lien_nav("/lecons", "sparkle", "Leçons", actif, bandeau.nb_lecons) }}
+      <p class="nav-titre">SEO</p>
       {{ lien_nav("/statistiques", "chart-bar", "Statistiques", actif) }}
+      {{ lien_nav("/agence", "sparkle", "Agence SEO", actif) }}
+      {{ lien_nav("/rapport", "file-text", "Rapport de la semaine", actif, bandeau.nb_rapport_seo) }}
+      {{ lien_nav("/cerveau", "pyramide", "Cerveau SEO", actif) }}
+
+      <p class="nav-titre">Équipe IA</p>
+      {{ lien_nav("/agents", "users", "Agents", actif) }}
+      {{ lien_nav("/calendrier", "calendar-blank", "Calendrier", actif, bandeau.nb_actifs) }}
+      {{ lien_nav("/livrables", "images", "Livrables", actif) }}
+      {{ lien_nav("/lecons", "lightbulb", "Leçons", actif, bandeau.nb_lecons) }}
     </nav>
 
     <div class="sidebar-pied">

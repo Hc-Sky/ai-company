@@ -133,12 +133,11 @@
   <a class="sb-chiffre{% if c.a_completer %} sb-alerte{% endif %}{% if onglet == 'a_completer' %} actif{% endif %}" href="/site?onglet=a_completer"><strong>{{ c.a_completer }}</strong><span>à compléter</span></a>
   <a class="sb-chiffre{% if onglet == 'non_publiees' %} actif{% endif %}" href="/site?onglet=non_publiees"><strong>{{ c.retiree + c.en_attente }}</strong><span>non publiées</span></a>
   <a class="sb-chiffre{% if onglet == 'plateaux' %} actif{% endif %}" href="/site?onglet=plateaux"><strong>{{ site.produits|selectattr("en_ligne")|list|length }}</strong><span>plateaux en vente</span></a>
-  <a class="sb-chiffre sb-chiffre-lien" href="/site/historique">{{ icone("clock-counter-clockwise") }}<span>historique des modifications</span></a>
   <div class="sb-controle carte">
     <div class="sb-controle-texte">
       <p class="aide">{% if m %}{% if m.ok %}{{ icone("check-circle") }} Dernier contrôle {{ m.le|depuis }} : aucune erreur.{% else %}{{ icone("warning-circle") }} Dernier contrôle {{ m.le|depuis }} : <strong>erreurs</strong>.{% endif %}{% else %}Pas encore contrôlé.{% endif %}</p>
     </div>
-    <form method="post" action="/site-mise-en-ligne" hx-boost="false">
+    <form method="post" action="/site-mise-en-ligne" hx-boost="false" data-occupe="Contrôle en cours… (quelques secondes)">
       <button class="btn btn-secondaire" type="submit" title="Reconstruit le site avec vos changements et vérifie les règles SEO (liens, titres, pages). Une fois l'hébergement branché, ce bouton publiera aussi le site sur Internet.">{{ icone("check-circle") }}<span>Contrôler le site</span></button>
     </form>
   </div>
