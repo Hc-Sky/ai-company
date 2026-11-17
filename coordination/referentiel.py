@@ -13,7 +13,7 @@ import re
 import unicodedata
 from urllib.parse import urlparse
 
-from coordination import cerveau
+from coordination import cerveau, historique_site
 
 BOUTIQUE = 'https://order-catering.com/'
 # Ordre de confiance des volumes et KD : mesure Keyword Overview, puis le classeur (déjà arbitré), puis les exports bruts.
@@ -55,7 +55,7 @@ def decider(genre, cle_decision, valeur, note='', chemin=cerveau.BASE):
     """Enregistre une décision de l'utilisateur. Elle survit aux reconstructions et s'applique à chacune."""
     from datetime import date
     with cerveau.connecter(chemin) as db:
-        db.execute(TABLE_DECISION)
+        db.execute(TABLE_DECISION);historique_site.assurer(db)  # chaque changement est consigné (historique du site)
         db.execute('INSERT INTO decision(genre, cle, valeur, decide_le, note) VALUES(?,?,?,?,?) ON CONFLICT(genre, cle) DO UPDATE SET valeur=excluded.valeur, decide_le=excluded.decide_le, note=excluded.note',
                    (genre, cle_decision, json.dumps(valeur, ensure_ascii=False), date.today().isoformat(), note))
 
@@ -63,7 +63,7 @@ def decider(genre, cle_decision, valeur, note='', chemin=cerveau.BASE):
 def retirer_decision(genre, cle_decision, chemin=cerveau.BASE):
     """Annule une décision (ex. rouvrir une page fusionnée) ; la prochaine reconstruction revient à l'état sans elle."""
     with cerveau.connecter(chemin) as db:
-        db.execute(TABLE_DECISION)
+        db.execute(TABLE_DECISION);historique_site.assurer(db)
         return db.execute('DELETE FROM decision WHERE genre=? AND cle=?', (genre, cle_decision)).rowcount
 
 

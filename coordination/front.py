@@ -675,6 +675,26 @@ async def changer_photo_site(request:Request,pid:str):
     return retour('/site?onglet=plateaux',info='Photo enregistrée : le relief 3D se recalcule en arrière-plan (quelques minutes), le site garde l’ancienne d’ici là.')
 
 
+@router.get('/site/historique')
+def historique_site(request:Request,route:str='',famille:str='',limite:int=150):
+    """Historique des modifications du site : chaque changement, son avant et son après, et le retour à l'état d'avant."""
+    from coordination import historique_site as h
+    jours=pages=[];total=0;erreur_site=None
+    try:
+        jours,total=h.liste(route or None,famille or None,max(50,min(limite,2000)));pages=h.pages_concernees()
+    except Exception as exc:erreur_site=type(exc).__name__+' : '+str(exc)[:200]
+    return rendre(request,'site_historique.html','/site',jours=jours,total=total,pages=pages,route=route,famille=famille,limite=limite,familles=h.FAMILLES,erreur_site=erreur_site)
+
+
+@router.post('/site/historique/retablir',dependencies=[Depends(garde)])
+async def retablir_historique(request:Request):
+    from coordination import historique_site as h
+    valeurs=await champs(request);ici=un(valeurs,'retour') if un(valeurs,'retour').startswith('/site') else '/site/historique'
+    try:r=await run_in_threadpool(h.retablir,int(un(valeurs,'id','0')))
+    except (OSError,ValueError) as exc:return retour(ici,erreur=str(exc)[:300])
+    return retour(ici,info=f"Version d'avant rétablie ({h.CHAMPS.get(r['genre'],r['genre'])}, {r['cle']}). Le site local est à jour ; ce retour figure lui aussi dans l'historique.")
+
+
 @router.get('/site/corrections')
 def page_site_corrections(request:Request):
     from coordination import site_pilotage
