@@ -682,7 +682,63 @@ def vue(chemin=None):
     return {'rapports': rapports, 'attente': attente, 'nuit': f"{creneaux.NUIT_DEBUT:%H} h à {creneaux.LIBRE:%H} h", 'cycles': cycles, 'sujets': sujets, 'etapes': etapes, 'en_cours': next((e for e in etapes if e['statut'] == 'en_cours'), None),
             'candidats': candidats(chemin), 'prochain_cycle': prochain.isoformat() if prochain else None, 'semaine_cible': semaine_cible(),
             'reglages': {'pages_par_semaine': PAGES_PAR_SEMAINE, 'corrections': MAX_CORRECTIONS, 'reprises': MAX_REPRISES, 'plafond': PLAFOND_TOKENS_SEMAINE},
-            'a_valider': sum(1 for s in sujets if s['statut'] == 'a_valider')}
+            'a_valider': sum(1 for s in sujets if s['statut'] == 'a_valider'), 'frise': frise(cycles[0] if cycles else None, sujets, etapes, attente),
+            'tokens_semaine': sum(e['tokens'] or 0 for e in etapes if cycles and e['semaine'] == cycles[0]['semaine'])}
+
+
+# La semaine en six temps, pour la page Agence : chaque étape, son agent et son état (fait, en cours, cette nuit, à venir,
+# en échec, à vous). Dérivé du statut du cycle, des sujets de la semaine et des passages des agents ; rien n'est stocké.
+TEMPS = [('analyse', 'Analyse', 'Nina lit la Search Console'), ('veille', 'Veille', 'Les concurrents, sur le Web public'),
+         ('planning', 'Planning', 'Nina choisit les pages et fige leur brief'), ('redaction', 'Rédaction', 'Le rédacteur écrit les pages'),
+         ('relecture', 'Relecture', 'Le relecteur contrôle face au cerveau'), ('validation', 'Votre validation', 'Sur l’aperçu réel, dans « À valider »')]
+ORDRE_CYCLE = ['a_analyser', 'a_veiller', 'a_planifier', 'planifie']
+APRES_REDACTION = {'a_relire', 'a_valider', 'valide', 'refuse', 'abandonne'}
+DECIDES = {'valide', 'refuse', 'abandonne', 'echec'}
+
+
+def frise(cycle, sujets, etapes, attente):
+    if not cycle:
+        return []
+    s = cycle['semaine'];rang = ORDRE_CYCLE.index(cycle['statut']) if cycle['statut'] in ORDRE_CYCLE else len(ORDRE_CYCLE)
+    passages = [e for e in etapes if e['semaine'] == s]
+    du_cycle = [x for x in sujets if x['semaine'] == s]
+    attentes = {e['nom']: e for e in attente}
+    def dernier(nom):
+        return next((e for e in passages if e['nom'] == nom), None)  # etapes : plus récent d'abord
+    def etat_etape(nom, rang_etape):
+        e = dernier(nom)
+        if e and e['statut'] == 'en_cours':
+            return 'en_cours', f"en cours depuis {e['debut'][11:16]}"
+        if rang > rang_etape:
+            if e and e['statut'] == 'echec':
+                return 'echec', 'en échec : la semaine continue sans'
+            return 'fait', (f"fait le {e['fin'][8:10]}/{e['fin'][5:7]} à {e['fin'][11:16]}" if e and e.get('fin') else 'fait') + (f" · {e['tokens']:,} tokens".replace(',', '\u202f') if e and e['tokens'] else '')
+        if rang == rang_etape:
+            a = attentes.get(nom)
+            if a and not a['maintenant']:
+                return 'nuit', f"cette nuit, dès {a['depart'][11:16]}" if a['depart'][:10] > (e or {}).get('debut', '')[:10] else 'la nuit'
+            return 'bientot', 'part au prochain passage'
+        return 'a_venir', 'à venir'
+    temps = []
+    for i, (nom, titre, texte) in enumerate(TEMPS):
+        if nom in ('analyse', 'veille', 'planning'):
+            etat, detail = etat_etape(nom, i)
+        elif rang < len(ORDRE_CYCLE) - 1 or not du_cycle:
+            etat, detail = 'a_venir', 'à venir'
+        elif nom == 'validation':
+            n = sum(x['statut'] == 'a_valider' for x in du_cycle)
+            etat, detail = ('vous', f"{n} page{'s' if n > 1 else ''} à valider") if n else (('fait', 'tout est décidé') if all(x['statut'] in DECIDES for x in du_cycle) else ('a_venir', 'à venir'))
+        else:
+            fini = APRES_REDACTION if nom == 'redaction' else {'a_valider', 'valide', 'refuse', 'abandonne'}
+            e = dernier(nom)
+            if e and e['statut'] == 'en_cours':
+                etat, detail = 'en_cours', f"en cours depuis {e['debut'][11:16]}"
+            elif all(x['statut'] in fini or x['statut'] == 'echec' for x in du_cycle):
+                etat, detail = ('echec', 'en échec') if all(x['statut'] == 'echec' for x in du_cycle) else ('fait', 'fait')
+            else:
+                etat, detail = 'nuit', 'la nuit'
+        temps.append({'nom': nom, 'titre': titre, 'texte': texte, 'etat': etat, 'detail': detail})
+    return temps
 
 
 def nombre_a_valider(chemin=None):

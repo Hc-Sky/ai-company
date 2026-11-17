@@ -2204,3 +2204,54 @@ body.carte-plein-ecran { overflow: hidden; }
 .ep-probleme-fait { background: var(--succes-doux); }
 .ep-probleme-fait .sb-probleme-phrase mark { background: none; color: inherit; text-decoration: line-through; }
 .ep-aide-repliee summary { cursor: pointer; font-size: 13.5px; color: var(--texte-doux); margin: 4px 0 8px; }
+
+/* Agence SEO : la semaine en six temps (frise), les chiffres, les pages en cartes. */
+.ag-semaine { display: flex; flex-direction: column; gap: 18px; }
+.ag-semaine-tete { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px 20px; }
+.ag-semaine-tete h2 { margin: 2px 0 0; font-size: 20px; }
+.ag-frise { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; counter-reset: temps; }
+.ag-temps { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 14px 12px 12px; border-radius: 12px; border: 1px solid var(--bordure); background: var(--surface); }
+.ag-temps:not(:last-child)::after { content: ""; position: absolute; top: 31px; right: -11px; width: 12px; height: 2px; background: var(--bordure); }
+.ag-pastille { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 50%; background: var(--surface-douce); color: var(--texte-doux); margin-bottom: 4px; }
+.ag-pastille .icone { width: 18px; height: 18px; }
+.ag-temps-titre { font-weight: 600; font-size: 14.5px; }
+.ag-temps-texte { font-size: 12.5px; color: var(--texte-doux); line-height: 1.4; }
+.ag-etat { align-self: flex-start; margin-top: 6px; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; background: var(--surface-douce); color: var(--texte-doux); }
+.ag-temps-detail { font-size: 12px; color: var(--texte-pale); font-variant-numeric: tabular-nums; }
+.ag-fait .ag-pastille, .ag-fait .ag-etat { background: var(--succes-doux); color: var(--succes); }
+.ag-fait::after { background: var(--succes) !important; }
+.ag-en_cours { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.ag-en_cours .ag-pastille, .ag-en_cours .ag-etat { background: var(--accent); color: #fff; }
+.ag-en_cours .ag-pastille { animation: ag-pouls 1.6s ease-in-out infinite; }
+.ag-nuit .ag-pastille, .ag-nuit .ag-etat, .ag-bientot .ag-etat { background: #e8e6ff; color: #4b3cc4; }
+.ag-a_venir { opacity: .62; }
+.ag-echec { border-color: var(--danger); }
+.ag-echec .ag-pastille, .ag-echec .ag-etat { background: var(--danger-doux); color: var(--danger-fonce); }
+.ag-vous { border-color: var(--accent); background: #f5f2ff; }
+.ag-vous .ag-pastille, .ag-vous .ag-etat { background: var(--accent); color: #fff; }
+@keyframes ag-pouls { 50% { box-shadow: 0 0 0 6px rgba(113, 60, 245, .18); } }
+@media (prefers-reduced-motion: reduce) { .ag-en_cours .ag-pastille { animation: none; } }
+@media (max-width: 1100px) { .ag-frise { grid-template-columns: repeat(3, minmax(0, 1fr)); } .ag-temps::after { display: none; } }
+@media (max-width: 600px) { .ag-frise { grid-template-columns: 1fr 1fr; } }
+.ag-chiffres { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 10px; margin: 14px 0; }
+.ag-chiffre { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; color: var(--texte); text-decoration: none; }
+.ag-chiffre strong { font-size: 22px; font-variant-numeric: tabular-nums; }
+.ag-chiffre > span:not(.ag-chiffre-icone):not(.jauge) { font-size: 13px; color: var(--texte-doux); }
+.ag-chiffre-icone { color: var(--accent); }
+.ag-chiffre-icone .icone { width: 20px; height: 20px; }
+.ag-chiffre-alerte { border-color: var(--accent); background: #f5f2ff; }
+.ag-chiffre .jauge { margin-top: 6px; }
+.ag-semaine-nom { margin: 14px 0 8px; }
+.ag-pages { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 10px; }
+.ag-page { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 12px; border: 1px solid var(--bordure); background: var(--surface); }
+.ag-page header { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.ag-page code { font-size: 12px; color: var(--texte-pale); word-break: break-all; }
+.ag-page p { margin: 0; }
+.ag-page .btn { align-self: flex-start; }
+.ag-page-a_valider { border-color: var(--accent); }
+.ag-page-abandonne, .ag-page-refuse { opacity: .7; }
+.ag-progression { list-style: none; margin: 0; padding: 0; display: flex; gap: 6px; }
+.ag-progression li { flex: 1; padding-top: 6px; border-top: 3px solid var(--bordure); font-size: 11.5px; color: var(--texte-pale); }
+.ag-progression li.fait { border-color: var(--succes); color: var(--succes); }
+.ag-remarque { display: flex; gap: 6px; color: var(--danger-fonce) !important; }
+.ag-remarque .icone { flex: none; width: 15px; height: 15px; margin-top: 2px; }
