@@ -5,6 +5,22 @@
 {% block sous_titre %}{{ p.type }} · <code>{{ p.route }}</code>{% endblock %}
 {% block largeur %}large{% endblock %}
 {% block contenu %}
+{% set noms_types = {'contenu': 'Contenu manquant', 'coherence': 'Cohérence', 'seo': 'SEO', 'visuel': 'Visuel'} %}
+{% macro problemes_page() %}
+<ol class="ep-corriger">{% for a in p.alertes %}
+  <li class="ep-probleme" data-probleme="{{ loop.index0 }}">
+    <span class="sb-probleme-ou"><span class="badge {{ 'verdict-faux' if a.type == 'coherence' else 'verdict-partiel' }}">{{ noms_types.get(a.type, 'À corriger') }}</span><strong>{{ a.champ }}</strong></span>
+    <span class="aide">{{ a.raison|capitalize }}.</span>
+    {% if a.extrait %}<span class="sb-probleme-phrase">« {{ a.extrait|surligner(a.phrase) }} »</span>{% endif %}
+    {% if a.proposition %}<span class="sb-probleme-proposition">{{ icone("check") }} Proposé : « {{ a.proposition }} »</span>{% endif %}
+    <span class="ep-probleme-actions">
+      <button type="button" class="btn btn-fantome btn-petit" data-alerte="{{ loop.index0 }}">{{ icone("loupe") }}<span>Voir</span></button>
+      {% if a.brut and a.brut_corrige and a.brut_corrige != a.brut %}<button type="button" class="btn btn-secondaire btn-petit" data-appliquer="{{ loop.index0 }}">{{ icone("check") }}<span>Appliquer la correction</span></button>{% endif %}
+    </span>
+  </li>{% endfor %}
+</ol>
+{% endmacro %}
+
 {# Éditeur centré sur la page : la page en grand, un clic sur un texte ouvre le panneau de droite sur ce bloc, la page change
    en direct. Les champs envoyés à l'enregistrement sont ceux du formulaire (cachés), tenus à jour par le panneau. #}
 <form class="ep" method="post" action="/site/page" hx-boost="false" data-editeur-page data-garde-modifs
@@ -56,11 +72,17 @@
     </div>
     <aside class="ep-panneau carte" data-panneau aria-live="polite">
       <div class="ep-vide" data-vue="vide">
+        {% if p.alertes %}
+        <p class="ep-titre">{{ p.alertes|length }} chose{{ 's' if p.alertes|length > 1 }} à corriger dans cette page</p>
+        {{ problemes_page() }}
+        <details class="ep-aide-repliee"><summary>Comment modifier la page</summary>
+        {% endif %}
         <p class="ep-titre">Cliquez sur ce que vous voulez changer</p>
         <p class="aide">Un texte (titre, introduction, paragraphe, question) ou un plateau (nom, prix, composition) : il s'ouvre ici, et la page change pendant que vous écrivez.</p>
         <p class="aide">Un lien, un menu ou une carte vers une autre page : l'éditeur passe sur cette page.</p>
         <p class="aide">Ce qui ne se voit pas dans la page (titre et description dans Google, nom dans les menus) : bouton « Google et menus ».</p>
         {% if p.gabarit in ("ProductPage", "LegalPage") %}<p class="commentaire">{{ icone("info") }}<span>{% if p.gabarit == "ProductPage" %}Le contenu d'une fiche produit vient du plateau : <a href="/site?onglet=plateaux">modifier le plateau</a>.{% else %}Le texte juridique est fourni par La Belle Table : cliquez dessus dans la page pour le coller ou le corriger.{% endif %}</span></p>{% endif %}
+        {% if p.alertes %}</details>{% endif %}
       </div>
       <div data-vue="edition" hidden></div>
       <div data-vue="produit" hidden></div>
@@ -77,7 +99,7 @@
       </div>
       <div data-vue="alertes" hidden>
         <p class="ep-titre">À corriger dans cette page</p>
-        <ol class="ep-alertes">{% for a in p.alertes %}<li><button type="button" class="sb-alerte-lien" data-alerte="{{ loop.index0 }}"><em>{{ a.champ }}</em> — {{ a.raison }}{% if a.extrait %}<span class="aide">« {{ a.extrait }} »</span>{% endif %}</button></li>{% endfor %}</ol>
+        {{ problemes_page() }}
       </div>
     </aside>
   </div>

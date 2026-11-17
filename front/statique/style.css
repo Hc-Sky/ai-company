@@ -2195,3 +2195,12 @@ body.carte-plein-ecran { overflow: hidden; }
 .sb-probleme-phrase mark { background: var(--danger-doux); color: var(--danger-fonce); border-radius: 3px; padding: 0 2px; }
 .sb-probleme-proposition { display: inline-flex; align-items: baseline; gap: 6px; color: var(--succes); }
 .sb-probleme-proposition .icone { width: 14px; height: 14px; align-self: center; }
+
+/* Éditeur : ce qu'il y a à corriger dans la page, en tête du panneau. */
+.ep-corriger { list-style: none; margin: 8px 0 14px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.ep-probleme { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 10px; background: var(--surface-douce); font-size: 13.5px; line-height: 1.5; }
+.ep-probleme .aide { margin: 0; }
+.ep-probleme-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.ep-probleme-fait { background: var(--succes-doux); }
+.ep-probleme-fait .sb-probleme-phrase mark { background: none; color: inherit; text-decoration: line-through; }
+.ep-aide-repliee summary { cursor: pointer; font-size: 13.5px; color: var(--texte-doux); margin: 4px 0 8px; }

@@ -343,18 +343,22 @@ def alertes(p, contenu):
     for champ, cle, texte in champs:
         for motif, raison in ALERTES:
             for m in motif.finditer(texte or ''):
+                brut = _phrase_autour(texte, m.start(), m.end(), lisible=False)  # telle qu'écrite (liens Markdown compris)
                 phrase_entiere = _phrase_autour(texte, m.start(), m.end())
                 proposition = corriger(phrase_entiere)
                 vues.append({'champ': champ, 'cle': cle, 'phrase': m.group(0), 'extrait': phrase_entiere, 'raison': raison,
-                             'proposition': proposition if proposition != phrase_entiere else ''})
+                             'proposition': proposition if proposition != phrase_entiere else '',
+                             'brut': brut, 'brut_corrige': corriger(brut)})  # l'éditeur remplace l'une par l'autre (« Appliquer »)
     return vues
 
 
-def _phrase_autour(texte, debut, fin):
-    """La phrase entière qui contient [debut, fin], liens Markdown ramenés à leur texte, pour la lire et la comparer."""
+def _phrase_autour(texte, debut, fin, lisible=True):
+    """La phrase entière qui contient [debut, fin] ; lisible : liens Markdown ramenés à leur texte, pour la lire et la comparer."""
     d = max(texte.rfind(c, 0, debut) for c in '.?!\n') + 1
     f = min([i for i in (texte.find(c, fin) for c in '.?!\n') if i >= 0] or [len(texte)])
     phrase = texte[d:f + 1 if f < len(texte) and texte[f] in '.?!' else f].strip()
+    if not lisible:
+        return phrase
     return _re.sub(r'\[([^\]]+)\]\([^)]*\)', r'\1', phrase).replace('**', '')
 
 
