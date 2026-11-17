@@ -328,6 +328,19 @@
       if (a.cle === "faq") index = Math.max(0, lireFaq(valeurs.faq.value).findIndex(x => (x.q + " " + x.r).includes(a.phrase)));
       ouvrir(a.cle, index, a.phrase);
     }));
+    // « Appliquer la correction » : la phrase en cause est remplacée par la proposition dans le champ ; la page change
+    // aussitôt, rien n'est enregistré avant « Enregistrer ».
+    panneau.querySelectorAll("[data-appliquer]").forEach(b => b.addEventListener("click", () => {
+      const a = alertes[Number(b.dataset.appliquer)], champ = a && valeurs[a.cle]; if (!champ) return;
+      const ligne = b.closest("[data-probleme]");
+      if (!champ.value.includes(a.brut)) { b.disabled = true; b.querySelector("span").textContent = "Phrase déjà modifiée"; return; }
+      changer(a.cle, champ.value.replace(a.brut, a.brut_corrige));
+      panneau.querySelectorAll(`[data-probleme="${b.dataset.appliquer}"]`).forEach(l => {
+        l.classList.add("ep-probleme-fait");
+        const x = l.querySelector("[data-appliquer]"); if (x) { x.disabled = true; x.querySelector("span").textContent = "Corrigé, à enregistrer"; }
+      });
+      if (ligne) ligne.querySelector("[data-alerte]").click();
+    }));
 
     // ---- Naviguer : un lien de la page ou « Aller à une page » ; la garde avertit des modifications non enregistrées.
     const ici = form.querySelector("input[name=route]").value;
