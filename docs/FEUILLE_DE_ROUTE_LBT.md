@@ -1,8 +1,8 @@
 # Feuille de route : site de La Belle Table
 
-Mise à jour : 17 novembre 2026. Ordre de priorité : d'abord ce qui bloque la mise en ligne, puis ce qui la rend mesurable et utile, puis le reste. Cocher au fil des lots ; l'état détaillé reste dans `REPRISE_DEVELOPPEMENT.md`.
+Mise à jour : 17 novembre 2026 (soir). Ordre de priorité : d'abord ce qui bloque la mise en ligne, puis ce qui la rend mesurable et utile, puis le reste. Cocher au fil des lots ; l'état détaillé reste dans `REPRISE_DEVELOPPEMENT.md`.
 
-Décisions du 17 novembre : site sur **Cloudflare**, données du site sur **Supabase** (projet « la table web »), Atelier plus tard sur un **VPS**, devis vers l'**ERP** par **n8n** avec e-mail à Logan.
+Décisions du 17 novembre : **pas de boutique, tout passe par le devis** ; site sur **Cloudflare**, données du site sur **Supabase** (projet « la table web »), Atelier plus tard sur un **VPS**, devis vers l'**ERP** par **n8n** avec e-mail à Logan.
 
 ## 1. Bloquant pour la mise en ligne
 
@@ -33,7 +33,7 @@ Décisions du 17 novembre : site sur **Cloudflare**, données du site sur **Supa
 
 | # | Tâche | Qui | État |
 |---|---|---|---|
-| 3.1 | Page « À propos » : fait main, laboratoire sur les hauteurs de Nice, lien Instagram | Claude rédige, l'utilisateur valide | attend l'adresse Instagram |
+| 3.1 | Page « À propos » : fait main, laboratoire sur les hauteurs de Nice, lien Instagram ; storytelling de proximité (fournisseurs, circuit court, hygiène, labo, livraison) | Claude rédige, l'utilisateur valide | attend l'adresse Instagram |
 | 3.2 | 18 blocs de texte encore « à rédiger » | Agence SEO / utilisateur | en cours |
 | 3.3 | Valider les pages de l'agence dans « À valider » | Utilisateur | en cours |
 | 3.4 | Photos des plateaux | La Belle Table | attend |
