@@ -516,21 +516,23 @@ def calculer_relief(pid, photo, executer=subprocess.run):
 import difflib as _difflib
 import html as _html
 CORRECTIONS = Path(__file__).resolve().parents[1] / '.runtime/site/corrections.json'
-_COMMANDER = r'(command(?:ez|er))((?:\s[^.,;:?!\n«»*\[]{0,45}?)?)'
-# Réécritures de « commande en ligne » (13 novembre 2026 : pas de boutique, commande par téléphone, e-mail ou devis).
-# Ordre important : la plus précise d'abord. Une phrase qui garde une formule fautive reste « à reprendre à la main ».
+# Réécritures de « commande en ligne ». 17 novembre 2026 : pas de boutique, tout passe par la demande de devis.
+# D'abord les phrases réécrites à la main (corrections_devis.json) ; puis, pour une phrase nouvelle, des règles simples,
+# la plus précise d'abord. Une phrase qui garde une formule fautive reste « à reprendre à la main ».
+PHRASES_DEVIS = json.loads((Path(__file__).with_name('corrections_devis.json')).read_text())['phrases']
 REECRITURES = [
     (_re.compile(r'(:\s*)commande en ligne(\s*\|)', _re.I), r'\1livraison et devis\2'),  # title : « Traiteur Antibes : commande en ligne | … »
-    (_re.compile(r'commande en ligne ou par devis', _re.I), 'commande par téléphone ou par devis'),
-    (_re.compile(r'(commande) est accessible en ligne', _re.I), r'\1 est accessible'),
-    (_re.compile(r'(commande) en ligne', _re.I), r'\1'),
-    (_re.compile(_COMMANDER + r'\sen ligne(?=\s+ou\s)', _re.I), r'\1\2 par téléphone'),
-    (_re.compile(_COMMANDER + r'\sen ligne(?=\s*(?:[.?!]|$))', _re.I | _re.M), r'\1\2 par téléphone ou par devis'),
-    (_re.compile(_COMMANDER + r'\sen ligne', _re.I), r'\1\2'),
+    (_re.compile(r'commande en ligne ou par devis', _re.I), 'commande sur devis'),
+    (_re.compile(r'(commande) (?:est accessible )?en ligne', _re.I), r'\1 sur devis'),
+    (_re.compile(r'\bCommandez (?:directement )?en ligne'), 'Demandez un devis'),
+    (_re.compile(r'\bcommandez (?:directement )?en ligne', _re.I), 'demandez un devis'),
+    (_re.compile(r'\bcommander (?:directement )?en ligne', _re.I), 'demander un devis'),
 ]
 
 
 def corriger(texte):
+    for avant, apres in PHRASES_DEVIS.items():
+        texte = texte.replace(avant, apres)
     for motif, remplacement in REECRITURES:
         texte = motif.sub(remplacement, texte)
     return texte

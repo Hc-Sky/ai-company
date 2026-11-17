@@ -132,9 +132,13 @@ class SitePilotageLot2Tests(SitePilotageTests):
         self.assertEqual([(a['type'], a['raison']) for a in legale], [('contenu', 'texte à fournir par La Belle Table')])
 
     def test_corrections_avant_apres(self):
-        self.assertEqual(s.corriger('Commandez en ligne ou demandez un devis.'), 'Commandez par téléphone ou demandez un devis.')
-        self.assertEqual(s.corriger('La commande en ligne est accessible 24 h/24.'), 'La commande est accessible 24 h/24.')
-        self.assertEqual(s.corriger('Commandez en ligne avant minuit.'), 'Commandez avant minuit.')
+        # Tout passe par le devis (17 novembre 2026) : phrases réécrites à la main d'abord, règles simples ensuite.
+        self.assertEqual(s.corriger('Commandez en ligne ou demandez un devis.'), 'Demandez un devis.')
+        self.assertEqual(s.corriger('Faut-il commander en ligne ou demander un devis ?'), 'Comment commander ?')
+        self.assertEqual(s.corriger('La commande en ligne est accessible 24 h/24.'), 'La commande sur devis est accessible 24 h/24.')
+        self.assertEqual(s.corriger('Commandez en ligne avant minuit.'), 'Demandez un devis avant minuit.')
+        self.assertEqual(s.corriger('Vous pouvez commander en ligne.'), 'Vous pouvez demander un devis.')
+        self.assertTrue(all(not any(m.search(v) for m, _r in s.ALERTES) for v in s.PHRASES_DEVIS.values()))
         self.assertEqual(s.corriger('Traiteur Antibes : commande en ligne | La Belle Table'), 'Traiteur Antibes : livraison et devis | La Belle Table')
         gauche, droite = s.ecart('Commandez en ligne ou demandez un devis.', 'Commandez par téléphone ou demandez un devis.')
         self.assertIn('<del>en ligne</del>', gauche);self.assertIn('<ins>par téléphone</ins>', droite)
@@ -152,7 +156,7 @@ class SitePilotageLot2Tests(SitePilotageTests):
             self.assertEqual(s.page(route, self.base)['description'], 'Commandez en ligne avant minuit.')  # rien n'est appliqué avant validation
             faites, ignorees = s.valider_corrections([route], self.base)
             self.assertEqual((faites, ignorees), ([route], []))
-            self.assertEqual(s.page(route, self.base)['description'], 'Commandez avant minuit.')
+            self.assertEqual(s.page(route, self.base)['description'], 'Demandez un devis avant minuit.')
             self.assertEqual(s.corrections()['pages'], [])
 
     def test_changements_lisibles(self):
