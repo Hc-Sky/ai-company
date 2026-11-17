@@ -343,9 +343,19 @@ def alertes(p, contenu):
     for champ, cle, texte in champs:
         for motif, raison in ALERTES:
             for m in motif.finditer(texte or ''):
-                debut = max(0, m.start() - 40)
-                vues.append({'champ': champ, 'cle': cle, 'phrase': m.group(0), 'extrait': ('…' if debut else '') + (texte or '')[debut:m.end() + 40].strip() + '…', 'raison': raison})
+                phrase_entiere = _phrase_autour(texte, m.start(), m.end())
+                proposition = corriger(phrase_entiere)
+                vues.append({'champ': champ, 'cle': cle, 'phrase': m.group(0), 'extrait': phrase_entiere, 'raison': raison,
+                             'proposition': proposition if proposition != phrase_entiere else ''})
     return vues
+
+
+def _phrase_autour(texte, debut, fin):
+    """La phrase entière qui contient [debut, fin], liens Markdown ramenés à leur texte, pour la lire et la comparer."""
+    d = max(texte.rfind(c, 0, debut) for c in '.?!\n') + 1
+    f = min([i for i in (texte.find(c, fin) for c in '.?!\n') if i >= 0] or [len(texte)])
+    phrase = texte[d:f + 1 if f < len(texte) and texte[f] in '.?!' else f].strip()
+    return _re.sub(r'\[([^\]]+)\]\([^)]*\)', r'\1', phrase).replace('**', '')
 
 
 # ---------------------------------------------------------------------------------------------- Créer une page

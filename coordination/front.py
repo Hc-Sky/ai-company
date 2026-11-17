@@ -77,6 +77,12 @@ def depuis(value):
 
 templates.env.filters.update(date_fr=date_fr,depuis=depuis,reprise=reprise,markdown=tableau.markdown,duree=tableau.duree,sans_contexte=tableau.sans_contexte,raison=tableau.raison)
 templates.env.globals.update(nombre=graphiques.nombre)
+def surligner(texte,mot):
+    """Le texte échappé, avec le mot en cause dans <mark> (première occurrence)."""
+    from markupsafe import Markup,escape
+    t,m=str(escape(texte or '')),str(escape(mot or ''))
+    return Markup(t.replace(m,'<mark>'+m+'</mark>',1) if m else t)
+templates.env.filters['surligner']=surligner
 templates.env.tests['contient']=lambda suite,valeur:valeur in (suite or ())  # selectattr("liste", "contient", x)
 
 
