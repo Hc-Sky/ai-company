@@ -4,7 +4,6 @@
 {% block titre %}{{ p.titre }}{% endblock %}
 {% block sous_titre %}{{ p.type }} · <code>{{ p.route }}</code>{% endblock %}
 {% block largeur %}large{% endblock %}
-{% block scripts %}<script src="/statique/apercu-pont.js" defer></script><script src="/statique/site.js" defer></script>{% endblock %}
 {% block contenu %}
 {# Éditeur centré sur la page : la page en grand, un clic sur un texte ouvre le panneau de droite sur ce bloc, la page change
    en direct. Les champs envoyés à l'enregistrement sont ceux du formulaire (cachés), tenus à jour par le panneau. #}
@@ -20,24 +19,33 @@
   {% for t in p.textes %}<input type="hidden" name="bloc" value="{{ t.titre }}"><textarea name="texte" hidden data-valeur="texte:{{ t.titre }}">{{ t.texte }}</textarea>{% endfor %}
   {% if p.avec_faq %}<textarea name="faq" hidden data-valeur="faq">{{ p.faq }}</textarea>{% endif %}
 
+  {# Barre en trois groupes : se déplacer · voir · agir. Les actions rares sont rangées sous « Plus ». #}
   <div class="ep-barre carte">
-    <label class="champ-compact ep-aller">{{ icone("loupe") }}<input list="ep-pages" placeholder="Aller à une page…" data-aller-page aria-label="Aller à une page"></label>
-    <datalist id="ep-pages">{% for x in toutes_pages %}<option value="{{ x.titre }}">{{ x.route }}</option>{% endfor %}</datalist>
-    <a class="btn btn-fantome btn-petit" href="/site">{{ icone("list") }}<span>Liste des pages</span></a>
-    {% if p.etat == "en_ligne" %}<span class="statut statut-valide">Publiée</span>{% elif p.etat == "retiree" %}<span class="statut statut-neutre">Masquée</span>{% else %}<span class="statut statut-attente">Non publiée</span>{% endif %}
-    <div class="segments" role="radiogroup" aria-label="Affichage">
+    <div class="ep-groupe ep-naviguer">
+      <a class="btn btn-fantome btn-petit" href="/site" title="Toutes les pages du site">{{ icone("caret-left") }}<span>Pages</span></a>
+      <label class="champ-compact ep-aller">{{ icone("loupe") }}<input list="ep-pages" placeholder="Aller à une page…" data-aller-page aria-label="Aller à une page"></label>
+      <datalist id="ep-pages">{% for x in toutes_pages %}<option value="{{ x.titre }}">{{ x.route }}</option>{% endfor %}</datalist>
+      {% if p.etat == "en_ligne" %}<span class="statut statut-valide">Publiée</span>{% elif p.etat == "retiree" %}<span class="statut statut-neutre">Masquée</span>{% else %}<span class="statut statut-attente">Non publiée</span>{% endif %}
+    </div>
+    <div class="segments ep-groupe" role="radiogroup" aria-label="Affichage">
       <label class="segment"><input type="radio" name="_largeur" value="1280" checked><span>Ordinateur</span></label>
       <label class="segment"><input type="radio" name="_largeur" value="390"><span>Téléphone</span></label>
     </div>
-    <button class="btn btn-secondaire btn-petit" type="button" data-ouvrir="google">{{ icone("loupe") }}<span>Google et menus</span></button>
-    {% if p.alertes %}<button class="btn btn-secondaire btn-petit ep-alertes-bouton" type="button" data-ouvrir="alertes">{{ icone("warning-circle") }}<span>À revoir</span><span class="compteur compteur-alerte">{{ p.alertes|length }}</span></button>{% endif %}
-    <span class="pousser ep-actions">
-      <a class="btn btn-fantome btn-petit" href="/site/page/formulaire?route={{ p.route|urlencode }}">Formulaire</a>
-      <a class="btn btn-fantome btn-petit" href="/site/historique?route={{ p.route|urlencode }}">{{ icone("clock-counter-clockwise") }}<span>Historique</span></a>
-      <a class="btn btn-fantome btn-petit" href="http://127.0.0.1:4321{{ p.route }}" target="_blank" rel="noopener">Voir la page ↗</a>
+    <div class="ep-groupe ep-actions">
+      <button class="btn btn-secondaire btn-petit" type="button" data-ouvrir="google">{{ icone("loupe") }}<span>Google et menus</span></button>
+      {% if p.alertes %}<button class="btn btn-secondaire btn-petit ep-alertes-bouton" type="button" data-ouvrir="alertes">{{ icone("warning-circle") }}<span>À revoir</span><span class="compteur compteur-alerte">{{ p.alertes|length }}</span></button>{% endif %}
+      <details class="ep-plus">
+        <summary class="btn btn-fantome btn-petit" aria-label="Plus d'actions">{{ icone("list") }}<span>Plus</span></summary>
+        <div class="ep-plus-menu carte">
+          <a href="/site/historique?route={{ p.route|urlencode }}">{{ icone("clock-counter-clockwise") }}<span>Historique de la page</span></a>
+          <a href="http://127.0.0.1:4321{{ p.route }}" target="_blank" rel="noopener">{{ icone("caret-right") }}<span>Voir la page seule ↗</span></a>
+          <a href="/site/page/formulaire?route={{ p.route|urlencode }}">{{ icone("pencil-simple-line") }}<span>Modifier en formulaire</span></a>
+        </div>
+      </details>
+      <span class="ep-separateur" aria-hidden="true"></span>
       <button class="btn btn-fantome btn-petit" type="button" data-annuler hidden>Annuler</button>
       <button class="btn btn-primaire btn-petit" type="submit" data-enregistrer>{{ icone("check") }}<span>Enregistrer</span><span class="ep-nombre" data-nombre></span></button>
-    </span>
+    </div>
   </div>
 
   <div class="ep-corps">

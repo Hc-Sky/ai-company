@@ -3,7 +3,6 @@
 {% block titre %}{% if page_site %}{{ page_site.titre }}{% elif nouvelle %}{{ 'Nouvel article' if nouvelle.genre == 'article' else 'Nouvelle page' }}{% elif corrections is not none %}Corrections proposées{% else %}Site{% endif %}{% endblock %}
 {% block sous_titre %}{% if page_site %}{{ page_site.type }} · <code>{{ page_site.route }}</code>{% else %}Le site de La Belle Table : ses pages, ses plateaux, son contrôle avant publication.{% endif %}{% endblock %}
 {% block largeur %}large{% endblock %}
-{% block scripts %}<script src="/statique/apercu-pont.js" defer></script><script src="/statique/site.js" defer></script>{% endblock %}
 {% block contenu %}
 {% if erreur_site %}<p class="commentaire erreur">{{ icone("warning-circle") }}<span>{{ erreur_site }}</span></p>{% endif %}
 
