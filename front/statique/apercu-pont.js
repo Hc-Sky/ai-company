@@ -176,6 +176,7 @@
     addEventListener("message", e => {
       if (e.origin !== window.LBT_PARENT || e.source !== window.parent) return;
       const d = e.data || {}; let etat = "absent";
+      if (d.type === "ping") { if (document.readyState === "complete") pret(); return; }  // l'éditeur a démarré après notre « prêt » : on le redonne
       if (d.type === "montrer") etat = montrer(document, window, String(d.cle || ""), d.avant == null ? null : String(d.avant), Number.isInteger(d.index) ? d.index : null);
       else if (d.type === "rendre") etat = rendre(document, String(d.cle || ""), String(d.valeur || ""));
       else if (d.type === "produit") etat = rendreProduit(document, String(d.id || ""), d.valeurs || {});
