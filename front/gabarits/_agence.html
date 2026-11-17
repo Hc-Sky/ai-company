@@ -90,23 +90,45 @@
 </details>
 
 {% if ag.etapes %}
+{% set icones_agent = {'analyse': 'chart-bar', 'veille': 'loupe', 'planning': 'calendar-blank', 'rebrief': 'calendar-blank', 'redaction': 'pencil-simple-line', 'relecture': 'check-circle'} %}
+{% set noms_etape = {'analyse': 'Analyse', 'veille': 'Veille', 'planning': 'Planning', 'rebrief': 'Brief revu', 'redaction': 'Rédaction', 'relecture': 'Relecture'} %}
+{% set max_tokens = (ag.etapes|map(attribute="tokens")|select|max) or 1 %}
 <details class="carte bloc redaction-prochaines">
   <summary>Journal des agents ({{ ag.etapes|length }} derniers passages)</summary>
-  <div class="doc-tableau"><table>
-    <thead><tr><th>Début</th><th>Agent</th><th>Étape</th><th>Statut</th><th>Tokens</th></tr></thead>
-    <tbody>
-    {% for e in ag.etapes %}
-      <tr><td>{{ e.debut|depuis }}</td><td>{{ e.role }}</td><td>{{ e.nom }}{% if e.essai > 1 %} (essai {{ e.essai }}){% endif %}</td>
-        <td>{{ {"en_cours": "en cours", "fait": "fait", "echec": "échec"}[e.statut] }}{% if e.erreur %} : {{ e.erreur }}{% endif %}</td>
-        <td>{{ nombre(e.tokens) if e.tokens else "—" }}</td></tr>
-    {% endfor %}
-    </tbody>
-  </table></div>
+  <ol class="ag-journal">
+  {% for e in ag.etapes %}
+    {% set jour = e.debut[:10] %}
+    {% if loop.first or jour != ag.etapes[loop.index0 - 1].debut[:10] %}<li class="ag-journal-jour">{{ e.debut[8:10] }}/{{ e.debut[5:7] }}</li>{% endif %}
+    <li class="ag-passage ag-passage-{{ e.statut }}">
+      <span class="ag-passage-icone">{{ icone("warning-circle" if e.statut == "echec" else icones_agent.get(e.nom, "sparkle")) }}</span>
+      <span class="ag-passage-heure">{{ e.debut[11:16] }}</span>
+      <span class="ag-passage-corps">
+        <strong>{{ noms_etape.get(e.nom, e.nom) }}{% if e.essai > 1 %} · essai {{ e.essai }}{% endif %}</strong> <span class="aide">par {{ e.role }}</span>
+        {% if e.statut == "echec" and e.erreur %}<span class="ag-passage-erreur">{{ e.erreur|truncate(140) }}</span>{% endif %}
+      </span>
+      <span class="ag-passage-tokens">{% if e.tokens %}<span class="rp-barre"><span style="width: {{ [(e.tokens * 100 / max_tokens)|round|int, 3]|max }}%"></span></span><span>{{ nombre(e.tokens) }} tokens</span>{% else %}<span class="aide">{{ {"en_cours": "en cours…", "echec": "échec", "fait": "—"}[e.statut] }}</span>{% endif %}</span>
+    </li>
+  {% endfor %}
+  </ol>
 </details>
 {% endif %}
 
+{% set max_volume = (ag.candidats|map(attribute="volume")|select|max) or 1 %}
 <details class="carte bloc redaction-prochaines">
   <summary>Prochaines pages candidates ({{ ag.candidats|length }}{% if ag.candidats|length >= 12 %}+{% endif %})</summary>
-  <ol>{% for c in ag.candidats %}<li><code>{{ c.route }}</code> · {{ c.mot_cle }}{% if c.volume %} · {{ nombre(c.volume) }}/mois{% endif %} · {{ c.porte }}, {{ c.phase }} · {{ c.gabarit }}</li>{% else %}<li>Aucune : toute l'architecture prête est traitée.</li>{% endfor %}</ol>
+  <p class="aide">Ce que Nina peut choisir aux prochains plannings : des pages de l'architecture validée, rattachées à une page déjà construite. La barre montre les recherches mensuelles du mot-clé.</p>
+  <div class="ag-candidats">
+  {% for c in ag.candidats %}
+    <article class="ag-candidat">
+      <span class="ag-candidat-rang">{{ loop.index }}</span>
+      <div>
+        <strong>{{ (c.mot_cle or c.route)|capitalize }}</strong>
+        <code>{{ c.route }}</code>
+        {% if c.volume %}<span class="ag-candidat-volume"><span class="rp-barre"><span style="width: {{ [(c.volume * 100 / max_volume)|round|int, 3]|max }}%"></span></span><span>{{ nombre(c.volume) }} recherches / mois</span></span>{% endif %}
+        <span class="ag-candidat-tags"><span class="badge">{{ {'GuidePage': 'Guide', 'ContentPage': 'Page', 'LightPage': 'Page courte', 'CategoryPage': 'Catégorie', 'PillarPage': 'Pilier', 'CityPage': 'Ville'}.get(c.gabarit, c.gabarit) }}</span>{% if c.porte %}<span class="badge">{{ c.porte }}</span>{% endif %}{% if c.phase %}<span class="badge">{{ c.phase }}</span>{% endif %}</span>
+      </div>
+    </article>
+  {% else %}<p class="aide">Aucune : toute l'architecture prête est traitée.</p>{% endfor %}
+  </div>
 </details>
 </div>
