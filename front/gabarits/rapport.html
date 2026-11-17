@@ -3,6 +3,7 @@
 {# Rapport de la semaine, comme celui de noctua : l'analyste (Search Console) et la veille ; retenir une recommandation la donne à Nina au planning suivant. #}
 {% block titre %}Rapport de la semaine{% endblock %}
 {% block sous_titre %}Préparé chaque dimanche : ce que disent les chiffres, ce que fait la concurrence, et les recommandations que vous choisissez de retenir.{% endblock %}
+{% block largeur %}large{% endblock %}
 {% block contenu %}
 {% if not semaines %}
 <section class="carte bloc"><p class="vide-court">{{ icone("clock-counter-clockwise") }}Aucun rapport encore : le premier arrive dimanche à 19 h (analyse), la veille dans la nuit.</p></section>
@@ -10,42 +11,83 @@
 <nav class="onglets-semaines" aria-label="Semaines">
   {% for s in semaines %}<a href="/rapport?semaine={{ s }}" class="onglet{% if s == choisie %} actif{% endif %}">{{ s[8:10] }}/{{ s[5:7] }}</a>{% endfor %}
 </nav>
-{% if analyse %}{% set an = analyse.contenu %}
-<section class="carte bloc rapport-seo">
-  <header class="bloc-entete"><h2>{{ icone("chart-bar") }}L'analyste · Search Console</h2><span class="meta">Nina · semaine du {{ choisie[8:10] }}/{{ choisie[5:7] }}</span></header>
-  <p class="rapport-synthese">{{ an.synthese }}</p>
-  {% if an.chiffres %}<ul class="evaluation-chiffres">{% for c in an.chiffres %}<li><strong>{{ c.valeur }}</strong><span>{{ c.libelle }}{% if c.comparaison %} · {{ c.comparaison }}{% endif %}</span></li>{% endfor %}</ul>{% endif %}
-  <div class="rapport-colonnes">
-    <div><h3>Ce qui marche</h3>{% if an.ce_qui_marche %}<ul>{% for x in an.ce_qui_marche %}<li>{{ x }}</li>{% endfor %}</ul>{% else %}<p class="aide">Rien à signaler.</p>{% endif %}</div>
-    <div><h3>Ce qui coince</h3>{% if an.ce_qui_ne_marche_pas %}<ul>{% for x in an.ce_qui_ne_marche_pas %}<li>{{ x }}</li>{% endfor %}</ul>{% else %}<p class="aide">Rien à signaler.</p>{% endif %}</div>
+{% if analyse %}{% set an = analyse.contenu %}{% set lu = lecture %}
+{# ---- Les chiffres de la semaine, en un coup d'œil #}
+<section class="rp-tete">
+  <p class="sb-etiquette">{% if lu %}Search Console · du {{ lu.du[8:10] }}/{{ lu.du[5:7] }} au {{ lu.au[8:10] }}/{{ lu.au[5:7] }}, comparé à la semaine d'avant{% else %}Search Console · semaine du {{ choisie[8:10] }}/{{ choisie[5:7] }}{% endif %}</p>
+  <div class="rp-indicateurs">
+  {% if lu %}{% for k in lu.indicateurs %}
+    <div class="carte rp-indicateur rp-{{ k.sens }}">
+      <span class="rp-libelle">{{ k.libelle }}</span>
+      <strong>{{ k.valeur|string|replace(".", ",") }}</strong>
+      <span class="rp-ecart">{% if k.ecart is not none %}<span class="rp-fleche" aria-hidden="true">{{ k.fleche }}</span> {{ ("+" if k.ecart > 0 else "") ~ k.ecart|string|replace(".", ",") }} · {{ "en progrès" if k.sens == "bon" else ("en recul" if k.sens == "mauvais" else "stable") }}{% endif %}</span>
+      <span class="rp-avant">semaine d'avant : {{ k.avant|string|replace(".", ",") if k.avant is not none else "—" }}</span>
+    </div>
+  {% endfor %}{% elif an.chiffres %}{% for c in an.chiffres %}
+    <div class="carte rp-indicateur"><span class="rp-libelle">{{ c.libelle }}</span><strong>{{ c.valeur }}</strong><span class="rp-avant">{{ c.comparaison }}</span></div>
+  {% endfor %}{% endif %}
   </div>
-  {% if an.opportunites %}<h3>Opportunités</h3><ul>{% for o in an.opportunites %}<li><strong>{{ o.cible }}</strong> — {{ o.pourquoi }}</li>{% endfor %}</ul>{% endif %}
-  {% if an.recommandations %}
-  <h3>Recommandations</h3>
-  <p class="aide">Retenez celles qui vous conviennent : Nina les appliquera en priorité au prochain planning. Rien ne change sans vous.</p>
-  <ul class="rapport-recos">
+</section>
+
+{# ---- Ce que Nina recommande : à retenir pour le prochain planning #}
+{% if an.recommandations %}
+<section class="carte bloc">
+  <header class="bloc-entete"><h2>{{ icone("lightbulb") }}{{ an.recommandations|length }} recommandation{{ "s" if an.recommandations|length > 1 }} de Nina</h2><span class="meta">retenues : appliquées en priorité au prochain planning</span></header>
+  <div class="rp-recos">
   {% for r in an.recommandations %}{% set ok = loop.index0 in retenues %}
-    <li class="{{ 'retenue' if ok }}">
-      <span><strong>{{ r.action }}</strong><span class="meta">{{ r.pourquoi }}</span></span>
+    <article class="rp-reco{{ ' retenue' if ok }}">
+      <span class="rp-reco-num">{{ loop.index }}</span>
+      <div class="rp-reco-corps">
+        <strong>{{ r.action }}</strong>
+        <details><summary>Pourquoi</summary><p>{{ r.pourquoi }}</p></details>
+      </div>
       <form method="post" action="/rapport/{{ choisie }}/retenir" hx-boost="false"><input type="hidden" name="indice" value="{{ loop.index0 }}">
-        <button class="btn {{ 'btn-primaire' if ok else 'btn-secondaire' }} btn-petit">{{ icone("check" if ok else "plus") }}<span>{{ "Retenue" if ok else "Retenir pour le planning" }}</span></button></form>
-    </li>
+        <button class="btn {{ 'btn-primaire' if ok else 'btn-secondaire' }} btn-petit">{{ icone("check" if ok else "plus") }}<span>{{ "Retenue" if ok else "Retenir" }}</span></button></form>
+    </article>
   {% endfor %}
-  </ul>
-  {% endif %}
-  {% if an.suivi_precedent %}<p class="aide"><strong>Depuis le rapport précédent :</strong> {{ an.suivi_precedent }}</p>{% endif %}
-  {% if an.limites %}<p class="aide"><strong>Limites :</strong> {{ an.limites|join(" · ") }}</p>{% endif %}
-  {% for x in analyse.alertes %}<p class="evaluation-alerte">{{ icone("warning-circle") }}{{ x }}</p>{% endfor %}
+  </div>
 </section>
 {% endif %}
+
+{# ---- Ce qui marche, ce qui coince #}
+<section class="rp-deux">
+  <div class="carte bloc rp-marche"><h3>{{ icone("check-circle") }}Ce qui marche</h3>{% if an.ce_qui_marche %}<ul>{% for x in an.ce_qui_marche %}<li>{{ x }}</li>{% endfor %}</ul>{% else %}<p class="aide">Rien à signaler.</p>{% endif %}</div>
+  <div class="carte bloc rp-coince"><h3>{{ icone("warning-circle") }}Ce qui coince</h3>{% if an.ce_qui_ne_marche_pas %}<ul>{% for x in an.ce_qui_ne_marche_pas %}<li>{{ x }}</li>{% endfor %}</ul>{% else %}<p class="aide">Rien à signaler.</p>{% endif %}</div>
+</section>
+
+{# ---- Où le site apparaît dans Google #}
+{% if lu and (lu.pages or lu.requetes) %}
+<section class="rp-deux">
+  {% if lu.pages %}<div class="carte bloc"><h3>{{ icone("browser") }}Pages vues dans Google</h3>
+    <ul class="rp-barres">{% for p in lu.pages %}<li><span class="rp-barre-nom"><code>{{ p.route }}</code></span><span class="rp-barre"><span style="width: {{ [p.part, 3]|max }}%"></span></span><span class="rp-barre-chiffre">{{ p.impressions }} impr.{% if p.clics %} · {{ p.clics }} clic{{ "s" if p.clics > 1 }}{% endif %} · pos. {{ p.position|string|replace(".", ",") }}</span></li>{% endfor %}</ul>
+    <p class="aide">Sur l'ancien site labelle-table.com ; le nouveau site n'est pas encore en ligne.</p></div>{% endif %}
+  {% if lu.requetes %}<div class="carte bloc"><h3>{{ icone("loupe") }}Ce que les gens cherchent</h3>
+    <ul class="rp-requetes">{% for q in lu.requetes %}<li><span>{{ q.requete }}</span><span class="aide"><code>{{ q.route }}</code></span><span class="rp-pos {{ 'rp-pos-haut' if q.position <= 10 else ('rp-pos-milieu' if q.position <= 20 else '') }}">pos. {{ q.position|string|replace(".", ",") }}</span><span class="aide">{{ q.impressions }} impr.</span></li>{% endfor %}</ul></div>{% endif %}
+</section>
+{% endif %}
+
+{% if an.opportunites %}
+<section class="carte bloc"><h3 class="rp-titre">{{ icone("sparkle") }}Opportunités</h3>
+  <div class="rp-cartes">{% for o in an.opportunites %}<article class="rp-carte"><strong>{{ o.cible }}</strong><p>{{ o.pourquoi }}</p></article>{% endfor %}</div>
+</section>
+{% endif %}
+
+<details class="carte bloc redaction-prochaines">
+  <summary>Le rapport complet de Nina</summary>
+  <p class="rapport-synthese">{{ an.synthese }}</p>
+  {% if an.suivi_precedent %}<p class="aide"><strong>Depuis le rapport précédent :</strong> {{ an.suivi_precedent }}</p>{% endif %}
+  {% if an.limites %}<p class="aide"><strong>Limites :</strong> {{ an.limites|join(" · ") }}</p>{% endif %}
+</details>
+{% for x in analyse.alertes %}<p class="evaluation-alerte">{{ icone("warning-circle") }}{{ x }}</p>{% endfor %}
+{% endif %}
 {% if veille %}{% set ve = veille.contenu %}
-<section class="carte bloc rapport-seo">
+<section class="carte bloc">
   <header class="bloc-entete"><h2>{{ icone("loupe") }}La veille · concurrents et sujets</h2><span class="meta">recherche web publique, en lecture seule</span></header>
-  <p class="rapport-synthese">{{ ve.synthese }}</p>
-  {% if ve.concurrents %}<h3>Concurrents</h3><ul>{% for c in ve.concurrents %}<li><strong>{{ c.domaine }}</strong> — {{ c.observations }} <a href="{{ c.url }}" target="_blank" rel="noopener noreferrer">source</a></li>{% endfor %}</ul>{% endif %}
-  {% if ve.sujets %}<h3>Sujets repérés</h3><ul>{% for s in ve.sujets %}<li>{{ s.sujet }} — {{ s.pourquoi }}{% if s.route %} · <code>{{ s.route }}</code>{% else %} · <span class="badge verdict-partiel">hors architecture : noté, pas produit</span>{% endif %}{% for u in s.sources %} <a href="{{ u }}" target="_blank" rel="noopener noreferrer">source</a>{% endfor %}</li>{% endfor %}</ul>{% endif %}
+  {% if ve.concurrents %}<div class="rp-cartes">{% for c in ve.concurrents %}<article class="rp-carte"><strong>{{ c.domaine }}</strong><p>{{ c.observations }}</p>{% if c.url %}<a href="{{ c.url }}" target="_blank" rel="noopener noreferrer">Voir la source ↗</a>{% endif %}</article>{% endfor %}</div>{% endif %}
+  {% if ve.sujets %}<h3>Sujets repérés</h3><ul class="rp-sujets">{% for s in ve.sujets %}<li><strong>{{ s.sujet }}</strong> — {{ s.pourquoi }}{% if s.route %} · <code>{{ s.route }}</code>{% else %} · <span class="badge verdict-partiel">hors architecture : noté, pas produit</span>{% endif %}{% for u in s.sources %} <a href="{{ u }}" target="_blank" rel="noopener noreferrer">source</a>{% endfor %}</li>{% endfor %}</ul>{% endif %}
   {% if ve.questions %}<h3>Questions de clients</h3><ul>{% for q in ve.questions %}<li>{{ q.question }}{% if q.source %} <a href="{{ q.source }}" target="_blank" rel="noopener noreferrer">source</a>{% endif %}</li>{% endfor %}</ul>{% endif %}
-  {% if ve.recommandations %}<h3>Conseils pour le planning</h3><ul>{% for r in ve.recommandations %}<li>{{ r }}</li>{% endfor %}</ul>{% endif %}
+  {% if ve.recommandations %}<details class="redaction-prochaines"><summary>Conseils de la veille pour le planning ({{ ve.recommandations|length }})</summary><ul>{% for r in ve.recommandations %}<li>{{ r }}</li>{% endfor %}</ul></details>{% endif %}
+  <details class="redaction-prochaines"><summary>Synthèse de la veille</summary><p class="rapport-synthese">{{ ve.synthese }}</p></details>
   {% for x in veille.alertes %}<p class="evaluation-alerte">{{ icone("warning-circle") }}{{ x }}</p>{% endfor %}
 </section>
 {% endif %}

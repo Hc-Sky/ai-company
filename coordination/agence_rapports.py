@@ -286,3 +286,34 @@ def pour_planning(semaine, chemin=None):
         r = rapport(semaine, genre, chemin)
         sortie[nom] = {**r['contenu'], 'alertes_du_superviseur': r['alertes']} if r else 'absent cette semaine (étape en échec ou pas encore faite)'
     return sortie
+
+
+# Lecture visuelle du rapport (page « Rapport de la semaine ») ---------------------------------------------------------
+# Les chiffres de la Search Console de la semaine et de la précédente, tels que l'analyste les a reçus (donnees) ; rien
+# n'est recalculé ni interprété : on montre l'écart et son sens (pour la position, baisser est bon).
+INDICATEURS = [('clics', 'Clics', 'haut'), ('impressions', 'Impressions', 'haut'), ('position', 'Position moyenne', 'bas'),
+               ('requetes', 'Requêtes', 'haut'), ('pages', 'Pages vues dans Google', 'haut')]
+
+
+def lecture(analyse):
+    """{'indicateurs': [...], 'pages': [...], 'requetes': [...], 'du', 'au'} depuis les données de l'analyste, ou None."""
+    sc = ((analyse or {}).get('donnees') or {}).get('search_console') or {}
+    semaine = sc.get('semaine') or {}
+    actuelle, precedente = semaine.get('actuelle'), semaine.get('precedente')
+    if not actuelle:
+        return None
+    indicateurs = []
+    for cle, libelle, bon in INDICATEURS:
+        v, avant = actuelle.get(cle), (precedente or {}).get(cle)
+        if v is None:
+            continue
+        ecart = None if avant is None else round(v - avant, 1)
+        sens = 'egal' if not ecart else (('bon' if ecart > 0 else 'mauvais') if bon == 'haut' else ('bon' if ecart < 0 else 'mauvais'))
+        indicateurs.append({'cle': cle, 'libelle': libelle, 'valeur': v, 'avant': avant, 'ecart': ecart, 'sens': sens,
+                            'fleche': '→' if not ecart else ('↑' if ecart > 0 else '↓')})
+    pages = sorted(semaine.get('pages') or [], key=lambda p: -(p.get('impressions') or 0))[:8]
+    maxi = max([p.get('impressions') or 0 for p in pages] or [1]) or 1
+    for p in pages:
+        p['part'] = round(100 * (p.get('impressions') or 0) / maxi)
+    requetes = sorted(semaine.get('requetes') or [], key=lambda q: -(q.get('impressions') or 0))[:8]
+    return {'indicateurs': indicateurs, 'pages': pages, 'requetes': requetes, 'du': actuelle.get('du'), 'au': actuelle.get('au')}

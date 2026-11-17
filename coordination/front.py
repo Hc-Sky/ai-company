@@ -1062,7 +1062,8 @@ def page_rapport(request:Request,semaine:str=''):
         if choisie:
             analyse=agence_rapports.rapport(choisie,'analyse');veille=agence_rapports.rapport(choisie,'veille');retenues=agence_rapports.retenues(choisie)
             agence_rapports.marquer_lu(choisie)
-    return rendre(request,'rapport.html','/rapport',semaines=disponibles,choisie=choisie,analyse=analyse,veille=veille,retenues=retenues)
+    return rendre(request,'rapport.html','/rapport',semaines=disponibles,choisie=choisie,analyse=analyse,veille=veille,retenues=retenues,
+                  lecture=agence_rapports.lecture(analyse) if analyse else None)
 
 
 @router.post('/rapport/{semaine}/retenir',dependencies=[Depends(garde)])
