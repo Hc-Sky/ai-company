@@ -128,8 +128,10 @@
     const noteBase = note ? note.textContent : "", relais = cadre.hasAttribute("data-anime");
     let largeur = 1280, pret = false, actif = null;  // vue ordinateur par défaut, comme l'éditeur visuel
     const echelle = () => {
-      const haut = largeur < 600 ? 844 : 860, k = Math.min(1, zone.clientWidth / largeur, relais ? zone.clientHeight / haut : 1);
-      Object.assign(cadre.style, { width: largeur + "px", height: (relais ? haut : zone.clientHeight / k) + "px", transform: `scale(${k})`, left: Math.max(0, (zone.clientWidth - largeur * k) / 2) + "px" });
+      // Accueil animé en vue téléphone : un écran entier (844 px), centré. Sinon (pages ordinaires, accueil en vue ordinateur),
+      // le cadre prend toute la hauteur de la zone : plus de bande beige vide sous l'accueil réduit.
+      const telephone = relais && largeur < 600, k = Math.min(1, zone.clientWidth / largeur, telephone ? zone.clientHeight / 844 : 1);
+      Object.assign(cadre.style, { width: largeur + "px", height: (telephone ? 844 : zone.clientHeight / k) + "px", transform: `scale(${k})`, left: Math.max(0, (zone.clientWidth - largeur * k) / 2) + "px" });
     };
     const grand = document.querySelector("[data-agrandir]");
     if (grand) grand.addEventListener("click", () => {
@@ -237,8 +239,10 @@
 
     // ---- La page
     const echelle = () => {
-      const haut = largeur < 600 ? 844 : 860, k = Math.min(1, zone.clientWidth / largeur, relais ? zone.clientHeight / haut : 1);
-      Object.assign(cadre.style, { width: largeur + "px", height: (relais ? haut : zone.clientHeight / k) + "px", transform: `scale(${k})`, left: Math.max(0, (zone.clientWidth - largeur * k) / 2) + "px" });
+      // Accueil animé en vue téléphone : un écran entier (844 px), centré. Sinon (pages ordinaires, accueil en vue ordinateur),
+      // le cadre prend toute la hauteur de la zone : plus de bande beige vide sous l'accueil réduit.
+      const telephone = relais && largeur < 600, k = Math.min(1, zone.clientWidth / largeur, telephone ? zone.clientHeight / 844 : 1);
+      Object.assign(cadre.style, { width: largeur + "px", height: (telephone ? 844 : zone.clientHeight / k) + "px", transform: `scale(${k})`, left: Math.max(0, (zone.clientWidth - largeur * k) / 2) + "px" });
     };
     const agir = (type, cle, contenu) => {
       if (!pret) return;
