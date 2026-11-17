@@ -9,7 +9,7 @@ Décisions du 17 novembre : site sur **Cloudflare**, données du site sur **Supa
 | # | Tâche | Qui | État |
 |---|---|---|---|
 | 1.1 | Redirections 301 et en-têtes au format Cloudflare (`_redirects`, `_headers`), à la place de `vercel.json` | Claude | fait (PR du site n° 21) |
-| 1.2 | Bandeau de consentement (CNIL, Consent Mode v2) relié à GTM | Claude | à faire |
+| 1.2 | Bandeau de consentement (CNIL, Consent Mode v2) relié à GTM | Claude | fait (PR du site n° 22) |
 | 1.3 | Fusionner les PR du site n° 19 (sous-menus) et n° 20 (GTM) | Claude | fait |
 | 1.4 | Corriger l'accueil : « Vous pouvez également ~~demander~~ un devis » (mot perdu dans l'export du 17 novembre) | Utilisateur, dans l'onglet « Site » | à faire |
 | 1.5 | Formulaire de devis → webhook n8n → e-mail à Logan (en attendant l'ERP) | Claude | attend l'e-mail de Logan |
@@ -22,7 +22,7 @@ Décisions du 17 novembre : site sur **Cloudflare**, données du site sur **Supa
 
 | # | Tâche | Qui | État |
 |---|---|---|---|
-| 2.1 | Créer la propriété GA4 et la balise Google dans GTM (`G-…`), publier | Utilisateur | à faire |
+| 2.1 | Créer la propriété GA4 et la balise Google dans GTM (`G-…`), publier ; réglages dans le README du site, section « Mesure d'audience » | Utilisateur | à faire |
 | 2.2 | Donner l'accès « Lecteur » GA4 au compte `atelier-lecture@…` | Utilisateur | à faire |
 | 2.3 | Brancher GA4 dans l'Atelier (`configurer … --ga4`), tuile de l'accueil | Claude | après 2.1–2.2 |
 | 2.4 | Soumettre le sitemap dans Search Console après la bascule | Claude | après 1.7 |
