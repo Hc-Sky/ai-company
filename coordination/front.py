@@ -484,15 +484,33 @@ def _lundi(valeur):
     except ValueError:return None
 
 
-@router.get('/cerveau')
-def page_cerveau(request:Request,vue:str='graphe',serie:str=''):
-    """Voir le cerveau SEO : graphe façon Obsidian, carte des vecteurs, contrôles « carré », évaluation de Nina."""
+# Les vues du cerveau, rangées là où elles servent (demande de l'utilisateur du 17 novembre 2026) : le Cerveau SEO montre
+# l'architecture ; la production de Nina va dans l'Agence SEO ; l'ancien site dans « Site » ; le technique dans Réglages.
+ADRESSES_VUE={'graphe':'/cerveau','reseau':'/cerveau?vue=reseau','redaction':'/agence/redaction','contenus':'/agence/contenus',
+              'site':'/site/ancien-site','controles':'/reglages/cerveau','vecteurs':'/reglages/cerveau?vue=vecteurs','evaluation':'/reglages/cerveau?vue=evaluation'}
+ESPACES={
+    'cerveau':{'titre':'Cerveau SEO','sous_titre':"L'architecture du site à construire : ses pages, leurs liens et leurs mots-clés.",'actif':'/cerveau',
+               'onglets':[('graphe','Arborescence','/cerveau'),('reseau','Réseau','/cerveau?vue=reseau')]},
+    'agence':{'titre':'Agence SEO','sous_titre':"Ce que l'équipe produit : le cycle de la semaine, les balises et les textes écrits par Nina.",'actif':'/agence',
+              'onglets':[('semaine','La semaine','/agence'),('redaction','Balises','/agence/redaction'),('contenus','Textes','/agence/contenus')]},
+    'ancien':{'titre':'Ancien site','sous_titre':"labelle-table.com aujourd'hui : ce que Google en voit, et les redirections à prévoir pour la bascule.",'actif':'/site/ancien-site','onglets':[]},
+    'coulisses':{'titre':'Coulisses du cerveau','sous_titre':"Pour vérifier la machine : contrôles des données, carte des vecteurs, évaluation de Nina.",'actif':'/reglages',
+                 'onglets':[('controles','Contrôles','/reglages/cerveau'),('vecteurs','Carte des vecteurs','/reglages/cerveau?vue=vecteurs'),('evaluation','Évaluation de Nina','/reglages/cerveau?vue=evaluation')]},
+}
+ESPACE_DE={'graphe':'cerveau','reseau':'cerveau','redaction':'agence','contenus':'agence','site':'ancien','controles':'coulisses','vecteurs':'coulisses','evaluation':'coulisses'}
+
+
+def adresse_vue(vue,serie=''):
+    a=ADRESSES_VUE[vue]
+    return a+(('&' if '?' in a else '?')+urlencode({'serie':serie}) if serie else '')
+
+
+def vue_cerveau(request,vue,serie=''):
+    """Une vue du cerveau dans son espace (titre, onglets, entrée du menu)."""
     from coordination import evaluation_nina,visualisation
     try:controles=visualisation.controles();erreur_cerveau=None
     except Exception as exc:controles=[];erreur_cerveau=type(exc).__name__+' : '+str(exc)[:200]
-    if vue=='agence':return RedirectResponse('/agence',status_code=303)  # l'agence a sa page depuis le 10 novembre
-    vue=vue if vue in {'graphe','reseau','vecteurs','controles','evaluation','site','redaction','contenus'} else 'graphe'
-    arbre=evaluation=site=redaction=contenus=agence=None
+    arbre=evaluation=site=redaction=contenus=None
     if vue=='graphe':
         try:arbre=visualisation.arbre()
         except Exception as exc:erreur_cerveau=type(exc).__name__+' : '+str(exc)[:200]
@@ -511,8 +529,34 @@ def page_cerveau(request:Request,vue:str='graphe',serie:str=''):
         from coordination import contenus_seo
         try:contenus=contenus_seo.vue()
         except Exception as exc:erreur_cerveau=type(exc).__name__+' : '+str(exc)[:200]
-    return rendre(request,'cerveau.html','/cerveau',controles=controles,erreur_cerveau=erreur_cerveau,vue=vue,arbre=arbre,evaluation=evaluation,site=site,redaction=redaction,contenus=contenus,agence=agence,
-                  carre=bool(controles) and all(c['etat']!='attention' for c in controles))
+    espace=ESPACES[ESPACE_DE[vue]]
+    return rendre(request,'cerveau.html',espace['actif'],controles=controles,erreur_cerveau=erreur_cerveau,vue=vue,arbre=arbre,evaluation=evaluation,site=site,redaction=redaction,
+                  contenus=contenus,espace=espace,nom_espace=ESPACE_DE[vue],carre=bool(controles) and all(c['etat']!='attention' for c in controles))
+
+
+@router.get('/cerveau')
+def page_cerveau(request:Request,vue:str='graphe',serie:str=''):
+    """Le cerveau SEO : l'architecture du site (arborescence, réseau). Les autres vues, rangées ailleurs, y sont redirigées."""
+    if vue=='agence':return RedirectResponse('/agence',status_code=303)  # l'agence a sa page depuis le 10 novembre
+    if vue in ADRESSES_VUE and ESPACE_DE[vue]!='cerveau':return RedirectResponse(adresse_vue(vue,serie),status_code=303)  # anciennes adresses
+    return vue_cerveau(request,vue if vue in ('graphe','reseau') else 'graphe')
+
+
+@router.get('/agence/redaction')
+def page_agence_redaction(request:Request):return vue_cerveau(request,'redaction')
+
+
+@router.get('/agence/contenus')
+def page_agence_contenus(request:Request):return vue_cerveau(request,'contenus')
+
+
+@router.get('/site/ancien-site')
+def page_ancien_site(request:Request):return vue_cerveau(request,'site')
+
+
+@router.get('/reglages/cerveau')
+def page_coulisses_cerveau(request:Request,vue:str='controles',serie:str=''):
+    return vue_cerveau(request,vue if vue in ('controles','vecteurs','evaluation') else 'controles',serie)
 
 
 @router.post('/cerveau/evaluation/{serie}/{ident}',dependencies=[Depends(garde)])
@@ -521,9 +565,9 @@ async def valider_reponse_nina(request:Request,serie:str,ident:str):
     from coordination import evaluation_nina
     valeurs=await champs(request);ident=ident.upper()
     if not ident.isalnum() or len(ident)>4:raise HTTPException(404)
-    retour_page=f'/cerveau?vue=evaluation&serie={serie}#q-{ident}'
+    retour_page=adresse_vue('evaluation',serie)+f'#q-{ident}'
     try:evaluation_nina.valider(serie,ident,un(valeurs,'verdict'),un(valeurs,'remarque'))
-    except (OSError,ValueError) as exc:return retour(f'/cerveau?vue=evaluation&serie={serie}',erreur=str(exc)[:300])
+    except (OSError,ValueError) as exc:return retour(adresse_vue('evaluation',serie),erreur=str(exc)[:300])
     return RedirectResponse(retour_page,status_code=303)
 
 
@@ -532,8 +576,8 @@ def lancer_redaction():
     """Nina rédige le prochain lot de pages (un appel Codex isolé) ; rien n'est décidé sans votre validation."""
     from coordination import redaction_seo
     try:redaction_seo.lancer()
-    except ValueError as exc:return retour('/cerveau?vue=redaction',erreur=str(exc)[:300])
-    return RedirectResponse('/cerveau?vue=redaction',status_code=303)
+    except ValueError as exc:return retour('/agence/redaction',erreur=str(exc)[:300])
+    return RedirectResponse('/agence/redaction',status_code=303)
 
 
 @router.post('/cerveau/redaction/page',dependencies=[Depends(garde)])
@@ -546,8 +590,8 @@ async def decider_redaction(request:Request):
         if action=='valider':redaction_seo.valider(route,un(valeurs,'h1'),un(valeurs,'title'),un(valeurs,'description'))
         elif action=='refuser':redaction_seo.refuser(route,un(valeurs,'remarque'))
         else:raise ValueError('Action inconnue.')
-    except ValueError as exc:return retour('/cerveau?vue=redaction'+ancre,erreur=str(exc)[:300])
-    return RedirectResponse('/cerveau?vue=redaction'+ancre,status_code=303)
+    except ValueError as exc:return retour('/agence/redaction'+ancre,erreur=str(exc)[:300])
+    return RedirectResponse('/agence/redaction'+ancre,status_code=303)
 
 
 @router.post('/cerveau/contenus/lancer',dependencies=[Depends(garde)])
@@ -555,8 +599,8 @@ def lancer_contenus():
     """Nina écrit les textes du prochain lot de pages (un appel Codex isolé) ; rien n'est décidé sans votre validation."""
     from coordination import contenus_seo
     try:contenus_seo.lancer()
-    except ValueError as exc:return retour('/cerveau?vue=contenus',erreur=str(exc)[:300])
-    return RedirectResponse('/cerveau?vue=contenus',status_code=303)
+    except ValueError as exc:return retour('/agence/contenus',erreur=str(exc)[:300])
+    return RedirectResponse('/agence/contenus',status_code=303)
 
 
 @router.post('/cerveau/contenus/page',dependencies=[Depends(garde)])
@@ -573,8 +617,8 @@ async def decider_contenu(request:Request):
             contenus_seo.valider(route,contenu)
         elif action=='refuser':contenus_seo.refuser(route,un(valeurs,'remarque'))
         else:raise ValueError('Action inconnue.')
-    except ValueError as exc:return retour('/cerveau?vue=contenus'+ancre,erreur=str(exc)[:300])
-    return RedirectResponse('/cerveau?vue=contenus'+ancre,status_code=303)
+    except ValueError as exc:return retour('/agence/contenus'+ancre,erreur=str(exc)[:300])
+    return RedirectResponse('/agence/contenus'+ancre,status_code=303)
 
 
 @router.post('/cerveau/contenus/groupe',dependencies=[Depends(garde)])
@@ -583,8 +627,8 @@ async def valider_contenus_groupe(request:Request):
     from coordination import contenus_seo
     valeurs=await champs(request)
     try:n=contenus_seo.valider_groupe(valeurs.get('route',[]))
-    except ValueError as exc:return retour('/cerveau?vue=contenus',erreur=str(exc)[:300])
-    return retour('/cerveau?vue=contenus',info=f'{n} page(s) validée(s) en groupe. Exportez le plan pour les voir sur le site.')
+    except ValueError as exc:return retour('/agence/contenus',erreur=str(exc)[:300])
+    return retour('/agence/contenus',info=f'{n} page(s) validée(s) en groupe. Exportez le plan pour les voir sur le site.')
 
 
 @router.post('/cerveau/contenus/exporter',dependencies=[Depends(garde)])
@@ -592,9 +636,9 @@ def exporter_plan_contenus():
     """Comme l'export de l'onglet Rédaction, avec retour sur l'onglet Contenus."""
     from coordination import plan_site
     try:bilan=plan_site.ecrire()
-    except (OSError,ValueError) as exc:return retour('/cerveau?vue=contenus',erreur='Export impossible : '+str(exc)[:200])
+    except (OSError,ValueError) as exc:return retour('/agence/contenus',erreur='Export impossible : '+str(exc)[:200])
     n=sum(1 for p in plan_site.export()['pages'] if p.get('contenu'))
-    return retour('/cerveau?vue=contenus',info=f"Plan exporté vers {bilan['fichier']} : textes de {n} page(s). Rien n'est poussé ni publié.")
+    return retour('/agence/contenus',info=f"Plan exporté vers {bilan['fichier']} : textes de {n} page(s). Rien n'est poussé ni publié.")
 
 
 @router.post('/cerveau/redaction/exporter',dependencies=[Depends(garde)])
@@ -602,8 +646,8 @@ def exporter_plan_redaction():
     """Réécrit seo/plan.json dans le dépôt du site, avec les décisions validées ; rien n'est poussé ni publié."""
     from coordination import plan_site
     try:bilan=plan_site.ecrire()
-    except (OSError,ValueError) as exc:return retour('/cerveau?vue=redaction',erreur='Export impossible : '+str(exc)[:200])
-    return retour('/cerveau?vue=redaction',info=f"Plan exporté vers {bilan['fichier']} : {bilan['au_lancement']-bilan['sans_title']} title et {bilan['au_lancement']-bilan['sans_description']} descriptions sur {bilan['au_lancement']} pages. Rien n'est poussé ni publié.")
+    except (OSError,ValueError) as exc:return retour('/agence/redaction',erreur='Export impossible : '+str(exc)[:200])
+    return retour('/agence/redaction',info=f"Plan exporté vers {bilan['fichier']} : {bilan['au_lancement']-bilan['sans_title']} title et {bilan['au_lancement']-bilan['sans_description']} descriptions sur {bilan['au_lancement']} pages. Rien n'est poussé ni publié.")
 
 
 @router.get('/site')
@@ -822,7 +866,7 @@ def page_agence(request:Request):
     agence=erreur_agence=None
     try:agence=agence_seo.vue() if agence_seo.cerveau.BASE.is_file() else None
     except Exception as exc:erreur_agence=type(exc).__name__+' : '+str(exc)[:200]
-    return rendre(request,'agence.html','/agence',agence=agence,erreur_agence=erreur_agence)
+    return rendre(request,'agence.html','/agence',agence=agence,erreur_agence=erreur_agence,espace=ESPACES['agence'],vue='semaine')
 
 
 @router.post('/agence/lancer',dependencies=[Depends(garde)])

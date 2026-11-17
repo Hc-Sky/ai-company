@@ -4,6 +4,7 @@
 {% block sous_titre %}Le cycle de la semaine : analyse, veille, planning, rédaction et relecture, par les agents, la nuit.{% endblock %}
 {% block largeur %}large{% endblock %}
 {% block contenu %}
+{% include "_onglets_espace.html" %}
 {% if erreur_agence %}<p class="commentaire erreur">{{ icone("warning-circle") }}<span>{{ erreur_agence }}</span></p>{% endif %}
 {% if agence %}{% include "_agence.html" %}{% endif %}
 {% endblock %}

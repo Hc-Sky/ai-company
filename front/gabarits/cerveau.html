@@ -1,26 +1,14 @@
 {% extends "base.html" %}
 {% from "_macros.html" import icone, figure_carte %}
-{% block titre %}Cerveau SEO{% endblock %}
-{% block sous_titre %}La Belle Table · ce que Nina sait, comment c'est relié, et si tout est carré{% endblock %}
+{% block titre %}{{ espace.titre }}{% endblock %}
+{% block sous_titre %}{{ espace.sous_titre }}{% endblock %}
 {% block largeur %}large{% endblock %}
 {% block scripts %}{% if vue == "reseau" %}<script src="/statique/vendor/force-graph-1.52.0/force-graph.min.js" defer></script>{% endif %}<script src="/statique/cerveau.js" defer></script>{% endblock %}
-{% block actions %}
+{% block actions %}{% if nom_espace == 'cerveau' %}
   <form method="post" action="/cerveau/obsidian" hx-boost="false"><button class="btn btn-secondaire" type="submit">{{ icone("download-simple") }}<span>Exporter vers Obsidian</span></button></form>
-{% endblock %}
+{% endif %}{% endblock %}
 {% block contenu %}
-<nav class="onglets-cerveau" aria-label="Vues du cerveau">
-  {% for groupe, onglets in [("Explorer", [("graphe", "Arborescence"), ("reseau", "Réseau"), ("vecteurs", "Carte des vecteurs")]),
-                              ("Produire", [("redaction", "Rédaction"), ("contenus", "Contenus")]),
-                              ("Vérifier", [("controles", "Contrôles"), ("evaluation", "Évaluation de Nina"), ("site", "Site actuel")])] %}
-  <div class="onglets-groupe" role="group" aria-label="{{ groupe }}">
-    <span class="onglets-groupe-nom">{{ groupe }}</span>
-    {% for id, nom in onglets %}
-    <a href="/cerveau?vue={{ id }}" hx-boost="false" class="onglet{% if vue == id %} actif{% endif %}"{% if vue == id %} aria-current="page"{% endif %}>{{ nom }}{% if id == "controles" %} <span class="statut-carre {{ 'ok' if carre else 'attention' }}">{{ icone("check-circle" if carre else "warning-circle") }}{{ "carré" if carre else "à revoir" }}</span>{% endif %}</a>
-    {% endfor %}
-  </div>
-  {% endfor %}
-  <a href="/agence" class="onglet onglet-lien">{{ icone("sparkle") }}Agence SEO →</a>
-</nav>
+{% include "_onglets_espace.html" %}
 {% if erreur_cerveau %}<p class="commentaire erreur">{{ icone("warning-circle") }}<span>{{ erreur_cerveau }}</span></p>{% endif %}
 
 {% if vue == "graphe" %}
