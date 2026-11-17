@@ -58,10 +58,55 @@ def pages(chemin=None):
         c = contenus.get(p['route']) or {}
         attendus = TEXTES.get(p['gabarit'], [])
         ecrits = {t.get('titre') for t in c.get('textes', []) if t.get('texte')}
-        p['textes_complets'] = p['gabarit'] in ('ProductPage', 'LegalPage') or ((bool(c.get('chapo')) or p['gabarit'] == 'HomePage') and all(t in ecrits for t in attendus))  # l'accueil n'a pas de chapô
+        p['textes_complets'] = p['gabarit'] == 'ProductPage' or ((bool(c.get('chapo')) or p['gabarit'] in ('HomePage', 'LegalPage')) and all(t in ecrits for t in attendus))  # l'accueil et les pages légales n'ont pas de chapô
         p['balises_completes'] = bool(p['h1'] and p['title'] and p['description'])
-        p['alertes'] = alertes(p, c)
+        p['_contenu'], p['_ecrits'], p['_attendus'] = c, ecrits, attendus
+    # Doublons de balises entre pages publiées : Google ne sait plus laquelle montrer.
+    publiees = [p for p in lignes if p['etat'] == 'en_ligne']
+    doublons = {k: {v for v in (p[k] for p in publiees) if v and sum(q[k] == v for q in publiees) > 1} for k in ('title', 'description', 'h1')}
+    for p in lignes:
+        p['problemes'] = problemes(p, p.pop('_contenu'), p.pop('_ecrits'), p.pop('_attendus'), doublons)
+        p['alertes'] = p['problemes']  # l'éditeur les liste dans « À corriger » et mène au champ
     return lignes
+
+
+# Ce qui mérite une correction, par type. Une page n'est « à corriger » que pour un vrai problème : rien d'esthétique ni d'arbitraire.
+TYPES_PROBLEME = {'contenu': 'Contenu manquant', 'coherence': 'Cohérence', 'seo': 'SEO', 'visuel': 'Visuel'}
+TITLE_MAX, DESCRIPTION_MIN, DESCRIPTION_MAX = 60, 70, 160  # au-delà, Google coupe ; en deçà, la description est trop pauvre
+
+
+def problemes(p, contenu, ecrits=(), attendus=(), doublons=None):
+    """Les problèmes d'une page : [{'type', 'champ', 'cle', 'phrase', 'extrait', 'raison'}], du plus bloquant au plus léger."""
+    liste = []
+    ajout = lambda type_, champ, cle, raison, phrase='', extrait='': liste.append({'type': type_, 'champ': champ, 'cle': cle, 'phrase': phrase, 'extrait': extrait, 'raison': raison})
+    # Contenu manquant
+    if p['gabarit'] == 'LegalPage' and not ecrits:
+        ajout('contenu', 'Texte juridique', 'texte:', 'texte à fournir par La Belle Table')
+    elif p['gabarit'] != 'ProductPage':
+        if not contenu.get('chapo') and p['gabarit'] not in ('HomePage', 'LegalPage'):
+            ajout('contenu', 'Chapô', 'chapo', 'introduction à écrire')
+        for t in attendus:
+            if t and t not in ecrits:
+                ajout('contenu', f'Texte « {t} »', f'texte:{t}', 'texte à écrire')
+    for cle, champ in (('h1', 'Titre de la page (H1)'), ('title', 'Titre dans Google'), ('description', 'Description dans Google')):
+        if not p.get(cle):
+            ajout('contenu', champ, cle, 'à écrire')
+    # Cohérence : promesses que La Belle Table ne tient pas (pas de boutique ni de paiement en ligne pour l'instant)
+    for a in alertes(p, contenu):
+        liste.append({**a, 'type': 'coherence'})
+    # SEO
+    title, description = p.get('title') or '', p.get('description') or ''
+    if len(title) > TITLE_MAX:
+        ajout('seo', 'Titre dans Google', 'title', f'{len(title)} caractères : Google coupe au-delà de {TITLE_MAX}', extrait=title)
+    if len(description) > DESCRIPTION_MAX:
+        ajout('seo', 'Description dans Google', 'description', f'{len(description)} caractères : Google coupe au-delà de {DESCRIPTION_MAX}', extrait=description)
+    elif 0 < len(description) < DESCRIPTION_MIN:
+        ajout('seo', 'Description dans Google', 'description', f'{len(description)} caractères : trop courte pour donner envie de cliquer', extrait=description)
+    if p['etat'] == 'en_ligne':
+        for cle, champ in (('title', 'Titre dans Google'), ('description', 'Description dans Google'), ('h1', 'Titre de la page (H1)')):
+            if p.get(cle) and p[cle] in (doublons or {}).get(cle, ()):
+                ajout('seo', champ, cle, 'identique sur une autre page publiée', extrait=p[cle])
+    return liste
 
 
 TYPES = {'HomePage': 'Accueil', 'PillarPage': 'Pilier', 'CategoryPage': 'Catégorie', 'ContentPage': 'Page', 'LightPage': 'Page courte', 'CityPage': 'Ville',
@@ -116,7 +161,8 @@ def vue(chemin=None):
         titres = dict(db.execute("SELECT route, titre FROM ref_page").fetchall())
     for p in toutes:
         p['type'] = TYPES.get(p['gabarit'], p['gabarit'])
-        p['a_completer'] = p['etat'] != 'fusionnee' and (not (p['textes_complets'] and p['balises_completes']) or bool(p['alertes']))
+        p['a_corriger'] = p['etat'] != 'fusionnee' and bool(p['problemes'])
+        p['types_probleme'] = list(dict.fromkeys(x['type'] for x in p['problemes']))
     visibles = [p for p in toutes if p['etat'] != 'fusionnee']
     parents = {p['route']: p['parent'] for p in visibles}
     groupes = {}
@@ -126,7 +172,10 @@ def vue(chemin=None):
     noms = {k: n or titres.get(k, k) for k, n in SECTIONS}
     ordre = sorted(groupes, key=lambda k: (rang.get(k, len(rang)), titres.get(k, k)))
     compte = {e: sum(p['etat'] == e for p in toutes) for e in ('en_ligne', 'retiree', 'fusionnee', 'en_attente')}
-    compte['a_completer'] = sum(p['a_completer'] and p['etat'] == 'en_ligne' for p in toutes)
+    compte['a_corriger'] = sum(p['a_corriger'] and p['etat'] == 'en_ligne' for p in toutes)
+    compte['par_type'] = {k: sum(k in p['types_probleme'] and p['etat'] == 'en_ligne' for p in toutes) for k in TYPES_PROBLEME}
+    compte['visuel_plateaux'] = [x['nom'] for x in produits(chemin) if x.get('en_ligne') and not x.get('photo')]
+    compte['par_type']['visuel'] = len(compte['visuel_plateaux'])
     return {'groupes': [(noms.get(k) or titres.get(k, k), _arbre(groupes[k], rang_lien)) for k in ordre], 'fusionnees': [p for p in toutes if p['etat'] == 'fusionnee'],
             'compte': compte, 'produits': produits(chemin), 'mise_en_ligne': derniere_mise_en_ligne()}
 
@@ -155,9 +204,10 @@ def page(route, chemin=None):
     p['textes'] = [{'titre': t, 'texte': ecrits.get(t, '')} for t in titres]
     p['faq'] = '\n\n'.join(f"Q : {q['question']}\nR : {q['reponse']}" for q in c.get('faq', []))
     p['avec_faq'] = p['gabarit'] not in SANS_FAQ
-    p['alertes'] = alertes(p, c)
     p['type'] = TYPES.get(p['gabarit'], p['gabarit'])
-    p['etat'] = next((x['etat'] for x in pages(chemin) if x['route'] == route), 'en_ligne')
+    ici = next((x for x in pages(chemin) if x['route'] == route), None)
+    p['etat'] = ici['etat'] if ici else 'en_ligne'
+    p['alertes'] = ici['problemes'] if ici else alertes(p, c)  # « À corriger » de l'éditeur : contenu, cohérence, SEO
     return p
 
 

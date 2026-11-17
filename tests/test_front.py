@@ -365,13 +365,13 @@ class SiteFrontTests(unittest.TestCase):
     def test_back_office_du_site(self):
         from coordination import site_pilotage
         vue={'groupes':[('plateaux',[{'route':'/plateaux-aperitifs/','titre':'Plateaux <b>','gabarit':'PillarPage','etat':'en_ligne','textes_complets':True,'balises_completes':True}])],
-             'fusionnees':[],'compte':{'en_ligne':1,'retiree':0,'fusionnee':0,'en_attente':0},'a_ecrire':0,'produits':[],'mise_en_ligne':None}
+             'fusionnees':[],'compte':{'en_ligne':1,'retiree':0,'fusionnee':0,'en_attente':0,'a_corriger':0,'par_type':{'contenu':0,'coherence':0,'seo':0,'visuel':0}},'a_ecrire':0,'produits':[],'mise_en_ligne':None}
         with patch.object(site_pilotage,'vue',return_value=vue):
             page=self.client.get('/site');self.assertEqual(page.status_code,200);self.assertIn('Plateaux &lt;b&gt;',page.text);self.assertIn('Contrôler le site',page.text)
         with patch.object(site_pilotage,'retirer') as retirer:
             rep=self.post('/site/retirer',route='/plateaux-aperitifs/');self.assertEqual(rep.status_code,303);retirer.assert_called_once_with('/plateaux-aperitifs/')
         with patch.object(site_pilotage,'vue',return_value=vue):
-            self.assertNotIn('Plateaux &lt;b&gt;',self.client.get('/site?onglet=a_completer').text)  # complète : pas dans « à compléter »
+            self.assertNotIn('Plateaux &lt;b&gt;',self.client.get('/site?onglet=a_corriger').text)  # rien à corriger : pas dans la liste
         self.assertEqual(self.post('/site/supprimer',route='/').status_code,404)
         self.assertEqual(TestClient(m.app,base_url='http://127.0.0.1:8012').post('/site/retirer',data={'route':'/'}).status_code,403)  # sans origine : refusé
 

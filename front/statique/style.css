@@ -2175,3 +2175,13 @@ body.carte-plein-ecran { overflow: hidden; }
 .btn-occupe .icone { animation: tourne 1s linear infinite; }
 @keyframes tourne { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .btn-occupe .icone { animation: none; } }
+
+/* « À corriger » : un bloc par type de problème, cliquable pour filtrer la liste. */
+.sb-types { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 10px; margin: 0 0 12px; }
+.sb-type-carte { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; color: var(--texte); text-decoration: none; border: 1px solid var(--bordure); transition: border-color var(--transition); }
+.sb-type-carte:hover { border-color: var(--accent); }
+.sb-type-carte.actif { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.sb-type-tete { display: flex; align-items: baseline; gap: 8px; }
+.sb-type-tete strong { font-size: 22px; font-variant-numeric: tabular-nums; }
+.sb-type-tete .icone { color: var(--succes); align-self: center; }
+.sb-type-ok { opacity: .7; }

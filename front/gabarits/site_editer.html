@@ -33,7 +33,7 @@
     </div>
     <div class="ep-groupe ep-actions">
       <button class="btn btn-secondaire btn-petit" type="button" data-ouvrir="google">{{ icone("loupe") }}<span>Google et menus</span></button>
-      {% if p.alertes %}<button class="btn btn-secondaire btn-petit ep-alertes-bouton" type="button" data-ouvrir="alertes">{{ icone("warning-circle") }}<span>À revoir</span><span class="compteur compteur-alerte">{{ p.alertes|length }}</span></button>{% endif %}
+      {% if p.alertes %}<button class="btn btn-secondaire btn-petit ep-alertes-bouton" type="button" data-ouvrir="alertes">{{ icone("warning-circle") }}<span>À corriger</span><span class="compteur compteur-alerte">{{ p.alertes|length }}</span></button>{% endif %}
       <details class="ep-plus">
         <summary class="btn btn-fantome btn-petit" aria-label="Plus d'actions">{{ icone("list") }}<span>Plus</span></summary>
         <div class="ep-plus-menu carte">
@@ -76,8 +76,8 @@
         </div>
       </div>
       <div data-vue="alertes" hidden>
-        <p class="ep-titre">À revoir dans cette page</p>
-        <ol class="ep-alertes">{% for a in p.alertes %}<li><button type="button" class="sb-alerte-lien" data-alerte="{{ loop.index0 }}"><em>{{ a.champ }}</em> — {{ a.raison }}<span class="aide">« {{ a.extrait }} »</span></button></li>{% endfor %}</ol>
+        <p class="ep-titre">À corriger dans cette page</p>
+        <ol class="ep-alertes">{% for a in p.alertes %}<li><button type="button" class="sb-alerte-lien" data-alerte="{{ loop.index0 }}"><em>{{ a.champ }}</em> — {{ a.raison }}{% if a.extrait %}<span class="aide">« {{ a.extrait }} »</span>{% endif %}</button></li>{% endfor %}</ol>
       </div>
     </aside>
   </div>
