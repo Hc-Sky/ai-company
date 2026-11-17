@@ -375,6 +375,10 @@ class SiteFrontTests(unittest.TestCase):
         self.assertEqual(self.post('/site/supprimer',route='/').status_code,404)
         self.assertEqual(TestClient(m.app,base_url='http://127.0.0.1:8012').post('/site/retirer',data={'route':'/'}).status_code,403)  # sans origine : refusé
 
+    def test_surligner(self):
+        self.assertEqual(str(f.surligner('Un <b> et commande en ligne.','commande en ligne')),'Un &lt;b&gt; et <mark>commande en ligne</mark>.')
+        self.assertEqual(str(f.surligner('<i>','')),'&lt;i&gt;')
+
     def test_historique_du_site(self):
         from coordination import historique_site as h
         ligne={'id':7,'genre':'contenu','cle':'/','nom':'Accueil <b>','page':'/','champ':'Textes de la page','action':'Modification','origine':'direct',

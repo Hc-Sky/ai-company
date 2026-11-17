@@ -2185,3 +2185,13 @@ body.carte-plein-ecran { overflow: hidden; }
 .sb-type-tete strong { font-size: 22px; font-variant-numeric: tabular-nums; }
 .sb-type-tete .icone { color: var(--succes); align-self: center; }
 .sb-type-ok { opacity: .7; }
+
+/* Détail des problèmes sous une page « à corriger » : où, pourquoi, la phrase (mot en cause surligné), la correction proposée. */
+.sb-problemes { list-style: none; margin: 0; padding: 4px 16px 12px 16px; display: flex; flex-direction: column; gap: 8px; border-bottom: 1px solid var(--bordure); }
+.sb-problemes li { display: flex; flex-direction: column; gap: 3px; padding: 8px 12px; border-radius: 8px; background: var(--surface-douce); font-size: 13.5px; line-height: 1.5; }
+.sb-probleme-ou { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; color: var(--texte-doux); }
+.sb-probleme-ou strong { color: var(--texte); }
+.sb-probleme-phrase { color: var(--texte); }
+.sb-probleme-phrase mark { background: var(--danger-doux); color: var(--danger-fonce); border-radius: 3px; padding: 0 2px; }
+.sb-probleme-proposition { display: inline-flex; align-items: baseline; gap: 6px; color: var(--succes); }
+.sb-probleme-proposition .icone { width: 14px; height: 14px; align-self: center; }

@@ -212,7 +212,7 @@
 {# Ce qui est à corriger, par type : chaque type dit ce qu'il signifie et comment le régler. Un clic filtre la liste. #}
 {% set pt = c.par_type %}
 {% set explications = {
-  'coherence': ("Parle de commande, de boutique ou de paiement en ligne, alors qu'il n'y en a pas pour l'instant.", "Les corrections sont préparées d'un coup, sans IA : vous relisez l'avant / après, puis validez."),
+  'coherence': ("Le texte promet ce que La Belle Table ne propose pas : commande, boutique ou paiement en ligne.", "votre décision du 13 novembre : pas de boutique ni de paiement en ligne pour l'instant, « Commander » mène au devis. Sous chaque page : la phrase en cause (surlignée) et la correction proposée. « Préparer les corrections » les prépare toutes d'un coup, sans IA ; vous relisez l'avant / après, puis validez."),
   'contenu': ("Un texte, une introduction ou une balise n'est pas encore écrit.", "Cliquez sur la page : l'éditeur vous amène au champ vide. Les pages juridiques attendent le texte de La Belle Table."),
   'seo': ("Titre ou description trop long (coupé dans Google), trop court, ou identique à une autre page.", "Cliquez sur la page : « À corriger » vous amène au champ."),
   'visuel': ("Plateau en vente sans photo.", "Ajoutez la photo dans l'onglet Plateaux.")} %}
@@ -254,6 +254,17 @@
       {% endif %}
     </span>
   </div>
+  {% if vue_onglet == 'a_corriger' %}
+  <ul class="sb-problemes" style="--niveau:0">
+    {% for a in p.problemes if not type_probleme or a.type == type_probleme %}
+    <li>
+      <span class="sb-probleme-ou">{% if not type_probleme %}<span class="badge {{ 'verdict-faux' if a.type == 'coherence' else 'verdict-partiel' }}">{{ types_probleme[a.type] }}</span>{% endif %}<strong>{{ a.champ }}</strong> — {{ a.raison }}</span>
+      {% if a.extrait %}<span class="sb-probleme-phrase">« {{ a.extrait|surligner(a.phrase) }} »</span>{% endif %}
+      {% if a.proposition %}<span class="sb-probleme-proposition">{{ icone("check") }} Proposé : « {{ a.proposition }} »</span>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
   {% endfor %}
 </section>
 {% endif %}
