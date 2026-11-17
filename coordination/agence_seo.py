@@ -683,7 +683,14 @@ def vue(chemin=None):
             'candidats': candidats(chemin), 'prochain_cycle': prochain.isoformat() if prochain else None, 'semaine_cible': semaine_cible(),
             'reglages': {'pages_par_semaine': PAGES_PAR_SEMAINE, 'corrections': MAX_CORRECTIONS, 'reprises': MAX_REPRISES, 'plafond': PLAFOND_TOKENS_SEMAINE},
             'a_valider': sum(1 for s in sujets if s['statut'] == 'a_valider'), 'frise': frise(cycles[0] if cycles else None, sujets, etapes, attente),
-            'tokens_semaine': sum(e['tokens'] or 0 for e in etapes if cycles and e['semaine'] == cycles[0]['semaine'])}
+            'tokens_semaine': sum(e['tokens'] or 0 for e in etapes if cycles and e['semaine'] == cycles[0]['semaine']),
+            'cout_semaine': _cout_semaine(cycles[0]['semaine'] if cycles else None, chemin)}
+
+
+def _cout_semaine(semaine, chemin=None):
+    """Ce que la semaine de l'agence aurait coûté via l'API (coordination/couts.py) ; 0 sans semaine."""
+    from coordination import couts
+    return couts.cout_agence_semaine(semaine, chemin) if semaine else 0.0
 
 
 # La semaine en six temps, pour la page Agence : chaque étape, son agent et son état (fait, en cours, cette nuit, à venir,

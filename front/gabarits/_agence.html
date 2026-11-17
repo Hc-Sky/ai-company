@@ -43,7 +43,7 @@
   <a class="carte ag-chiffre{% if ag.a_valider %} ag-chiffre-alerte{% endif %}" href="/a-valider"><span class="ag-chiffre-icone">{{ icone("tray") }}</span><strong>{{ ag.a_valider }}</strong><span>page{{ "s" if ag.a_valider != 1 }} à valider</span></a>
   <div class="carte ag-chiffre"><span class="ag-chiffre-icone">{{ icone("check-circle") }}</span><strong>{{ ag.sujets|selectattr("statut", "equalto", "valide")|list|length }}</strong><span>pages validées en tout</span></div>
   <div class="carte ag-chiffre"><span class="ag-chiffre-icone">{{ icone("browser") }}</span><strong>{{ ag.candidats|length }}{% if ag.candidats|length >= 12 %}+{% endif %}</strong><span>pages prêtes à créer</span></div>
-  <div class="carte ag-chiffre"><span class="ag-chiffre-icone">{{ icone("chart-bar") }}</span><strong>{{ part }} %</strong><span>du budget de la semaine ({{ nombre(ag.tokens_semaine or 0) }} / {{ nombre(plafond) }} tokens)</span>
+  <div class="carte ag-chiffre"><span class="ag-chiffre-icone">{{ icone("chart-bar") }}</span><strong>{{ part }} %</strong><span>du budget de la semaine ({{ nombre(ag.tokens_semaine or 0) }} / {{ nombre(plafond) }} tokens){% if ag.cout_semaine %} · ≈ {{ "%.2f"|format(ag.cout_semaine)|replace(".", ",") }} $ via l'API{% endif %}</span>
     <span class="jauge{% if part >= 90 %} jauge-alerte{% elif part >= 75 %} jauge-attention{% endif %}"><span style="width: {{ [part, 100]|min }}%"></span></span></div>
 </section>
 

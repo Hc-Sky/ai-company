@@ -1135,6 +1135,22 @@ def pdf_bilan(semaine:str):
     return FileResponse(fichier,media_type='application/pdf',filename='bilan-'+semaine+'.pdf',headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
 
 
+def _couts():
+    from coordination import couts
+    try:return couts.resume()
+    except Exception:return None
+
+
+def _sante(request):
+    """Santé du dépôt du site (cache de 10 minutes, « Actualiser » le relit) et visites GA4."""
+    from coordination import sante_site
+    try:depot=sante_site.depot(rafraichir=request.query_params.get('rafraichir')=='1')
+    except Exception as exc:depot={'erreurs':[type(exc).__name__+' : '+str(exc)[:160]],'github':None,'local':None}
+    try:visites=sante_site.analytics()
+    except Exception:visites={'branche':False,'donnees':False}
+    return depot,visites
+
+
 @router.get('/statistiques')
 def statistiques(request:Request):
     """Comme la page de noctua, pour le site : Search Console, opportunités, effet des pages publiées, coût de l'agence."""
@@ -1158,7 +1174,8 @@ def statistiques(request:Request):
         g['cout']=graphiques.barre_segmentee([{'nom':noms.get(e['nom'],e['nom']),'valeur':e['tokens']} for e in ag['par_etape']],'Tokens par étape','tokens')
         g['cout_pages']=graphiques.barres_classees([{'nom':s['titre'],'valeur':s['tokens'],'statut':s['libelle'],'corrections':s['corrections']+s['reprises']} for s in ag['par_page']],
                                                    'Tokens par page','tokens',10,(('corrections','Reprises'),),'Page')
-    return rendre(request,'statistiques.html','/statistiques',stats=stats,g=g)
+    depot,visites=_sante(request)
+    return rendre(request,'statistiques.html','/statistiques',couts=_couts(),depot=depot,visites=visites,stats=stats,g=g)
 
 
 @router.get('/coulisses/statistiques')

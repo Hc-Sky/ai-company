@@ -21,6 +21,60 @@
   <div class="carte indicateur"><span class="indicateur-libelle">Tokens par page</span><strong>{{ nombre(st.agence.tokens_par_page) if st.agence.tokens_par_page else "—" }}</strong><span class="indicateur-note">rédaction, relecture et corrections</span></div>
 </section>
 
+{# ---- Le site, côté technique, et ses visites #}
+{% set gh = depot.github if depot else none %}{% set lo = depot.local if depot else none %}
+<section class="rp-deux">
+  <div class="carte bloc">
+    <header class="bloc-entete"><h2>{{ icone("check-circle") }}Le site, côté technique</h2><a href="/statistiques?rafraichir=1" class="lien-discret" hx-boost="false">Actualiser</a></header>
+    {% if gh %}
+    {% set d = gh.dernier %}
+    <p class="aide">Dernière modification publiée sur GitHub : {% if d %}<a href="{{ d.url }}" target="_blank" rel="noopener">{{ d.displayTitle|truncate(70) }}</a>, {{ d.createdAt|depuis }}{% else %}aucune{% endif %}.</p>
+    <ul class="sante-etapes">
+      {% for e in gh.etapes %}
+      <li class="sante-{{ 'ok' if e.etat == 'success' else ('ko' if e.etat == 'failure' else ('attente' if e.etat in ('in_progress', 'queued') else 'neutre')) }}">
+        <span class="sante-pastille">{{ icone("check" if e.etat == "success" else ("warning-circle" if e.etat == "failure" else ("arrow-counter-clockwise" if e.etat in ("in_progress", "queued") else "clock-counter-clockwise"))) }}</span>
+        <span><strong>{{ e.nom }}</strong><span class="aide">{{ {'success': 'réussie', 'failure': 'en échec : rien n’est mis en ligne', 'in_progress': 'en cours…', 'queued': 'en attente', 'skipped': 'sans objet sur master'}.get(e.etat, e.etat) }}</span></span>
+      </li>
+      {% endfor %}
+      <li class="{{ 'sante-ok' if gh.cloudflare else 'sante-attente' }}"><span class="sante-pastille">{{ icone("globe") }}</span>
+        <span><strong>Cloudflare</strong><span class="aide">{{ "clés posées : chaque fusion est mise en ligne" if gh.cloudflare else "en attente des clés : rien n’est encore envoyé (staging inactif)" }}</span></span></li>
+    </ul>
+    <p class="aide">{{ gh.reussis }} des {{ gh.sur }} derniers passages réussis{% if gh.prs %} · {{ gh.prs|length }} PR ouverte{{ "s" if gh.prs|length > 1 }} : {% for p in gh.prs %}<a href="{{ p.url }}" target="_blank" rel="noopener">n° {{ p.number }}</a>{{ ", " if not loop.last }}{% endfor %}{% endif %}.</p>
+    {% endif %}
+    {% if lo %}
+    <p class="aide">Copie de travail sur ce Mac : branche <code>{{ lo.branche }}</code>{% if lo.retard %}, <strong>{{ lo.retard }} modification{{ "s" if lo.retard > 1 }} en retard</strong>{% elif lo.retard == 0 %}, à jour{% endif %}{% if lo.modifies %}, <strong>{{ lo.modifies|length }} fichier{{ "s" if lo.modifies|length > 1 }} modifié{{ "s" if lo.modifies|length > 1 }} pas encore publié{{ "s" if lo.modifies|length > 1 }}</strong> ({{ lo.modifies[:3]|join(", ") }}){% else %}, rien en attente{% endif %}.</p>
+    {% endif %}
+    {% for e in (depot.erreurs if depot else []) %}<p class="evaluation-alerte">{{ icone("warning-circle") }}{{ e }}</p>{% endfor %}
+    <p class="aide">Lu {{ depot.lu_le|depuis if depot and depot.lu_le else "—" }}, gardé 10 minutes.</p>
+  </div>
+  <div class="carte bloc">
+    <header class="bloc-entete"><h2>{{ icone("users") }}Visites du site (Google Analytics)</h2></header>
+    {% if visites and visites.donnees %}
+    <div class="rp-indicateurs rp-indicateurs-3">
+      <div class="carte rp-indicateur"><span class="rp-libelle">Visites, 28 jours</span><strong>{{ nombre(visites.sessions) }}</strong></div>
+      <div class="carte rp-indicateur"><span class="rp-libelle">Visites engagées</span><strong>{{ visites.taux_engagement }} %</strong><span class="rp-avant">{{ nombre(visites.engagees) }} visites</span></div>
+      <div class="carte rp-indicateur"><span class="rp-libelle">Demandes (événements clés)</span><strong>{{ nombre(visites.conversions) }}</strong></div>
+    </div>
+    {% set maxv = (visites.canaux|map(attribute="sessions")|max) or 1 %}
+    <h3 class="stats-sous-titre">D'où viennent les visiteurs</h3>
+    <ul class="rp-barres">{% for c in visites.canaux %}<li><span class="rp-barre-nom">{{ c.nom }}</span><span class="rp-barre"><span style="width: {{ [(c.sessions * 100 / maxv)|round|int, 2]|max }}%"></span></span><span class="rp-barre-chiffre">{{ nombre(c.sessions) }} visites</span></li>{% endfor %}</ul>
+    {% set maxp = (visites.pages|map(attribute="sessions")|max) or 1 %}
+    <h3 class="stats-sous-titre">Pages d'arrivée</h3>
+    <ul class="rp-barres">{% for p in visites.pages %}<li><span class="rp-barre-nom"><code>{{ p.nom }}</code></span><span class="rp-barre"><span style="width: {{ [(p.sessions * 100 / maxp)|round|int, 2]|max }}%"></span></span><span class="rp-barre-chiffre">{{ nombre(p.sessions) }} visites</span></li>{% endfor %}</ul>
+    {% else %}
+    <p class="vide-court">{{ icone("clock-counter-clockwise") }}{{ "Accès branché : les premières visites arrivent avec la prochaine collecte." if visites and visites.branche else "Pas encore branché." }}</p>
+    {% if not (visites and visites.branche) %}
+    <ol class="sante-etapes-a-faire">
+      <li>Créer la propriété GA4 « La Belle Table » et sa balise dans Google Tag Manager (pas à pas dans le README du site, section « Mesure d'audience »).</li>
+      <li>Donner l'accès « Lecteur » de la propriété au compte <code>atelier-lecture@…</code>.</li>
+      <li>Me donner l'identifiant de la propriété : la collecte se fait ensuite seule, chaque matin, et cette carte affiche visites, origines et pages d'arrivée.</li>
+    </ol>
+    <p class="aide">Les visites ne compteront qu'avec le nouveau site en ligne, et seulement pour les visiteurs qui acceptent les cookies.</p>
+    {% endif %}
+    {% endif %}
+  </div>
+</section>
+
 <div class="stats-grille">
   <section class="carte bloc">
     <header class="bloc-entete"><h2>{{ icone("chart-bar") }}Impressions par jour</h2><span class="meta">site actuel</span></header>
@@ -58,8 +112,34 @@
     {% if g.pages %}{{ g.pages }}{% else %}<p class="vide-court">Aucune donnée.</p>{% endif %}
   </section>
 
+  {% if couts and couts.total.appels %}{% set cc = couts %}
   <section class="carte bloc large">
-    <header class="bloc-entete"><h2>{{ icone("chart-bar") }}Ce que coûte l'agence</h2><span class="meta">{{ nombre(st.agence.tokens) }} tokens · abonnement Codex, pas de facture au token</span></header>
+    <header class="bloc-entete"><h2>{{ icone("chart-bar") }}Ce que coûterait l'IA via l'API</h2><span class="meta">aujourd'hui : abonnement Codex, rien n'est facturé au token</span></header>
+    <p class="aide">Estimation au tarif public de {{ cc.tarif.modele }} ({{ "%.2f"|format(cc.tarif.par_million.entree)|replace(".", ",") }} $ le million de tokens en entrée, {{ "%.2f"|format(cc.tarif.par_million.entree_cache)|replace(".", ",") }} $ en cache, {{ "%.2f"|format(cc.tarif.par_million.sortie)|replace(".", ",") }} $ en sortie, relevé le {{ cc.tarif.releve_le[8:10] }}/{{ cc.tarif.releve_le[5:7] }}) : de quoi savoir ce que coûterait le passage à l'API.</p>
+    <div class="rp-indicateurs">
+      <div class="carte rp-indicateur"><span class="rp-libelle">Cette semaine</span><strong>{{ "%.2f"|format(cc.cette_semaine.cout)|replace(".", ",") }} $</strong><span class="rp-avant">{{ nombre(cc.cette_semaine.tokens) }} tokens</span></div>
+      <div class="carte rp-indicateur"><span class="rp-libelle">30 derniers jours</span><strong>{{ "%.2f"|format(cc.trente_jours.cout)|replace(".", ",") }} $</strong><span class="rp-avant">{{ nombre(cc.trente_jours.tokens) }} tokens</span></div>
+      {% if cc.cycle %}
+      <div class="carte rp-indicateur rp-bon"><span class="rp-libelle">Un cycle de l'agence</span><strong>{{ "%.2f"|format(cc.cycle.cout)|replace(".", ",") }} $</strong><span class="rp-avant">semaine du {{ cc.cycle.semaine[8:10] }}/{{ cc.cycle.semaine[5:7] }}, 2 pages</span></div>
+      <div class="carte rp-indicateur rp-bon"><span class="rp-libelle">À ce rythme, par mois</span><strong>{{ "%.2f"|format(cc.cycle.mois)|replace(".", ",") }} $</strong><span class="rp-avant">l'agence seule, chaque semaine</span></div>
+      <div class="carte rp-indicateur rp-bon"><span class="rp-libelle">À ce rythme, par an</span><strong>{{ "%.0f"|format(cc.cycle.annee) }} $</strong><span class="rp-avant">52 cycles</span></div>
+      {% endif %}
+    </div>
+    <div class="rp-deux">
+      <div><h3 class="stats-sous-titre">Par semaine</h3>
+        {% set maxi = (cc.par_semaine|map(attribute="cout")|max) or 1 %}
+        <ul class="rp-barres">{% for s in cc.par_semaine %}<li><span class="rp-barre-nom">semaine du {{ s.lundi[8:10] }}/{{ s.lundi[5:7] }}</span><span class="rp-barre"><span style="width: {{ [(s.cout * 100 / maxi)|round|int, 1 if s.cout else 0]|max }}%"></span></span><span class="rp-barre-chiffre">{{ "%.2f"|format(s.cout)|replace(".", ",") }} $ · {{ nombre(s.tokens) }} tokens</span></li>{% endfor %}</ul>
+        <p class="aide">Moyenne des 4 dernières semaines : {{ "%.2f"|format(cc.projection.semaine)|replace(".", ",") }} $ par semaine, soit {{ "%.2f"|format(cc.projection.mois)|replace(".", ",") }} $ par mois et {{ "%.0f"|format(cc.projection.annee) }} $ par an, travaux ponctuels compris (comme la rédaction de tous les textes en novembre).</p></div>
+      <div><h3 class="stats-sous-titre">Par usage, sur 30 jours</h3>
+        {% set maxs = (cc.par_source|map(attribute="cout")|max) or 1 %}
+        <ul class="rp-barres">{% for s in cc.par_source %}<li><span class="rp-barre-nom">{{ s.source }}</span><span class="rp-barre"><span style="width: {{ [(s.cout * 100 / maxs)|round|int, 2]|max }}%"></span></span><span class="rp-barre-chiffre">{{ "%.2f"|format(s.cout)|replace(".", ",") }} $ · {{ nombre(s.tokens) }} tokens</span></li>{% endfor %}</ul>
+        <p class="aide">Depuis le début : {{ "%.2f"|format(cc.total.cout)|replace(".", ",") }} $ pour {{ nombre(cc.total.tokens) }} tokens, en {{ cc.total.appels }} appels.</p></div>
+    </div>
+  </section>
+  {% endif %}
+
+  <section class="carte bloc large">
+    <header class="bloc-entete"><h2>{{ icone("chart-bar") }}L'agence en tokens, étape par étape</h2><span class="meta">{{ nombre(st.agence.tokens) }} tokens · abonnement Codex, pas de facture au token</span></header>
     {% if g.cout %}
     <h3 class="stats-sous-titre">Par étape · {{ st.agence.par_etape|sum(attribute="passages") }} passages{% set echecs = st.agence.par_etape|sum(attribute="echecs") %}{% if echecs %}, {{ echecs }} en échec{% else %}, aucun échec{% endif %}</h3>
     {{ g.cout }}
