@@ -126,7 +126,7 @@
     const cadre = document.querySelector("[data-apercu-page]"); if (!cadre || cadre.closest("[data-editeur-page]") || cadre.dataset.branche || !window.LBTPont) return; cadre.dataset.branche = "1";
     const zone = document.querySelector("[data-apercu-zone]"), note = document.querySelector("[data-apercu-note]");
     const noteBase = note ? note.textContent : "", relais = cadre.hasAttribute("data-anime");
-    let largeur = 390, pret = false, actif = null;
+    let largeur = 1280, pret = false, actif = null;  // vue ordinateur par défaut, comme l'éditeur visuel
     const echelle = () => {
       const haut = largeur < 600 ? 844 : 860, k = Math.min(1, zone.clientWidth / largeur, relais ? zone.clientHeight / haut : 1);
       Object.assign(cadre.style, { width: largeur + "px", height: (relais ? haut : zone.clientHeight / k) + "px", transform: `scale(${k})`, left: Math.max(0, (zone.clientWidth - largeur * k) / 2) + "px" });
