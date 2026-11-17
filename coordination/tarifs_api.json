@@ -1,0 +1,9 @@
+{
+  "_note": "Tarif public de l'API OpenAI pour le modèle des agents (isolation.MOTEUR). Sert seulement à estimer ce que coûterait le travail de l'Atelier hors abonnement Codex. À mettre à jour si OpenAI change ses prix.",
+  "modele": "gpt-6.1-sol",
+  "devise": "USD",
+  "par_million": {"entree": 2.00, "entree_cache": 0.10, "sortie": 10.00},
+  "au_dela_de_272k_entree": {"entree": 4.00, "entree_cache": 0.20},
+  "source": "developers.openai.com/api/docs/pricing, relevé via des comparateurs (eesel.ai, getdeploying.com) le 17 novembre 2026 ; tarif annoncé le 17 octobre 2026",
+  "releve_le": "2026-11-17"
+}
