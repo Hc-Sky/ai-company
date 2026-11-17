@@ -385,6 +385,9 @@
       if (!relais || e.source !== cadre.contentWindow || !e.data || !e.data.lbt) return;
       if (e.data.type === "pret") demarrer(); else if (e.data.type === "clic") clic(e.data);  // texte, plateau ou lien
     });
+    // Accueil animé : si la page était prête avant que l'éditeur écoute (navigation depuis le menu, aperçu en cache), son « prêt » est perdu ;
+    // on le redemande jusqu'à réponse (20 s au plus).
+    if (relais) { let essais = 0; const redemander = () => { if (pret || ++essais > 33) return; if (cadre.contentWindow) cadre.contentWindow.postMessage({ lbt: true, type: "ping" }, "*"); setTimeout(redemander, 600); }; redemander(); }
     if (!relais) { if (cadre.contentDocument && cadre.contentDocument.readyState === "complete" && cadre.contentDocument.body && cadre.contentDocument.body.childElementCount) demarrer(); else cadre.addEventListener("load", demarrer); }
     form.querySelector("[data-annuler]").addEventListener("click", () => { if (confirm("Annuler toutes les modifications non enregistrées ?")) { form.dataset.libre = "1"; location.reload(); } });
     form.querySelectorAll("input[name=_largeur]").forEach(r => r.addEventListener("change", () => { largeur = Number(r.value); echelle(); }));
