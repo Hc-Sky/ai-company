@@ -47,24 +47,42 @@
     <span class="jauge{% if part >= 90 %} jauge-alerte{% elif part >= 75 %} jauge-attention{% endif %}"><span style="width: {{ [part, 100]|min }}%"></span></span></div>
 </section>
 
-{# ---- Les pages de l'agence #}
+{# ---- Les pages proposées par l'agence : une carte par page, son sort en clair, de quoi agir #}
 {% if ag.sujets %}
+{% set sorts = {
+  'a_rediger': "En cours d'écriture : le rédacteur s'en charge la nuit.",
+  'a_rebriefer': "Nina revoit l'angle de la page, la nuit.",
+  'a_modifier': "Vous avez demandé une modification : nouvelle version la nuit.",
+  'a_corriger': "Le relecteur a demandé des corrections : le rédacteur reprend la page.",
+  'a_reprendre': "Vous l'avez refusée : l'agence la reprend.",
+  'a_relire': "Écrite : le relecteur la contrôle face au cerveau.",
+  'a_valider': "Prête : à vous de la valider sur son aperçu.",
+  'valide': "Validée : elle entre dans le site.",
+  'refuse': "Refusée.",
+  'abandonne': "Vous avez choisi de ne pas faire cette page.",
+  'echec': "Bloquée : l'agent n'a pas réussi à l'écrire après 3 essais. C'est un problème technique, pas de qualité."} %}
 <section class="carte bloc">
-  <h3>Pages de l'agence</h3>
+  <header class="bloc-entete"><h2>{{ icone("pencil-simple-line") }}Pages proposées par l'agence</h2></header>
+  <p class="aide">Chaque semaine, l'agence choisit {{ ag.reglages.pages_par_semaine }} nouvelles pages à ajouter au site (dans l'architecture validée), les écrit, les fait relire, puis vous les soumet dans « À valider ». Voici où en est chacune.</p>
   {% for semaine, liste in ag.sujets|groupby("semaine")|reverse %}
   <p class="sb-etiquette ag-semaine-nom">Semaine du {{ semaine[8:10] }}/{{ semaine[5:7] }}</p>
   <div class="ag-pages">
     {% for s in liste %}
     {% set niveau = {'a_rediger': 0, 'a_rebriefer': 0, 'a_modifier': 0, 'a_corriger': 1, 'a_reprendre': 1, 'a_relire': 1, 'a_valider': 2, 'valide': 3}.get(s.statut, -1) %}
     <article class="ag-page ag-page-{{ s.statut }}">
-      <header><strong>{{ s.titre or s.route }}</strong><span class="statut {{ 'statut-valide' if s.statut == 'valide' else ('statut-refuse' if s.statut in ('echec', 'refuse') else ('statut-attente' if s.statut == 'a_valider' else 'statut-neutre')) }}">{{ s.libelle }}</span></header>
+      <header><strong>{{ (s.titre or s.route)|capitalize }}</strong><span class="statut {{ 'statut-valide' if s.statut == 'valide' else ('statut-refuse' if s.statut in ('echec', 'refuse') else ('statut-attente' if s.statut == 'a_valider' else 'statut-neutre')) }}">{{ s.libelle }}</span></header>
       <code>{{ s.route }}</code>
+      <p class="ag-sort">{{ sorts.get(s.statut, s.libelle) }}{% if s.decide_le and s.statut in ('abandonne', 'valide', 'refuse') %} <span class="aide">(le {{ s.decide_le[8:10] }}/{{ s.decide_le[5:7] }})</span>{% endif %}</p>
+      {% if s.statut == "abandonne" and s.remarque %}<blockquote class="ag-remarque-vous">« {{ s.remarque }} »<span class="aide">votre remarque</span></blockquote>{% endif %}
       {% if niveau >= 0 %}
       <ol class="ag-progression" aria-label="Avancement">{% for n, nom in ((1, 'Rédigée'), (2, 'Relue'), (3, 'Validée')) %}<li class="{{ 'fait' if niveau >= n }}">{{ nom }}</li>{% endfor %}</ol>
       {% endif %}
-      {% if s.statut == "echec" and s.remarque %}<p class="aide ag-remarque">{{ icone("warning-circle") }} {{ s.remarque|truncate(170) }}</p>{% endif %}
-      <p class="aide">{{ s.corrections }} correction{{ "s" if s.corrections > 1 }}{% if s.reprises %} · {{ s.reprises }} reprise{{ "s" if s.reprises > 1 }}{% endif %}{% if s.publier_le %} · publication prévue {{ s.publier_le|date_fr }}{% endif %}</p>
-      {% if s.statut == "a_valider" %}<a class="btn btn-primaire btn-petit" href="/a-valider#agence-{{ s.id }}">{{ icone("check") }}<span>Voir et valider</span></a>{% endif %}
+      {% if s.statut == "echec" and s.remarque %}<details class="ag-detail-technique"><summary>Détail technique</summary><p>{{ s.remarque }}</p></details>{% endif %}
+      <span class="ag-page-actions">
+        {% if s.statut == "a_valider" %}<a class="btn btn-primaire btn-petit" href="/a-valider#agence-{{ s.id }}">{{ icone("check") }}<span>Voir et valider</span></a>{% endif %}
+        {% if s.statut == "valide" %}<a class="btn btn-secondaire btn-petit" href="/site/page?route={{ s.route|urlencode }}">{{ icone("pencil-simple-line") }}<span>Ouvrir dans l'éditeur</span></a>{% endif %}
+        {% if s.identifiant %}<a class="btn btn-fantome btn-petit" href="http://127.0.0.1:3100/LAB/issues/{{ s.identifiant }}" target="_blank" rel="noopener" hx-boost="false">{{ icone("tray") }}<span>Tâche {{ s.identifiant }} ↗</span></a>{% endif %}
+      </span>
     </article>
     {% endfor %}
   </div>

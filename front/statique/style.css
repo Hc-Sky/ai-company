@@ -2323,3 +2323,9 @@ body.carte-plein-ecran { overflow: hidden; }
 .ag-candidat-rang { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--surface-douce); font-size: 12.5px; font-weight: 600; }
 .ag-candidat-volume { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--texte-doux); }
 .ag-candidat-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.ag-sort { font-size: 13.5px; line-height: 1.5; }
+.ag-remarque-vous { margin: 0; padding: 8px 12px; border-left: 3px solid var(--accent); background: #f5f2ff; border-radius: 0 8px 8px 0; font-size: 13.5px; font-style: italic; display: flex; flex-direction: column; gap: 2px; }
+.ag-remarque-vous .aide { font-style: normal; font-size: 11.5px; }
+.ag-detail-technique summary { cursor: pointer; font-size: 12.5px; color: var(--texte-doux); }
+.ag-detail-technique p { margin: 4px 0 0; font-size: 12.5px; color: var(--danger-fonce); font-family: var(--police-code, ui-monospace, monospace); }
+.ag-page-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; }
