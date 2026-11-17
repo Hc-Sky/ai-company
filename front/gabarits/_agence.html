@@ -1,64 +1,97 @@
-{# Onglet « Agence » du Cerveau SEO : le cycle automatique de la semaine (docs/AGENCE_SEO.md). #}
+{# Page « Agence SEO » : la semaine en un coup d'œil (frise des six temps, chiffres, pages en cartes), le détail replié (docs/AGENCE_SEO.md). #}
 {% from "_macros.html" import icone %}
 {% set ag = agence %}
+{% set icones_temps = {'analyse': 'chart-bar', 'veille': 'loupe', 'planning': 'calendar-blank', 'redaction': 'pencil-simple-line', 'relecture': 'check-circle', 'validation': 'tray'} %}
+{% set libelles_etat = {'fait': 'Fait', 'en_cours': 'En cours', 'nuit': 'Cette nuit', 'bientot': 'Bientôt', 'a_venir': 'À venir', 'echec': 'En échec', 'vous': 'À vous'} %}
 <div id="agence">
 {% if ag.en_cours %}<span hx-get="/agence" hx-trigger="every 10s" hx-select="#agence" hx-target="#agence" hx-swap="outerHTML" hidden></span>{% endif %}
-<section class="carte bloc evaluation-bilan">
-  <div class="evaluation-entete">
+
+{# ---- La semaine en cours #}
+<section class="carte bloc ag-semaine">
+  <header class="ag-semaine-tete">
     <div>
-      <h2>Le cycle de la semaine</h2>
-      <p class="aide">Chaque dimanche à 19 h, sans intervention : Nina analyse la Search Console de la semaine ; la nuit, la veille (agent de recherche) regarde les concurrents sur le Web public, puis Nina choisit {{ ag.reglages.pages_par_semaine }} pages dans l'architecture validée et fige leur brief, le rédacteur (agent Contenus) les écrit, le relecteur (agent QA) les confronte au cerveau et les renvoie en correction ({{ ag.reglages.corrections }} fois au plus). Chaque page arrive ensuite dans « À valider » avec son aperçu réel. Les agents ne lisent que les données du cerveau, travaillent un à la fois, sous le seuil du quota Codex et dans un plafond de {{ nombre(ag.reglages.plafond) }} tokens par semaine.</p>
+      <p class="sb-etiquette">{% if ag.cycles %}Semaine du {{ ag.cycles[0].semaine[8:10] }}/{{ ag.cycles[0].semaine[5:7] }}{% else %}Aucune semaine ouverte{% endif %}</p>
+      <h2>{% if ag.en_cours %}{{ ag.en_cours.role }} travaille en ce moment{% elif ag.a_valider %}{{ ag.a_valider }} page{{ "s" if ag.a_valider > 1 }} vous attend{{ "ent" if ag.a_valider > 1 }}{% elif ag.frise %}{% set suivant = ag.frise|rejectattr("etat", "in", ["fait", "echec"])|first %}{% if suivant %}Prochaine étape : {{ suivant.titre|lower }}, {{ suivant.detail }}{% else %}Semaine terminée{% endif %}{% else %}Prochain cycle le {{ ag.prochain_cycle|date_fr }}{% endif %}</h2>
     </div>
     <div class="redaction-actions">
-      <form method="post" action="/agence/lancer" hx-boost="false"><input type="hidden" name="retour" value="/agence">
-        <button class="btn btn-primaire" type="submit">{{ icone("arrow-counter-clockwise") }}<span>Préparer la semaine maintenant</span></button>
+      {% if ag.a_valider %}<a class="btn btn-primaire" href="/a-valider">{{ icone("check") }}<span>Valider {{ ag.a_valider }} page{{ "s" if ag.a_valider > 1 }}</span></a>{% endif %}
+      <form method="post" action="/agence/lancer" hx-boost="false" data-occupe="Préparation…"><input type="hidden" name="retour" value="/agence">
+        <button class="btn btn-secondaire" type="submit">{{ icone("arrow-counter-clockwise") }}<span>Préparer la semaine maintenant</span></button>
       </form>
-      {% if ag.a_valider %}<a class="btn btn-secondaire" href="/a-valider">{{ icone("check") }}<span>{{ ag.a_valider }} page{{ "s" if ag.a_valider > 1 }} à valider</span></a>{% endif %}
     </div>
-  </div>
-  <ul class="evaluation-chiffres">
-    <li><strong>{{ ag.prochain_cycle|date_fr }}</strong><span>prochain cycle automatique</span></li>
-    <li class="{{ 'attente' if ag.a_valider else '' }}"><strong>{{ ag.a_valider }}</strong><span>pages à valider</span></li>
-    <li><strong>{{ ag.sujets|selectattr("statut", "equalto", "valide")|list|length }}</strong><span>pages validées</span></li>
-    <li><strong>{{ ag.candidats|length }}{% if ag.candidats|length >= 12 %}+{% endif %}</strong><span>pages de l'architecture prêtes à créer</span></li>
-  </ul>
-  <p class="aide">Comme noctua, le gros du travail tourne la nuit ({{ ag.nuit }}), quand l'abonnement Codex est libre : un appel ne part que si sa fenêtre de 5 heures se termine avant 8 h (9 h pour finir une page commencée). Une étape qui ne peut plus attendre la nuit suivante sans manquer le lundi midi passe en journée.</p>
-  {% if ag.attente and not ag.en_cours %}
-  <ul class="redaction-controles">{% for e in ag.attente %}<li>{{ icone("sparkle" if e.maintenant else "clock-counter-clockwise") }} {{ e.role }} · {{ e.nom }}{% if e.route %} · <code>{{ e.route }}</code>{% endif %} · {% if e.maintenant %}part au prochain battement{% else %}attend la nuit : à partir du {{ e.depart|date_fr }}{% endif %}</li>{% endfor %}</ul>
+  </header>
+  {% if ag.frise %}
+  <ol class="ag-frise">
+    {% for t in ag.frise %}
+    <li class="ag-temps ag-{{ t.etat }}">
+      <span class="ag-pastille">{{ icone("check" if t.etat == "fait" else ("warning-circle" if t.etat == "echec" else icones_temps[t.nom])) }}</span>
+      <span class="ag-temps-titre">{{ t.titre }}</span>
+      <span class="ag-temps-texte">{{ t.texte }}</span>
+      <span class="ag-etat">{{ libelles_etat[t.etat] }}</span>
+      <span class="ag-temps-detail">{{ t.detail }}</span>
+    </li>
+    {% endfor %}
+  </ol>
   {% endif %}
-  {% if ag.en_cours %}<p class="commentaire nina-verifie">{{ icone("sparkle") }}<span>{{ ag.en_cours.role }} travaille ({{ ag.en_cours.nom }}, essai {{ ag.en_cours.essai }}, lancé {{ ag.en_cours.debut|depuis }}). Cette page se met à jour d'elle-même.</span></p>{% endif %}
+  {% if ag.cycles and ag.cycles[0].erreur %}<p class="commentaire erreur">{{ icone("warning-circle") }}<span>{{ ag.cycles[0].erreur }}</span></p>{% endif %}
 </section>
 
-{% set rp = ag.rapports %}
-{% if rp and (rp.analyse or rp.veille) %}
-<a href="/rapport?semaine={{ rp.semaine }}" class="carte bloc agence-rapports-lien">
-  <span><strong>{{ icone("clock-counter-clockwise") }}Rapports de la semaine du {{ rp.semaine[8:10] }}/{{ rp.semaine[5:7] }}</strong>
-  <span class="aide">{% if rp.analyse %}{{ rp.analyse.contenu.synthese|truncate(220) }}{% endif %}{% if rp.veille %} · Veille : {{ rp.veille.contenu.concurrents|length }} concurrent(s), {{ rp.veille.contenu.sujets|length }} sujet(s).{% endif %}</span></span>
-  <span class="btn btn-secondaire btn-petit">Lire le rapport</span>
-</a>
-{% if ag.cycles and ag.cycles[0].erreur %}<p class="commentaire erreur">{{ icone("warning-circle") }}<span>{{ ag.cycles[0].erreur }}</span></p>{% endif %}
-{% endif %}
+{# ---- Les chiffres #}
+{% set plafond = ag.reglages.plafond %}{% set part = ((ag.tokens_semaine or 0) * 100 / plafond)|round(0, 'ceil')|int if plafond else 0 %}
+<section class="ag-chiffres">
+  <div class="carte ag-chiffre"><span class="ag-chiffre-icone">{{ icone("calendar-blank") }}</span><strong>{{ ag.prochain_cycle|date_fr if ag.prochain_cycle else "—" }}</strong><span>prochain cycle automatique</span></div>
+  <a class="carte ag-chiffre{% if ag.a_valider %} ag-chiffre-alerte{% endif %}" href="/a-valider"><span class="ag-chiffre-icone">{{ icone("tray") }}</span><strong>{{ ag.a_valider }}</strong><span>page{{ "s" if ag.a_valider != 1 }} à valider</span></a>
+  <div class="carte ag-chiffre"><span class="ag-chiffre-icone">{{ icone("check-circle") }}</span><strong>{{ ag.sujets|selectattr("statut", "equalto", "valide")|list|length }}</strong><span>pages validées en tout</span></div>
+  <div class="carte ag-chiffre"><span class="ag-chiffre-icone">{{ icone("browser") }}</span><strong>{{ ag.candidats|length }}{% if ag.candidats|length >= 12 %}+{% endif %}</strong><span>pages prêtes à créer</span></div>
+  <div class="carte ag-chiffre"><span class="ag-chiffre-icone">{{ icone("chart-bar") }}</span><strong>{{ part }} %</strong><span>du budget de la semaine ({{ nombre(ag.tokens_semaine or 0) }} / {{ nombre(plafond) }} tokens)</span>
+    <span class="jauge{% if part >= 90 %} jauge-alerte{% elif part >= 75 %} jauge-attention{% endif %}"><span style="width: {{ [part, 100]|min }}%"></span></span></div>
+</section>
 
+{# ---- Les pages de l'agence #}
 {% if ag.sujets %}
 <section class="carte bloc">
   <h3>Pages de l'agence</h3>
-  <div class="doc-tableau"><table>
-    <thead><tr><th>Semaine</th><th>Page</th><th>Statut</th><th>Corrections</th><th>Publication prévue</th></tr></thead>
-    <tbody>
-    {% for s in ag.sujets %}
-      <tr><td>{{ s.semaine[8:10] }}/{{ s.semaine[5:7] }}</td><td>{{ s.titre }} <code>{{ s.route }}</code></td>
-        <td>{% if s.statut == "a_valider" %}<a href="/a-valider#agence-{{ s.id }}">{{ s.libelle }}</a>{% else %}{{ s.libelle }}{% endif %}{% if s.statut == "echec" and s.remarque %} : {{ s.remarque }}{% endif %}</td>
-        <td>{{ s.corrections }}{% if s.reprises %} · {{ s.reprises }} reprise{{ "s" if s.reprises > 1 }}{% endif %}</td>
-        <td>{{ s.publier_le|date_fr if s.publier_le else "—" }}</td></tr>
+  {% for semaine, liste in ag.sujets|groupby("semaine")|reverse %}
+  <p class="sb-etiquette ag-semaine-nom">Semaine du {{ semaine[8:10] }}/{{ semaine[5:7] }}</p>
+  <div class="ag-pages">
+    {% for s in liste %}
+    {% set niveau = {'a_rediger': 0, 'a_rebriefer': 0, 'a_modifier': 0, 'a_corriger': 1, 'a_reprendre': 1, 'a_relire': 1, 'a_valider': 2, 'valide': 3}.get(s.statut, -1) %}
+    <article class="ag-page ag-page-{{ s.statut }}">
+      <header><strong>{{ s.titre or s.route }}</strong><span class="statut {{ 'statut-valide' if s.statut == 'valide' else ('statut-refuse' if s.statut in ('echec', 'refuse') else ('statut-attente' if s.statut == 'a_valider' else 'statut-neutre')) }}">{{ s.libelle }}</span></header>
+      <code>{{ s.route }}</code>
+      {% if niveau >= 0 %}
+      <ol class="ag-progression" aria-label="Avancement">{% for n, nom in ((1, 'Rédigée'), (2, 'Relue'), (3, 'Validée')) %}<li class="{{ 'fait' if niveau >= n }}">{{ nom }}</li>{% endfor %}</ol>
+      {% endif %}
+      {% if s.statut == "echec" and s.remarque %}<p class="aide ag-remarque">{{ icone("warning-circle") }} {{ s.remarque|truncate(170) }}</p>{% endif %}
+      <p class="aide">{{ s.corrections }} correction{{ "s" if s.corrections > 1 }}{% if s.reprises %} · {{ s.reprises }} reprise{{ "s" if s.reprises > 1 }}{% endif %}{% if s.publier_le %} · publication prévue {{ s.publier_le|date_fr }}{% endif %}</p>
+      {% if s.statut == "a_valider" %}<a class="btn btn-primaire btn-petit" href="/a-valider#agence-{{ s.id }}">{{ icone("check") }}<span>Voir et valider</span></a>{% endif %}
+    </article>
     {% endfor %}
-    </tbody>
-  </table></div>
+  </div>
+  {% endfor %}
 </section>
 {% endif %}
 
+{# ---- Le rapport de la semaine #}
+{% set rp = ag.rapports %}
+{% if rp and (rp.analyse or rp.veille) %}
+<a href="/rapport?semaine={{ rp.semaine }}" class="carte bloc agence-rapports-lien">
+  <span><strong>{{ icone("file-text") }}Rapport de la semaine du {{ rp.semaine[8:10] }}/{{ rp.semaine[5:7] }}</strong>
+  <span class="aide">{% if rp.analyse %}{{ rp.analyse.contenu.synthese|truncate(220) }}{% endif %}{% if rp.veille %} · Veille : {{ rp.veille.contenu.concurrents|length }} concurrent(s), {{ rp.veille.contenu.sujets|length }} sujet(s).{% endif %}</span></span>
+  <span class="btn btn-secondaire btn-petit">Lire le rapport</span>
+</a>
+{% endif %}
+
+{# ---- Le détail, replié #}
+<details class="carte bloc redaction-prochaines">
+  <summary>Comment ça marche</summary>
+  <p class="aide">Chaque dimanche à 19 h, sans intervention : Nina analyse la Search Console de la semaine ; la nuit, la veille (agent de recherche) regarde les concurrents sur le Web public, puis Nina choisit {{ ag.reglages.pages_par_semaine }} pages dans l'architecture validée et fige leur brief, le rédacteur (agent Contenus) les écrit, le relecteur (agent QA) les confronte au cerveau et les renvoie en correction ({{ ag.reglages.corrections }} fois au plus). Chaque page arrive ensuite dans « À valider » avec son aperçu réel. Les agents ne lisent que les données du cerveau, travaillent un à la fois, sous le seuil du quota Codex et dans un plafond de {{ nombre(ag.reglages.plafond) }} tokens par semaine.</p>
+  <p class="aide">Comme noctua, le gros du travail tourne la nuit ({{ ag.nuit }}), quand l'abonnement Codex est libre : un appel ne part que si sa fenêtre de 5 heures se termine avant 8 h (9 h pour finir une page commencée). Une étape qui ne peut plus attendre la nuit suivante sans manquer le lundi midi passe en journée.</p>
+</details>
+
 {% if ag.etapes %}
-<section class="carte bloc">
-  <h3>Derniers passages des agents</h3>
+<details class="carte bloc redaction-prochaines">
+  <summary>Journal des agents ({{ ag.etapes|length }} derniers passages)</summary>
   <div class="doc-tableau"><table>
     <thead><tr><th>Début</th><th>Agent</th><th>Étape</th><th>Statut</th><th>Tokens</th></tr></thead>
     <tbody>
@@ -69,11 +102,11 @@
     {% endfor %}
     </tbody>
   </table></div>
-</section>
+</details>
 {% endif %}
 
 <details class="carte bloc redaction-prochaines">
-  <summary>Prochaines pages candidates (architecture validée, rattachées à une page construite)</summary>
+  <summary>Prochaines pages candidates ({{ ag.candidats|length }}{% if ag.candidats|length >= 12 %}+{% endif %})</summary>
   <ol>{% for c in ag.candidats %}<li><code>{{ c.route }}</code> · {{ c.mot_cle }}{% if c.volume %} · {{ nombre(c.volume) }}/mois{% endif %} · {{ c.porte }}, {{ c.phase }} · {{ c.gabarit }}</li>{% else %}<li>Aucune : toute l'architecture prête est traitée.</li>{% endfor %}</ol>
 </details>
 </div>
