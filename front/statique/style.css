@@ -2140,3 +2140,23 @@ body.carte-plein-ecran { overflow: hidden; }
 @media (max-width: 1100px) { .ep-corps { grid-template-columns: 1fr; } .ep-panneau { position: static; max-height: none; } }
 .ep-aller { width: 240px; }
 .ep-aller input { border: 0 !important; box-shadow: none !important; padding: 5px 0 !important; background: transparent !important; }
+
+/* Historique du site : filtres, jours, changements avec avant / après et retour à l'état d'avant. */
+.sb-chiffre-lien { justify-content: center; gap: 6px; color: var(--texte-doux); }
+.sb-chiffre-lien .icone { width: 20px; height: 20px; }
+.sb-histo-filtres { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 18px; padding: 14px 16px; margin: 12px 0 18px; }
+.sb-histo-filtres label { display: flex; flex-direction: column; gap: 4px; flex: 1 1 240px; max-width: 420px; min-width: 0; }
+.sb-histo-filtres select { max-width: 100%; }
+.sb-histo-jour { display: flex; flex-direction: column; gap: 10px; margin: 0 0 22px; }
+.sb-histo-date { margin: 6px 0 2px; font-size: 15px; font-weight: 600; }
+.sb-histo-date::first-letter { text-transform: uppercase; }
+.sb-histo-cree summary { cursor: pointer; font-size: 13.5px; color: var(--texte-doux); }
+.sb-histo-cree[open] summary { margin-bottom: 8px; }
+.sb-ecart-seule { grid-template-columns: 1fr; }
+.sb-histo { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; }
+.sb-histo-heure { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--texte-doux); }
+.sb-histo-note { margin: 0; }
+.sb-histo-retour summary { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 13.5px; color: var(--texte-doux); }
+.sb-histo-retour summary .icone { width: 14px; height: 14px; }
+.sb-histo-retour form { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 8px; padding: 10px 12px; border-radius: 8px; background: var(--surface-douce); }
+.sb-histo-retour form p { margin: 0; }

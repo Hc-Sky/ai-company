@@ -375,6 +375,23 @@ class SiteFrontTests(unittest.TestCase):
         self.assertEqual(self.post('/site/supprimer',route='/').status_code,404)
         self.assertEqual(TestClient(m.app,base_url='http://127.0.0.1:8012').post('/site/retirer',data={'route':'/'}).status_code,403)  # sans origine : refusé
 
+    def test_historique_du_site(self):
+        from coordination import historique_site as h
+        ligne={'id':7,'genre':'contenu','cle':'/','nom':'Accueil <b>','page':'/','champ':'Textes de la page','action':'Modification','origine':'direct',
+               'note':'Modifié dans le back-office du site le 2026-11-17.','heure':'12:04','avant':'{}','apres':'{}','suivants':True,
+               'details':[{'champ':'Texte « La Belle Table »','gauche':'Vous pouvez<del> demander</del> un devis.','droite':'Vous pouvez un devis.'}]}
+        with patch.object(h,'liste',return_value=([('mardi 17 novembre 2026',[ligne])],1)) as liste,patch.object(h,'pages_concernees',return_value=[('/','Accueil')]):
+            page=self.client.get('/site/historique?route=/&famille=textes')
+            self.assertEqual(page.status_code,200);self.assertIn('mardi 17 novembre 2026',page.text);self.assertIn('Accueil &lt;b&gt;',page.text)
+            self.assertIn('<del> demander</del>',page.text);self.assertIn('Rétablir la version d',page.text);self.assertIn('modifié depuis',page.text)
+            liste.assert_called_once_with('/','textes',150)
+        with patch.object(h,'retablir',return_value={'genre':'contenu','cle':'/'}) as retablir:
+            rep=self.post('/site/historique/retablir',id='7',retour='/site/historique?route=/');self.assertEqual(rep.status_code,303)
+            retablir.assert_called_once_with(7);self.assertIn('/site/historique?route=/',rep.headers['location'])
+        with patch.object(h,'retablir',side_effect=ValueError('introuvable')):
+            self.assertIn('erreur=',self.post('/site/historique/retablir',id='9').headers['location'])
+        self.assertEqual(TestClient(m.app,base_url='http://127.0.0.1:8012').post('/site/historique/retablir',data={'id':'7'}).status_code,403)
+
     def test_editeur_page_et_formulaire(self):
         from coordination import site_pilotage,apercu_site,plan_site
         p={'route':'/brunch/','titre':'Brunch <b>','gabarit':'PillarPage','type':'Pilier','etat':'en_ligne','h1':'H','title':'T','description':'D','chapo':'C',

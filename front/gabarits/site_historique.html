@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icone %}
+{% block titre %}Historique du site{% endblock %}
+{% block sous_titre %}Chaque modification du site, avec son avant et son après. Rien n'est effacé : un retour en arrière est lui aussi une modification.{% endblock %}
+{% block largeur %}large{% endblock %}
+{% block contenu %}
+{% if erreur_site %}<p class="commentaire erreur">{{ icone("warning-circle") }}<span>{{ erreur_site }}</span></p>{% endif %}
+{% set ici = request.url.path ~ ('?' ~ request.url.query if request.url.query else '') %}
+<a class="sb-retour" href="{{ '/site/page?route=' ~ route|urlencode if route else '/site' }}">{{ icone("caret-left") }}<span>{{ 'Retour à la page' if route else 'Retour aux pages' }}</span></a>
+
+<form class="carte sb-histo-filtres" method="get" action="/site/historique" hx-boost="false">
+  <label><span class="sb-etiquette">Page</span>
+    <select name="route"><option value="">Toutes les pages</option>{% for r, nom in pages %}<option value="{{ r }}"{% if r == route %} selected{% endif %}>{{ nom }} · {{ r }}</option>{% endfor %}</select></label>
+  <label><span class="sb-etiquette">Type</span>
+    <select name="famille"><option value="">Tout</option>{% for f, nom in (('textes', 'Textes'), ('balises', 'Titres et balises'), ('publication', 'Publication'), ('plateaux', 'Plateaux')) %}<option value="{{ f }}"{% if f == famille %} selected{% endif %}>{{ nom }}</option>{% endfor %}</select></label>
+  <button class="btn btn-secondaire" type="submit">{{ icone("loupe") }}<span>Filtrer</span></button>
+  <p class="aide pousser">{{ total }} modification{{ 's' if total > 1 }}{% if route or famille %} pour ce filtre{% endif %}.</p>
+</form>
+
+{% if not jours %}
+<section class="carte sb-carte"><p>Aucune modification enregistrée{% if route or famille %} pour ce filtre{% endif %}.</p></section>
+{% endif %}
+
+{% for jour, lignes in jours %}
+<section class="sb-histo-jour">
+  <h2 class="sb-histo-date">{{ jour }}</h2>
+  {% for h in lignes %}
+  <article class="carte sb-histo" id="h{{ h.id }}">
+    <header class="sb-correction-tete">
+      {% if h.heure %}<span class="sb-histo-heure">{{ h.heure }}</span>{% endif %}
+      <strong>{% if h.page %}<a href="/site/page?route={{ h.page|urlencode }}">{{ h.nom }}</a>{% else %}{{ h.nom }}{% endif %}</strong>
+      <span class="aide">{{ h.champ }}{% if h.page %} · <code>{{ h.page }}</code>{% endif %}</span>
+      <span class="statut {{ 'statut-valide' if h.action == 'Création' else ('statut-attente' if h.action == 'Retrait' else 'statut-neutre') }}">{{ h.action }}</span>
+      {% if h.origine == 'reconstitution' %}<span class="statut statut-neutre" title="Retrouvée dans les sauvegardes du cerveau : date au jour près ; plusieurs retouches d'un même champ entre deux sauvegardes n'en font qu'une.">Retrouvée dans les sauvegardes</span>{% endif %}
+    </header>
+    {% if h.note %}<p class="aide sb-histo-note">{{ h.note }}</p>{% endif %}
+    {% if h.action == 'Création' %}
+    <details class="sb-histo-cree"><summary>Voir ce qui a été créé</summary>
+    {% for d in h.details %}
+    <div class="sb-ecart">
+      {% if h.details|length > 1 or d.champ != h.champ %}<p class="sb-etiquette">{{ d.champ }}</p>{% endif %}
+      <div class="sb-ecart-colonnes sb-ecart-seule"><div class="sb-apres"><p>{{ d.droite|safe if d.droite else '—' }}</p></div></div>
+    </div>
+    {% endfor %}
+    </details>
+    {% else %}
+    {% for d in h.details %}
+    <div class="sb-ecart">
+      {% if h.details|length > 1 or d.champ != h.champ %}<p class="sb-etiquette">{{ d.champ }}</p>{% endif %}
+      <div class="sb-ecart-colonnes">
+        <div class="sb-avant"><span class="sb-ecart-titre">Avant</span><p>{{ d.gauche|safe if d.gauche else '—' }}</p></div>
+        <div class="sb-apres"><span class="sb-ecart-titre">Après</span><p>{{ d.droite|safe if d.droite else '—' }}</p></div>
+      </div>
+    </div>
+    {% else %}<p class="aide">Aucune différence visible.</p>{% endfor %}
+    {% endif %}
+    <details class="sb-histo-retour">
+      <summary>{{ icone("arrow-counter-clockwise") }}<span>Rétablir la version d'avant</span></summary>
+      <form method="post" action="/site/historique/retablir" hx-boost="false">
+        <input type="hidden" name="id" value="{{ h.id }}"><input type="hidden" name="retour" value="{{ ici }}">
+        <p class="aide">{% if h.avant is none %}Le champ revient à ce que donne le plan, sans cette décision.{% else %}« {{ h.champ }} » reprend exactement sa valeur d'avant ce changement.{% endif %}
+          {% if h.suivants %}<strong>Ce champ a été modifié depuis : ces modifications plus récentes seront remplacées aussi.</strong>{% endif %}
+          Le site local est reconstruit ; rien n'est publié avant « Contrôler le site » / la mise en ligne.</p>
+        <button class="btn btn-primaire btn-petit" type="submit">{{ icone("check") }}<span>Confirmer le retour</span></button>
+      </form>
+    </details>
+  </article>
+  {% endfor %}
+</section>
+{% endfor %}
+{% if total > limite %}
+<p><a class="btn btn-secondaire" href="/site/historique?{{ {'route': route, 'famille': famille, 'limite': limite + 150}|urlencode }}">Voir les modifications plus anciennes</a></p>
+{% endif %}
+{% endblock %}

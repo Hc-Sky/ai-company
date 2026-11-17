@@ -33,6 +33,7 @@
     {% if p.alertes %}<button class="btn btn-secondaire btn-petit ep-alertes-bouton" type="button" data-ouvrir="alertes">{{ icone("warning-circle") }}<span>À revoir</span><span class="compteur compteur-alerte">{{ p.alertes|length }}</span></button>{% endif %}
     <span class="pousser ep-actions">
       <a class="btn btn-fantome btn-petit" href="/site/page/formulaire?route={{ p.route|urlencode }}">Formulaire</a>
+      <a class="btn btn-fantome btn-petit" href="/site/historique?route={{ p.route|urlencode }}">{{ icone("clock-counter-clockwise") }}<span>Historique</span></a>
       <a class="btn btn-fantome btn-petit" href="http://127.0.0.1:4321{{ p.route }}" target="_blank" rel="noopener">Voir la page ↗</a>
       <button class="btn btn-fantome btn-petit" type="button" data-annuler hidden>Annuler</button>
       <button class="btn btn-primaire btn-petit" type="submit" data-enregistrer>{{ icone("check") }}<span>Enregistrer</span><span class="ep-nombre" data-nombre></span></button>
