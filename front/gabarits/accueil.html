@@ -37,18 +37,18 @@
 {# --- Chiffres clés : Search Console, 7 derniers jours de données contre les 7 d'avant --- #}
 <section class="indicateurs">
   {% if sc and sc.branchee %}{% set s = sc.semaine.actuelle %}
-  <a href="/cerveau?vue=site" class="carte indicateur indicateur-abonnes">
+  <a href="/site/ancien-site" class="carte indicateur indicateur-abonnes">
     <span class="indicateur-libelle">Impressions</span>
     <strong>{{ nombre(s.impressions) }}</strong>
     <span class="indicateur-note">{{ ecart(sc.ecarts.impressions) }} sur 7 jours, au {{ s.au[8:10] }}/{{ s.au[5:7] }}</span>
     {{ g.courbe }}
   </a>
-  <a href="/cerveau?vue=site" class="carte indicateur">
+  <a href="/site/ancien-site" class="carte indicateur">
     <span class="indicateur-libelle">Clics</span>
     <strong>{{ nombre(s.clics) }}</strong>
     <span class="indicateur-note">{{ ecart(sc.ecarts.clics) }} sur 7 jours</span>
   </a>
-  <a href="/cerveau?vue=site" class="carte indicateur">
+  <a href="/site/ancien-site" class="carte indicateur">
     <span class="indicateur-libelle">Position moyenne</span>
     <strong>{{ nombre(s.position, 1) if s.position is not none else "—" }}</strong>
     <span class="indicateur-note">{{ ecart(sc.ecarts.position, inverse=True) }} · plus bas, c'est mieux</span>
@@ -97,7 +97,7 @@
       {% if g.impressions %}{{ g.impressions }}{% else %}<p class="vide-court">Les chiffres apparaîtront après le premier relevé Search Console.</p>{% endif %}
     </section>
     <section class="carte bloc">
-      <header class="bloc-entete"><h2>{{ icone("chart-bar") }}Clics par jour</h2><a href="/cerveau?vue=site" class="lien-discret">Site actuel en détail</a></header>
+      <header class="bloc-entete"><h2>{{ icone("chart-bar") }}Clics par jour</h2><a href="/site/ancien-site" class="lien-discret">Ancien site en détail</a></header>
       {% if g.clics %}{{ g.clics }}{% else %}<p class="vide-court">Aucun clic sur la période : les clics apparaîtront ici.</p>{% endif %}
     </section>
     {% if sc and sc.branchee and sc.requetes %}

@@ -2,7 +2,7 @@
 {% from "_macros.html" import icone %}
 {% set rd = redaction %}{% set b = rd.bilan %}{% set lim = rd.limites %}
 <div id="redaction">
-{% if rd.en_cours %}<span hx-get="/cerveau?vue=redaction" hx-trigger="every 4s" hx-select="#redaction" hx-target="#redaction" hx-swap="outerHTML" hidden></span>{% endif %}
+{% if rd.en_cours %}<span hx-get="/agence/redaction" hx-trigger="every 4s" hx-select="#redaction" hx-target="#redaction" hx-swap="outerHTML" hidden></span>{% endif %}
 <section class="carte bloc evaluation-bilan">
   <div class="evaluation-entete">
     <div>

@@ -379,6 +379,13 @@ class SiteFrontTests(unittest.TestCase):
         self.assertEqual(str(f.surligner('Un <b> et commande en ligne.','commande en ligne')),'Un &lt;b&gt; et <mark>commande en ligne</mark>.')
         self.assertEqual(str(f.surligner('<i>','')),'&lt;i&gt;')
 
+    def test_cerveau_range_par_espace(self):
+        """Chaque vue du cerveau a sa place ; les anciennes adresses y mènent."""
+        for vue,cible in (('site','/site/ancien-site'),('redaction','/agence/redaction'),('contenus','/agence/contenus'),('controles','/reglages/cerveau'),
+                          ('vecteurs','/reglages/cerveau?vue=vecteurs'),('evaluation','/reglages/cerveau?vue=evaluation')):
+            r=self.client.get('/cerveau?vue='+vue,follow_redirects=False);self.assertEqual((r.status_code,r.headers['location']),(303,cible))
+        self.assertEqual(self.client.get('/cerveau?vue=evaluation&serie=S1',follow_redirects=False).headers['location'],'/reglages/cerveau?vue=evaluation&serie=S1')
+
     def test_historique_du_site(self):
         from coordination import historique_site as h
         ligne={'id':7,'genre':'contenu','cle':'/','nom':'Accueil <b>','page':'/','champ':'Textes de la page','action':'Modification','origine':'direct',

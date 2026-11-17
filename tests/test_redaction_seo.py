@@ -102,14 +102,14 @@ class RedactionTests(unittest.TestCase):
             garde.start();self.addCleanup(garde.stop)
         rs.lancer(3, self.faux([proposition(PILIER), proposition(SOUS_PAGE, h1='Planche charcuterie apéro', title='Planche charcuterie apéro | La Belle Table')]), attendre=True)
         client = TestClient(m.app, base_url='http://127.0.0.1:8012', follow_redirects=False);client.get('/')
-        page = client.get('/cerveau?vue=redaction').text
+        page = client.get('/agence/redaction').text
         self.assertIn('Balises des pages, rédigées par Nina', page);self.assertIn('H1 existant, gardé :', page);self.assertIn('name="h1"', page)
         self.assertIn('Faire rédiger les 2 pages suivantes', page)  # l'accueil et la page Support
         origine = {'Origin': 'http://127.0.0.1:8012'}
         envoi = {'route': SOUS_PAGE, 'action': 'valider', 'h1': 'Planche charcuterie apéro', 'title': 'Planche charcuterie apéro | La Belle Table', 'description': 'Description.'}
         self.assertEqual(client.post('/cerveau/redaction/page', data=envoi).status_code, 403)  # sans origine : refusé
         r = client.post('/cerveau/redaction/page', data=envoi, headers=origine)
-        self.assertEqual((r.status_code, r.headers['location']), (303, '/cerveau?vue=redaction#p-plateaux-aperitifs-planche-charcuterie-apero'))
+        self.assertEqual((r.status_code, r.headers['location']), (303, '/agence/redaction#p-plateaux-aperitifs-planche-charcuterie-apero'))
         self.assertIn('erreur=', client.post('/cerveau/redaction/page', data={'route': PILIER, 'action': 'refuser', 'remarque': ''}, headers=origine).headers['location'])
         r = client.post('/cerveau/redaction/exporter', headers=origine)
         self.assertIn('info=', r.headers['location'])

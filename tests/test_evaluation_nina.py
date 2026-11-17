@@ -88,14 +88,14 @@ class EvaluationNinaTests(unittest.TestCase):
                       patch.object(p, 'snapshot', return_value=SNAP), patch.object(cerveau, 'BASE', Path(tmp.name) / 'cerveau.sqlite')]:
             garde.start();self.addCleanup(garde.stop)
         client = TestClient(m.app, base_url='http://127.0.0.1:8012', follow_redirects=False);client.get('/')
-        page = client.get('/cerveau?vue=evaluation').text
+        page = client.get('/reglages/cerveau?vue=evaluation').text
         self.assertIn('Évaluation de Nina', page);self.assertIn('accueil &lt;b&gt;', page);self.assertIn('Second tour demandé par Nina', page)
         self.assertIn('Première version', page);self.assertIn('action="/cerveau/evaluation/2026-11-06/A1"', page);self.assertIn('Vous : à valider', page);self.assertIn('Proposé : à noter', page)
         envoi = {'verdict': 'faux', 'remarque': 'chiffre inventé'}
         self.assertEqual(client.post('/cerveau/evaluation/2026-11-06/A1', data=envoi).status_code, 403)  # sans origine : refusé
         r = client.post('/cerveau/evaluation/2026-11-06/a1', data=envoi, headers={'Origin': 'http://127.0.0.1:8012'})
-        self.assertEqual((r.status_code, r.headers['location']), (303, '/cerveau?vue=evaluation&serie=2026-11-06#q-A1'))
-        self.assertIn('Vous : faux', client.get('/cerveau?vue=evaluation&serie=2026-11-06').text)
+        self.assertEqual((r.status_code, r.headers['location']), (303, '/reglages/cerveau?vue=evaluation&serie=2026-11-06#q-A1'))
+        self.assertIn('Vous : faux', client.get('/reglages/cerveau?vue=evaluation&serie=2026-11-06').text)
         mauvais = client.post('/cerveau/evaluation/2026-11-06/A1', data={'verdict': 'bof'}, headers={'Origin': 'http://127.0.0.1:8012'})
         self.assertIn('erreur=', mauvais.headers['location'])
 

@@ -135,13 +135,13 @@ class ContenusTests(unittest.TestCase):
             garde.start();self.addCleanup(garde.stop)
         cs.enregistrer('l1', {SOUS_PAGE: bonne_sous_page()})
         client = TestClient(m.app, base_url='http://127.0.0.1:8012', follow_redirects=False);client.get('/')
-        page = client.get('/cerveau?vue=contenus').text
+        page = client.get('/agence/contenus').text
         self.assertIn('Textes des pages, écrits par Nina', page);self.assertIn('Faire écrire 2 pages', page);self.assertIn('name="faq"', page)
         origine = {'Origin': 'http://127.0.0.1:8012'}
         envoi = {'route': SOUS_PAGE, 'action': 'valider', 'chapo': 'Mon chapô.', 'titre': 'En détail', 'texte': 'Mon texte.', 'faq': 'Q : Une question ?\nR : Une réponse.'}
         self.assertEqual(client.post('/cerveau/contenus/page', data=envoi).status_code, 403)  # sans origine : refusé
         r = client.post('/cerveau/contenus/page', data=envoi, headers=origine)
-        self.assertEqual(r.headers['location'], '/cerveau?vue=contenus#p-plateaux-aperitifs-planche-charcuterie-apero')
+        self.assertEqual(r.headers['location'], '/agence/contenus#p-plateaux-aperitifs-planche-charcuterie-apero')
         self.assertIn('info=', client.post('/cerveau/contenus/exporter', headers=origine).headers['location'])
         plan = json.loads((Path(tmp.name) / 'seo/plan.json').read_text())
         c = {x['route']: x for x in plan['pages']}[SOUS_PAGE]['contenu']

@@ -2,7 +2,7 @@
 {% from "_macros.html" import icone %}
 {% set ct = contenus %}{% set b = ct.bilan %}
 <div id="contenus">
-{% if ct.en_cours %}<span hx-get="/cerveau?vue=contenus" hx-trigger="every 5s" hx-select="#contenus" hx-target="#contenus" hx-swap="outerHTML" hidden></span>{% endif %}
+{% if ct.en_cours %}<span hx-get="/agence/contenus" hx-trigger="every 5s" hx-select="#contenus" hx-target="#contenus" hx-swap="outerHTML" hidden></span>{% endif %}
 <section class="carte bloc evaluation-bilan">
   <div class="evaluation-entete">
     <div>

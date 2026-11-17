@@ -1,0 +1,11 @@
+{# Onglets d'un espace (Cerveau SEO, Agence SEO, Coulisses du cerveau) : espace.onglets = [(id, nom, adresse)], vue = l'onglet actif. #}
+{% from "_macros.html" import icone %}
+{% if espace and espace.onglets %}
+<nav class="onglets-cerveau" aria-label="{{ espace.titre }}">
+  <div class="onglets-groupe" role="group">
+    {% for id, nom, adresse in espace.onglets %}
+    <a href="{{ adresse }}" hx-boost="false" class="onglet{% if vue == id %} actif{% endif %}"{% if vue == id %} aria-current="page"{% endif %}>{{ nom }}{% if id == "controles" and carre is defined %} <span class="statut-carre {{ 'ok' if carre else 'attention' }}">{{ icone("check-circle" if carre else "warning-circle") }}{{ "carré" if carre else "à revoir" }}</span>{% endif %}</a>
+    {% endfor %}
+  </div>
+</nav>
+{% endif %}

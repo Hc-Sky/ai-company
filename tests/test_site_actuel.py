@@ -65,7 +65,7 @@ class SiteActuelTests(unittest.TestCase):
                       patch.object(cerveau, 'BASE', self.base)]:
             garde.start();self.addCleanup(garde.stop)
         client = TestClient(m.app, base_url='http://127.0.0.1:8012');client.get('/')
-        page = client.get('/cerveau?vue=site').text
+        page = client.get('/site/ancien-site').text
         self.assertIn('Site actuel, avant migration', page);self.assertIn('/en/faq/', page);self.assertIn('à décider', page);self.assertIn('Sitemap en erreur', page)
 
 
