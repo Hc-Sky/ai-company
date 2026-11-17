@@ -42,7 +42,7 @@ Décisions du 17 novembre : site sur **Cloudflare**, données du site sur **Supa
 
 | # | Tâche | Qui | État |
 |---|---|---|---|
-| 4.0 | Historique des modifications du site, avec retour à une version (traçabilité ; chaque modification remplace aujourd'hui la précédente) | Claude | prochain lot |
+| 4.0 | Historique des modifications du site, avec retour à l'état d'avant (`/site/historique`, déclencheurs SQLite sur `decision`, passé retrouvé dans les sauvegardes) | Claude | fait (PR n° 140) |
 | 4.1 | Inventaire de Supabase « la table web » (tables existantes, RLS) | Claude | attend un accès |
 | 4.2 | Conception puis migration : données du site aujourd'hui dans la base locale du cerveau SEO (`.runtime/cerveau/lbt.sqlite` : pages, textes, plateaux, publication, décisions) → Supabase ; ce qui reste local (analyses SEO, Search Console) | Claude, validé par l'utilisateur | après 4.0 et 4.1 |
 | 4.3 | Publication depuis le back-office : « Mettre en ligne » déclenche un déploiement Cloudflare (lot 4 de l'agence) | Claude | après 1.6 |
