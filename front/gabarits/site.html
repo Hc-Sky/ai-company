@@ -8,7 +8,7 @@
 
 {# ------------------------------------------------------------------ Corrections : avant / après #}
 {% if corrections is not none %}
-<a class="sb-retour" href="/site?onglet=a_completer">{{ icone("caret-left") }}<span>Retour aux pages</span></a>
+<a class="sb-retour" href="/site?onglet=a_corriger&type=coherence">{{ icone("caret-left") }}<span>Retour aux pages</span></a>
 {% if not corrections or not corrections.pages %}
 <section class="carte sb-carte"><p>Aucune correction en attente.</p>
   <form method="post" action="/site/corrections/preparer" hx-boost="false"><button class="btn btn-secondaire" type="submit">{{ icone("sparkle") }}<span>Chercher les textes à revoir</span></button></form></section>
@@ -64,7 +64,7 @@
   <input type="hidden" name="route" value="{{ p.route }}"><input type="hidden" name="_formulaire" value="1">
   <div class="sb-editeur-principal">
     <span class="sb-liens-haut"><a class="sb-retour" href="/site">{{ icone("caret-left") }}<span>Toutes les pages</span></a> · <a class="sb-retour" href="/site/page?route={{ p.route|urlencode }}">Modifier sur la page</a></span>
-    {% if p.alertes %}<div class="commentaire sb-alertes">{{ icone("warning-circle") }}<div><strong>À revoir dans cette page</strong><ul>{% for a in p.alertes %}<li><button type="button" class="sb-alerte-lien" data-aller-champ="{{ a.cle }}" data-phrase="{{ a.phrase }}"><em>{{ a.champ }}</em> — {{ a.raison }} : « {{ a.extrait }} »</button></li>{% endfor %}</ul><p class="aide">Cliquez sur une ligne : le champ s'ouvre sur la phrase, et la page montre l'endroit.</p></div></div>{% endif %}
+    {% if p.alertes %}<div class="commentaire sb-alertes">{{ icone("warning-circle") }}<div><strong>À corriger dans cette page</strong><ul>{% for a in p.alertes %}<li><button type="button" class="sb-alerte-lien" data-aller-champ="{{ a.cle }}" data-phrase="{{ a.phrase }}"><em>{{ a.champ }}</em> — {{ a.raison }}{% if a.extrait %} : « {{ a.extrait }} »{% endif %}</button></li>{% endfor %}</ul><p class="aide">Cliquez sur une ligne : le champ s'ouvre sur la phrase, et la page montre l'endroit.</p></div></div>{% endif %}
 
     <section class="carte sb-carte">
       <h2>Dans Google et les menus</h2>
@@ -130,7 +130,7 @@
 {% elif site %}{% set c = site.compte %}{% set m = site.mise_en_ligne %}
 <section class="sb-resume">
   <a class="sb-chiffre{% if onglet == 'publiees' %} actif{% endif %}" href="/site?onglet=publiees"><strong>{{ c.en_ligne }}</strong><span>pages publiées</span></a>
-  <a class="sb-chiffre{% if c.a_completer %} sb-alerte{% endif %}{% if onglet == 'a_completer' %} actif{% endif %}" href="/site?onglet=a_completer"><strong>{{ c.a_completer }}</strong><span>à compléter</span></a>
+  <a class="sb-chiffre{% if c.a_corriger %} sb-alerte{% endif %}{% if onglet == 'a_corriger' %} actif{% endif %}" href="/site?onglet=a_corriger"><strong>{{ c.a_corriger }}</strong><span>à corriger</span></a>
   <a class="sb-chiffre{% if onglet == 'non_publiees' %} actif{% endif %}" href="/site?onglet=non_publiees"><strong>{{ c.retiree + c.en_attente }}</strong><span>non publiées</span></a>
   <a class="sb-chiffre{% if onglet == 'plateaux' %} actif{% endif %}" href="/site?onglet=plateaux"><strong>{{ site.produits|selectattr("en_ligne")|list|length }}</strong><span>plateaux en vente</span></a>
   <div class="sb-controle carte">
@@ -208,15 +208,33 @@
     <a class="btn btn-primaire btn-petit" href="/site/nouvelle">{{ icone("plus") }}<span>Nouvelle page</span></a>
   </span>
 </div>
-{% if vue_onglet == 'a_completer' %}
+{% if vue_onglet == 'a_corriger' %}
+{# Ce qui est à corriger, par type : chaque type dit ce qu'il signifie et comment le régler. Un clic filtre la liste. #}
+{% set pt = c.par_type %}
+{% set explications = {
+  'coherence': ("Parle de commande, de boutique ou de paiement en ligne, alors qu'il n'y en a pas pour l'instant.", "Les corrections sont préparées d'un coup, sans IA : vous relisez l'avant / après, puis validez."),
+  'contenu': ("Un texte, une introduction ou une balise n'est pas encore écrit.", "Cliquez sur la page : l'éditeur vous amène au champ vide. Les pages juridiques attendent le texte de La Belle Table."),
+  'seo': ("Titre ou description trop long (coupé dans Google), trop court, ou identique à une autre page.", "Cliquez sur la page : « À corriger » vous amène au champ."),
+  'visuel': ("Plateau en vente sans photo.", "Ajoutez la photo dans l'onglet Plateaux.")} %}
+<section class="sb-types" aria-label="Types de problèmes">
+  {% for k, nom in types_probleme.items() %}
+  <a class="carte sb-type-carte{% if type_probleme == k %} actif{% endif %}{% if not pt[k] %} sb-type-ok{% endif %}" href="{{ '/site?onglet=plateaux' if k == 'visuel' else ('/site?onglet=a_corriger' if type_probleme == k else '/site?onglet=a_corriger&type=' ~ k) }}">
+    <span class="sb-type-tete"><strong>{{ pt[k] }}</strong><span>{{ nom }}</span>{% if not pt[k] %}{{ icone("check-circle") }}{% endif %}</span>
+    <span class="aide">{{ explications[k][0] if pt[k] else 'Rien à corriger.' }}</span>
+  </a>
+  {% endfor %}
+</section>
+{% if type_probleme %}
 <div class="carte sb-corrections-appel">
-  <span>{{ icone("sparkle") }} Les pages marquées « à revoir » parlent encore de commande en ligne. Préparez des corrections et relisez l'avant / après avant de valider.</span>
-  <form method="post" action="/site/corrections/preparer" hx-boost="false"><button class="btn btn-primaire btn-petit" type="submit">Préparer les corrections</button></form>
+  <span>{{ icone("info") }} <strong>{{ types_probleme[type_probleme] }}</strong> : {{ explications[type_probleme][1] }}</span>
+  {% if type_probleme == 'coherence' and pt.coherence %}<form method="post" action="/site/corrections/preparer" hx-boost="false" data-occupe="Préparation…"><button class="btn btn-primaire btn-petit" type="submit"><span>Préparer les corrections</span></button></form>{% endif %}
 </div>
+{% endif %}
+{% if not c.a_corriger %}<section class="carte sb-carte"><p>{{ icone("check-circle") }} Aucune page publiée à corriger.</p></section>{% endif %}
 {% endif %}
 {% for nom, liste in site.groupes %}
 {% if vue_onglet == 'publiees' %}{% set lignes = liste|selectattr("etat", "equalto", "en_ligne")|list %}
-{% elif vue_onglet == 'a_completer' %}{% set lignes = liste|selectattr("etat", "equalto", "en_ligne")|selectattr("a_completer")|list %}
+{% elif vue_onglet == 'a_corriger' %}{% set lignes = liste|selectattr("etat", "equalto", "en_ligne")|selectattr("a_corriger")|list %}{% if type_probleme %}{% set lignes = lignes|selectattr("types_probleme", "contient", type_probleme)|list %}{% endif %}
 {% else %}{% set lignes = liste|rejectattr("etat", "equalto", "en_ligne")|list %}{% endif %}
 {% if lignes %}
 <section class="carte sb-liste" data-groupe>
@@ -225,7 +243,7 @@
   <div class="sb-ligne" data-cherche="{{ (p.titre ~ ' ' ~ p.route ~ ' ' ~ p.type)|lower }}" style="--niveau:{{ p.niveau if vue_onglet == 'publiees' else 0 }}">
     <a class="sb-nom" href="/site/page?route={{ p.route|urlencode }}"><strong>{{ p.titre }}</strong><code>{{ p.route }}</code></a>
     <span class="sb-type">{{ p.type }}</span>
-    <span class="sb-signaux">{% if p.alertes %}<span class="badge verdict-faux" title="{% for a in p.alertes %}{{ a.champ }} : {{ a.raison }}. {% endfor %}">à revoir</span>{% elif p.a_completer %}<span class="badge verdict-partiel" title="{{ 'Textes à écrire' if not p.textes_complets }}{{ ' · ' if not p.textes_complets and not p.balises_completes }}{{ 'Titre ou description Google manquants' if not p.balises_completes }}">à compléter</span>{% endif %}</span>
+    <span class="sb-signaux">{% for k in p.types_probleme %}{% set liste_k = p.problemes|selectattr("type", "equalto", k)|list %}<span class="badge {{ 'verdict-faux' if k == 'coherence' else 'verdict-partiel' }}" title="{% for a in liste_k %}{{ a.champ }} : {{ a.raison }}. {% endfor %}">{{ types_probleme[k] }}{% if liste_k|length > 1 %} · {{ liste_k|length }}{% endif %}</span>{% endfor %}</span>
     <span class="sb-actions">
       <a class="btn btn-fantome btn-petit" href="http://127.0.0.1:4321{{ p.route }}" target="_blank" rel="noopener" title="Voir sur le site local" aria-label="Voir {{ p.titre }} sur le site">↗</a>
       <a class="btn btn-secondaire btn-petit" href="/site/page?route={{ p.route|urlencode }}">{{ icone("pencil-simple-line") }}<span>Modifier</span></a>

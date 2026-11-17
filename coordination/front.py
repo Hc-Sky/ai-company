@@ -77,6 +77,7 @@ def depuis(value):
 
 templates.env.filters.update(date_fr=date_fr,depuis=depuis,reprise=reprise,markdown=tableau.markdown,duree=tableau.duree,sans_contexte=tableau.sans_contexte,raison=tableau.raison)
 templates.env.globals.update(nombre=graphiques.nombre)
+templates.env.tests['contient']=lambda suite,valeur:valeur in (suite or ())  # selectattr("liste", "contient", x)
 
 
 def hote(request):
@@ -600,14 +601,17 @@ def exporter_plan_redaction():
 
 
 @router.get('/site')
-def page_site(request:Request,onglet:str='pages'):
+def page_site(request:Request,onglet:str='pages',type:str=''):
     """Back-office du site : pages (publier, retirer, rouvrir, modifier), plateaux du catalogue, mise en ligne."""
     from coordination import site_pilotage
     site=erreur_site=None
     try:site=site_pilotage.vue()
     except Exception as exc:erreur_site=type(exc).__name__+' : '+str(exc)[:200]
-    onglet=onglet if onglet in {'publiees','a_completer','non_publiees','plateaux','fusionnees'} else 'publiees'
-    return rendre(request,'site.html','/site',site=site,erreur_site=erreur_site,page_site=None,onglet=onglet,nouvelle=None,corrections=None)
+    onglet={'a_completer':'a_corriger'}.get(onglet,onglet)  # ancienne adresse
+    onglet=onglet if onglet in {'publiees','a_corriger','non_publiees','plateaux','fusionnees'} else 'publiees'
+    type_probleme=type if type in site_pilotage.TYPES_PROBLEME else ''
+    return rendre(request,'site.html','/site',site=site,erreur_site=erreur_site,page_site=None,onglet=onglet,nouvelle=None,corrections=None,
+                  type_probleme=type_probleme,types_probleme=site_pilotage.TYPES_PROBLEME)
 
 
 @router.get('/site/photo/{pid}.webp')
@@ -698,7 +702,7 @@ async def retablir_historique(request:Request):
 @router.get('/site/corrections')
 def page_site_corrections(request:Request):
     from coordination import site_pilotage
-    return rendre(request,'site.html','/site',site=None,erreur_site=None,page_site=None,onglet='a_completer',nouvelle=None,corrections=site_pilotage.corrections())
+    return rendre(request,'site.html','/site',site=None,erreur_site=None,page_site=None,onglet='a_corriger',nouvelle=None,corrections=site_pilotage.corrections())
 
 
 @router.post('/site/corrections/preparer',dependencies=[Depends(garde)])

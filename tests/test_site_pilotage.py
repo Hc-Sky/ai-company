@@ -117,8 +117,19 @@ class SitePilotageLot2Tests(SitePilotageTests):
         route = '/plateaux-aperitifs/'
         s.enregistrer_page(route, {'description': 'Commandez en ligne avant minuit.', 'chapo': 'Un chapô.', 'bloc': [], 'texte': [], 'faq': ''}, self.base)
         p = s.page(route, self.base)
-        self.assertEqual([a['champ'] for a in p['alertes']], ['Description dans Google'])
-        self.assertTrue(next(x for x in s.pages(self.base) if x['route'] == route)['alertes'])
+        par_type = lambda t: [(a['champ'], a['raison']) for a in p['alertes'] if a['type'] == t]
+        self.assertEqual([c for c, _r in par_type('coherence')], ['Description dans Google'])
+        self.assertIn(('Texte « Bien choisir »', 'texte à écrire'), par_type('contenu'))
+        self.assertEqual(par_type('seo'), [('Description dans Google', '32 caractères : trop courte pour donner envie de cliquer')])
+        ligne = next(x for x in s.vue(self.base)['groupes'] for x in x[1] if x['route'] == route)
+        self.assertTrue(ligne['a_corriger']);self.assertEqual(ligne['types_probleme'][:2], ['contenu', 'coherence'])
+
+    def test_problemes_seo_et_doublons(self):
+        p = {'gabarit': 'PillarPage', 'etat': 'en_ligne', 'h1': 'H', 'title': 'T' * 61, 'description': 'D' * 161}
+        raisons = [(a['type'], a['champ']) for a in s.problemes(p, {'chapo': 'C', 'textes': []}, set(), [], {'title': set(), 'description': set(), 'h1': {'H'}})]
+        self.assertEqual(raisons, [('seo', 'Titre dans Google'), ('seo', 'Description dans Google'), ('seo', 'Titre de la page (H1)')])
+        legale = s.problemes({'gabarit': 'LegalPage', 'etat': 'en_ligne', 'h1': 'H', 'title': 'T', 'description': 'D' * 100}, {}, set(), [''])
+        self.assertEqual([(a['type'], a['raison']) for a in legale], [('contenu', 'texte à fournir par La Belle Table')])
 
     def test_corrections_avant_apres(self):
         self.assertEqual(s.corriger('Commandez en ligne ou demandez un devis.'), 'Commandez par téléphone ou demandez un devis.')
