@@ -65,8 +65,8 @@ class SiteActuelTests(unittest.TestCase):
                       patch.object(cerveau, 'BASE', self.base)]:
             garde.start();self.addCleanup(garde.stop)
         client = TestClient(m.app, base_url='http://127.0.0.1:8012');client.get('/')
-        page = client.get('/site/ancien-site').text
-        self.assertIn('Site actuel, avant migration', page);self.assertIn('/en/faq/', page);self.assertIn('à décider', page);self.assertIn('Sitemap en erreur', page)
+        # La page « Ancien site » est devenue « Bascule » le 23 novembre 2026 (tests/test_bascule.py) ; son adresse y mène.
+        self.assertEqual(client.get('/site/ancien-site', follow_redirects=False).headers['location'], '/site/bascule')
 
 
 if __name__ == '__main__':
