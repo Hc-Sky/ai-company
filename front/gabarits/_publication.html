@@ -1,0 +1,33 @@
+{% from "_macros.html" import icone %}
+{# Barre de publication du Site (en-tête de toutes ses pages) : ce qui attend, l'envoi sur le staging, la reconstruction.
+   Sans JavaScript, le bouton envoie le formulaire classique ; avec, l'envoi et le suivi se font sur place (site.js). #}
+{% macro barre_publication(pub) %}
+{% set ci = pub.ci %}{% set ctrl = pub.controle %}
+<div class="pub" data-publication data-ci="{{ ci.etat if ci else '' }}">
+  <details class="pub-details">
+    <summary class="pub-etat {{ 'pub-attente' if pub.nombre else ('pub-erreur' if ctrl and ctrl.ok == false else 'pub-ok') }}" data-pub-etat>
+      {% if pub.nombre %}<span class="pub-point" aria-hidden="true"></span><span>{{ pub.nombre }} changement{{ 's' if pub.nombre > 1 }} à envoyer</span>
+      {% elif ci and ci.etat == 'en_cours' %}<span class="pub-roue" aria-hidden="true"></span><span>Staging en reconstruction</span>
+      {% elif ctrl and ctrl.ok == false %}{{ icone("warning-circle") }}<span>Dernier envoi refusé</span>
+      {% else %}{{ icone("check") }}<span>Staging à jour</span>{% endif %}
+    </summary>
+    <div class="pub-menu carte" data-pub-menu>
+      <p class="pub-titre">{% if pub.nombre %}Pas encore sur le staging{% else %}Rien en attente{% endif %}</p>
+      <ul class="pub-liste" data-pub-liste>
+        {% for c in pub.changements %}<li>{% if c.page %}<a href="/site/page?route={{ c.page|urlencode }}">{{ c.nom }}</a>{% else %}<strong>{{ c.nom }}</strong>{% endif %}<span>{{ c.quoi }}</span><time>{{ c.heure }}</time></li>
+        {% else %}<li class="pub-vide">Le staging montre la dernière version de vos changements.</li>{% endfor %}
+        {% if pub.autres %}<li class="pub-vide">et {{ pub.autres }} autre{{ 's' if pub.autres > 1 }} : voir l'<a href="/site/historique">historique</a></li>{% endif %}
+      </ul>
+      <div class="pub-infos">
+        <p>{{ icone("globe") }}<span>{% if pub.depuis %}Dernier envoi {{ pub.depuis|depuis }}{% else %}Jamais envoyé{% endif %} · <a href="{{ pub.adresse }}" target="_blank" rel="noopener">{{ pub.adresse.split('//')[-1] }} ↗</a></span></p>
+        {% if ci %}<p data-pub-ci>{% if ci.etat == 'en_cours' %}<span class="pub-roue" aria-hidden="true"></span><span>Reconstruction en cours (2 à 3 min)</span>{% elif ci.etat == 'ok' %}{{ icone("check-circle") }}<span>Dernière reconstruction réussie</span>{% else %}{{ icone("warning-circle") }}<span>Dernière reconstruction en échec : <a href="{{ ci.url }}" target="_blank" rel="noopener">détail ↗</a></span>{% endif %}</p>{% endif %}
+        <div data-pub-erreurs>{% if ctrl and ctrl.ok == false %}<p class="pub-erreur-texte">{{ icone("warning-circle") }}<span>La dernière vérification a trouvé des erreurs : rien n'est parti.</span></p><pre class="erreur-code">{{ ctrl.resume|join("\n") }}</pre>{% endif %}</div>
+      </div>
+      <p class="aide pub-aide">L'envoi vérifie d'abord tout le site (liens, titres, pages). S'il trouve une erreur, rien ne part. Le vrai site n'est jamais touché.</p>
+    </div>
+  </details>
+  <form method="post" action="/site-mise-en-ligne" hx-boost="false" data-pub-form data-occupe="Vérification du site…">
+    <button class="btn {{ 'btn-primaire' if pub.nombre else 'btn-secondaire' }} btn-petit" type="submit" data-pub-bouton title="Vérifier le site puis l'envoyer sur le staging (invisible pour Google)">{{ icone("upload-simple") }}<span>Envoyer sur le staging</span></button>
+  </form>
+</div>
+{% endmacro %}

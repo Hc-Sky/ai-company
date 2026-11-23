@@ -3,6 +3,7 @@
 {% block titre %}{% if page_site %}{{ page_site.titre }}{% elif nouvelle %}{{ 'Nouvel article' if nouvelle.genre == 'article' else 'Nouvelle page' }}{% elif corrections is not none %}Corrections proposées{% else %}Site{% endif %}{% endblock %}
 {% block sous_titre %}{% if page_site %}{{ page_site.type }} · <code>{{ page_site.route }}</code>{% else %}Le site de La Belle Table : ses pages, ses plateaux, son contrôle avant publication.{% endif %}{% endblock %}
 {% block largeur %}large{% endblock %}
+{% block actions %}{% if site %}{% from "_publication.html" import barre_publication %}{{ barre_publication(publication_site()) }}{% endif %}{% endblock %}
 {% block contenu %}
 {% if erreur_site %}<p class="commentaire erreur">{{ icone("warning-circle") }}<span>{{ erreur_site }}</span></p>{% endif %}
 
@@ -127,22 +128,12 @@
 </form>
 
 {# ------------------------------------------------------------------ Vue d'ensemble #}
-{% elif site %}{% set c = site.compte %}{% set m = site.mise_en_ligne %}
+{% elif site %}{% set c = site.compte %}
 <section class="sb-resume">
   <a class="sb-chiffre{% if onglet == 'publiees' %} actif{% endif %}" href="/site?onglet=publiees"><strong>{{ c.en_ligne }}</strong><span>pages publiées</span></a>
   <a class="sb-chiffre{% if c.a_corriger %} sb-alerte{% endif %}{% if onglet == 'a_corriger' %} actif{% endif %}" href="/site?onglet=a_corriger"><strong>{{ c.a_corriger }}</strong><span>à corriger</span></a>
   <a class="sb-chiffre{% if onglet == 'non_publiees' %} actif{% endif %}" href="/site?onglet=non_publiees"><strong>{{ c.retiree + c.en_attente }}</strong><span>non publiées</span></a>
   <a class="sb-chiffre{% if onglet == 'plateaux' %} actif{% endif %}" href="/site?onglet=plateaux"><strong>{{ site.produits|selectattr("en_ligne")|list|length }}</strong><span>plateaux en vente</span></a>
-  <div class="sb-controle carte">
-    <div class="sb-controle-texte">
-      <p class="aide">{% if m %}{% if m.ok %}{{ icone("check-circle") }} Dernier contrôle {{ m.le|depuis }} : aucune erreur.{% else %}{{ icone("warning-circle") }} Dernier contrôle {{ m.le|depuis }} : <strong>erreurs</strong>.{% endif %}{% else %}Pas encore contrôlé.{% endif %}</p>
-      {% set ne = site.non_envoyes %}<p class="aide sb-non-envoyes{% if ne.nombre %} sb-attente{% endif %}" data-non-envoyes role="status">{% if ne.nombre %}{{ icone("warning-circle") }}<span><strong data-non-envoyes-nombre>{{ ne.nombre }}</strong> changement{{ 's' if ne.nombre > 1 }} pas encore envoyé{{ 's' if ne.nombre > 1 }} sur le staging</span>{% elif ne.depuis %}{{ icone("check") }}<span>Staging à jour</span>{% endif %}</p>
-      {% if m and m.ok and m.adresse %}<p class="aide sb-staging">Envoyé sur le staging : <a href="{{ m.adresse }}" target="_blank" rel="noopener">{{ m.adresse.split('//')[-1] }} ↗</a></p>{% endif %}
-    </div>
-    <form method="post" action="/site-mise-en-ligne" hx-boost="false" data-occupe="Contrôle et envoi en cours… (quelques secondes)">
-      <button class="btn btn-secondaire" type="submit" title="Vérifie d'abord le site (liens, titres, pages), puis, si tout est bon, l'envoie sur le site de test (staging, invisible pour Google). Le vrai site n'est jamais touché.">{{ icone("check-circle") }}<span>Envoyer sur le staging</span></button>
-    </form>
-  </div>
 </section>
 <dialog class="confirmation" data-confirmer-masquage aria-labelledby="confirmation-titre">
   <form method="dialog">
@@ -162,7 +153,6 @@
     </div>
   </form>
 </dialog>
-{% if m and not m.ok %}<pre class="erreur-code">{{ m.resume|join("\n") }}</pre>{% endif %}
 
 {% if onglet in ("plateaux",) %}
 {# ---- Plateaux #}

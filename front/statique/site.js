@@ -451,16 +451,76 @@
   // Interrupteur « Publiée / Masquée » de la liste : bascule sur place (sans recharger), avertit avant de masquer une page
   // dont d'autres dépendent, propose « Annuler » quelques secondes, et tient à jour le compte des changements non envoyés.
   const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? "s" : ""}`;
-  function majNonEnvoyes(n) {
-    const zone = document.querySelector("[data-non-envoyes]"); if (!zone) return;
-    zone.classList.toggle("sb-attente", n > 0);
-    zone.innerHTML = n > 0 ? `<svg class="icone" aria-hidden="true"><use href="#i-warning-circle"></use></svg><span><strong>${n}</strong> changement${n > 1 ? "s" : ""} pas encore envoyé${n > 1 ? "s" : ""} sur le staging</span>`
-                           : `<svg class="icone" aria-hidden="true"><use href="#i-check"></use></svg><span>Staging à jour</span>`;
+  // ---- Barre de publication (en-tête du Site) : ce qui attend, l'envoi sur le staging, la reconstruction suivie jusqu'au bout.
+  const icone = nom => `<svg class="icone" aria-hidden="true"><use href="#i-${nom}"></use></svg>`;
+  const echapper = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  function rendrePublication(pub, phase) {
+    const barre = document.querySelector("[data-publication]"); if (!barre || !pub) return;
+    const etat = barre.querySelector("[data-pub-etat]"), liste = barre.querySelector("[data-pub-liste]"), bouton = barre.querySelector("[data-pub-bouton]");
+    const ci = pub.ci || {}, refuse = pub.controle && pub.controle.ok === false;
+    barre.dataset.ci = ci.etat || "";
+    etat.className = "pub-etat " + (pub.nombre ? "pub-attente" : refuse ? "pub-erreur" : "pub-ok");
+    etat.innerHTML = phase ? `<span class="pub-roue" aria-hidden="true"></span><span>${echapper(phase)}</span>`
+      : pub.nombre ? `<span class="pub-point" aria-hidden="true"></span><span>${pub.nombre} changement${pub.nombre > 1 ? "s" : ""} à envoyer</span>`
+      : ci.etat === "en_cours" ? `<span class="pub-roue" aria-hidden="true"></span><span>Staging en reconstruction</span>`
+      : refuse ? `${icone("warning-circle")}<span>Dernier envoi refusé</span>` : `${icone("check")}<span>Staging à jour</span>`;
+    liste.innerHTML = (pub.changements || []).map(c => `<li>${c.page ? `<a href="/site/page?route=${encodeURIComponent(c.page)}">${echapper(c.nom)}</a>` : `<strong>${echapper(c.nom)}</strong>`}<span>${echapper(c.quoi)}</span><time>${echapper(c.heure)}</time></li>`).join("")
+      || `<li class="pub-vide">Le staging montre la dernière version de vos changements.</li>`;
+    if (pub.autres) liste.insertAdjacentHTML("beforeend", `<li class="pub-vide">et ${pub.autres} autre${pub.autres > 1 ? "s" : ""} : voir l'<a href="/site/historique">historique</a></li>`);
+    barre.querySelector(".pub-titre").textContent = pub.nombre ? "Pas encore sur le staging" : "Rien en attente";
+    const erreurs = barre.querySelector("[data-pub-erreurs]");
+    if (erreurs && !phase) erreurs.innerHTML = refuse ? `<p class="pub-erreur-texte">${icone("warning-circle")}<span>La dernière vérification a trouvé des erreurs : rien n'est parti.</span></p><pre class="erreur-code">${echapper((pub.controle.resume || []).join("\n"))}</pre>` : "";
+    bouton.classList.toggle("btn-primaire", pub.nombre > 0); bouton.classList.toggle("btn-secondaire", !pub.nombre);
   }
-  function notifier(texte, annuler) {
+  function majNonEnvoyes() {  // après une bascule : la barre relit l'état (liste nommée comprise)
+    fetch("/site/publication", { credentials: "same-origin" }).then(r => r.ok ? r.json() : null).then(p => rendrePublication(p)).catch(() => {});
+  }
+  let suivi = null;
+  function suivreReconstruction(depuis, annonce) {
+    clearTimeout(suivi); let tours = 0;
+    const tour = async () => {
+      if (++tours > 45) return;  // 6 min au plus
+      const pub = await fetch("/site/publication", { credentials: "same-origin" }).then(r => r.ok ? r.json() : null).catch(() => null);
+      const ci = pub && pub.ci, recent = ci && (!depuis || new Date(ci.le) >= depuis);
+      if (!ci || !recent || ci.etat === "en_cours") { if (pub) rendrePublication(pub, "Reconstruction du staging…"); suivi = setTimeout(tour, 8000); return; }
+      rendrePublication(pub);
+      if (!annonce) return;
+      if (ci.etat === "ok") notifier("En ligne sur le staging.", null, { texte: "Voir ↗", lien: pub.adresse });
+      else notifier("La reconstruction du staging a échoué : le staging garde la version précédente.", null, { texte: "Détail ↗", lien: ci.url });
+    };
+    tour();
+  }
+  document.addEventListener("submit", async e => {
+    const form = e.target.closest && e.target.closest("form[data-pub-form]"); if (!form || !window.fetch) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    const bouton = form.querySelector("button"); if (bouton.getAttribute("aria-busy") === "true") return;
+    const libelle = bouton.querySelector("span"), avant = libelle.textContent, debut = new Date(Date.now() - 5000);
+    bouton.setAttribute("aria-busy", "true"); bouton.classList.add("btn-occupe"); libelle.textContent = "Vérification…";
+    rendrePublication({ nombre: 0, changements: [], ci: {} }, "Vérification du site…");
+    try {
+      const r = await fetch(form.action, { method: "POST", headers: { Accept: "application/json" }, credentials: "same-origin" });
+      const d = await r.json().catch(() => ({ ok: false, erreur: "Réponse illisible." }));
+      if (!d.ok) {
+        if (d.publication) rendrePublication(d.publication); else majNonEnvoyes();
+        const details = document.querySelector(".pub-details"); if (details) details.open = true;
+        notifier(d.erreur || "La vérification a trouvé des erreurs : rien n'est parti."); return;
+      }
+      rendrePublication(d.publication, "Reconstruction du staging…");
+      suivreReconstruction(debut, true);
+    } catch (err) { notifier("Connexion à l'Atelier perdue : réessayez."); majNonEnvoyes(); }
+    finally { bouton.removeAttribute("aria-busy"); bouton.classList.remove("btn-occupe"); libelle.textContent = avant; }
+  }, true);
+  // Page ouverte pendant une reconstruction (envoi depuis une autre page) : on suit sans annoncer.
+  const demarrerSuivi = () => { const b = document.querySelector("[data-publication]"); if (b && b.dataset.ci === "en_cours" && !b.dataset.suivi) { b.dataset.suivi = "1"; suivreReconstruction(null, false); } };
+  document.addEventListener("DOMContentLoaded", demarrerSuivi); document.addEventListener("htmx:afterSettle", demarrerSuivi);
+  // Menu de la barre : se referme au clic ailleurs ou avec Échap.
+  document.addEventListener("click", e => document.querySelectorAll(".pub-details[open]").forEach(d => { if (!d.contains(e.target)) d.open = false; }));
+  document.addEventListener("keydown", e => { if (e.key === "Escape") document.querySelectorAll(".pub-details[open]").forEach(d => { d.open = false; }); });
+  function notifier(texte, annuler, lien) {
     document.querySelectorAll(".toast[data-bascule-toast]").forEach(t => t.remove());
     const t = document.createElement("div"); t.className = "toast"; t.dataset.basculeToast = "1"; t.setAttribute("role", "status");
     const s = document.createElement("span"); s.textContent = texte; t.append(s);
+    if (lien) { const a = document.createElement("a"); a.className = "btn btn-secondaire btn-petit"; a.href = lien.lien; a.target = "_blank"; a.rel = "noopener"; a.textContent = lien.texte; t.append(a); }
     if (annuler) { const b = document.createElement("button"); b.type = "button"; b.className = "btn btn-secondaire btn-petit"; b.textContent = "Annuler"; b.onclick = () => { t.remove(); annuler(); }; t.append(b); }
     const barre = document.createElement("span"); barre.className = "toast-barre"; barre.style.setProperty("--duree", "6s"); barre.append(document.createElement("i")); t.append(barre);
     document.body.append(t); setTimeout(() => t.remove(), 6000);
@@ -498,7 +558,7 @@
       bouton.setAttribute("aria-checked", d.etat === "en_ligne" ? "true" : "false");
       bouton.title = d.etat === "en_ligne" ? "Masquer la page du site" : "Publier la page";
       bouton.querySelector("span:last-child").textContent = d.libelle;
-      majNonEnvoyes(d.non_envoyes);
+      majNonEnvoyes();
       notifier(`${titre} : ${d.etat === "en_ligne" ? "publiée" : "masquée"}. À envoyer sur le staging quand vous êtes prêt.`, () => basculer(form, true));
     } catch (e) { notifier("Connexion à l'Atelier perdue : réessayez."); }
     finally { bouton.removeAttribute("aria-busy"); }

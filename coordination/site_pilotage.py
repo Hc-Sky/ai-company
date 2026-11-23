@@ -310,20 +310,78 @@ def enregistrer_produit(pid, champs, chemin=None):
     return reconstruire(chemin)
 
 
-def non_envoyes(chemin=None):
-    """Changements du site (décisions) faits depuis le dernier envoi réussi sur le staging : {nombre, depuis}."""
+HORS_SITE = ('recherche', 'consigne')  # décisions qui ne changent pas le site publié
+
+
+def _dernier_envoi():
     try:
-        depuis = json.loads(ENVOI.read_text())['le']
-    except (OSError, ValueError, KeyError):
-        depuis = None
+        return json.loads(ENVOI.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def _en_attente(chemin=None):
+    """Les décisions faites depuis le dernier envoi réussi, la plus récente par champ : [(genre, cle, apres, le)]."""
+    depuis = _dernier_envoi().get('le')
     # L'historique est daté à l'heure locale (déclencheurs SQLite) ; l'envoi, en UTC.
     seuil = datetime.fromisoformat(depuis).astimezone().strftime('%Y-%m-%dT%H:%M:%S') if depuis else ''
     with cerveau.connecter(chemin or cerveau.BASE) as db:
         try:
-            n = db.execute("SELECT count(DISTINCT genre || '|' || cle) FROM decision_historique WHERE le > ? AND genre NOT IN ('recherche', 'consigne')", (seuil,)).fetchone()[0]
+            lignes = db.execute(f"SELECT genre, cle, apres, le FROM decision_historique WHERE le > ? AND genre NOT IN ({','.join('?' * len(HORS_SITE))}) "
+                                'ORDER BY le DESC, id DESC', (seuil, *HORS_SITE)).fetchall()
         except Exception:  # base sans historique (jeux d'essai anciens)
-            n = 0
-    return {'nombre': n, 'depuis': depuis}
+            lignes = []
+    vus, liste = set(), []
+    for genre, cle_, apres, le in lignes:
+        if (genre, cle_) not in vus:
+            vus.add((genre, cle_));liste.append((genre, cle_, apres, le))
+    return depuis, liste
+
+
+def non_envoyes(chemin=None):
+    """Changements du site (décisions) faits depuis le dernier envoi réussi sur le staging : {nombre, depuis}."""
+    depuis, liste = _en_attente(chemin)
+    return {'nombre': len(liste), 'depuis': depuis}
+
+
+_CI = {'le': 0.0, 'valeur': None}
+
+
+def ci_staging(executer=subprocess.run, cache=8):
+    """La dernière reconstruction du staging (CI du site sur master) : {etat: en_cours|ok|echec, le, url} ; None si GitHub ne répond pas."""
+    import time
+    if time.time() - _CI['le'] < cache:
+        return _CI['valeur']
+    try:
+        r = executer(['gh', 'run', 'list', '-R', DEPOT_SITE, '--workflow', 'ci-cd.yml', '--branch', 'master', '--limit', '1',
+                      '--json', 'status,conclusion,createdAt,url'], capture_output=True, text=True, timeout=20)
+        run = (json.loads(r.stdout) or [None])[0] if r.returncode == 0 else None
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        run = None
+    valeur = {'etat': 'en_cours' if run['status'] != 'completed' else ('ok' if run['conclusion'] == 'success' else 'echec'),
+              'le': run['createdAt'], 'url': run['url']} if run else None
+    _CI.update(le=time.time(), valeur=valeur)
+    return valeur
+
+
+def publication(chemin=None, avec_ci=True):
+    """La barre de publication du Site : changements en attente (nommés), dernier envoi, dernier contrôle, reconstruction."""
+    from coordination import historique_site as h
+    depuis, liste = _en_attente(chemin)
+    with cerveau.connecter(chemin or cerveau.BASE) as db:
+        noms = h._noms(db)
+    changements = []
+    for genre, cle_, apres, le in liste[:12]:
+        if genre == 'publication':
+            quoi = h.PUBLICATION.get(h._json(apres), 'Publication')
+        else:
+            quoi = h.CHAMPS.get(genre, genre) + (' (retiré)' if apres is None else '')
+        changements.append({'nom': noms.get(cle_, cle_), 'quoi': quoi, 'heure': le[11:16], 'page': cle_ if cle_.startswith('/') else None})
+    controle = derniere_mise_en_ligne() or {}
+    return {'nombre': len(liste), 'changements': changements, 'autres': max(0, len(liste) - len(changements)), 'depuis': depuis,
+            'adresse': _dernier_envoi().get('adresse') or STAGING,
+            'controle': {'ok': controle.get('ok'), 'le': controle.get('le'), 'resume': controle.get('resume') or []} if controle else None,
+            'ci': ci_staging() if avec_ci else None}
 
 
 def impact(route, toutes=None, chemin=None):
