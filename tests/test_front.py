@@ -367,7 +367,7 @@ class SiteFrontTests(unittest.TestCase):
         vue={'groupes':[('plateaux',[{'route':'/plateaux-aperitifs/','titre':'Plateaux <b>','gabarit':'PillarPage','etat':'en_ligne','textes_complets':True,'balises_completes':True}])],
              'fusionnees':[],'compte':{'en_ligne':1,'retiree':0,'fusionnee':0,'en_attente':0,'a_corriger':0,'par_type':{'contenu':0,'coherence':0,'seo':0,'visuel':0}},'a_ecrire':0,'produits':[],'mise_en_ligne':None}
         with patch.object(site_pilotage,'vue',return_value=vue):
-            page=self.client.get('/site');self.assertEqual(page.status_code,200);self.assertIn('Plateaux &lt;b&gt;',page.text);self.assertIn('Contrôler et envoyer sur le staging',page.text)
+            page=self.client.get('/site');self.assertEqual(page.status_code,200);self.assertIn('Plateaux &lt;b&gt;',page.text);self.assertIn('Envoyer sur le staging',page.text)
         with patch.object(site_pilotage,'retirer') as retirer:
             rep=self.post('/site/retirer',route='/plateaux-aperitifs/');self.assertEqual(rep.status_code,303);retirer.assert_called_once_with('/plateaux-aperitifs/')
         with patch.object(site_pilotage,'vue',return_value=vue):
