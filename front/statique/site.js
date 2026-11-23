@@ -393,6 +393,44 @@
       if (c.produit) return ouvrirProduit(c.produit);
       ouvrir(c.cle, c.index);
     };
+    // ---- « Demander à Nina » : une proposition remplit les champs (et la page) ; l'utilisateur relit puis enregistre.
+    const ninaVue = panneau.querySelector("[data-nina]");
+    if (ninaVue) {
+      const lancer = ninaVue.querySelector("[data-nina-lancer]"), etat = ninaVue.querySelector("[data-nina-etat]"), resultat = ninaVue.querySelector("[data-nina-resultat]");
+      const dire = t => { etat.textContent = t; etat.hidden = !t; };
+      lancer.addEventListener("click", async () => {
+        if (lancer.dataset.occupe) return;
+        const corps = new URLSearchParams();
+        corps.set("route", form.querySelector("input[name=route]").value);
+        corps.set("portee", (ninaVue.querySelector("input[name=_nina_portee]:checked") || {}).value || "vides");
+        corps.set("demande", ninaVue.querySelector("textarea[name=_nina_demande]").value);
+        if (valeurs.chapo) corps.set("chapo", valeurs.chapo.value);
+        Object.keys(valeurs).filter(k => k.startsWith("texte:")).forEach(k => { corps.append("bloc", k.slice(6)); corps.append("texte", valeurs[k].value); });
+        if (valeurs.faq) corps.set("faq", valeurs.faq.value);
+        lancer.dataset.occupe = "1"; lancer.setAttribute("aria-busy", "true"); lancer.classList.add("btn-occupe"); resultat.hidden = true;
+        dire("Nina rédige… (30 secondes à 2 minutes)");
+        try {
+          const r = await fetch("/site/page/nina", { method: "POST", body: corps, credentials: "same-origin" });
+          const d = await r.json().catch(() => ({ erreur: "Réponse illisible." }));
+          if (!r.ok) { dire(d.erreur || "Nina n'a pas pu répondre."); return; }
+          const noms = [];
+          for (const k of d.remplis || []) {
+            if (k === "chapo" && valeurs.chapo) { changer("chapo", d.chapo); noms.push("l'introduction"); }
+            else if (k === "faq" && valeurs.faq) { changer("faq", ecrireFaq(d.faq.map(x => ({ q: x.question, r: x.reponse })))); noms.push(`${d.faq.length} questions`); }
+            else if (valeurs["texte:" + k]) { changer("texte:" + k, (d.textes.find(t => t.titre === k) || {}).texte || ""); noms.push(`« ${k} »`); }
+          }
+          dire(noms.length ? `Nina a écrit ${noms.join(", ")}. Relisez dans la page (cliquez sur un texte pour le corriger), puis « Enregistrer ». « Annuler » remet tout comme avant.` : "Nina n'a rien rendu de nouveau.");
+          resultat.replaceChildren();
+          if (d.pourquoi) resultat.append(el("p", { class: "aide" }, "Son explication : " + d.pourquoi));
+          if ((d.controles || []).length) {
+            resultat.append(el("p", { class: "ep-titre" }, "À vérifier avant d'enregistrer"));
+            const ul = el("ul", { class: "aide" }); d.controles.forEach(c => ul.append(el("li", null, c))); resultat.append(ul);
+          }
+          resultat.hidden = !resultat.childElementCount;
+        } catch (e) { dire("Connexion à l'Atelier perdue : réessayez."); }
+        finally { delete lancer.dataset.occupe; lancer.removeAttribute("aria-busy"); lancer.classList.remove("btn-occupe"); }
+      });
+    }
     function demarrer() {
       if (pret) return; pret = true;
       const attente = form.querySelector("[data-apercu-attente]"); if (attente) attente.hidden = true;

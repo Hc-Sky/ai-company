@@ -121,6 +121,37 @@ class ContenusTests(unittest.TestCase):
         self.assertIsNone(cs.A_VERIFIER.search('Livré dans vos locaux, au bureau.'))
         self.assertIsNotNone(cs.A_VERIFIER.search('Des produits locaux de saison.'))
 
+    def test_editeur_blocs_vides_seulement(self):
+        actuel = {'chapo': 'Mon introduction déjà écrite.', 'textes': [{'titre': 'En détail', 'texte': ''}], 'faq': []}
+        r = cs.proposer_page(SOUS_PAGE, 'Un ton plus chaleureux', 'vides', actuel, self.faux([bonne_sous_page()]))
+        self.assertEqual(r['chapo'], 'Mon introduction déjà écrite.')  # déjà écrit : jamais remplacé
+        self.assertEqual(r['remplis'], ['En détail', 'faq'])
+        self.assertTrue(r['textes'][0]['texte'].startswith('Une planche charcuterie apéro'))
+        self.assertIn('Un ton plus chaleureux', self.consignes[0]);self.assertIn('"portee": "vides"', self.consignes[0])
+        self.assertIn('Questions et réponses : uniquement des faits validés', self.consignes[0])  # mêmes règles de vérité
+        with cs.connecter() as db:
+            lot = db.execute("SELECT * FROM contenu_lot WHERE id LIKE 'editeur-%'").fetchone()
+        self.assertEqual((lot['statut'], json.loads(lot['routes'])), ('fait', [SOUS_PAGE]))  # compté dans l'usage
+        with cs.connecter() as db:
+            self.assertIsNone(db.execute('SELECT 1 FROM contenu_page WHERE route=?', (SOUS_PAGE,)).fetchone())  # rien d'écrit
+
+    def test_editeur_toute_la_page_et_controles(self):
+        mauvaise = {**bonne_sous_page(), 'chapo': 'Plateaux bio à 25 €.'}
+        r = cs.proposer_page(SOUS_PAGE, '', 'tout', {'chapo': 'Ancienne.', 'textes': [], 'faq': []}, self.faux([mauvaise]))
+        self.assertEqual(r['chapo'], 'Plateaux bio à 25 €.');self.assertIn('chapo', r['remplis'])
+        self.assertTrue(any('promesse à vérifier' in c for c in r['controles']))
+
+    def test_editeur_refus_lisibles(self):
+        plein = {'chapo': 'Écrit.', 'textes': [{'titre': 'En détail', 'texte': 'Écrit.'}], 'faq': [{'question': 'Q ?', 'reponse': 'R.'}]}
+        with self.assertRaisesRegex(ValueError, 'déjà écrits'):
+            cs.proposer_page(SOUS_PAGE, '', 'vides', plein, self.faux([]))
+        with self.assertRaisesRegex(ValueError, 'ne rédige pas'):
+            cs.proposer_page('/cgv/', '', 'vides', None, self.faux([]))
+        with self.assertRaises(ValueError):
+            cs.proposer_page(SOUS_PAGE, '', 'vides', None, self.faux([]))  # aucune proposition rendue
+        with cs.connecter() as db:
+            self.assertEqual(db.execute("SELECT statut FROM contenu_lot WHERE id LIKE 'editeur-%'").fetchone()[0], 'echec')
+
     def test_lire_faq(self):
         self.assertEqual(cs.lire_faq('Q : Livrez-vous ?\nR : Oui, de Monaco à Saint-Tropez.\n\nQ: Et la nuit ?\nR: 24 h/24.\nQ : orpheline'),
                          [{'question': 'Livrez-vous ?', 'reponse': 'Oui, de Monaco à Saint-Tropez.'}, {'question': 'Et la nuit ?', 'reponse': '24 h/24.'}])
