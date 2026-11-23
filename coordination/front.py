@@ -85,10 +85,22 @@ def surligner(texte,mot):
 templates.env.filters['surligner']=surligner
 
 
-def publication_site():
-    """Barre de publication du Site (en-tête de ses pages) ; vide plutôt qu'une page en erreur."""
+def prechauffer_apercu():
+    """Après un changement du site, construit l'aperçu en arrière-plan (environ 4 s) : l'éditeur l'ouvre ensuite sans attendre."""
+    import threading
+    def travail():
+        try:
+            from coordination import apercu_site,plan_site
+            apercu_site.assurer_plan(apercu_site.cle_plan('actuel',plan_site.export()))
+        except Exception:pass  # l'éditeur le construira à l'ouverture, comme avant
+    threading.Thread(target=travail,daemon=True).start()
+
+
+def publication_site(attendre=False):
+    """Barre de publication du Site (en-tête de ses pages) ; vide plutôt qu'une page en erreur. Le rendu d'une page n'attend
+    jamais GitHub : l'état de la reconstruction est relu en arrière-plan (la barre le relit seule pendant un envoi)."""
     from coordination import site_pilotage
-    try:return site_pilotage.publication()
+    try:return site_pilotage.publication(attendre=attendre)
     except Exception:return {'nombre':0,'changements':[],'autres':0,'depuis':None,'adresse':site_pilotage.STAGING,'controle':None,'ci':None}
 
 
@@ -849,6 +861,7 @@ async def enregistrer_page_site(request:Request):
     ici=('/site/page/formulaire?' if un(valeurs,'_formulaire') else '/site/page?')+urlencode({'route':route})
     try:await run_in_threadpool(site_pilotage.enregistrer_page,route,donnees)
     except (OSError,ValueError) as exc:return retour(ici,erreur=str(exc)[:300])
+    prechauffer_apercu()
     return retour(ici,info='Enregistré. Le site local est à jour.')
 
 
@@ -862,6 +875,7 @@ async def action_page_site(request:Request,action:str):
     except (OSError,ValueError) as exc:
         if en_place:return JSONResponse({'erreur':str(exc)[:300]},status_code=400)
         return retour('/site',erreur=str(exc)[:300])
+    prechauffer_apercu()
     if en_place:return JSONResponse(await run_in_threadpool(site_pilotage.etat_page,route),headers={'Cache-Control':'no-store'})
     message={'publier':'Page publiée','retirer':'Page masquée','rouvrir':'Page rouverte'}[action]
     return retour(un(valeurs,'retour') if un(valeurs,'retour').startswith('/site') else '/site',info=f'{message} : {route}.')
@@ -887,7 +901,7 @@ async def mettre_en_ligne_site(request:Request):
         texte='Envoi impossible : '+type(exc).__name__+' : '+str(exc)[:250]
         return JSONResponse({'ok':False,'erreur':texte},status_code=500) if en_place else retour('/site',erreur=texte)
     if en_place:
-        r['publication']=await run_in_threadpool(publication_site);return JSONResponse(r,headers={'Cache-Control':'no-store'})
+        r['publication']=await run_in_threadpool(publication_site,True);return JSONResponse(r,headers={'Cache-Control':'no-store'})
     if r['ok']:return retour('/site',info=f"Site vérifié ({r['pages']} pages publiées, aucune erreur) et envoyé : le staging se reconstruit (2 à 3 min).")
     return retour('/site',erreur='La vérification a trouvé des erreurs : rien n’est parti (détail dans « Staging »).')
 
@@ -895,7 +909,7 @@ async def mettre_en_ligne_site(request:Request):
 @router.get('/site/publication',dependencies=[Depends(garde_lecture)])
 async def etat_publication_site():
     """État de la barre de publication, relu pendant la reconstruction du staging."""
-    return JSONResponse(await run_in_threadpool(publication_site),headers={'Cache-Control':'no-store'})
+    return JSONResponse(await run_in_threadpool(publication_site,True),headers={'Cache-Control':'no-store'})
 
 
 @router.get('/agence')

@@ -29,7 +29,7 @@ class FrontTests(unittest.TestCase):
         tmp=TemporaryDirectory();self.addCleanup(tmp.cleanup)
         for guard in [patch.object(m,'JOBS',Path(tmp.name)/'jobs'),patch.object(m,'maintenance',return_value=False),patch.object(m,'config',return_value=CFG),patch.object(p,'snapshot',return_value=SNAP),patch.object(p,'detail',return_value=DETAIL),patch.object(l,'start_suggestions'),
                       patch.object(quota_codex,'actuel',return_value=QUOTA),patch.object(cerveau,'BASE',Path(tmp.name)/'cerveau.sqlite'),
-                      patch('coordination.site_pilotage.ci_staging',return_value=None),patch('coordination.site_pilotage.ENVOI',Path(tmp.name)/'envoi.json'),
+                      patch('coordination.site_pilotage.ci_staging',return_value=None),patch.object(f,'prechauffer_apercu'),patch('coordination.site_pilotage.ENVOI',Path(tmp.name)/'envoi.json'),
                       patch('coordination.site_pilotage.JOURNAL',Path(tmp.name)/'journal.json')]:  # jamais la vraie base de Nina ni GitHub
             guard.start();self.addCleanup(guard.stop)
         self.db=Path(tmp.name)/'lessons.sqlite'
