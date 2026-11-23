@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icone %}
+{# La bascule : ce qui reste avant de remplacer l'ancien site, les gestes du jour J, puis le suivi (coordination/bascule.py). #}
+{% block titre %}Bascule{% endblock %}
+{% block sous_titre %}Remplacer l'ancien site (www.labelle-table.com) par le nouveau : ce qui reste, le jour J, puis le suivi.{% endblock %}
+{% block largeur %}large{% endblock %}
+{% block contenu %}
+{% if erreur_bascule %}<p class="commentaire erreur">{{ icone("warning-circle") }}<span>{{ erreur_bascule }}</span></p>{% else %}
+{% set b = bascule %}{% set faits = b.avant|selectattr("etat", "equalto", "ok")|list|length %}
+<section class="carte bs-tete">
+  <div>
+    <p class="bs-etape">{% if b.bascule_faite %}Bascule faite{% elif b.pret %}Prêt pour le jour J{% else %}Avant la bascule{% endif %}</p>
+    <h2 class="bs-titre">{% if b.bascule_faite %}Le nouveau site est en ligne : suivi des anciennes adresses ci-dessous.{% elif b.pret %}Tout est prêt : la bascule peut se faire quand vous le décidez.{% else %}{{ b.restants }} chose{{ 's' if b.restants > 1 }} à régler avant de remplacer l'ancien site{% endif %}</h2>
+  </div>
+  <div class="bs-progres" role="img" aria-label="{{ faits }} sur {{ b.avant|length }} prêts"><span style="width: {{ (100 * faits / b.avant|length)|round|int }}%"></span></div>
+  <p class="aide">{{ faits }} sur {{ b.avant|length }} prêts. Le vrai site n'est changé qu'avec votre feu vert, le jour J.</p>
+</section>
+
+<section class="carte bloc">
+  <h2 class="site-titre">1. Avant la bascule</h2>
+  <ul class="bs-liste">
+    {% for p in b.avant %}
+    <li class="bs-point bs-{{ p.etat }}">
+      <span class="bs-icone" aria-hidden="true">{% if p.etat == 'ok' %}{{ icone("check") }}{% elif p.etat == 'attente' %}{{ icone("clock-counter-clockwise") }}{% elif p.etat == 'inconnu' %}{{ icone("info") }}{% else %}{{ icone("warning-circle") }}{% endif %}</span>
+      <div class="bs-texte"><strong>{{ p.titre }}</strong><span class="aide">{{ p.detail }}</span></div>
+      <span class="bs-qui">{% if p.etat != 'ok' %}{{ p.qui }}{% endif %}</span>
+      {% if p.lien and p.etat != 'ok' %}<a class="btn btn-secondaire btn-petit" href="{{ p.lien }}"{% if p.lien.startswith('http') %} target="_blank" rel="noopener"{% endif %}>Y aller</a>{% else %}<span></span>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+
+<section class="carte bloc">
+  <h2 class="site-titre">2. Le jour J</h2>
+  <p class="aide">Ces gestes ne se font qu'avec votre feu vert. L'ancien site reste dans son projet Cloudflare : en cas de souci, on y revient en rattachant de nouveau le domaine.</p>
+  <ol class="bs-jour">{% for g in b.jour_j %}<li>{{ g }}</li>{% endfor %}</ol>
+</section>
+
+<section class="carte bloc" id="redirections">
+  <h2 class="site-titre">3. Après : les anciennes adresses</h2>
+  <p class="aide">{% if b.bascule_faite %}Vérifié sur {{ b.domaine }} : chaque ancienne adresse doit mener à sa nouvelle page (redirection 301), pour garder la place gagnée dans Google.{% else %}À vérifier dès la bascule : chaque ancienne adresse de {{ b.domaine }} doit mener à sa nouvelle page (redirection 301). Ces redirections sont déjà dans le nouveau site et contrôlées à chaque envoi.{% endif %}</p>
+  <table class="bs-redir">
+    <thead><tr><th>Ancienne adresse</th><th>Nouvelle page</th><th>Sur le vrai site</th></tr></thead>
+    <tbody>{% for r in b.redirections %}<tr><td><code>{{ r.ancienne }}</code></td><td><a href="/site/page?route={{ r.nouvelle|urlencode }}"><code>{{ r.nouvelle }}</code></a></td>
+      <td>{% if r.ok is none %}<span class="aide">après la bascule</span>{% elif r.ok %}<span class="statut statut-valide">301 vers la bonne page</span>{% else %}<span class="statut statut-refuse">à corriger</span>{% endif %}</td></tr>{% endfor %}</tbody>
+  </table>
+  {% if b.a_decider %}<p class="commentaire">{{ icone("warning-circle") }}<span>{{ b.a_decider|length }} ancienne(s) adresse(s) sans destination décidée : {{ b.a_decider|map(attribute="ancienne")|join(", ") }}.</span></p>{% endif %}
+</section>
+{% endif %}
+{% endblock %}

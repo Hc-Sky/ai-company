@@ -2448,3 +2448,30 @@ body.carte-plein-ecran { overflow: hidden; }
 .ep-plan-alerte span { flex: 1; }
 .ep-plan-alerte .icone { width: 15px; height: 15px; }
 @media (max-width: 1100px) { .ep-page { height: 70vh; } .ep-panneau { height: auto; min-height: 0; } }
+
+/* --- Bascule : avant (liste de contrôle), jour J, après (anciennes adresses) --- */
+.bs-tete { display: grid; gap: 10px; padding: 20px 22px; margin-bottom: 16px; }
+.bs-etape { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--texte-doux); }
+.bs-titre { margin: 2px 0 0; font-size: 19px; font-weight: 650; letter-spacing: -.01em; }
+.bs-progres { height: 6px; border-radius: 999px; background: var(--surface-douce); overflow: hidden; }
+.bs-progres span { display: block; height: 100%; border-radius: inherit; background: var(--succes); transition: width .3s; }
+.bs-tete .aide { margin: 0; }
+.bloc + .bloc { margin-top: 16px; }
+.bs-liste { list-style: none; margin: 12px 0 0; padding: 0; display: grid; }
+.bs-point { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 12px 4px; border-top: 1px solid var(--bordure); }
+.bs-point:first-child { border-top: 0; }
+.bs-icone { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; }
+.bs-icone .icone { width: 15px; height: 15px; }
+.bs-ok .bs-icone { background: var(--succes-doux); color: var(--succes); }
+.bs-a_faire .bs-icone { background: var(--attente-doux); color: var(--attente); }
+.bs-attente .bs-icone, .bs-inconnu .bs-icone { background: var(--surface-douce); color: var(--texte-doux); }
+.bs-texte { display: grid; gap: 2px; min-width: 0; }
+.bs-texte strong { font-weight: 600; font-size: 14.5px; }
+.bs-ok .bs-texte strong { color: var(--texte-doux); font-weight: 500; }
+.bs-texte .aide { margin: 0; }
+.bs-qui { font-size: 12px; color: var(--texte-doux); white-space: nowrap; }
+.bs-jour { margin: 10px 0 0; padding-left: 22px; display: grid; gap: 8px; font-size: 14px; }
+.bs-redir { width: 100%; margin-top: 12px; border-collapse: collapse; font-size: 13.5px; }
+.bs-redir th { text-align: left; font-size: 12px; font-weight: 600; color: var(--texte-doux); padding: 6px 8px; border-bottom: 1px solid var(--bordure); }
+.bs-redir td { padding: 8px; border-bottom: 1px solid var(--bordure); }
+@media (max-width: 720px) { .bs-point { grid-template-columns: 28px minmax(0, 1fr); } .bs-qui, .bs-point > .btn, .bs-point > span:last-child { grid-column: 2; justify-self: start; } }

@@ -39,7 +39,7 @@
       {# Par usage : l'action principale et ce qui attend une décision ; le site (ce qu'on modifie) ; le SEO (ce qu'on mesure et
          ce que fait l'agence) ; l'équipe IA (agents et production). Le moins fréquent est dans Réglages. #}
       {% set ici = request.url.path %}{% set onglet_site = request.query_params.get('onglet', '') %}
-      {% set rubrique_site = 'ancien' if ici.startswith('/site/ancien-site') else 'editeur' if ici.startswith('/site/page') else ('historique' if ici.startswith('/site/historique') else ('plateaux' if ici == '/site' and onglet_site == 'plateaux' else ('pages' if ici.startswith('/site') else ''))) %}
+      {% set rubrique_site = 'bascule' if ici.startswith('/site/bascule') else 'editeur' if ici.startswith('/site/page') else ('historique' if ici.startswith('/site/historique') else ('plateaux' if ici == '/site' and onglet_site == 'plateaux' else ('pages' if ici.startswith('/site') else ''))) %}
       {{ lien_nav("/demande", "plus", "Demander", actif, classe="nav-principal") }}
       {{ lien_nav("/", "house", "Accueil", actif) }}
       {{ lien_nav("/a-valider", "tray", "À valider", actif, bandeau.nb_a_valider) }}
@@ -49,7 +49,7 @@
       {{ lien_nav("/site", "browser", "Pages", "/site" if rubrique_site == 'pages' else '') }}
       {{ lien_nav("/site?onglet=plateaux", "squares-four", "Plateaux", "/site?onglet=plateaux" if rubrique_site == 'plateaux' else '') }}
       {{ lien_nav("/site/historique", "clock-counter-clockwise", "Historique", "/site/historique" if rubrique_site == 'historique' else '') }}
-      {{ lien_nav("/site/ancien-site", "globe", "Ancien site", "/site/ancien-site" if rubrique_site == 'ancien' else '') }}
+      {{ lien_nav("/site/bascule", "globe", "Bascule", "/site/bascule" if rubrique_site == 'bascule' else '') }}
 
       <p class="nav-titre">SEO</p>
       {{ lien_nav("/statistiques", "chart-bar", "Statistiques", actif) }}

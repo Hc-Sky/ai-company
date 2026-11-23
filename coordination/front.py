@@ -510,7 +510,7 @@ def _lundi(valeur):
 # Les vues du cerveau, rangées là où elles servent (demande de l'utilisateur du 17 novembre 2026) : le Cerveau SEO montre
 # l'architecture ; la production de Nina va dans l'Agence SEO ; l'ancien site dans « Site » ; le technique dans Réglages.
 ADRESSES_VUE={'graphe':'/cerveau','reseau':'/cerveau?vue=reseau','redaction':'/agence/redaction','contenus':'/agence/contenus',
-              'site':'/site/ancien-site','controles':'/reglages/cerveau','vecteurs':'/reglages/cerveau?vue=vecteurs','evaluation':'/reglages/cerveau?vue=evaluation'}
+              'site':'/site/bascule','controles':'/reglages/cerveau','vecteurs':'/reglages/cerveau?vue=vecteurs','evaluation':'/reglages/cerveau?vue=evaluation'}
 ESPACES={
     'cerveau':{'titre':'Cerveau SEO','sous_titre':"L'architecture du site à construire : ses pages, leurs liens et leurs mots-clés.",'actif':'/cerveau',
                'onglets':[('graphe','Arborescence','/cerveau'),('reseau','Réseau','/cerveau?vue=reseau')]},
@@ -573,8 +573,17 @@ def page_agence_redaction(request:Request):return vue_cerveau(request,'redaction
 def page_agence_contenus(request:Request):return vue_cerveau(request,'contenus')
 
 
+@router.get('/site/bascule')
+async def page_bascule(request:Request):
+    """Remplacer l'ancien site par le nouveau : ce qui reste, le jour J, le suivi (coordination/bascule.py)."""
+    from coordination import bascule
+    try:etat,erreur=await run_in_threadpool(bascule.etat),None
+    except Exception as exc:etat,erreur=None,type(exc).__name__+' : '+str(exc)[:200]
+    return rendre(request,'bascule.html','/site/bascule',bascule=etat,erreur_bascule=erreur)
+
+
 @router.get('/site/ancien-site')
-def page_ancien_site(request:Request):return vue_cerveau(request,'site')
+def page_ancien_site(request:Request):return RedirectResponse('/site/bascule',status_code=303)  # devenue « Bascule » le 23 novembre 2026
 
 
 @router.get('/reglages/cerveau')
