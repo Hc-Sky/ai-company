@@ -2394,3 +2394,23 @@ body.carte-plein-ecran { overflow: hidden; }
 .pub-aide { margin: 0; font-size: 12.5px; }
 @media (prefers-reduced-motion: reduce) { .pub-roue { animation-duration: 2.4s; } .pub-menu { animation: none; } }
 @media (max-width: 720px) { .pub-etat span:not(.pub-point):not(.pub-roue) { display: none; } }
+
+/* --- Éditeur de page : barre d'une ligne, affichage sur l'aperçu, panneau au repos --- */
+.ep-aller { width: 170px; }
+.btn-carre { width: 32px; padding: 0; justify-content: center; }
+.ep-alertes-bouton { gap: 6px; }
+.ep-page .ep-largeur { position: absolute; z-index: 3; top: 10px; right: 10px; padding: 3px; background: var(--verre); backdrop-filter: blur(8px);
+  border: 1px solid var(--bordure); border-radius: 999px; box-shadow: var(--ombre); }
+.ep-largeur .segment span { display: grid; place-items: center; width: 30px; height: 26px; padding: 0; }
+.ep-largeur .icone { width: 16px; height: 16px; }
+.ep-google { display: grid; gap: 3px; width: 100%; padding: 12px 14px; text-align: left; font: inherit; color: inherit; cursor: pointer;
+  background: var(--surface-douce); border: 1px solid var(--bordure); border-radius: var(--rayon); transition: border-color var(--transition); }
+.ep-google:hover { border-color: var(--bordure-forte); }
+.ep-google-tete { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--texte-doux); }
+.ep-google-tete .icone { width: 13px; height: 13px; }
+.ep-google .sb-google-titre, .ep-google .sb-google-desc { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; }
+.ep-google .sb-google-titre { -webkit-line-clamp: 1; }
+.ep-google .sb-google-desc { -webkit-line-clamp: 2; }
+.ep-aide-repliee summary { cursor: pointer; font-size: 13px; color: var(--texte-doux); }
+.ep-aide-repliee[open] { display: grid; gap: 8px; }
+.ep-google .sb-google-titre { font-size: 16px; }

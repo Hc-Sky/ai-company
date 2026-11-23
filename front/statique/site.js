@@ -257,6 +257,8 @@
       const n = Object.keys(valeurs).filter(k => valeurs[k].value !== initial[k]).length;
       const nb = form.querySelector("[data-nombre]"); nb.textContent = n ? ` (${n})` : "";
       form.querySelector("[data-annuler]").hidden = !n;
+      const envoi = document.querySelector("[data-pub-bouton]");
+      if (envoi) { envoi.disabled = n > 0; envoi.title = n > 0 ? "Enregistrez d'abord : seules les versions enregistrées partent sur le staging." : "Vérifier le site puis l'envoyer sur le staging (invisible pour Google)"; }
     };
 
     // ---- Le panneau
@@ -545,24 +547,31 @@
       d.showModal();
     });
   }
-  async function basculer(form, sansAvertir) {
-    const bouton = form.querySelector("button"); if (bouton.getAttribute("aria-busy") === "true") return;
-    const action = form.action.split("/").pop(), titre = form.dataset.titre || "cette page";
-    if (action === "retirer" && !sansAvertir && !(await confirmerMasquage(form, titre))) return;
+  // La cible est le formulaire d'une ligne de la liste, ou le bouton de l'éditeur (dans le formulaire de la page).
+  const cible = c => c.tagName === "FORM" ? { action: c.action.split("/").pop(), route: c.querySelector("input[name=route]").value, bouton: c.querySelector("button") }
+                                          : { action: c.dataset.action, route: c.dataset.route, bouton: c };
+  async function basculer(el, sansAvertir) {
+    const { action, route, bouton } = cible(el), titre = el.dataset.titre || "cette page";
+    if (bouton.getAttribute("aria-busy") === "true") return;
+    if (action === "retirer" && !sansAvertir && !(await confirmerMasquage(el, titre))) return;
     bouton.setAttribute("aria-busy", "true");
     try {
-      const r = await fetch(form.action, { method: "POST", body: new URLSearchParams(new FormData(form)), headers: { Accept: "application/json" }, credentials: "same-origin" });
+      const r = await fetch("/site/" + action, { method: "POST", body: new URLSearchParams({ route }), headers: { Accept: "application/json" }, credentials: "same-origin" });
       const d = await r.json().catch(() => ({ erreur: "Réponse illisible." }));
       if (!r.ok) { notifier(d.erreur || "La page n'a pas pu changer d'état."); return; }
-      form.action = "/site/" + d.action;
+      if (el.tagName === "FORM") el.action = "/site/" + d.action; else el.dataset.action = d.action;
       bouton.setAttribute("aria-checked", d.etat === "en_ligne" ? "true" : "false");
       bouton.title = d.etat === "en_ligne" ? "Masquer la page du site" : "Publier la page";
       bouton.querySelector("span:last-child").textContent = d.libelle;
       majNonEnvoyes();
-      notifier(`${titre} : ${d.etat === "en_ligne" ? "publiée" : "masquée"}. À envoyer sur le staging quand vous êtes prêt.`, () => basculer(form, true));
+      notifier(`${titre} : ${d.etat === "en_ligne" ? "publiée" : "masquée"}. À envoyer sur le staging quand vous êtes prêt.`, () => basculer(el, true));
     } catch (e) { notifier("Connexion à l'Atelier perdue : réessayez."); }
     finally { bouton.removeAttribute("aria-busy"); }
   }
+  document.addEventListener("click", e => {
+    const b = e.target.closest && e.target.closest("button[data-bascule]"); if (!b || !window.fetch) return;
+    e.preventDefault(); basculer(b);
+  });
   document.addEventListener("submit", e => {
     const form = e.target.closest && e.target.closest("form[data-bascule]"); if (!form || !window.fetch) return;
     e.preventDefault(); basculer(form);
