@@ -31,9 +31,10 @@ def manager():
 
 
 def guard(request:Request):
-    origin='http://'+request.headers.get('host','')
+    from coordination import acces
+    origin=acces.origine(request)  # https sur le nom public du tunnel (serveur), http en local
     token=request.cookies.get(COOKIE,'')
-    if origin not in ORIGINS or (request.headers.get('origin') is not None and request.headers['origin']!=origin):raise HTTPException(403,'Origine du navigateur refusée.')
+    if origin not in acces.origines() or (request.headers.get('origin') is not None and request.headers['origin']!=origin):raise HTTPException(403,'Origine du navigateur refusée.')
     if request.method!='GET' and request.headers.get('origin')!=origin:raise HTTPException(403,'Action attendue depuis cette interface.')
     if SESSIONS.get(token,0)<time.time() or not secrets.compare_digest(request.headers.get('x-atelier-token',''),token) or not token:raise HTTPException(403,'Rechargez la page pour reprendre votre session locale.')
 
@@ -78,7 +79,8 @@ def index(request:Request):
 
 
 def browser_page(request:Request,filename:str):
-    if 'http://'+request.headers.get('host','') not in ORIGINS:raise HTTPException(403,'Interface réservée à ce Mac.')
+    from coordination import acces
+    if acces.origine(request) not in acces.origines():raise HTTPException(403,'Interface réservée à ce Mac.')
     now=time.time()
     for key in list(SESSIONS):
         if SESSIONS[key]<now:SESSIONS.pop(key,None)

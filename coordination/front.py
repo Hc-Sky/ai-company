@@ -109,8 +109,9 @@ templates.env.tests['contient']=lambda suite,valeur:valeur in (suite or ())  # s
 
 
 def hote(request):
-    origin='http://'+request.headers.get('host','')
-    if origin not in portal.ORIGINS:raise HTTPException(403,'Interface réservée à ce Mac.')
+    from coordination import acces
+    origin=acces.origine(request)  # https sur le nom public du tunnel (serveur, derrière Cloudflare Access), http en local
+    if origin not in acces.origines():raise HTTPException(403,'Interface réservée à ce Mac.')
     return origin
 
 
@@ -181,14 +182,14 @@ def bandeau(data,etat_erreur,liste):
 
 
 def rendre(request,gabarit,actif,etat_erreur=None,data=None,liste=None,**contexte):
-    hote(request)
+    origine=hote(request)
     token=session(request)
     if data is None:data,etat_erreur=instantane()
     if liste is None:liste=tableau.fiches(travail(data))
     query=request.query_params
     contexte.update(request=request,actif=actif,bandeau=bandeau(data,etat_erreur,liste),etat_erreur=etat_erreur,info=query.get('info','')[:300],erreur=query.get('erreur','')[:400],contextes=data.get('contexts',[]))
     response=templates.TemplateResponse(request,gabarit,contexte)
-    response.set_cookie(COOKIE,token,max_age=28800,httponly=True,samesite='strict',path='/')
+    response.set_cookie(COOKIE,token,max_age=28800,httponly=True,samesite='strict',path='/',secure=origine.startswith('https://'))
     response.headers.update(ENTETES)
     return response
 

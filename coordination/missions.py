@@ -37,7 +37,10 @@ MAX_REPRISES=2
 CHILDREN={}
 MODULE_SHA256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
 app=FastAPI(title='Missions documentaires',docs_url=None,redoc_url=None)
-app.add_middleware(TrustedHostMiddleware,allowed_hosts=['127.0.0.1','localhost','host.docker.internal','testserver'])
+from coordination import acces as _acces
+_cfg_acces=_acces.config()  # serveur : nom public du tunnel Cloudflare ; Mac : aucun
+app.add_middleware(TrustedHostMiddleware,allowed_hosts=['127.0.0.1','localhost','host.docker.internal','testserver']+([_cfg_acces['hote']] if _cfg_acces else []))
+app.middleware('http')(_acces.porte)  # par Cloudflare : jeton Access exigé ; en local : inchangé
 
 def api(method,path,data=None):
     req=urllib.request.Request(BASE+path,data=None if data is None else json.dumps(data).encode(),method=method,headers={'Content-Type':'application/json','Origin':'http://127.0.0.1:3100'})
