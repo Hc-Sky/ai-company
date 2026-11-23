@@ -48,6 +48,7 @@
       <label class="segment"><input type="radio" name="_largeur" value="390"><span>Téléphone</span></label>
     </div>
     <div class="ep-groupe ep-actions">
+      {% if p.gabarit not in ("ProductPage", "LegalPage") %}<button class="btn btn-secondaire btn-petit" type="button" data-ouvrir="nina" title="Nina propose des textes pour cette page ; vous relisez avant d'enregistrer">{{ icone("sparkle") }}<span>Demander à Nina</span></button>{% endif %}
       <button class="btn btn-secondaire btn-petit" type="button" data-ouvrir="google">{{ icone("loupe") }}<span>Google et menus</span></button>
       {% if p.alertes %}<button class="btn btn-secondaire btn-petit ep-alertes-bouton" type="button" data-ouvrir="alertes">{{ icone("warning-circle") }}<span>À corriger</span><span class="compteur compteur-alerte">{{ p.alertes|length }}</span></button>{% endif %}
       <details class="ep-plus">
@@ -96,6 +97,18 @@
           <span class="sb-google-titre" data-apercu-cible="titre"></span>
           <span class="sb-google-desc" data-apercu-cible="description"></span>
         </div>
+      </div>
+      <div data-vue="nina" hidden data-nina>
+        <p class="ep-titre">Demander à Nina</p>
+        <p class="aide">Nina propose des textes pour cette page, avec les règles du site (mot-clé, liens, faits vérifiés). Ils s'affichent dans la page : vous relisez, corrigez si besoin, puis « Enregistrer ». Rien n'est enregistré sans vous.</p>
+        <div class="segments ep-genre" role="radiogroup" aria-label="Ce que Nina écrit">
+          <label class="segment"><input type="radio" name="_nina_portee" value="vides" checked><span>Les blocs vides</span></label>
+          <label class="segment"><input type="radio" name="_nina_portee" value="tout"><span>Toute la page</span></label>
+        </div>
+        <label class="champ">Votre consigne (facultatif)<textarea name="_nina_demande" rows="4" maxlength="1500" placeholder="Ex. : un ton plus haut de gamme ; parler de la livraison à bord ; plus court…"></textarea></label>
+        <div class="ep-boutons"><button class="btn btn-primaire btn-petit" type="button" data-nina-lancer>{{ icone("sparkle") }}<span>Demander une proposition</span></button></div>
+        <p class="aide" data-nina-etat role="status" hidden></p>
+        <div data-nina-resultat hidden></div>
       </div>
       <div data-vue="alertes" hidden>
         <p class="ep-titre">À corriger dans cette page</p>

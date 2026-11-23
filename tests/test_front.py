@@ -375,6 +375,20 @@ class SiteFrontTests(unittest.TestCase):
         self.assertEqual(self.post('/site/supprimer',route='/').status_code,404)
         self.assertEqual(TestClient(m.app,base_url='http://127.0.0.1:8012').post('/site/retirer',data={'route':'/'}).status_code,403)  # sans origine : refusé
 
+    def test_demander_a_nina_depuis_l_editeur(self):
+        from coordination import contenus_seo
+        rendu={'chapo':'Intro.','textes':[],'faq':[],'pourquoi':'p','remplis':['chapo'],'controles':[],'usage':{'input_tokens':1}}
+        with patch.object(contenus_seo,'proposer_page',return_value=rendu) as proposer:
+            rep=self.post('/site/page/nina',route='/brunch/',demande='plus court',portee='vides',chapo='',bloc='À savoir',texte='',faq='Q : Livrez-vous ?\nR : Oui.')
+        self.assertEqual(rep.status_code,200);self.assertEqual(rep.json()['remplis'],['chapo']);self.assertNotIn('usage',rep.json())
+        route,demande,portee,actuel=proposer.call_args.args
+        self.assertEqual((route,demande,portee),('/brunch/','plus court','vides'))
+        self.assertEqual(actuel['textes'],[{'titre':'À savoir','texte':''}]);self.assertEqual(actuel['faq'],[{'question':'Livrez-vous ?','reponse':'Oui.'}])
+        with patch.object(contenus_seo,'proposer_page',side_effect=ValueError('Tous les blocs sont déjà écrits')):
+            rep=self.post('/site/page/nina',route='/brunch/')
+        self.assertEqual((rep.status_code,rep.json()['erreur']),(400,'Tous les blocs sont déjà écrits'))
+        self.assertEqual(TestClient(m.app,base_url='http://127.0.0.1:8012').post('/site/page/nina',data={'route':'/'}).status_code,403)
+
     def test_surligner(self):
         self.assertEqual(str(f.surligner('Un <b> et commande en ligne.','commande en ligne')),'Un &lt;b&gt; et <mark>commande en ligne</mark>.')
         self.assertEqual(str(f.surligner('<i>','')),'&lt;i&gt;')

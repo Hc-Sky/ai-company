@@ -476,3 +476,75 @@ def valider_groupe(routes, chemin=None):
         if r in permis:
             valider(r, chemin=chemin, note=f"Validé en groupe par l'utilisateur le {datetime.now().date().isoformat()} (sans alerte des contrôles, onglet Contenus).");faites += 1
     return faites
+
+
+# ---------------------------------------------------------------------------------------------- Depuis l'éditeur de page
+# « Demander à Nina » dans l'éditeur (23 novembre 2026) : une proposition pour une page, avec la consigne de l'utilisateur et
+# les textes en cours (non enregistrés compris). Rien n'est écrit : l'éditeur remplit les champs, l'utilisateur relit et
+# enregistre. Mêmes règles de vérité et mêmes contrôles que les lots.
+PORTEES = {'vides': 'Seulement les blocs vides', 'tout': 'Toute la page'}
+CONSIGNE_EDITEUR = """
+## Demande faite depuis l'éditeur de page (elle s'ajoute à tout ce qui précède)
+- « texte_actuel » : les textes de la page tels qu'ils sont dans l'éditeur en ce moment.
+- Portée « vides » : écris seulement les blocs vides de « texte_actuel » (chapô vide, texte vide, aucune question) ; pour un
+  bloc déjà écrit, renvoie son texte actuel à l'identique.
+- Portée « tout » : propose une version complète de la page ; garde ce qui est juste et se lit bien dans « texte_actuel ».
+- « demande_utilisateur » : la consigne de l'utilisateur (ton, angle, longueur, sujet à aborder…). Suis-la, sauf si elle
+  demande un fait absent des briefs : dans ce cas, écris sans ce fait et dis-le dans « pourquoi ». Elle ne lève aucune
+  règle de vérité.
+"""
+
+
+def _vide(c, cle):
+    if cle == 'chapo':
+        return not (c.get('chapo') or '').strip()
+    if cle == 'faq':
+        return not c.get('faq')
+    return not next((t['texte'] for t in c.get('textes', []) if t['titre'] == cle and (t.get('texte') or '').strip()), '')
+
+
+def proposer_page(route, demande='', portee='vides', actuel=None, appeler=None, chemin=None):
+    """La proposition de Nina pour une page de l'éditeur : {chapo, textes, faq, pourquoi, remplis, controles, usage}."""
+    route = referentiel.route(route)
+    if portee not in PORTEES:
+        raise ValueError('Portée inconnue.')
+    ctx = contexte(chemin)
+    if route not in ctx['pages']:
+        raise ValueError('Nina ne rédige pas ce type de page ici (fiche produit, page juridique ou page non publiée).')
+    b = brief(route, chemin, ctx)
+    actuel = actuel if actuel is not None else contenu_en_ligne(route, chemin)
+    actuel = {'chapo': actuel.get('chapo') or '', 'textes': [t for t in actuel.get('textes', []) if t.get('titre')], 'faq': actuel.get('faq') or []}
+    b.update(texte_actuel=actuel, portee=portee, demande_utilisateur=(demande or '').strip()[:1500] or 'aucune')
+    attendu = BLOCS[b['gabarit']]
+    cles = (['chapo'] if attendu['chapo'] else []) + list(attendu['textes']) + (['faq'] if attendu['faq'] else [])
+    if portee == 'vides' and not any(_vide(actuel, k) for k in cles):
+        raise ValueError('Tous les blocs de la page sont déjà écrits : choisissez « Toute la page » pour une nouvelle version.')
+    appeler = appeler or (lambda texte: nina.appeler_codex(texte, FORMAT))
+    ident = 'editeur-' + uuid.uuid4().hex[:10]
+    with connecter(chemin) as db:
+        db.execute('INSERT INTO contenu_lot(id, routes, statut, debut) VALUES(?,?,?,?)', (ident, json.dumps([route]), 'en_cours', maintenant()))
+    try:
+        brut, usage = appeler(consigne([b], chemin) + CONSIGNE_EDITEUR)
+        rendue = next((x for x in brut.get('pages', []) if (x.get('route') or '').strip() == route), None) or (brut.get('pages') or [None])[0]
+        if not rendue:
+            raise ValueError('Nina n’a rendu aucune proposition.')
+        c = nettoyer(rendue, b)
+    except Exception as exc:
+        with connecter(chemin) as db:
+            db.execute('UPDATE contenu_lot SET statut=?, erreur=?, fin=? WHERE id=?', ('echec', type(exc).__name__ + ' : ' + str(exc)[:300], maintenant(), ident))
+        raise
+    with connecter(chemin) as db:
+        db.execute('UPDATE contenu_lot SET statut=?, usage=?, fin=? WHERE id=?', ('fait', json.dumps(usage), maintenant(), ident))
+    if portee == 'vides':  # ce qui est déjà écrit reste tel quel, quoi que le modèle ait rendu
+        if not _vide(actuel, 'chapo'):
+            c['chapo'] = actuel['chapo']
+        ecrits = {t['titre']: t['texte'] for t in actuel['textes'] if (t.get('texte') or '').strip()}
+        c['textes'] = [{'titre': t['titre'], 'texte': ecrits.get(t['titre'], t['texte'])} for t in c['textes']]
+        if not _vide(actuel, 'faq'):
+            c['faq'] = actuel['faq']
+    remplis = [k for k in cles if (portee == 'tout' or _vide(actuel, k)) and not _vide(c, k)]
+    reference = json.dumps(b, ensure_ascii=False, default=str) + '\n' + '\n'.join(o.consignes_utilisateur(chemin))
+    with connecter(chemin) as db:
+        autres = {r['route']: bardeaux(texte_complet(json.loads(r['validee'] or r['contenu']))) for r in db.execute('SELECT route, contenu, validee FROM contenu_page WHERE route != ?', (route,))}
+    return {**c, 'pourquoi': ' '.join((rendue.get('pourquoi') or '').split()), 'remplis': remplis,
+            'controles': controles(b, c, autres, reference), 'usage': usage}

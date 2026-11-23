@@ -817,6 +817,19 @@ def comparer_correction_site(request:Request,route:str='/'):
     return rendre(request,'site_comparer.html','/site',prop=prop,avant=avant,apres=apres,changements=liste,precedente=autres[i-1] if i else None,suivante=autres[i+1] if i+1<len(autres) else None,rang=i+1,total=len(autres))
 
 
+@router.post('/site/page/nina',dependencies=[Depends(garde)])
+async def nina_page_site(request:Request):
+    """« Demander à Nina » dans l'éditeur : une proposition de textes, rien d'écrit (l'éditeur remplit, l'utilisateur enregistre)."""
+    from coordination import contenus_seo
+    valeurs=await champs(request);route=un(valeurs,'route')
+    actuel={'chapo':un(valeurs,'chapo'),'textes':[{'titre':t,'texte':x} for t,x in zip(valeurs.get('bloc',[]),valeurs.get('texte',[]))],
+            'faq':contenus_seo.lire_faq(un(valeurs,'faq'))}
+    try:r=await run_in_threadpool(contenus_seo.proposer_page,route,un(valeurs,'demande'),un(valeurs,'portee','vides'),actuel)
+    except ValueError as exc:return JSONResponse({'erreur':str(exc)[:300]},status_code=400)
+    except Exception as exc:return JSONResponse({'erreur':'Nina n’a pas pu répondre ('+type(exc).__name__+'). Réessayez dans un moment.'},status_code=502)
+    r.pop('usage',None);return JSONResponse(r,headers={'Cache-Control':'no-store'})
+
+
 @router.post('/site/page',dependencies=[Depends(garde)])
 async def enregistrer_page_site(request:Request):
     from coordination import site_pilotage
