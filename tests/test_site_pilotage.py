@@ -117,6 +117,28 @@ class SitePilotageTests(unittest.TestCase):
             res = s.mettre_en_ligne(self.base, executer=lambda *a, **k: Fini(), envoyer=lambda plan: {'ok': False, 'texte': 'Envoi refusé'})
         self.assertFalse(res['ok']);self.assertIn('Envoi refusé', res['resume'])
 
+    def test_non_envoyes_et_impact(self):
+        from coordination import historique_site
+        with c.connecter(self.base) as db:
+            historique_site.assurer(db)  # déclencheurs de l'historique, comme sur la vraie base
+        envoi = Path(self.base).with_name('envoi.json')
+        with patch.object(s, 'ENVOI', envoi):
+            envoi.write_text(json.dumps({'le': '2999-01-01T00:00:00+00:00', 'adresse': 'https://x'}))
+            s.publier('/plateaux-aperitifs/', self.base)
+            self.assertEqual(s.non_envoyes(self.base), {'nombre': 0, 'depuis': '2999-01-01T00:00:00+00:00'})  # tout envoyé après
+            envoi.write_text(json.dumps({'le': '2000-01-01T00:00:00+00:00', 'adresse': 'https://x'}))
+            self.assertGreaterEqual(s.non_envoyes(self.base)['nombre'], 1)  # changement fait depuis l'envoi
+        pages = {p['route']: p for p in s.pages(self.base)}
+        enfant = next(p for p in pages.values() if p['etat'] == 'en_ligne' and p['parent'] and pages.get(p['parent'], {}).get('etat') == 'en_ligne')
+        i = s.impact(enfant['parent'], chemin=self.base)
+        self.assertGreaterEqual(i['sous_pages'], 1)
+        self.assertEqual(s.etat_page(enfant['route'], self.base)['action'], 'retirer')
+        s.retirer(enfant['route'], self.base)
+        e = s.etat_page(enfant['route'], self.base)
+        self.assertEqual((e['etat'], e['libelle'], e['action']), ('retiree', 'Masquée', 'publier'))
+        with self.assertRaises(ValueError):
+            s.etat_page('/inconnue/', self.base)
+
     def test_envoyer_staging_sans_supabase_ne_fait_rien(self):
         with patch('coordination.supabase_web.ENV', Path(self.base).with_name('absent.env')):
             res = s.envoyer_staging({'pages': []}, executer=lambda *a, **k: self.fail('aucune commande attendue'))
@@ -129,6 +151,7 @@ class SitePilotageLot2Tests(SitePilotageTests):
     test_publier_une_page_optionnelle = test_rouvrir_une_page_fusionnee = test_mise_en_ligne_rend_le_resultat_de_la_recette = None
     test_mise_en_ligne_envoie_le_plan_si_tout_est_vert = test_mise_en_ligne_rien_ne_part_si_la_recette_echoue = None
     test_envoi_refuse_rend_la_mise_en_ligne_rouge = test_envoyer_staging_sans_supabase_ne_fait_rien = None
+    test_non_envoyes_et_impact = None
 
     def test_creer_une_page_puis_un_article(self):
         route = s.creer_page('page', 'Plateau pot de départ', '/plateaux-aperitifs/', 'plateau pot de depart', self.base)

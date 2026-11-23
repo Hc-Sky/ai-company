@@ -22,6 +22,7 @@ TEXTES = {'HomePage': ['La Belle Table'], 'PillarPage': ['Bien choisir'], 'Categ
 SANS_FAQ = {'GalleryPage', 'QuoteFormPage', 'StaticPage', 'LegalPage', 'ProductPage', 'LightPage'}
 VERROU = threading.Lock()
 JOURNAL = Path(__file__).resolve().parents[1] / '.runtime/site/mise-en-ligne.json'
+ENVOI = JOURNAL.with_name('dernier-envoi.json')  # dernier envoi réussi sur le staging (le journal garde aussi les échecs)
 
 
 def _note(action):
@@ -163,6 +164,7 @@ def vue(chemin=None):
         p['type'] = TYPES.get(p['gabarit'], p['gabarit'])
         p['a_corriger'] = p['etat'] != 'fusionnee' and bool(p['problemes'])
         p['types_probleme'] = list(dict.fromkeys(x['type'] for x in p['problemes']))
+        p['impact'] = impact(p['route'], toutes, chemin) if p['etat'] == 'en_ligne' else None
     visibles = [p for p in toutes if p['etat'] != 'fusionnee']
     parents = {p['route']: p['parent'] for p in visibles}
     groupes = {}
@@ -177,7 +179,7 @@ def vue(chemin=None):
     compte['visuel_plateaux'] = [x['nom'] for x in produits(chemin) if x.get('en_ligne') and not x.get('photo')]
     compte['par_type']['visuel'] = len(compte['visuel_plateaux'])
     return {'groupes': [(noms.get(k) or titres.get(k, k), _arbre(groupes[k], rang_lien)) for k in ordre], 'fusionnees': [p for p in toutes if p['etat'] == 'fusionnee'],
-            'compte': compte, 'produits': produits(chemin), 'mise_en_ligne': derniere_mise_en_ligne()}
+            'compte': compte, 'produits': produits(chemin), 'mise_en_ligne': derniere_mise_en_ligne(), 'non_envoyes': non_envoyes(chemin)}
 
 
 def photo(pid):
@@ -228,6 +230,17 @@ def enregistrer_page(route, champs, chemin=None, reconstruire_apres=True):
     if contenu != ancien and (contenu['chapo'] or contenu['textes'] or contenu['faq']):
         referentiel.decider('contenu', route, contenu, note, base)
     return reconstruire(chemin) if reconstruire_apres else None
+
+
+def etat_page(route, chemin=None):
+    """L'état d'une page après une bascule, pour l'interrupteur de la liste : état, libellé, action suivante, non envoyés."""
+    route = referentiel.route(route)
+    p = next((x for x in pages(chemin) if x['route'] == route), None)
+    if not p:
+        raise ValueError('Page inconnue.')
+    libelle = {'en_ligne': 'Publiée', 'retiree': 'Masquée', 'en_attente': 'Non publiée', 'fusionnee': 'Fusionnée'}[p['etat']]
+    return {'route': route, 'etat': p['etat'], 'libelle': libelle, 'action': 'retirer' if p['etat'] == 'en_ligne' else 'publier',
+            'non_envoyes': non_envoyes(chemin)['nombre']}
 
 
 def publier(route, chemin=None):
@@ -297,6 +310,38 @@ def enregistrer_produit(pid, champs, chemin=None):
     return reconstruire(chemin)
 
 
+def non_envoyes(chemin=None):
+    """Changements du site (décisions) faits depuis le dernier envoi réussi sur le staging : {nombre, depuis}."""
+    try:
+        depuis = json.loads(ENVOI.read_text())['le']
+    except (OSError, ValueError, KeyError):
+        depuis = None
+    # L'historique est daté à l'heure locale (déclencheurs SQLite) ; l'envoi, en UTC.
+    seuil = datetime.fromisoformat(depuis).astimezone().strftime('%Y-%m-%dT%H:%M:%S') if depuis else ''
+    with cerveau.connecter(chemin or cerveau.BASE) as db:
+        try:
+            n = db.execute("SELECT count(DISTINCT genre || '|' || cle) FROM decision_historique WHERE le > ? AND genre NOT IN ('recherche', 'consigne')", (seuil,)).fetchone()[0]
+        except Exception:  # base sans historique (jeux d'essai anciens)
+            n = 0
+    return {'nombre': n, 'depuis': depuis}
+
+
+def impact(route, toutes=None, chemin=None):
+    """Ce qui dépend d'une page publiée : sous-pages publiées (toute la descendance) et pages publiées qui font un lien vers elle."""
+    toutes = toutes if toutes is not None else pages(chemin)
+    publiees = {p['route']: p for p in toutes if p['etat'] == 'en_ligne'}
+    enfants = {}
+    for p in publiees.values():
+        enfants.setdefault(p['parent'], []).append(p['route'])
+    sous, file = [], list(enfants.get(route, []))
+    while file:
+        r = file.pop();sous.append(r);file += enfants.get(r, [])
+    with cerveau.connecter(chemin or cerveau.BASE) as db:
+        departs = {d for (d,) in db.execute('SELECT DISTINCT depart FROM ref_lien WHERE arrivee=?', (route,))}
+    liens = sorted(d for d in departs if d in publiees and d != route and d not in sous) + (['*'] if '*' in departs else [])
+    return {'sous_pages': len(sous), 'liens': len([d for d in liens if d != '*']), 'menus': '*' in departs}
+
+
 def derniere_mise_en_ligne():
     try:
         return json.loads(JOURNAL.read_text())
@@ -343,6 +388,9 @@ def mettre_en_ligne(chemin=None, executer=subprocess.run, envoyer=None):
     if r.returncode == 0 and (envoyer or chemin is None):
         envoi = (envoyer or (lambda plan: envoyer_staging(plan, executer)))(plan_site.export(chemin))
         resultat['deploiement'] = envoi['texte'];resultat['adresse'] = envoi.get('adresse')
+        if envoi['ok'] and envoi.get('adresse'):
+            ENVOI.parent.mkdir(parents=True, exist_ok=True)
+            ENVOI.write_text(json.dumps({'le': resultat['le'], 'adresse': envoi['adresse']}))
         if not envoi['ok']:
             resultat['ok'] = False;resultat['resume'] = lignes + [envoi['texte']]
     JOURNAL.parent.mkdir(parents=True, exist_ok=True)

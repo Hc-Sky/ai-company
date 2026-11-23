@@ -847,8 +847,12 @@ async def action_page_site(request:Request,action:str):
     from coordination import site_pilotage
     if action not in {'publier','retirer','rouvrir'}:raise HTTPException(404)
     valeurs=await champs(request);route=un(valeurs,'route')
+    en_place='application/json' in request.headers.get('accept','')  # interrupteur de la liste : bascule sans recharger
     try:await run_in_threadpool(getattr(site_pilotage,action),route)
-    except (OSError,ValueError) as exc:return retour('/site',erreur=str(exc)[:300])
+    except (OSError,ValueError) as exc:
+        if en_place:return JSONResponse({'erreur':str(exc)[:300]},status_code=400)
+        return retour('/site',erreur=str(exc)[:300])
+    if en_place:return JSONResponse(await run_in_threadpool(site_pilotage.etat_page,route),headers={'Cache-Control':'no-store'})
     message={'publier':'Page publiée','retirer':'Page masquée','rouvrir':'Page rouverte'}[action]
     return retour(un(valeurs,'retour') if un(valeurs,'retour').startswith('/site') else '/site',info=f'{message} : {route}.')
 

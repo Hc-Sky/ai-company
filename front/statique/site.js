@@ -448,6 +448,51 @@
     form.querySelectorAll("input[name=_largeur]").forEach(r => r.addEventListener("change", () => { largeur = Number(r.value); echelle(); }));
     addEventListener("resize", echelle); echelle();
   }
+  // Interrupteur « Publiée / Masquée » de la liste : bascule sur place (sans recharger), avertit avant de masquer une page
+  // dont d'autres dépendent, propose « Annuler » quelques secondes, et tient à jour le compte des changements non envoyés.
+  const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? "s" : ""}`;
+  function majNonEnvoyes(n) {
+    const zone = document.querySelector("[data-non-envoyes]"); if (!zone) return;
+    zone.classList.toggle("sb-attente", n > 0);
+    zone.innerHTML = n > 0 ? `<svg class="icone" aria-hidden="true"><use href="#i-warning-circle"></use></svg><span><strong>${n}</strong> changement${n > 1 ? "s" : ""} pas encore envoyé${n > 1 ? "s" : ""} sur le staging</span>`
+                           : `<svg class="icone" aria-hidden="true"><use href="#i-check"></use></svg><span>Staging à jour</span>`;
+  }
+  function notifier(texte, annuler) {
+    document.querySelectorAll(".toast[data-bascule-toast]").forEach(t => t.remove());
+    const t = document.createElement("div"); t.className = "toast"; t.dataset.basculeToast = "1"; t.setAttribute("role", "status");
+    const s = document.createElement("span"); s.textContent = texte; t.append(s);
+    if (annuler) { const b = document.createElement("button"); b.type = "button"; b.className = "btn btn-secondaire btn-petit"; b.textContent = "Annuler"; b.onclick = () => { t.remove(); annuler(); }; t.append(b); }
+    const barre = document.createElement("span"); barre.className = "toast-barre"; barre.style.setProperty("--duree", "6s"); barre.append(document.createElement("i")); t.append(barre);
+    document.body.append(t); setTimeout(() => t.remove(), 6000);
+  }
+  async function basculer(form, sansAvertir) {
+    const bouton = form.querySelector("button"); if (bouton.getAttribute("aria-busy") === "true") return;
+    const action = form.action.split("/").pop(), titre = form.dataset.titre || "cette page";
+    if (action === "retirer" && !sansAvertir) {
+      const n = Number(form.dataset.sousPages || 0), l = Number(form.dataset.liens || 0), menus = form.dataset.menus === "1";
+      if (n || l || menus) {
+        const effets = [n && `${pluriel(n, "sous-page")} resteront publiées mais sans leur page parente`, l && `${pluriel(l, "page")} ne feront plus de lien vers elle`, menus && "elle disparaîtra des menus"].filter(Boolean);
+        if (!confirm(`Masquer « ${titre} » ?\n\n- ${effets.join("\n- ")}\n\nSes textes sont gardés : vous pourrez la republier.`)) return;
+      }
+    }
+    bouton.setAttribute("aria-busy", "true");
+    try {
+      const r = await fetch(form.action, { method: "POST", body: new URLSearchParams(new FormData(form)), headers: { Accept: "application/json" }, credentials: "same-origin" });
+      const d = await r.json().catch(() => ({ erreur: "Réponse illisible." }));
+      if (!r.ok) { notifier(d.erreur || "La page n'a pas pu changer d'état."); return; }
+      form.action = "/site/" + d.action;
+      bouton.setAttribute("aria-checked", d.etat === "en_ligne" ? "true" : "false");
+      bouton.title = d.etat === "en_ligne" ? "Masquer la page du site" : "Publier la page";
+      bouton.querySelector("span:last-child").textContent = d.libelle;
+      majNonEnvoyes(d.non_envoyes);
+      notifier(`${titre} : ${d.etat === "en_ligne" ? "publiée" : "masquée"}. À envoyer sur le staging quand vous êtes prêt.`, () => basculer(form, true));
+    } catch (e) { notifier("Connexion à l'Atelier perdue : réessayez."); }
+    finally { bouton.removeAttribute("aria-busy"); }
+  }
+  document.addEventListener("submit", e => {
+    const form = e.target.closest && e.target.closest("form[data-bascule]"); if (!form || !window.fetch) return;
+    e.preventDefault(); basculer(form);
+  });
   // Formulaires longs (data-occupe) : le bouton montre que le travail est en cours, et ne part pas deux fois.
   document.addEventListener("submit", e => {
     const form = e.target.closest && e.target.closest("form[data-occupe]"); if (!form || e.defaultPrevented) return;
