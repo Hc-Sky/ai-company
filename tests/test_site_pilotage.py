@@ -17,7 +17,8 @@ class SitePilotageTests(unittest.TestCase):
         (src / 'architecture/site-architecture.json').write_text(json.dumps(ARCHI, ensure_ascii=False));(src / 'architecture/SITE-ARCHITECTURE.md').write_text(MD)
         (src / 'catalogue').mkdir();(src / 'catalogue' / r.CATALOGUE).write_bytes(classeur({'Catalogue': CATALOGUE, 'Commissions': COMMISSIONS}))
         for p in (patch.multiple(c, ARCHIVE=d / 'archive', ROOT=d), patch.object(plan_site, 'SORTIE', d / 'site/seo/plan.json'),
-                  patch.object(outils_seo, 'redirections_a_prevoir', return_value=[]), patch.object(s, 'JOURNAL', d / 'journal.json')):
+                  patch.object(outils_seo, 'redirections_a_prevoir', return_value=[]), patch.object(s, 'JOURNAL', d / 'journal.json'),
+                  patch.object(s, 'ENVOI', d / 'dernier-envoi.json')):  # jamais les fichiers réels de l'Atelier
             p.start();self.addCleanup(p.stop)
         self.base = d / 'cerveau.sqlite';c.importer_dossier(src, self.base);r.construire(self.base);self.plan = d / 'site/seo/plan.json'
 
@@ -139,6 +140,26 @@ class SitePilotageTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             s.etat_page('/inconnue/', self.base)
 
+    def test_publication_nomme_les_changements_et_suit_la_ci(self):
+        from coordination import historique_site
+        with c.connecter(self.base) as db:
+            historique_site.assurer(db)
+        s.ENVOI.write_text(json.dumps({'le': '2000-01-01T00:00:00+00:00', 'adresse': 'https://lbt-staging.pages.dev'}))
+        route = next(p['route'] for p in s.pages(self.base) if p['etat'] == 'en_ligne' and p['route'] != '/')
+        s.retirer(route, self.base)
+        class Run:
+            returncode, stdout = 0, json.dumps([{'status': 'in_progress', 'conclusion': '', 'createdAt': '2026-11-23T12:00:00Z', 'url': 'https://ci'}])
+        with patch.dict(s._CI, le=0.0):
+            self.assertEqual(s.ci_staging(executer=lambda *a, **k: Run())['etat'], 'en_cours')
+        with patch.object(s, 'ci_staging', return_value=None):
+            pub = s.publication(self.base)
+        self.assertGreaterEqual(pub['nombre'], 1)
+        self.assertIn({'quoi': 'Masquée', 'page': route}, [{'quoi': x['quoi'], 'page': x['page']} for x in pub['changements']])
+        class Rate:
+            returncode, stdout = 1, ''
+        with patch.dict(s._CI, le=0.0):
+            self.assertIsNone(s.ci_staging(executer=lambda *a, **k: Rate()))
+
     def test_envoyer_staging_sans_supabase_ne_fait_rien(self):
         with patch('coordination.supabase_web.ENV', Path(self.base).with_name('absent.env')):
             res = s.envoyer_staging({'pages': []}, executer=lambda *a, **k: self.fail('aucune commande attendue'))
@@ -151,7 +172,7 @@ class SitePilotageLot2Tests(SitePilotageTests):
     test_publier_une_page_optionnelle = test_rouvrir_une_page_fusionnee = test_mise_en_ligne_rend_le_resultat_de_la_recette = None
     test_mise_en_ligne_envoie_le_plan_si_tout_est_vert = test_mise_en_ligne_rien_ne_part_si_la_recette_echoue = None
     test_envoi_refuse_rend_la_mise_en_ligne_rouge = test_envoyer_staging_sans_supabase_ne_fait_rien = None
-    test_non_envoyes_et_impact = None
+    test_non_envoyes_et_impact = test_publication_nomme_les_changements_et_suit_la_ci = None
 
     def test_creer_une_page_puis_un_article(self):
         route = s.creer_page('page', 'Plateau pot de départ', '/plateaux-aperitifs/', 'plateau pot de depart', self.base)

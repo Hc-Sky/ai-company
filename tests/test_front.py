@@ -28,7 +28,9 @@ class FrontTests(unittest.TestCase):
     def setUp(self):
         tmp=TemporaryDirectory();self.addCleanup(tmp.cleanup)
         for guard in [patch.object(m,'JOBS',Path(tmp.name)/'jobs'),patch.object(m,'maintenance',return_value=False),patch.object(m,'config',return_value=CFG),patch.object(p,'snapshot',return_value=SNAP),patch.object(p,'detail',return_value=DETAIL),patch.object(l,'start_suggestions'),
-                      patch.object(quota_codex,'actuel',return_value=QUOTA),patch.object(cerveau,'BASE',Path(tmp.name)/'cerveau.sqlite')]:  # jamais la vraie base de Nina
+                      patch.object(quota_codex,'actuel',return_value=QUOTA),patch.object(cerveau,'BASE',Path(tmp.name)/'cerveau.sqlite'),
+                      patch('coordination.site_pilotage.ci_staging',return_value=None),patch('coordination.site_pilotage.ENVOI',Path(tmp.name)/'envoi.json'),
+                      patch('coordination.site_pilotage.JOURNAL',Path(tmp.name)/'journal.json')]:  # jamais la vraie base de Nina ni GitHub
             guard.start();self.addCleanup(guard.stop)
         self.db=Path(tmp.name)/'lessons.sqlite'
         self.client=TestClient(m.app,base_url='http://127.0.0.1:8012',follow_redirects=False);self.client.get('/')
@@ -373,6 +375,16 @@ class SiteFrontTests(unittest.TestCase):
         with patch.object(site_pilotage,'vue',return_value=vue):
             self.assertNotIn('Plateaux &lt;b&gt;',self.client.get('/site?onglet=a_corriger').text)  # rien à corriger : pas dans la liste
         self.assertEqual(self.post('/site/supprimer',route='/').status_code,404)
+        from coordination import site_pilotage as sp
+        pub={'nombre':2,'changements':[{'nom':'Brunch <b>','quoi':'Masquée','heure':'12:56','page':'/brunch/'}],'autres':0,'depuis':None,'adresse':'https://lbt-staging.pages.dev','controle':{'ok':False,'le':None,'resume':['Erreur : lien cassé']},'ci':{'etat':'en_cours','le':'2026-11-23T12:00:00Z','url':'https://x'}}
+        with patch.object(site_pilotage,'vue',return_value=vue),patch.object(sp,'publication',return_value=pub):
+            page=self.client.get('/site').text
+        self.assertIn('2 changements à envoyer',page);self.assertIn('Brunch &lt;b&gt;',page);self.assertIn('Erreur : lien cassé',page);self.assertIn('data-ci="en_cours"',page)
+        with patch.object(sp,'publication',return_value=pub):
+            self.assertEqual(self.client.get('/site/publication').json()['nombre'],2)
+        with patch.object(site_pilotage,'mettre_en_ligne',return_value={'ok':True,'pages':57,'resume':[]}),patch.object(sp,'publication',return_value=pub):
+            rep=self.client.post('/site-mise-en-ligne',headers={'Origin':'http://127.0.0.1:8012','Accept':'application/json'})
+        self.assertEqual((rep.status_code,rep.json()['ok'],rep.json()['publication']['nombre']),(200,True,2))
         with patch.object(site_pilotage,'retirer'),patch.object(site_pilotage,'etat_page',return_value={'route':'/brunch/','etat':'retiree','libelle':'Masquée','action':'publier','non_envoyes':3}):
             rep=self.client.post('/site/retirer',data={'route':'/brunch/'},headers={'Origin':'http://127.0.0.1:8012','Accept':'application/json'})
         self.assertEqual((rep.status_code,rep.json()['libelle'],rep.json()['non_envoyes']),(200,'Masquée',3))  # bascule sur place

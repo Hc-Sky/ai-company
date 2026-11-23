@@ -4,6 +4,7 @@
 {% block titre %}{{ p.titre }}{% endblock %}
 {% block sous_titre %}{{ p.type }} · <code>{{ p.route }}</code>{% endblock %}
 {% block largeur %}large{% endblock %}
+{% block actions %}{% from "_publication.html" import barre_publication %}{{ barre_publication(publication_site()) }}{% endblock %}
 {% block contenu %}
 {% set noms_types = {'contenu': 'Contenu manquant', 'coherence': 'Cohérence', 'seo': 'SEO', 'visuel': 'Visuel'} %}
 {% macro problemes_page() %}

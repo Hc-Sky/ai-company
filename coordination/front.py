@@ -83,6 +83,16 @@ def surligner(texte,mot):
     t,m=str(escape(texte or '')),str(escape(mot or ''))
     return Markup(t.replace(m,'<mark>'+m+'</mark>',1) if m else t)
 templates.env.filters['surligner']=surligner
+
+
+def publication_site():
+    """Barre de publication du Site (en-tête de ses pages) ; vide plutôt qu'une page en erreur."""
+    from coordination import site_pilotage
+    try:return site_pilotage.publication()
+    except Exception:return {'nombre':0,'changements':[],'autres':0,'depuis':None,'adresse':site_pilotage.STAGING,'controle':None,'ci':None}
+
+
+templates.env.globals['publication_site']=publication_site
 templates.env.tests['contient']=lambda suite,valeur:valeur in (suite or ())  # selectattr("liste", "contient", x)
 
 
@@ -868,12 +878,24 @@ async def enregistrer_produit_site(request:Request,pid:str):
 
 
 @router.post('/site-mise-en-ligne',dependencies=[Depends(garde)])
-async def mettre_en_ligne_site():
+async def mettre_en_ligne_site(request:Request):
+    """Envoi sur le staging (vérification, Supabase, reconstruction). En JSON pour la barre de publication, sinon redirection."""
     from coordination import site_pilotage
+    en_place='application/json' in request.headers.get('accept','')
     try:r=await run_in_threadpool(site_pilotage.mettre_en_ligne)
-    except Exception as exc:return retour('/site',erreur='Mise en ligne impossible : '+type(exc).__name__+' : '+str(exc)[:250])
-    if r['ok']:return retour('/site',info=f"Site contrôlé : {r['pages']} pages publiées, aucune erreur. Il sera mis sur Internet automatiquement une fois l’hébergement branché.")
-    return retour('/site',erreur='Le contrôle a trouvé des erreurs : détail ci-dessous.')
+    except Exception as exc:
+        texte='Envoi impossible : '+type(exc).__name__+' : '+str(exc)[:250]
+        return JSONResponse({'ok':False,'erreur':texte},status_code=500) if en_place else retour('/site',erreur=texte)
+    if en_place:
+        r['publication']=await run_in_threadpool(publication_site);return JSONResponse(r,headers={'Cache-Control':'no-store'})
+    if r['ok']:return retour('/site',info=f"Site vérifié ({r['pages']} pages publiées, aucune erreur) et envoyé : le staging se reconstruit (2 à 3 min).")
+    return retour('/site',erreur='La vérification a trouvé des erreurs : rien n’est parti (détail dans « Staging »).')
+
+
+@router.get('/site/publication',dependencies=[Depends(garde_lecture)])
+async def etat_publication_site():
+    """État de la barre de publication, relu pendant la reconstruction du staging."""
+    return JSONResponse(await run_in_threadpool(publication_site),headers={'Cache-Control':'no-store'})
 
 
 @router.get('/agence')
