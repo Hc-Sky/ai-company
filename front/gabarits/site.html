@@ -135,10 +135,11 @@
   <a class="sb-chiffre{% if onglet == 'plateaux' %} actif{% endif %}" href="/site?onglet=plateaux"><strong>{{ site.produits|selectattr("en_ligne")|list|length }}</strong><span>plateaux en vente</span></a>
   <div class="sb-controle carte">
     <div class="sb-controle-texte">
-      <p class="aide">{% if m %}{% if m.ok %}{{ icone("check-circle") }} Dernier contrôle {{ m.le|depuis }} : aucune erreur.{% if m.deploiement %} {% if m.adresse %}{{ m.deploiement.split(m.adresse)[0] }}<a href="{{ m.adresse }}" target="_blank" rel="noopener">{{ m.adresse }}</a>{% else %}{{ m.deploiement }}{% endif %}{% endif %}{% else %}{{ icone("warning-circle") }} Dernier contrôle {{ m.le|depuis }} : <strong>erreurs</strong>.{% endif %}{% else %}Pas encore contrôlé.{% endif %}</p>
+      <p class="aide">{% if m %}{% if m.ok %}{{ icone("check-circle") }} Dernier contrôle {{ m.le|depuis }} : aucune erreur.{% else %}{{ icone("warning-circle") }} Dernier contrôle {{ m.le|depuis }} : <strong>erreurs</strong>.{% endif %}{% else %}Pas encore contrôlé.{% endif %}</p>
+      {% if m and m.ok and m.adresse %}<p class="aide sb-staging">Envoyé sur le staging : <a href="{{ m.adresse }}" target="_blank" rel="noopener">{{ m.adresse.split('//')[-1] }} ↗</a></p>{% endif %}
     </div>
     <form method="post" action="/site-mise-en-ligne" hx-boost="false" data-occupe="Contrôle et envoi en cours… (quelques secondes)">
-      <button class="btn btn-secondaire" type="submit" title="Reconstruit le site avec vos changements, vérifie les règles SEO (liens, titres, pages), puis, si tout est bon, envoie le contenu sur le site de test (staging, invisible pour Google). Le vrai site n'est jamais touché.">{{ icone("check-circle") }}<span>Contrôler et envoyer sur le staging</span></button>
+      <button class="btn btn-secondaire" type="submit" title="Vérifie d'abord le site (liens, titres, pages), puis, si tout est bon, l'envoie sur le site de test (staging, invisible pour Google). Le vrai site n'est jamais touché.">{{ icone("check-circle") }}<span>Envoyer sur le staging</span></button>
     </form>
   </div>
 </section>
