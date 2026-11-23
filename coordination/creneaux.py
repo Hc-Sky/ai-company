@@ -17,6 +17,8 @@ Quota : de jour, l'agence s'arrête à SEUIL % d'une fenêtre ; la nuit, la fen�
 entièrement (elle se termine avant le réveil), le seuil de la semaine s'applique toujours.
 """
 from datetime import datetime, time, timedelta
+import json
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 PARIS = ZoneInfo('Europe/Paris')
@@ -53,10 +55,33 @@ def fin_fenetre(maintenant, quota):
     return maintenant + DUREE_FENETRE
 
 
+# « Travailler maintenant » : l'agence fait en journée le travail de nuit jusqu'à l'heure donnée (Mac éteint la nuit).
+FORCE = Path(__file__).resolve().parents[1] / '.runtime/agence-seo/travailler-maintenant.json'
+
+
+def travailler_maintenant(jusqu_a, fichier=None):
+    """Autorise le travail de nuit en journée jusqu'à `jusqu_a` (datetime) ; None l'arrête."""
+    f = Path(fichier or FORCE)
+    if jusqu_a is None:
+        f.unlink(missing_ok=True);return None
+    f.parent.mkdir(parents=True, exist_ok=True);f.write_text(json.dumps({'jusqu_a': jusqu_a.isoformat()}))
+    return jusqu_a
+
+
+def travail_force(maintenant, fichier=None):
+    """L'heure jusqu'à laquelle l'agence travaille maintenant, ou None."""
+    try:
+        fin = datetime.fromisoformat(json.loads(Path(fichier or FORCE).read_text())['jusqu_a'])
+    except (OSError, ValueError, KeyError):
+        return None
+    return fin if maintenant < fin else None
+
+
 def autorises(maintenant, quota=None):
     """Créneaux des étapes qui peuvent être lancées maintenant (aucun : l'agence attend)."""
     if not periode_nuit(maintenant):
-        return ('jour',)
+        fin = travail_force(maintenant)
+        return CRENEAUX if fin and maintenant + MARGE_AVANT_FIN / 4 < fin else ('jour',)
     fin = fin_fenetre(maintenant, quota)
     if maintenant + MARGE_AVANT_FIN > fin:
         return ()
