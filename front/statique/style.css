@@ -278,7 +278,7 @@ h1, h2, p { margin: 0; }
 .revue-actions {
   display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px;
   margin: 18px -20px -18px; padding: 14px 20px; border-top: 1px solid var(--bordure);
-  background: #fcfcfb; border-radius: 0 0 var(--rayon-grand) var(--rayon-grand);
+  background: var(--surface-douce); border-radius: 0 0 var(--rayon-grand) var(--rayon-grand);
 }
 .refus summary { list-style: none; }
 .refus summary::-webkit-details-marker { display: none; }
