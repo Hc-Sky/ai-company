@@ -35,6 +35,11 @@ Ajouter `--yes` pour accepter l’installation des logiciels manquants, et `--sa
 - **Connexion Codex :** `./atelier doctor` affiche la commande. Elle demande votre compte et ne peut pas être automatisée.
 - **Chiffrement du disque** de la machine.
 - **Accès depuis un autre poste :** les services écoutent sur `127.0.0.1`, et le portail n’a pas de comptes utilisateurs. Sous Linux seulement, un relais expose aussi le portail sur `172.30.0.1:8012` aux conteneurs de ce réseau interne, pour la routine n8n ; le sous-réseau `172.30.0.0/24` doit être libre. Passer par un tunnel SSH ou un VPN. Ne jamais l’exposer directement sur Internet.
+- **Accès de l’équipe sur un serveur (Cloudflare Access, `coordination/acces.py`) :**
+  1. Dans Cloudflare Zero Trust (gratuit jusqu’à 50 personnes), créer une application *Self-hosted* sur le nom public choisi (ex. `atelier.labelle-table.com`) : politique « Allow » avec la liste des e-mails de l’équipe, connexion par code à usage unique ou Google. Noter l’étiquette **AUD** de l’application et le domaine de l’équipe (`<equipe>.cloudflareaccess.com`).
+  2. Sur le serveur, installer `cloudflared` et créer un tunnel qui envoie ce nom public vers `http://127.0.0.1:8012`. Aucun port entrant à ouvrir.
+  3. Écrire `.env.acces` à la racine (hors Git) : `ATELIER_ACCES_HOTE=atelier.labelle-table.com`, `ATELIER_ACCES_EQUIPE=<equipe>.cloudflareaccess.com`, `ATELIER_ACCES_AUD=<AUD>`, puis relancer le portail.
+  4. Vérifier : sans connexion Access, l’adresse publique répond 403 ; après connexion, l’Atelier s’ouvre. Toute requête arrivée par Cloudflare doit porter un jeton Access valide (signature, application, émetteur, dates), sinon 403 ; les requêtes locales du serveur (n8n et `/tick`, scripts) restent permises. Sans `.env.acces` (le Mac), rien ne change.
 
 ## Limites à connaître
 
