@@ -413,10 +413,21 @@ class SiteFrontTests(unittest.TestCase):
 
     def test_cerveau_range_par_espace(self):
         """Chaque vue du cerveau a sa place ; les anciennes adresses y mènent."""
-        for vue,cible in (('site','/site/ancien-site'),('redaction','/agence/redaction'),('contenus','/agence/contenus'),('controles','/reglages/cerveau'),
+        for vue,cible in (('site','/site/bascule'),('redaction','/agence/redaction'),('contenus','/agence/contenus'),('controles','/reglages/cerveau'),
                           ('vecteurs','/reglages/cerveau?vue=vecteurs'),('evaluation','/reglages/cerveau?vue=evaluation')):
             r=self.client.get('/cerveau?vue='+vue,follow_redirects=False);self.assertEqual((r.status_code,r.headers['location']),(303,cible))
         self.assertEqual(self.client.get('/cerveau?vue=evaluation&serie=S1',follow_redirects=False).headers['location'],'/reglages/cerveau?vue=evaluation&serie=S1')
+
+    def test_bascule(self):
+        from coordination import bascule
+        etat={'avant':[{'cle':'textes','titre':'Textes des pages écrits','etat':'a_faire','detail':'1 page avec des blocs vides : <b>','lien':'/site/page?route=/a-propos/','qui':'Vous'},
+                       {'cle':'verification','titre':'Site vérifié sans erreur','etat':'ok','detail':'Aucune erreur.','lien':'/site','qui':'Atelier'}],
+              'restants':1,'pret':False,'jour_j':['Rattacher le domaine.'],'bascule_faite':False,
+              'redirections':[{'ancienne':'/gallery/','nouvelle':'/galerie/','ok':None}],'a_decider':[],'domaine':'https://www.labelle-table.com'}
+        with patch.object(bascule,'etat',return_value=etat):
+            page=self.client.get('/site/bascule').text
+        self.assertIn('1 chose à régler avant de remplacer',page);self.assertIn('&lt;b&gt;',page);self.assertIn('après la bascule',page);self.assertIn('Rattacher le domaine.',page)
+        self.assertEqual(self.client.get('/site/ancien-site',follow_redirects=False).headers['location'],'/site/bascule')
 
     def test_historique_du_site(self):
         from coordination import historique_site as h
