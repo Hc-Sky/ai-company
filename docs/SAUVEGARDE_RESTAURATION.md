@@ -51,7 +51,24 @@ Les conteneurs de bases de données sont sans réseau. Qdrant et son client de v
 
 La restauration des moteurs mesure une récupération de données sur le Mac actuel, avec les images en cache et un petit corpus fictif. Cette durée n’est pas le délai de reprise complète de l’entreprise après perte d’une machine. Les instantanés sont cohérents par moteur ; aucune transaction globale ne fige simultanément tous les services. Le rapport conserve le point de capture et les durées mesurées, sans promettre de RPO/RTO contractuel.
 
-Pour une reprise applicative complète : restaurer dans des volumes durables neufs, adapter les chemins et accès, réinstaller les dépendances manquantes, reconnecter les abonnements, conserver les agents et workflows désactivés, puis effectuer une recette dédiée avant activation. Cette étape n’a pas été simulée ici. Aucune donnée n’a été restaurée par-dessus les services en fonctionnement.
+## Reprise sur une nouvelle machine (23 novembre 2026)
+
+Depuis novembre, la sauvegarde contient aussi les données métier (`coordination/sauvegarde_metier.py`) : cerveau SEO, agence SEO, back-office du site, Google, `.env.supabase` et `.env.acces`, `~/Documents/LBT-donnees` et `LBT-cerveau-obsidian` (bases SQLite par copie en ligne cohérente, revérifiées à la restauration de contrôle).
+
+`./atelier reprise --archive <snapshot.tar.enc> --cle <backup-master.key> --remplacer` (`ops/restaurer-atelier.py`), sur la machine d’arrivée juste après `./atelier install` :
+
+1. déchiffre l’archive et vérifie l’empreinte de chaque fichier ;
+2. arrête les services ; démarre seul le PostgreSQL intégré de Paperclip et y remplace la base (pg_restore 18) ; reprend la clé des secrets, `.env`, pièces jointes, journaux et profils d’agents (la configuration de la machine est gardée) ;
+3. recrée la base et le volume de n8n avec le mot de passe et la clé de chiffrement d’origine, puis les remplit (identifiants lisibles, workflows) ;
+4. recharge les collections Qdrant depuis leurs instantanés ;
+5. copie missions, assistant, jetons internes, données métier et dossiers LBT ;
+6. redémarre et contrôle : agents et états identiques, comptes n8n, points Qdrant, bases métier, portail. Rapport dans `.runtime/recettes/reprise-*.json`.
+
+Refuse une machine qui a déjà un cerveau SEO sans `--forcer`. Non repris : traces Phoenix, connexions Codex et `gh` (à refaire : `./atelier doctor`, `gh auth login`), clone du dépôt du site, modèles Ollama (téléchargés par l’installation).
+
+**Éprouvé** par `ops/tester-transfert-linux.sh` (machine Ubuntu 24.04 jetable, installation à neuf, reprise de la sauvegarde réelle du 23 novembre) : `REPRISE_OK`, 11 agents en pause, n8n 8 workflows / 3 identifiants / 4 489 exécutions et le workflow de coordination actif, 9 collections Qdrant (6 217 points), 18 bases métier identiques, portail et page Site en 200, 48 pages publiées et 9 plateaux. `GARDER=1` garde la machine, `REPRENDRE=<nom>` ne rejoue que la reprise.
+
+La clé `.runtime/backup-master.key` n’est jamais dans l’archive : en garder une copie hors de la machine (gestionnaire de mots de passe), sinon l’archive est illisible si la machine est perdue.
 
 Sources officielles : [sauvegarde PostgreSQL](https://www.postgresql.org/docs/18/app-pgdump.html), [snapshots Qdrant](https://qdrant.tech/documentation/tutorials-operations/create-snapshot/), [clé de chiffrement n8n](https://docs.n8n.io/hosting/configuration/configuration-examples/encryption-key/). La sauvegarde SQLite utilise l’API `Connection.backup`, et le déchiffrement n8n la bibliothèque de la version installée.
 

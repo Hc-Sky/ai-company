@@ -126,6 +126,7 @@ def maintenance_on():
 def stop():
     maintenance_on()
     # Lock dispatch before examining jobs: no claim can race the stop preflight.
+    (ROOT/'.runtime/missions').mkdir(mode=0o700,parents=True,exist_ok=True)  # instance neuve : aucune mission encore
     with (ROOT/'.runtime/missions/dispatch.lock').open('a') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX)
         quiescent(require_paperclip=healthy(3100,'/api/health'))

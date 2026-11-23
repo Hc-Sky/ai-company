@@ -84,6 +84,7 @@ case "$command" in
     exec "$VENV/bin/python" ops/installer.py "$command" "$@"
     ;;
   test) exec ops/lancer-tests.sh ;;
+  reprise) exec "$VENV/bin/python" ops/restaurer-atelier.py "$@" ;;
   etat) exec "$VENV/bin/python" ops/etat.py "$@" ;;
   backup)
     stamp="$(date +%Y%m%d-%H%M%S)"
@@ -108,6 +109,7 @@ Usage : ./atelier <commande>
   test                               Lance la suite de tests locale
   etat [--json]                      État du projet en un écran (dépôts, services, cerveau SEO, suite)
   backup                             Sauvegarde chiffrée et restauration de contrôle
+  reprise --archive A --cle K --remplacer   Reprend une sauvegarde sur une machine neuve (déménagement)
 AIDE
     ;;
   *) echo "Commande inconnue : $command (voir ./atelier aide)" >&2; exit 2 ;;
