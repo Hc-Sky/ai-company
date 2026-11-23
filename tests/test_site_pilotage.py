@@ -155,6 +155,9 @@ class SitePilotageTests(unittest.TestCase):
             pub = s.publication(self.base)
         self.assertGreaterEqual(pub['nombre'], 1)
         self.assertIn({'quoi': 'Masquée', 'page': route}, [{'quoi': x['quoi'], 'page': x['page']} for x in pub['changements']])
+        appels = []
+        with patch.dict(s._CI, le=0.0, valeur={'etat': 'ok'}, en_cours=False):  # rendu d'une page : jamais d'attente
+            self.assertEqual(s.ci_staging(executer=lambda *a, **k: appels.append(1) or Run(), attendre=False), {'etat': 'ok'})
         class Rate:
             returncode, stdout = 1, ''
         with patch.dict(s._CI, le=0.0):

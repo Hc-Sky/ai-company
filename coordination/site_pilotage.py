@@ -345,14 +345,26 @@ def non_envoyes(chemin=None):
     return {'nombre': len(liste), 'depuis': depuis}
 
 
-_CI = {'le': 0.0, 'valeur': None}
+_CI = {'le': 0.0, 'valeur': None, 'en_cours': False}
 
 
-def ci_staging(executer=subprocess.run, cache=8):
-    """La dernière reconstruction du staging (CI du site sur master) : {etat: en_cours|ok|echec, le, url} ; None si GitHub ne répond pas."""
+def ci_staging(executer=subprocess.run, cache=8, attendre=True):
+    """La dernière reconstruction du staging (CI du site sur master) : {etat: en_cours|ok|echec, le, url} ; None si GitHub ne répond pas.
+    attendre=False (rendu d'une page) : rend la dernière valeur connue tout de suite et relit GitHub en arrière-plan (environ 1 s)."""
     import time
     if time.time() - _CI['le'] < cache:
         return _CI['valeur']
+    if not attendre:
+        connue = _CI['valeur']
+        if not _CI['en_cours']:
+            _CI['en_cours'] = True
+            def relire():
+                try:
+                    ci_staging(executer, cache=0)
+                finally:
+                    _CI['en_cours'] = False
+            threading.Thread(target=relire, daemon=True).start()
+        return connue
     try:
         r = executer(['gh', 'run', 'list', '-R', DEPOT_SITE, '--workflow', 'ci-cd.yml', '--branch', 'master', '--limit', '1',
                       '--json', 'status,conclusion,createdAt,url'], capture_output=True, text=True, timeout=20)
@@ -365,7 +377,7 @@ def ci_staging(executer=subprocess.run, cache=8):
     return valeur
 
 
-def publication(chemin=None, avec_ci=True):
+def publication(chemin=None, avec_ci=True, attendre=True):
     """La barre de publication du Site : changements en attente (nommés), dernier envoi, dernier contrôle, reconstruction."""
     from coordination import historique_site as h
     depuis, liste = _en_attente(chemin)
@@ -382,7 +394,7 @@ def publication(chemin=None, avec_ci=True):
     return {'nombre': len(liste), 'changements': changements, 'autres': max(0, len(liste) - len(changements)), 'depuis': depuis,
             'adresse': _dernier_envoi().get('adresse') or STAGING,
             'controle': {'ok': controle.get('ok'), 'le': controle.get('le'), 'resume': controle.get('resume') or []} if controle else None,
-            'ci': ci_staging() if avec_ci else None}
+            'ci': ci_staging(attendre=attendre) if avec_ci else None}
 
 
 def impact(route, toutes=None, chemin=None):
