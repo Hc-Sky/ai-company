@@ -43,7 +43,7 @@ Décisions du 17 novembre : **pas de boutique, tout passe par le devis** ; site 
 | # | Tâche | Qui | État |
 |---|---|---|---|
 | 4.0 | Historique des modifications du site, avec retour à l'état d'avant (`/site/historique`, déclencheurs SQLite sur `decision`, passé retrouvé dans les sauvegardes) | Claude | fait (PR n° 140) |
-| 4.1 | Inventaire de Supabase « la table web » (tables existantes, RLS) | Claude | attend un accès |
+| 4.1 | Inventaire de Supabase « la table web » (tables existantes, RLS) | Claude | fait le 23 novembre : base de l'ERP, schéma `web` vide réservé au site (`docs/SUPABASE_INVENTAIRE.md`) |
 | 4.2 | Conception puis migration : données du site aujourd'hui dans la base locale du cerveau SEO (`.runtime/cerveau/lbt.sqlite` : pages, textes, plateaux, publication, décisions) → Supabase ; ce qui reste local (analyses SEO, Search Console) | Claude, validé par l'utilisateur | après 4.0 et 4.1 |
 | 4.3 | Publication depuis le back-office : « Mettre en ligne » déclenche un déploiement Cloudflare (lot 4 de l'agence) | Claude | après 1.6 |
 | 4.4 | Connexion à l'ERP : catalogue, prix, allergènes, mise à jour des plateaux ; devis reçus dans l'ERP | Claude | attend le nom de l'ERP et son API |
