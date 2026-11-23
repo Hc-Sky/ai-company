@@ -3,7 +3,7 @@
 {% set p = page_site %}
 {% block titre %}{{ p.titre }}{% endblock %}
 {% block sous_titre %}{{ p.type }} · <code>{{ p.route }}</code>{% endblock %}
-{% block largeur %}large{% endblock %}
+{% block largeur %}large compact{% endblock %}
 {% block actions %}{% from "_publication.html" import barre_publication %}{{ barre_publication(publication_site(), secondaire=True) }}{% endblock %}
 {% block contenu %}
 {% set noms_types = {'contenu': 'Contenu manquant', 'coherence': 'Cohérence', 'seo': 'SEO', 'visuel': 'Visuel'} %}
@@ -46,9 +46,6 @@
       {% elif p.etat in ('en_ligne', 'retiree', 'en_attente') %}<button class="sb-interrupteur sb-interrupteur-bouton" type="button" data-bascule data-action="{{ 'retirer' if p.etat == 'en_ligne' else 'publier' }}" data-route="{{ p.route }}" data-titre="{{ p.titre }}"{% if p.impact %} data-sous-pages="{{ p.impact.sous_pages }}" data-sous-titres="{{ (p.impact.sous_titres or [])|tojson|forceescape }}" data-liens="{{ p.impact.liens }}" data-menus="{{ 1 if p.impact.menus else 0 }}"{% endif %} role="switch" aria-checked="{{ 'true' if p.etat == 'en_ligne' else 'false' }}" title="{{ 'Masquer la page du site' if p.etat == 'en_ligne' else 'Publier la page' }}"><span class="sb-glissiere"></span><span>{{ 'Publiée' if p.etat == 'en_ligne' else ('Masquée' if p.etat == 'retiree' else 'Non publiée') }}</span></button>{% endif %}
     </div>
     <div class="ep-groupe ep-actions">
-      {% if p.gabarit not in ("ProductPage", "LegalPage") %}<button class="btn btn-secondaire btn-petit" type="button" data-ouvrir="nina" title="Nina propose des textes pour cette page ; vous relisez avant d'enregistrer">{{ icone("sparkle") }}<span>Nina</span></button>{% endif %}
-      <button class="btn btn-secondaire btn-petit" type="button" data-ouvrir="google" title="Titre et description dans Google, nom dans les menus">{{ icone("loupe") }}<span>Google et menus</span></button>
-      {% if p.alertes %}<button class="btn btn-secondaire btn-petit ep-alertes-bouton" type="button" data-ouvrir="alertes" title="{{ p.alertes|length }} chose{{ 's' if p.alertes|length > 1 }} à corriger dans cette page">{{ icone("warning-circle") }}<span class="compteur compteur-alerte">{{ p.alertes|length }}</span></button>{% endif %}
       <details class="ep-plus">
         <summary class="btn btn-fantome btn-petit btn-carre" aria-label="Plus d'actions" title="Plus d'actions">{{ icone("list") }}</summary>
         <div class="ep-plus-menu carte">
@@ -73,21 +70,24 @@
       {% else %}<iframe data-apercu-page sandbox="allow-same-origin" src="/site/apercu/{{ p.apercu }}{{ p.route }}" title="La page"></iframe>{% endif %}
       <p class="aide sb-apercu-attente" data-apercu-attente>Préparation de la page… (quelques secondes la première fois)</p>
     </div>
-    <aside class="ep-panneau carte" data-panneau aria-live="polite">
-      <div class="ep-vide" data-vue="vide">
-        <button type="button" class="ep-google" data-ouvrir="google" title="Modifier le titre et la description dans Google">
-          <span class="ep-google-tete">{{ icone("loupe") }}Dans Google</span>
-          <span class="sb-google-url">labelle-table.com{% if p.route != '/' %} › {{ p.route.strip('/').replace('/', ' › ') }}{% endif %}</span>
-          <span class="sb-google-titre">{{ p.title or 'Titre à écrire' }}</span>
-          <span class="sb-google-desc">{{ p.description or 'Description à écrire.' }}</span>
-        </button>
-        {% if p.alertes %}
-        <p class="ep-titre">{{ p.alertes|length }} chose{{ 's' if p.alertes|length > 1 }} à corriger</p>
-        {{ problemes_page() }}
-        {% else %}<p class="commentaire">{{ icone("check-circle") }}<span>Rien à corriger dans cette page.</span></p>{% endif %}
-        {% if p.gabarit in ("ProductPage", "LegalPage") %}<p class="commentaire">{{ icone("info") }}<span>{% if p.gabarit == "ProductPage" %}Le contenu d'une fiche produit vient du plateau : <a href="/site?onglet=plateaux">modifier le plateau</a>.{% else %}Le texte juridique est fourni par La Belle Table : cliquez dessus dans la page pour le coller ou le corriger.{% endif %}</span></p>{% endif %}
+    {% set blocs = [{'cle': 'h1', 'nom': 'Titre de la page (H1)'}] %}
+    {% if p.gabarit not in ('HomePage', 'LegalPage', 'ProductPage') %}{% set _ = blocs.append({'cle': 'chapo', 'nom': 'Introduction'}) %}{% endif %}
+    {% for t in p.textes %}{% set _ = blocs.append({'cle': 'texte:' ~ t.titre, 'nom': t.titre or 'Texte'}) %}{% endfor %}
+    {% if p.avec_faq %}{% set _ = blocs.append({'cle': 'faq', 'nom': 'Questions fréquentes'}) %}{% endif %}
+    <aside class="ep-panneau carte" data-panneau>
+      <div class="ep-onglets" role="tablist" aria-label="Panneau de la page">
+        <button type="button" class="ep-onglet actif" role="tab" aria-selected="true" data-ouvrir="plan">Plan</button>
+        <button type="button" class="ep-onglet" role="tab" aria-selected="false" data-ouvrir="google">Google</button>
+        {% if p.gabarit not in ("ProductPage", "LegalPage") %}<button type="button" class="ep-onglet" role="tab" aria-selected="false" data-ouvrir="nina">{{ icone("sparkle") }}Nina</button>{% endif %}
+        {% if p.alertes %}<button type="button" class="ep-onglet" role="tab" aria-selected="false" data-ouvrir="alertes">À corriger<span class="compteur compteur-alerte">{{ p.alertes|length }}</span></button>{% endif %}
+      </div>
+      <div class="ep-panneau-corps" aria-live="polite">
+      <div class="ep-plan-vue" data-vue="plan">
+        <ul class="ep-plan" data-plan data-blocs="{{ blocs|tojson|forceescape }}" aria-label="Blocs de la page"></ul>
+        {% if p.gabarit in ("ProductPage", "LegalPage") %}<p class="commentaire">{{ icone("info") }}<span>{% if p.gabarit == "ProductPage" %}Le contenu d'une fiche produit vient du plateau : cliquez sur le plateau dans la page, ou <a href="/site?onglet=plateaux">modifiez-le dans Plateaux</a>.{% else %}Le texte juridique est fourni par La Belle Table : cliquez dessus dans la page pour le coller ou le corriger.{% endif %}</span></p>{% endif %}
+        {% if p.alertes %}<button type="button" class="ep-plan-alerte" data-ouvrir="alertes">{{ icone("warning-circle") }}<span>{{ p.alertes|length }} chose{{ 's' if p.alertes|length > 1 }} à corriger dans cette page</span>{{ icone("caret-right") }}</button>{% endif %}
         <details class="ep-aide-repliee"><summary>Comment modifier la page</summary>
-          <p class="aide">Cliquez sur un texte (titre, introduction, paragraphe, question) ou un plateau : il s'ouvre ici, et la page change pendant que vous écrivez.</p>
+          <p class="aide">Cliquez sur un bloc ci-dessus, ou directement sur un texte ou un plateau dans la page : il s'ouvre ici, et la page change pendant que vous écrivez.</p>
           <p class="aide">Un lien, un menu ou une carte vers une autre page : l'éditeur passe sur cette page.</p>
           <p class="aide">« Enregistrer » garde vos changements ; « Envoyer sur le staging », en haut, les met sur le site de test.</p>
         </details>
@@ -120,6 +120,7 @@
       <div data-vue="alertes" hidden>
         <p class="ep-titre">À corriger dans cette page</p>
         {{ problemes_page() }}
+      </div>
       </div>
     </aside>
   </div>

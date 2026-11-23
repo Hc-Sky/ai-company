@@ -443,7 +443,7 @@ class SiteFrontTests(unittest.TestCase):
         with patch.object(site_pilotage,'page',return_value=dict(p)),patch.object(plan_site,'export',return_value={'pages':[]}),patch.object(apercu_site,'cle_plan',return_value='actuel-'+'a'*12),\
              patch.object(site_pilotage,'vue',return_value=vue),patch.object(site_pilotage,'produits',return_value=[{'id':'x','nom':'Plateau X','prix_ttc':1.0}]):
             visuel=self.client.get('/site/page?route=/brunch/').text
-            self.assertIn('data-editeur-page',visuel);self.assertIn('Comment modifier la page',visuel);self.assertIn('Dans Google',visuel);self.assertIn('Brunch &lt;b&gt;',visuel)
+            self.assertIn('data-editeur-page',visuel);self.assertIn('Comment modifier la page',visuel);self.assertIn('data-plan',visuel);self.assertIn('Questions fr',visuel);self.assertIn('Brunch &lt;b&gt;',visuel)
             self.assertIn('data-valeur="texte:Bien choisir"',visuel);self.assertIn('Aller à une page',visuel);self.assertIn('Plateau X',visuel)
             formulaire=self.client.get('/site/page/formulaire?route=/brunch/').text
             self.assertNotIn('data-editeur-page',formulaire);self.assertIn('name="_formulaire"',formulaire)

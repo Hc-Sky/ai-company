@@ -252,6 +252,7 @@
     const changer = (cle, valeur) => {  // champ caché + page + compteur de modifications
       valeurs[cle].value = valeur; agir("rendre", cle, valeur); compter();
       form.dispatchEvent(new Event("input"));
+      if (!vues.plan || !vues.plan.hidden) rendrePlan();
     };
     const compter = () => {
       const n = Object.keys(valeurs).filter(k => valeurs[k].value !== initial[k]).length;
@@ -262,7 +263,29 @@
     };
 
     // ---- Le panneau
-    const afficher = nom => Object.entries(vues).forEach(([k, v]) => { v.hidden = k !== nom; });
+    const onglets = panneau.querySelectorAll(".ep-onglet");
+    const afficher = nom => {
+      Object.entries(vues).forEach(([k, v]) => { v.hidden = k !== nom; });
+      const actif = nom === "edition" || nom === "produit" ? "plan" : nom;  // modifier un bloc, c'est encore le plan
+      onglets.forEach(o => { const oui = o.dataset.ouvrir === actif; o.classList.toggle("actif", oui); o.setAttribute("aria-selected", oui ? "true" : "false"); });
+      if (nom === "plan") rendrePlan();
+    };
+    // ---- Le plan de la page : chaque bloc, son état (écrit, vide), sa longueur ; un clic l'ouvre.
+    const planListe = panneau.querySelector("[data-plan]");
+    const blocsPlan = planListe ? JSON.parse(planListe.dataset.blocs || "[]") : [];
+    const nbMots = t => (t.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").match(/[\p{L}\p{N}’'-]+/gu) || []).length;
+    function rendrePlan() {
+      if (!planListe) return;
+      planListe.replaceChildren(...blocsPlan.filter(b => valeurs[b.cle]).map(b => {
+        const v = valeurs[b.cle].value, faq = b.cle === "faq" ? lireFaq(v).length : null;
+        const plein = faq !== null ? faq > 0 : !!v.trim(), modifie = v !== initial[b.cle];
+        const meta = faq !== null ? (faq ? `${faq} question${faq > 1 ? "s" : ""}` : "aucune") : plein ? `${nbMots(v)} mots` : "vide";
+        const li = el("li"), bt = el("button", { type: "button", class: "ep-plan-bloc" + (plein ? "" : " ep-plan-vide") });
+        bt.append(el("span", { class: "ep-plan-etat", "aria-hidden": "true" }), el("span", { class: "ep-plan-nom" }, b.nom), el("span", { class: "ep-plan-meta" }, (modifie ? "modifié · " : "") + meta));
+        bt.title = plein ? "Modifier ce bloc" : "Écrire ce bloc (ou demander à Nina)";
+        bt.onclick = () => ouvrir(b.cle, 0); li.append(bt); return li;
+      }));
+    }
     const compteur = (champ, max) => { const c = el("span", { class: "sb-compteur" }); const maj = () => { c.textContent = `${champ.value.length} / ${max}`; c.classList.toggle("sb-trop", champ.value.length > max); }; champ.addEventListener("input", maj); maj(); return c; };
     const nav = (n, i, aller) => {
       const d = el("div", { class: "ep-nav" });
@@ -322,6 +345,7 @@
       c.addEventListener("input", () => { valeurs[c.dataset.lie].value = c.value; compter(); });
     });
     form.querySelectorAll("[data-ouvrir]").forEach(b => b.addEventListener("click", () => { choix = null; afficher(b.dataset.ouvrir); }));
+    rendrePlan();
     panneau.querySelectorAll("[data-alerte]").forEach(b => b.addEventListener("click", () => {
       const a = alertes[Number(b.dataset.alerte)]; if (!a) return;
       if (a.cle === "title" || a.cle === "description") { afficher("google"); const c = panneau.querySelector(`[data-lie="${a.cle}"]`); c.focus(); selectionner(c, a.phrase); return; }
