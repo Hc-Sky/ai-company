@@ -46,3 +46,5 @@ cryptography==50.0.2
 pyasn1==0.6.5
 pyasn1_modules==0.4.2
 cffi==2.1.1
+psycopg==3.3.9
+psycopg-binary==3.3.9
