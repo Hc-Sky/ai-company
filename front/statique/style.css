@@ -1970,6 +1970,27 @@ body.carte-plein-ecran { overflow: hidden; }
 .sb-non-envoyes:empty { display: none; }
 .sb-non-envoyes.sb-attente { color: var(--attente); }
 .sb-interrupteur-bouton[aria-busy="true"] { opacity: .6; cursor: progress; }
+/* Confirmation avant de masquer une page dont d'autres dépendent */
+.confirmation { width: min(460px, calc(100% - 32px)); padding: 0; border: 1px solid var(--bordure); border-radius: var(--rayon-grand);
+  background: var(--surface); color: var(--texte); box-shadow: 0 24px 64px -16px rgba(28, 25, 23, .35); }
+.confirmation[open] { animation: apparition 200ms var(--transition) both; }
+.confirmation::backdrop { background: rgba(28, 25, 23, .38); backdrop-filter: blur(2px); }
+.confirmation form { display: grid; gap: 16px; padding: 22px; }
+.confirmation-entete { display: flex; gap: 14px; align-items: flex-start; }
+.confirmation-entete h2 { font-size: 17px; font-weight: 600; margin: 2px 0 2px; }
+.confirmation-entete p { margin: 0; }
+.confirmation-icone { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: var(--attente-doux); color: var(--attente); }
+.confirmation-icone .icone { width: 20px; height: 20px; }
+.confirmation-effets { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; border: 1px solid var(--bordure); border-radius: var(--rayon); overflow: hidden; }
+.confirmation-effets li { display: flex; gap: 12px; align-items: flex-start; padding: 11px 14px; background: var(--surface-douce); }
+.confirmation-effets li[hidden] { display: none; }
+.confirmation-effets .icone { flex: none; width: 16px; height: 16px; margin-top: 2px; color: var(--texte-doux); }
+.confirmation-effets strong { font-weight: 600; margin-right: 4px; }
+.confirmation-noms { display: block; margin-top: 4px; font-size: 12.5px; color: var(--texte-doux); }
+.confirmation-note { display: flex; gap: 8px; align-items: flex-start; margin: 0; font-size: 13px; color: var(--texte-doux); }
+.confirmation-note .icone { flex: none; width: 15px; height: 15px; margin-top: 2px; }
+.confirmation-boutons { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+@media (prefers-reduced-motion: reduce) { .confirmation[open] { animation: none; } }
 .sb-etiquette { margin: 0 0 4px; font-size: 11.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--texte-pale); }
 @media (max-width: 1100px) { .sb-resume { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sb-controle { grid-column: 1 / -1; } }
 .sb-barre { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }

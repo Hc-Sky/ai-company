@@ -339,7 +339,7 @@ def impact(route, toutes=None, chemin=None):
     with cerveau.connecter(chemin or cerveau.BASE) as db:
         departs = {d for (d,) in db.execute('SELECT DISTINCT depart FROM ref_lien WHERE arrivee=?', (route,))}
     liens = sorted(d for d in departs if d in publiees and d != route and d not in sous) + (['*'] if '*' in departs else [])
-    return {'sous_pages': len(sous), 'liens': len([d for d in liens if d != '*']), 'menus': '*' in departs}
+    return {'sous_pages': len(sous), 'sous_titres': [publiees[r]['titre'] for r in sorted(sous)][:5], 'liens': len([d for d in liens if d != '*']), 'menus': '*' in departs}
 
 
 def derniere_mise_en_ligne():

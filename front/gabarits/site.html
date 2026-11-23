@@ -144,6 +144,24 @@
     </form>
   </div>
 </section>
+<dialog class="confirmation" data-confirmer-masquage aria-labelledby="confirmation-titre">
+  <form method="dialog">
+    <div class="confirmation-entete">
+      <span class="confirmation-icone">{{ icone("warning-circle") }}</span>
+      <div><h2 id="confirmation-titre">Masquer <span data-c-titre></span> ?</h2><p class="aide">D'autres pages en dépendent.</p></div>
+    </div>
+    <ul class="confirmation-effets">
+      <li data-c-sous>{{ icone("pyramide") }}<div><strong data-c-sous-texte></strong><span class="aide">resteront publiées, sans leur page parente.</span><span class="confirmation-noms" data-c-noms></span></div></li>
+      <li data-c-liens>{{ icone("caret-right") }}<div><strong data-c-liens-texte></strong><span class="aide">ne feront plus de lien vers elle.</span></div></li>
+      <li data-c-menus>{{ icone("list") }}<div><strong>Les menus du site</strong><span class="aide">ne la montreront plus.</span></div></li>
+    </ul>
+    <p class="confirmation-note">{{ icone("info") }}<span>Ses textes sont gardés : vous pourrez la republier d'un clic. Rien ne change sur le staging avant l'envoi.</span></p>
+    <div class="confirmation-boutons">
+      <button class="btn btn-secondaire" value="non" autofocus>Garder publiée</button>
+      <button class="btn btn-danger" value="oui">Masquer la page</button>
+    </div>
+  </form>
+</dialog>
 {% if m and not m.ok %}<pre class="erreur-code">{{ m.resume|join("\n") }}</pre>{% endif %}
 
 {% if onglet in ("plateaux",) %}
@@ -250,7 +268,7 @@
       <a class="btn btn-fantome btn-petit" href="http://127.0.0.1:4321{{ p.route }}" target="_blank" rel="noopener" title="Voir sur le site local" aria-label="Voir {{ p.titre }} sur le site">↗</a>
       <a class="btn btn-secondaire btn-petit" href="/site/page?route={{ p.route|urlencode }}">{{ icone("pencil-simple-line") }}<span>Modifier</span></a>
       {% if p.route == "/" %}<span class="sb-interrupteur sb-interrupteur-bouton sb-fixe" title="L’accueil reste toujours publié">Toujours publiée</span>{% else %}
-      <form method="post" action="/site/{{ 'retirer' if p.etat == 'en_ligne' else 'publier' }}" hx-boost="false" data-bascule data-titre="{{ p.titre }}"{% if p.impact %} data-sous-pages="{{ p.impact.sous_pages }}" data-liens="{{ p.impact.liens }}" data-menus="{{ 1 if p.impact.menus else 0 }}"{% endif %}><input type="hidden" name="route" value="{{ p.route }}"><input type="hidden" name="retour" value="/site?onglet={{ vue_onglet }}">
+      <form method="post" action="/site/{{ 'retirer' if p.etat == 'en_ligne' else 'publier' }}" hx-boost="false" data-bascule data-titre="{{ p.titre }}"{% if p.impact %} data-sous-pages="{{ p.impact.sous_pages }}" data-sous-titres="{{ (p.impact.sous_titres or [])|tojson|forceescape }}" data-liens="{{ p.impact.liens }}" data-menus="{{ 1 if p.impact.menus else 0 }}"{% endif %}><input type="hidden" name="route" value="{{ p.route }}"><input type="hidden" name="retour" value="/site?onglet={{ vue_onglet }}">
         <button class="sb-interrupteur sb-interrupteur-bouton" type="submit" role="switch" aria-checked="{{ 'true' if p.etat == 'en_ligne' else 'false' }}" title="{{ 'Masquer la page du site' if p.etat == 'en_ligne' else 'Publier la page' }}"><span class="sb-glissiere"></span><span>{{ 'Publiée' if p.etat == 'en_ligne' else ('Masquée' if p.etat == 'retiree' else 'Non publiée') }}</span></button>
       </form>
       {% endif %}
