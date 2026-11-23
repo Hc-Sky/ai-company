@@ -1,7 +1,7 @@
 {% from "_macros.html" import icone %}
 {# Barre de publication du Site (en-tête de toutes ses pages) : ce qui attend, l'envoi sur le staging, la reconstruction.
    Sans JavaScript, le bouton envoie le formulaire classique ; avec, l'envoi et le suivi se font sur place (site.js). #}
-{% macro barre_publication(pub) %}
+{% macro barre_publication(pub, secondaire=False) %}
 {% set ci = pub.ci %}{% set ctrl = pub.controle %}
 <div class="pub" data-publication data-ci="{{ ci.etat if ci else '' }}">
   <details class="pub-details">
@@ -27,7 +27,29 @@
     </div>
   </details>
   <form method="post" action="/site-mise-en-ligne" hx-boost="false" data-pub-form data-occupe="Vérification du site…">
-    <button class="btn {{ 'btn-primaire' if pub.nombre else 'btn-secondaire' }} btn-petit" type="submit" data-pub-bouton title="Vérifier le site puis l'envoyer sur le staging (invisible pour Google)">{{ icone("upload-simple") }}<span>Envoyer sur le staging</span></button>
+    <button class="btn {{ 'btn-primaire' if pub.nombre and not secondaire else 'btn-secondaire' }} btn-petit" type="submit" data-pub-bouton{% if secondaire %} data-pub-secondaire{% endif %} title="Vérifier le site puis l'envoyer sur le staging (invisible pour Google)">{{ icone("upload-simple") }}<span>Envoyer sur le staging</span></button>
   </form>
 </div>
+{% endmacro %}
+
+{# Confirmation avant de masquer une page dont d'autres dépendent (liste des pages et éditeur). #}
+{% macro fenetre_masquage() %}
+<dialog class="confirmation" data-confirmer-masquage aria-labelledby="confirmation-titre">
+  <form method="dialog">
+    <div class="confirmation-entete">
+      <span class="confirmation-icone">{{ icone("warning-circle") }}</span>
+      <div><h2 id="confirmation-titre">Masquer <span data-c-titre></span> ?</h2><p class="aide">D'autres pages en dépendent.</p></div>
+    </div>
+    <ul class="confirmation-effets">
+      <li data-c-sous>{{ icone("pyramide") }}<div><strong data-c-sous-texte></strong><span class="aide">resteront publiées, sans leur page parente.</span><span class="confirmation-noms" data-c-noms></span></div></li>
+      <li data-c-liens>{{ icone("caret-right") }}<div><strong data-c-liens-texte></strong><span class="aide">ne feront plus de lien vers elle.</span></div></li>
+      <li data-c-menus>{{ icone("list") }}<div><strong>Les menus du site</strong><span class="aide">ne la montreront plus.</span></div></li>
+    </ul>
+    <p class="confirmation-note">{{ icone("info") }}<span>Ses textes sont gardés : vous pourrez la republier d'un clic. Rien ne change sur le staging avant l'envoi.</span></p>
+    <div class="confirmation-boutons">
+      <button class="btn btn-secondaire" value="non" autofocus>Garder publiée</button>
+      <button class="btn btn-danger" value="oui">Masquer la page</button>
+    </div>
+  </form>
+</dialog>
 {% endmacro %}

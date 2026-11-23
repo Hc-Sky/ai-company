@@ -4,7 +4,7 @@
 {% block titre %}{{ p.titre }}{% endblock %}
 {% block sous_titre %}{{ p.type }} · <code>{{ p.route }}</code>{% endblock %}
 {% block largeur %}large{% endblock %}
-{% block actions %}{% from "_publication.html" import barre_publication %}{{ barre_publication(publication_site()) }}{% endblock %}
+{% block actions %}{% from "_publication.html" import barre_publication %}{{ barre_publication(publication_site(), secondaire=True) }}{% endblock %}
 {% block contenu %}
 {% set noms_types = {'contenu': 'Contenu manquant', 'coherence': 'Cohérence', 'seo': 'SEO', 'visuel': 'Visuel'} %}
 {% macro problemes_page() %}
@@ -36,24 +36,21 @@
   {% for t in p.textes %}<input type="hidden" name="bloc" value="{{ t.titre }}"><textarea name="texte" hidden data-valeur="texte:{{ t.titre }}">{{ t.texte }}</textarea>{% endfor %}
   {% if p.avec_faq %}<textarea name="faq" hidden data-valeur="faq">{{ p.faq }}</textarea>{% endif %}
 
-  {# Barre en trois groupes : se déplacer · voir · agir. Les actions rares sont rangées sous « Plus ». #}
+  {# Une seule ligne : se déplacer et l'état de la page à gauche ; les outils, puis Enregistrer, à droite. #}
   <div class="ep-barre carte">
     <div class="ep-groupe ep-naviguer">
       <a class="btn btn-fantome btn-petit" href="/site" title="Toutes les pages du site">{{ icone("caret-left") }}<span>Pages</span></a>
       <label class="champ-compact ep-aller">{{ icone("loupe") }}<input list="ep-pages" placeholder="Aller à une page…" data-aller-page aria-label="Aller à une page"></label>
       <datalist id="ep-pages">{% for x in toutes_pages %}<option value="{{ x.titre }}">{{ x.route }}</option>{% endfor %}</datalist>
-      {% if p.etat == "en_ligne" %}<span class="statut statut-valide">Publiée</span>{% elif p.etat == "retiree" %}<span class="statut statut-neutre">Masquée</span>{% else %}<span class="statut statut-attente">Non publiée</span>{% endif %}
-    </div>
-    <div class="segments ep-groupe" role="radiogroup" aria-label="Affichage">
-      <label class="segment"><input type="radio" name="_largeur" value="1280" checked><span>Ordinateur</span></label>
-      <label class="segment"><input type="radio" name="_largeur" value="390"><span>Téléphone</span></label>
+      {% if p.route == '/' %}<span class="sb-interrupteur sb-interrupteur-bouton sb-fixe" title="L’accueil reste toujours publié">Toujours publiée</span>
+      {% elif p.etat in ('en_ligne', 'retiree', 'en_attente') %}<button class="sb-interrupteur sb-interrupteur-bouton" type="button" data-bascule data-action="{{ 'retirer' if p.etat == 'en_ligne' else 'publier' }}" data-route="{{ p.route }}" data-titre="{{ p.titre }}"{% if p.impact %} data-sous-pages="{{ p.impact.sous_pages }}" data-sous-titres="{{ (p.impact.sous_titres or [])|tojson|forceescape }}" data-liens="{{ p.impact.liens }}" data-menus="{{ 1 if p.impact.menus else 0 }}"{% endif %} role="switch" aria-checked="{{ 'true' if p.etat == 'en_ligne' else 'false' }}" title="{{ 'Masquer la page du site' if p.etat == 'en_ligne' else 'Publier la page' }}"><span class="sb-glissiere"></span><span>{{ 'Publiée' if p.etat == 'en_ligne' else ('Masquée' if p.etat == 'retiree' else 'Non publiée') }}</span></button>{% endif %}
     </div>
     <div class="ep-groupe ep-actions">
-      {% if p.gabarit not in ("ProductPage", "LegalPage") %}<button class="btn btn-secondaire btn-petit" type="button" data-ouvrir="nina" title="Nina propose des textes pour cette page ; vous relisez avant d'enregistrer">{{ icone("sparkle") }}<span>Demander à Nina</span></button>{% endif %}
-      <button class="btn btn-secondaire btn-petit" type="button" data-ouvrir="google">{{ icone("loupe") }}<span>Google et menus</span></button>
-      {% if p.alertes %}<button class="btn btn-secondaire btn-petit ep-alertes-bouton" type="button" data-ouvrir="alertes">{{ icone("warning-circle") }}<span>À corriger</span><span class="compteur compteur-alerte">{{ p.alertes|length }}</span></button>{% endif %}
+      {% if p.gabarit not in ("ProductPage", "LegalPage") %}<button class="btn btn-secondaire btn-petit" type="button" data-ouvrir="nina" title="Nina propose des textes pour cette page ; vous relisez avant d'enregistrer">{{ icone("sparkle") }}<span>Nina</span></button>{% endif %}
+      <button class="btn btn-secondaire btn-petit" type="button" data-ouvrir="google" title="Titre et description dans Google, nom dans les menus">{{ icone("loupe") }}<span>Google et menus</span></button>
+      {% if p.alertes %}<button class="btn btn-secondaire btn-petit ep-alertes-bouton" type="button" data-ouvrir="alertes" title="{{ p.alertes|length }} chose{{ 's' if p.alertes|length > 1 }} à corriger dans cette page">{{ icone("warning-circle") }}<span class="compteur compteur-alerte">{{ p.alertes|length }}</span></button>{% endif %}
       <details class="ep-plus">
-        <summary class="btn btn-fantome btn-petit" aria-label="Plus d'actions">{{ icone("list") }}<span>Plus</span></summary>
+        <summary class="btn btn-fantome btn-petit btn-carre" aria-label="Plus d'actions" title="Plus d'actions">{{ icone("list") }}</summary>
         <div class="ep-plus-menu carte">
           <a href="/site/historique?route={{ p.route|urlencode }}">{{ icone("clock-counter-clockwise") }}<span>Historique de la page</span></a>
           <a href="http://127.0.0.1:4321{{ p.route }}" target="_blank" rel="noopener">{{ icone("caret-right") }}<span>Voir la page seule ↗</span></a>
@@ -68,23 +65,32 @@
 
   <div class="ep-corps">
     <div class="ep-page carte" data-apercu-zone>
+      <div class="segments ep-largeur" role="radiogroup" aria-label="Affichage de la page">
+        <label class="segment" title="Ordinateur"><input type="radio" name="_largeur" value="1280" checked aria-label="Ordinateur"><span>{{ icone("ecran") }}</span></label>
+        <label class="segment" title="Téléphone"><input type="radio" name="_largeur" value="390" aria-label="Téléphone"><span>{{ icone("telephone") }}</span></label>
+      </div>
       {% if p.route == '/' %}<iframe data-apercu-page data-anime sandbox="allow-scripts" src="/site/apercu/{{ p.apercu }}/?scripts=1" title="La page"></iframe>
       {% else %}<iframe data-apercu-page sandbox="allow-same-origin" src="/site/apercu/{{ p.apercu }}{{ p.route }}" title="La page"></iframe>{% endif %}
       <p class="aide sb-apercu-attente" data-apercu-attente>Préparation de la page… (quelques secondes la première fois)</p>
     </div>
     <aside class="ep-panneau carte" data-panneau aria-live="polite">
       <div class="ep-vide" data-vue="vide">
+        <button type="button" class="ep-google" data-ouvrir="google" title="Modifier le titre et la description dans Google">
+          <span class="ep-google-tete">{{ icone("loupe") }}Dans Google</span>
+          <span class="sb-google-url">labelle-table.com{% if p.route != '/' %} › {{ p.route.strip('/').replace('/', ' › ') }}{% endif %}</span>
+          <span class="sb-google-titre">{{ p.title or 'Titre à écrire' }}</span>
+          <span class="sb-google-desc">{{ p.description or 'Description à écrire.' }}</span>
+        </button>
         {% if p.alertes %}
-        <p class="ep-titre">{{ p.alertes|length }} chose{{ 's' if p.alertes|length > 1 }} à corriger dans cette page</p>
+        <p class="ep-titre">{{ p.alertes|length }} chose{{ 's' if p.alertes|length > 1 }} à corriger</p>
         {{ problemes_page() }}
-        <details class="ep-aide-repliee"><summary>Comment modifier la page</summary>
-        {% endif %}
-        <p class="ep-titre">Cliquez sur ce que vous voulez changer</p>
-        <p class="aide">Un texte (titre, introduction, paragraphe, question) ou un plateau (nom, prix, composition) : il s'ouvre ici, et la page change pendant que vous écrivez.</p>
-        <p class="aide">Un lien, un menu ou une carte vers une autre page : l'éditeur passe sur cette page.</p>
-        <p class="aide">Ce qui ne se voit pas dans la page (titre et description dans Google, nom dans les menus) : bouton « Google et menus ».</p>
+        {% else %}<p class="commentaire">{{ icone("check-circle") }}<span>Rien à corriger dans cette page.</span></p>{% endif %}
         {% if p.gabarit in ("ProductPage", "LegalPage") %}<p class="commentaire">{{ icone("info") }}<span>{% if p.gabarit == "ProductPage" %}Le contenu d'une fiche produit vient du plateau : <a href="/site?onglet=plateaux">modifier le plateau</a>.{% else %}Le texte juridique est fourni par La Belle Table : cliquez dessus dans la page pour le coller ou le corriger.{% endif %}</span></p>{% endif %}
-        {% if p.alertes %}</details>{% endif %}
+        <details class="ep-aide-repliee"><summary>Comment modifier la page</summary>
+          <p class="aide">Cliquez sur un texte (titre, introduction, paragraphe, question) ou un plateau : il s'ouvre ici, et la page change pendant que vous écrivez.</p>
+          <p class="aide">Un lien, un menu ou une carte vers une autre page : l'éditeur passe sur cette page.</p>
+          <p class="aide">« Enregistrer » garde vos changements ; « Envoyer sur le staging », en haut, les met sur le site de test.</p>
+        </details>
       </div>
       <div data-vue="edition" hidden></div>
       <div data-vue="produit" hidden></div>
@@ -118,4 +124,5 @@
     </aside>
   </div>
 </form>
+{% from "_publication.html" import fenetre_masquage %}{{ fenetre_masquage() }}
 {% endblock %}

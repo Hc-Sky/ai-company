@@ -207,8 +207,9 @@ def page(route, chemin=None):
     p['faq'] = '\n\n'.join(f"Q : {q['question']}\nR : {q['reponse']}" for q in c.get('faq', []))
     p['avec_faq'] = p['gabarit'] not in SANS_FAQ
     p['type'] = TYPES.get(p['gabarit'], p['gabarit'])
-    ici = next((x for x in pages(chemin) if x['route'] == route), None)
+    toutes = pages(chemin);ici = next((x for x in toutes if x['route'] == route), None)
     p['etat'] = ici['etat'] if ici else 'en_ligne'
+    p['impact'] = impact(route, toutes, chemin) if p['etat'] == 'en_ligne' else None  # interrupteur de l'éditeur
     p['alertes'] = ici['problemes'] if ici else alertes(p, c)  # « À corriger » de l'éditeur : contenu, cohérence, SEO
     return p
 

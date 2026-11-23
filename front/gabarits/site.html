@@ -135,24 +135,7 @@
   <a class="sb-chiffre{% if onglet == 'non_publiees' %} actif{% endif %}" href="/site?onglet=non_publiees"><strong>{{ c.retiree + c.en_attente }}</strong><span>non publiées</span></a>
   <a class="sb-chiffre{% if onglet == 'plateaux' %} actif{% endif %}" href="/site?onglet=plateaux"><strong>{{ site.produits|selectattr("en_ligne")|list|length }}</strong><span>plateaux en vente</span></a>
 </section>
-<dialog class="confirmation" data-confirmer-masquage aria-labelledby="confirmation-titre">
-  <form method="dialog">
-    <div class="confirmation-entete">
-      <span class="confirmation-icone">{{ icone("warning-circle") }}</span>
-      <div><h2 id="confirmation-titre">Masquer <span data-c-titre></span> ?</h2><p class="aide">D'autres pages en dépendent.</p></div>
-    </div>
-    <ul class="confirmation-effets">
-      <li data-c-sous>{{ icone("pyramide") }}<div><strong data-c-sous-texte></strong><span class="aide">resteront publiées, sans leur page parente.</span><span class="confirmation-noms" data-c-noms></span></div></li>
-      <li data-c-liens>{{ icone("caret-right") }}<div><strong data-c-liens-texte></strong><span class="aide">ne feront plus de lien vers elle.</span></div></li>
-      <li data-c-menus>{{ icone("list") }}<div><strong>Les menus du site</strong><span class="aide">ne la montreront plus.</span></div></li>
-    </ul>
-    <p class="confirmation-note">{{ icone("info") }}<span>Ses textes sont gardés : vous pourrez la republier d'un clic. Rien ne change sur le staging avant l'envoi.</span></p>
-    <div class="confirmation-boutons">
-      <button class="btn btn-secondaire" value="non" autofocus>Garder publiée</button>
-      <button class="btn btn-danger" value="oui">Masquer la page</button>
-    </div>
-  </form>
-</dialog>
+{% from "_publication.html" import fenetre_masquage %}{{ fenetre_masquage() }}
 
 {% if onglet in ("plateaux",) %}
 {# ---- Plateaux #}
