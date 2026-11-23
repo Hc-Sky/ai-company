@@ -304,9 +304,33 @@ def derniere_mise_en_ligne():
         return None
 
 
-def mettre_en_ligne(chemin=None, executer=subprocess.run):
-    """Reconstruit le cerveau, réécrit le plan, construit le site et passe la recette SEO (npm run verifier). Le site est alors
-    prêt à déployer ; le déploiement lui-même se branchera ici quand l'hébergement sera décidé (crochet de Vercel)."""
+STAGING = 'https://lbt-staging.pages.dev'
+DEPOT_SITE = 'Hc-Sky/la-belle-table-site'
+
+
+def envoyer_staging(plan, executer=subprocess.run):
+    """Envoie le contenu dans Supabase (schéma web), puis relance la compilation du staging (CI du site, workflow_dispatch).
+    Rien sur le vrai domaine : la CI n'envoie que sur le staging, non indexé."""
+    from coordination import supabase_web
+    try:
+        dsn = supabase_web.adresse('SUPABASE_WEB_ECRITURE_URL')
+    except (OSError, KeyError):
+        return {'ok': True, 'texte': 'Supabase non configuré : contenu non envoyé.'}
+    try:
+        resume = supabase_web.pousser(plan, dsn)
+    except Exception as e:  # réseau, droits : le contenu publié reste l'ancien (transaction)
+        return {'ok': False, 'texte': f'Envoi dans Supabase refusé ({type(e).__name__}) : le staging garde le contenu précédent.'}
+    r = executer(['gh', 'workflow', 'run', 'ci-cd.yml', '--ref', 'master', '-R', DEPOT_SITE], capture_output=True, text=True, timeout=60)
+    if r.returncode != 0:
+        return {'ok': False, 'texte': f"Contenu envoyé dans Supabase ({resume['au_lancement']} pages), mais la reconstruction du staging n'a pas pu être lancée."}
+    return {'ok': True, 'texte': f"Contenu envoyé dans Supabase ({resume['au_lancement']} pages, {resume['produits']} plateaux) ; "
+                                 f"le staging se reconstruit (2 à 3 min) : {STAGING}", 'adresse': STAGING}
+
+
+def mettre_en_ligne(chemin=None, executer=subprocess.run, envoyer=None):
+    """Reconstruit le cerveau, réécrit le plan, construit le site et passe la recette SEO (npm run verifier). Si tout est vert,
+    le contenu part dans Supabase et le staging se reconstruit (envoyer_staging) ; le vrai domaine n'est jamais touché.
+    Sur une base d'essai (chemin donné), rien ne part sans `envoyer` explicite."""
     from coordination import recherche
     debut = datetime.now(timezone.utc)
     bilan = reconstruire(chemin)
@@ -315,8 +339,12 @@ def mettre_en_ligne(chemin=None, executer=subprocess.run):
                  env={**os.environ, 'PATH': f"{SITE / 'node_modules/.bin'}:/opt/homebrew/bin:/usr/local/bin:{os.environ.get('PATH', '')}"})
     sortie = (r.stdout or '') + (r.stderr or '')
     lignes = [l for l in sortie.splitlines() if l.startswith(('Recette', 'À faire', 'Aucune erreur', '- /', '- ')) or 'erreur' in l.lower()][-25:]
-    resultat = {'le': debut.isoformat(timespec='seconds'), 'ok': r.returncode == 0, 'pages': bilan['au_lancement'], 'resume': lignes,
-                'deploiement': 'à brancher (hébergement à décider)'}
+    resultat = {'le': debut.isoformat(timespec='seconds'), 'ok': r.returncode == 0, 'pages': bilan['au_lancement'], 'resume': lignes}
+    if r.returncode == 0 and (envoyer or chemin is None):
+        envoi = (envoyer or (lambda plan: envoyer_staging(plan, executer)))(plan_site.export(chemin))
+        resultat['deploiement'] = envoi['texte'];resultat['adresse'] = envoi.get('adresse')
+        if not envoi['ok']:
+            resultat['ok'] = False;resultat['resume'] = lignes + [envoi['texte']]
     JOURNAL.parent.mkdir(parents=True, exist_ok=True)
     JOURNAL.write_text(json.dumps(resultat, ensure_ascii=False, indent=1))
     return resultat

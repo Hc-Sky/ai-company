@@ -91,12 +91,44 @@ class SitePilotageTests(unittest.TestCase):
         with patch('coordination.recherche.construire_fiches'):
             res = s.mettre_en_ligne(self.base, executer=lambda *a, **k: Fini())
         self.assertTrue(res['ok']);self.assertIn('Aucune erreur.', res['resume']);self.assertEqual(s.derniere_mise_en_ligne()['ok'], True)
+        self.assertNotIn('deploiement', res)  # base d'essai : rien ne part sans envoi explicite
+
+    def test_mise_en_ligne_envoie_le_plan_si_tout_est_vert(self):
+        class Fini:
+            returncode, stdout, stderr = 0, 'Aucune erreur.\n', ''
+        recus = []
+        envoyer = lambda plan: (recus.append(plan), {'ok': True, 'texte': 'envoyé sur https://x', 'adresse': 'https://x'})[1]
+        with patch('coordination.recherche.construire_fiches'):
+            res = s.mettre_en_ligne(self.base, executer=lambda *a, **k: Fini(), envoyer=envoyer)
+        self.assertTrue(res['ok']);self.assertEqual(res['adresse'], 'https://x');self.assertTrue(recus[0]['pages'])
+
+    def test_mise_en_ligne_rien_ne_part_si_la_recette_echoue(self):
+        class Rate:
+            returncode, stdout, stderr = 1, 'Recette : 1 erreur\n', ''
+        recus = []
+        with patch('coordination.recherche.construire_fiches'):
+            res = s.mettre_en_ligne(self.base, executer=lambda *a, **k: Rate(), envoyer=lambda plan: recus.append(plan))
+        self.assertFalse(res['ok']);self.assertEqual(recus, [])
+
+    def test_envoi_refuse_rend_la_mise_en_ligne_rouge(self):
+        class Fini:
+            returncode, stdout, stderr = 0, 'Aucune erreur.\n', ''
+        with patch('coordination.recherche.construire_fiches'):
+            res = s.mettre_en_ligne(self.base, executer=lambda *a, **k: Fini(), envoyer=lambda plan: {'ok': False, 'texte': 'Envoi refusé'})
+        self.assertFalse(res['ok']);self.assertIn('Envoi refusé', res['resume'])
+
+    def test_envoyer_staging_sans_supabase_ne_fait_rien(self):
+        with patch('coordination.supabase_web.ENV', Path(self.base).with_name('absent.env')):
+            res = s.envoyer_staging({'pages': []}, executer=lambda *a, **k: self.fail('aucune commande attendue'))
+        self.assertTrue(res['ok']);self.assertIn('non configuré', res['texte'])
 
 
 class SitePilotageLot2Tests(SitePilotageTests):
     """Création de pages et d'articles, textes à revoir, photo d'un plateau (13 novembre 2026)."""
     test_retirer_puis_publier = test_modifier_une_page = test_plateau_corrige_puis_retire = None
     test_publier_une_page_optionnelle = test_rouvrir_une_page_fusionnee = test_mise_en_ligne_rend_le_resultat_de_la_recette = None
+    test_mise_en_ligne_envoie_le_plan_si_tout_est_vert = test_mise_en_ligne_rien_ne_part_si_la_recette_echoue = None
+    test_envoi_refuse_rend_la_mise_en_ligne_rouge = test_envoyer_staging_sans_supabase_ne_fait_rien = None
 
     def test_creer_une_page_puis_un_article(self):
         route = s.creer_page('page', 'Plateau pot de départ', '/plateaux-aperitifs/', 'plateau pot de depart', self.base)
