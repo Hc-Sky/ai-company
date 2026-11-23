@@ -136,6 +136,7 @@
   <div class="sb-controle carte">
     <div class="sb-controle-texte">
       <p class="aide">{% if m %}{% if m.ok %}{{ icone("check-circle") }} Dernier contrôle {{ m.le|depuis }} : aucune erreur.{% else %}{{ icone("warning-circle") }} Dernier contrôle {{ m.le|depuis }} : <strong>erreurs</strong>.{% endif %}{% else %}Pas encore contrôlé.{% endif %}</p>
+      {% set ne = site.non_envoyes %}<p class="aide sb-non-envoyes{% if ne.nombre %} sb-attente{% endif %}" data-non-envoyes role="status">{% if ne.nombre %}{{ icone("warning-circle") }}<span><strong data-non-envoyes-nombre>{{ ne.nombre }}</strong> changement{{ 's' if ne.nombre > 1 }} pas encore envoyé{{ 's' if ne.nombre > 1 }} sur le staging</span>{% elif ne.depuis %}{{ icone("check") }}<span>Staging à jour</span>{% endif %}</p>
       {% if m and m.ok and m.adresse %}<p class="aide sb-staging">Envoyé sur le staging : <a href="{{ m.adresse }}" target="_blank" rel="noopener">{{ m.adresse.split('//')[-1] }} ↗</a></p>{% endif %}
     </div>
     <form method="post" action="/site-mise-en-ligne" hx-boost="false" data-occupe="Contrôle et envoi en cours… (quelques secondes)">
@@ -249,7 +250,7 @@
       <a class="btn btn-fantome btn-petit" href="http://127.0.0.1:4321{{ p.route }}" target="_blank" rel="noopener" title="Voir sur le site local" aria-label="Voir {{ p.titre }} sur le site">↗</a>
       <a class="btn btn-secondaire btn-petit" href="/site/page?route={{ p.route|urlencode }}">{{ icone("pencil-simple-line") }}<span>Modifier</span></a>
       {% if p.route == "/" %}<span class="sb-interrupteur sb-interrupteur-bouton sb-fixe" title="L’accueil reste toujours publié">Toujours publiée</span>{% else %}
-      <form method="post" action="/site/{{ 'retirer' if p.etat == 'en_ligne' else 'publier' }}" hx-boost="false"><input type="hidden" name="route" value="{{ p.route }}"><input type="hidden" name="retour" value="/site?onglet={{ vue_onglet }}">
+      <form method="post" action="/site/{{ 'retirer' if p.etat == 'en_ligne' else 'publier' }}" hx-boost="false" data-bascule data-titre="{{ p.titre }}"{% if p.impact %} data-sous-pages="{{ p.impact.sous_pages }}" data-liens="{{ p.impact.liens }}" data-menus="{{ 1 if p.impact.menus else 0 }}"{% endif %}><input type="hidden" name="route" value="{{ p.route }}"><input type="hidden" name="retour" value="/site?onglet={{ vue_onglet }}">
         <button class="sb-interrupteur sb-interrupteur-bouton" type="submit" role="switch" aria-checked="{{ 'true' if p.etat == 'en_ligne' else 'false' }}" title="{{ 'Masquer la page du site' if p.etat == 'en_ligne' else 'Publier la page' }}"><span class="sb-glissiere"></span><span>{{ 'Publiée' if p.etat == 'en_ligne' else ('Masquée' if p.etat == 'retiree' else 'Non publiée') }}</span></button>
       </form>
       {% endif %}
