@@ -43,7 +43,7 @@ Ajouter `--yes` pour accepter l’installation des logiciels manquants, et `--sa
 
 ## Limites à connaître
 
-- **Installation à neuf = instance vide.** Vos missions, dossiers et corpus privés ne sont pas dans Git. Les retrouver sur une autre machine demande une vraie restauration, qui n’existe pas encore : la sauvegarde actuelle ne fait qu’une restauration de contrôle isolée.
+- **Installation à neuf = instance vide.** Vos missions, dossiers et corpus privés ne sont pas dans Git. Pour les retrouver sur une autre machine : `./atelier backup` sur l’ancienne, puis, sur la nouvelle juste après `./atelier install`, `./atelier reprise --archive <snapshot.tar.enc> --cle <backup-master.key> --remplacer` (voir `docs/SAUVEGARDE_RESTAURATION.md`).
 - **Missions sous Linux non qualifiées.** L’isolation des commandes de Codex a été éprouvée sous macOS uniquement. Sous Linux, son précontrôle doit réussir avant chaque étape ; il reste à éprouver.
 - **Version de Codex sous macOS.** Elle suit les mises à jour de l’application ChatGPT, donc elle n’est pas figée.
 - **Linux :** les commandes d’installation automatique visent Debian et Ubuntu. Ailleurs, installer les prérequis à la main puis relancer.
