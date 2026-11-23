@@ -22,6 +22,7 @@ sys.path.insert(0,str(ROOT))
 from coordination import instance
 from coordination.lifecycle import maintenance
 from coordination.restore_policy import safe,digest as config_digest
+from coordination import sauvegarde_metier
 IMAGES=json.loads((ROOT/'infra/restore-images.lock.json').read_text())
 INSTANCE=ROOT/'.runtime/paperclip-data/instances/default'
 STATE=ROOT/'docs/recettes/restauration-001.json'
@@ -177,6 +178,8 @@ def capture(dest):
     for name in ['missions','benchmark-lbt','coordination']:
         copy_tree(ROOT/'.runtime'/name,dest/'runtime-state'/name)
     assistant=capture_assistant(ROOT/'.runtime/assistant',dest/'runtime-state/assistant')
+    # Données métier ajoutées depuis octobre : cerveau SEO, agence, back-office du site, Google, réglages, dossiers LBT.
+    metier=sauvegarde_metier.capturer(ROOT,Path.home(),dest)
     if instance.FILE.exists():copy_file(instance.FILE,dest/'runtime-state/instance.json')
     for name in ['agents','docs','infra','knowledge','ops','rag','schemas','observability','coordination','tests','projects','contexts','vendor','interface']:
         copy_tree(ROOT/name,dest/'source'/name)
@@ -204,7 +207,7 @@ def capture(dest):
               'lab_agents':{a['id']:a['status'] for a in agents},
               'critical_tasks':[{k:task[k] for k in ['id','identifier','status']} for task in [http('http://127.0.0.1:3100/api/issues/'+iid) for iid in (['16136464-503a-4ee9-96fb-861dbca845c4','b35cf130-5b36-4f4f-a2b6-b9c57faeeb4e','cc90a8ac-8bed-4383-b28b-44f736dd2307'] if HISTORIC else [])]],
               'paperclip_backup':{k:backup[k] for k in ['startedAt','finishedAt','durationMs']},
-              'n8n_counts':n8n_counts,'assistant':assistant,'company_id':COMPANY,
+              'n8n_counts':n8n_counts,'assistant':assistant,'metier':metier,'company_id':COMPANY,
               'qdrant':[],'aliases':http('http://127.0.0.1:6333/aliases')['result']['aliases'],
               'ollama_models':[{k:x[k] for k in ['name','digest','size']} for x in http('http://127.0.0.1:11434/api/tags')['models']],
               'codex_claude_login_sessions_included':False,'notes':'Instantanés cohérents par moteur ; pas de transaction globale entre services.'}
@@ -275,6 +278,8 @@ def restore(data,metadata):
         iid=str(UUID(task['id']))
         status=command(['docker','exec',pg18,'psql','-U','postgres','-d','paperclip','-At','-c',"SELECT status FROM issues WHERE id='"+iid+"';"]).decode().strip()
         if status!=task['status']:raise RuntimeError('État mission différent après restauration')
+    if 'metier' in metadata:  # archives d'avant novembre 2026 : pas de données métier
+        report['checks']['metier']=sauvegarde_metier.verifier(data,metadata['metier']);save()
     report['checks']['paperclip']={'approved_tasks_done':count,'lab_agents_paused':lab_paused,'agent_states_verified':agent_states,'current_tasks_verified':metadata.get('critical_tasks',[])};save()
     pg16=container('n8n',IMAGES['postgres_n8n'],pg='n8n');wait_pg(pg16,'n8n')
     command(['docker','cp',str(data/'databases/n8n.dump'),pg16+':/tmp/n8n.dump'])
