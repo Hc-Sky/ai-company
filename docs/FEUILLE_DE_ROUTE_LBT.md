@@ -1,6 +1,6 @@
 # Feuille de route : site de La Belle Table
 
-Mise à jour : 17 novembre 2026 (soir). Ordre de priorité : d'abord ce qui bloque la mise en ligne, puis ce qui la rend mesurable et utile, puis le reste. Cocher au fil des lots ; l'état détaillé reste dans `REPRISE_DEVELOPPEMENT.md`.
+Mise à jour : 23 novembre 2026. Ordre de priorité : d'abord ce qui bloque la mise en ligne, puis ce qui la rend mesurable et utile, puis le reste. Cocher au fil des lots ; l'état détaillé reste dans `REPRISE_DEVELOPPEMENT.md`.
 
 Décisions du 17 novembre : **pas de boutique, tout passe par le devis** ; site sur **Cloudflare**, données du site sur **Supabase** (projet « la table web »), Atelier plus tard sur un **VPS**, devis vers l'**ERP** par **n8n** avec e-mail à Logan.
 
@@ -12,9 +12,9 @@ Décisions du 17 novembre : **pas de boutique, tout passe par le devis** ; site 
 | 1.2 | Bandeau de consentement (CNIL, Consent Mode v2) relié à GTM | Claude | fait (PR du site n° 22) |
 | 1.3 | Fusionner les PR du site n° 19 (sous-menus) et n° 20 (GTM) | Claude | fait |
 | 1.4 | Corriger l'accueil : « Vous pouvez également ~~demander~~ un devis » (mot perdu dans l'export du 17 novembre) | Utilisateur, dans l'onglet « Site » | à faire |
-| 1.5 | Formulaire de devis → webhook n8n → e-mail à Logan (en attendant l'ERP) | Claude | attend l'e-mail de Logan |
+| 1.5 | Formulaire de devis → webhook n8n → e-mail à Logan (en attendant l'ERP) ; workflow fait par un collègue de l'utilisateur | Claude branche le formulaire | attend le workflow du collègue |
 | 1.6 | CI/CD : qualité (HTML, recette, tests navigateur, accessibilité), aperçu par PR, production contrôlée en ligne avec retour arrière, `master` protégé (PR du site n° 23, 24) | Claude | fait ; envoi réel inactif jusqu'aux secrets Cloudflare |
-| 1.6 b | Poser les secrets `CLOUDFLARE_API_TOKEN` et `CLOUDFLARE_ACCOUNT_ID` : le staging `la-belle-table.pages.dev` (non indexé) s'active, l'ancien site reste en ligne | Utilisateur | attend |
+| 1.6 b | Poser les secrets `CLOUDFLARE_API_TOKEN` (Cloudflare Pages : Edit) et `CLOUDFLARE_ACCOUNT_ID` : le staging s'active, l'ancien site reste en ligne | Utilisateur | fait le 23 novembre : staging `https://lbt-staging.pages.dev` (projet à part, PR du site n° 34 ; le projet `la-belle-table` déjà présent dans le compte, d'origine inconnue, n'est pas touché) |
 | 1.6 c | Essais complets sur le staging (chaîne, aperçus, mises à jour depuis l'Atelier) avant toute bascule | Utilisateur + Claude | après 1.6 b |
 | 1.7 | Domaine : accès DNS de labelle-table.com, règle apex → www, date de bascule de l'ancien site | Utilisateur | attend |
 | 1.8 | Textes juridiques : CGV, mentions légales, confidentialité (structure du modèle shop.tableauxparis.com, texte propre à LBT) | Claude rédige, l'utilisateur valide | attend les infos de la société |
