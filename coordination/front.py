@@ -494,7 +494,7 @@ def page_agents(request,choisi,vue='bureau',agent_suivi='',mission_suivie=''):
         try:activite=portal.agent_activity(choisi)
         except HTTPException as exc:activite={'erreur':exc.detail,'items':[],'run':None,'mission':None}
     db=portal.lessons_db();proposees=lessons.listing(db,'proposed')
-    erreurs={'id':None,'lien':'/lecons','automatique':True,'nom':'Leçons','role':'Analyse chaque refus et propose une leçon','niveau':3,'icone':'warning-circle','etat':'actif' if any(l['suggestion']=='pending' for l in proposees) else 'attente' if proposees else 'repos','cible':None,'demande':(str(len(proposees))+' leçon(s) à valider') if proposees else None,'requetes':[],'traitees':len(lessons.listing(db,'approved'))+len(proposees),'reussite':None,'part':None,'dernier':None,'modele':'Ollama','technique':'Assistant local Ollama'}
+    erreurs={'id':None,'lien':'/lecons','automatique':True,'nom':'Leçons','role':'Analyse chaque refus et propose une leçon','niveau':3,'icone':'warning-circle','etat':'actif' if any(l['suggestion']=='pending' for l in proposees) else 'attente' if proposees else 'repos','cible':None,'demande':(str(len(proposees))+' leçon(s) à valider') if proposees else None,'requetes':[],'traitees':len(lessons.listing(db,'approved'))+len(proposees),'reussite':None,'part':None,'dernier':None,'modele':'Codex','technique':'Codex isolé (ni réseau ni fichiers)'}
     derniers=bilans.disponibles()
     bilan_agent={'id':None,'lien':'/bilan','automatique':True,'nom':'Analyste','role':'Analyse la semaine chaque dimanche à 19 h','niveau':3,'icone':'clock-counter-clockwise','etat':'actif' if bilans.en_preparation() else 'repos','cible':None,'demande':None,'requetes':[],'traitees':len(derniers),'reussite':None,'part':None,'dernier':None,'modele':'Codex','technique':'Analyste hebdomadaire, appel Codex isolé'}
     etages=[{'nom':nom,'agents':[e for e in [*etats,erreurs,bilan_agent] if e['niveau']==i]} for i,nom in enumerate(NIVEAUX)]
@@ -1141,7 +1141,7 @@ async def retenir_recommandation(request:Request,semaine:str):
 
 @router.get('/bilan')
 def page_bilan(request:Request,semaine:str=''):
-    """Le bilan de la semaine : les faits, puis la lecture de l'assistant local. Rien ne change sans vous."""
+    """Le bilan de la semaine : les faits, puis l'analyse par Codex. Rien ne change sans vous."""
     disponibles=bilans.disponibles();choisie=_lundi(semaine) or (date.fromisoformat(disponibles[0]) if disponibles else None)
     rapport=bilans.lire(choisie) if choisie else None;avant,apres=bilans.parties(rapport) if rapport else ('','')
     return rendre(request,'bilan.html','/bilan',rapport=rapport,avant=avant,apres=apres,recos=((rapport or {}).get('analyse') or {}).get('recommandations') or [],disponibles=disponibles,choisie=choisie.isoformat() if choisie else '',
