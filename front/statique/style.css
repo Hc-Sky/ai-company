@@ -2250,7 +2250,11 @@ body.carte-plein-ecran { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .ag-en_cours .ag-pastille { animation: none; } }
 @media (max-width: 1100px) { .ag-frise { grid-template-columns: repeat(3, minmax(0, 1fr)); } .ag-temps::after { display: none; } }
 @media (max-width: 600px) { .ag-frise { grid-template-columns: 1fr 1fr; } }
-.ag-chiffres { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 10px; margin: 14px 0; }
+.ag-chiffres { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin: 14px 0; }
+/* 5 cartes : une seule rangée, puis 3 + 2 ou 2 + 2 + 1, jamais une carte seule sur une grande rangée vide */
+@media (max-width: 1100px) { .ag-chiffres { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 720px) { .ag-chiffres { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 460px) { .ag-chiffres { grid-template-columns: 1fr; } }
 .ag-chiffre { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; color: var(--texte); text-decoration: none; }
 .ag-chiffre strong { font-size: 22px; font-variant-numeric: tabular-nums; }
 .ag-chiffre > span:not(.ag-chiffre-icone):not(.jauge) { font-size: 13px; color: var(--texte-doux); }
@@ -2259,7 +2263,7 @@ body.carte-plein-ecran { overflow: hidden; }
 .ag-chiffre-alerte { border-color: var(--accent); background: #f5f2ff; }
 .ag-chiffre .jauge { margin-top: 6px; }
 .ag-semaine-nom { margin: 14px 0 8px; }
-.ag-pages { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 10px; }
+.ag-pages { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 10px; }
 .ag-page { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 12px; border: 1px solid var(--bordure); background: var(--surface); }
 .ag-page header { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
 .ag-page code { font-size: 12px; color: var(--texte-pale); word-break: break-all; }
