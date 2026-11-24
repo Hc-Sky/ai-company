@@ -17,7 +17,7 @@
     {"path": ".runtime/n8n-chain/token"},
     {"path": ".runtime/backup-paperclip-client.env", "content": "PGPASSWORD=paperclip\n"}
   ],
-  "ollama_models": ["qwen3:4b-instruct", "nomic-embed-text"],
+  "ollama_models": ["qwen3:4b-instruct", "nomic-embed-text", "bge-m3"],
   "manage": {
     "start": ["ops/gerer-laboratoire.py", "start"],
     "stop": ["ops/gerer-laboratoire.py", "stop"],

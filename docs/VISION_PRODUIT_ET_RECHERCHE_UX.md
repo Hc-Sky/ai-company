@@ -4,7 +4,7 @@ Précisions utilisateur du 29 octobre : [cap produit de supervision, données et
 
 Recherche et cadrage du 27 octobre 2026. Les fonctionnalités décrites comme cibles sont des propositions de conception, pas des capacités livrées. Aucun nouvel accès métier, automatisme, email, recrutement ou développement autonome n’est activé par ce document.
 
-Complément du 28 octobre : [recherche de refonte du parcours complet](RECHERCHE_REFONTE_PARCOURS_ATELIER_2026-10-28.md), avec audit de l’interface actuelle, références techniques et ordre de réalisation recommandé. Cette proposition intègre la demande d’onboarding, de conversation écrite/vocale et de suivi interactif ; elle ne constitue pas une refonte déjà livrée.
+Complément du 28 octobre : [recherche de refonte du parcours complet](archives/RECHERCHE_REFONTE_PARCOURS_ATELIER_2026-10-28.md), avec audit de l’interface actuelle, références techniques et ordre de réalisation recommandé. Cette proposition intègre la demande d’onboarding, de conversation écrite/vocale et de suivi interactif ; elle ne constitue pas une refonte déjà livrée.
 
 ## Décisions de l’utilisateur
 

@@ -97,7 +97,7 @@ Une maquette navigable et autonome, sur des données fictives clairement signal�
 5. **Cadrage avec PY et contrat avec l’ERP**, puis premier connecteur en lecture et brouillons de relance, jamais d’envoi automatique au départ.
 6. **Avant l’ouverture à l’équipe** : hébergement, comptes, droits.
 
-La mission d’architecture SEO n’est plus la priorité : elle était un cas de test, pas votre besoin principal. Les [critères déjà écrits](CRITERES_MISSION_SEO_LBT_2026-10-30.md) restent valables si elle redevient utile.
+La mission d’architecture SEO n’est plus la priorité : elle était un cas de test, pas votre besoin principal. Les [critères déjà écrits](../CRITERES_MISSION_SEO_LBT_2026-10-30.md) restent valables si elle redevient utile.
 
 ## Idée à garder : apprendre des retours
 

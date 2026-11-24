@@ -1,6 +1,5 @@
 """Recette des plafonds et réception Paperclip, sans agent ni génération."""
 import argparse
-import copy
 import json
 import os
 from pathlib import Path

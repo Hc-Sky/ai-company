@@ -1,7 +1,6 @@
 """Chiffres et vues du front, calculés uniquement depuis les dossiers de mission réels. Lecture seule, aucun modèle."""
 from datetime import date,datetime,timedelta,timezone
 from html import escape
-import json
 import re
 from zoneinfo import ZoneInfo
 

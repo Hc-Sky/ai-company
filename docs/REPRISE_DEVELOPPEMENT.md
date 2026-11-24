@@ -81,11 +81,11 @@ Ne pas repartir sur une nouvelle interface ou changer toute l’architecture uni
 
 ## État au 30 octobre, après passation
 
-Fusionné dans `main` (PR n° 1) : sauvegarde couvrant `.runtime/assistant`, Python Homebrew et versions figées, tests automatiques GitHub, audit ([AUDIT_SYSTEME_2026-10-30.md](AUDIT_SYSTEME_2026-10-30.md)), cadrage de la vision ([CADRAGE_VISION_ET_HERMES_2026-10-30.md](CADRAGE_VISION_ET_HERMES_2026-10-30.md)) et installation `./atelier install` ([INSTALLATION.md](INSTALLATION.md)). Installation validée à neuf sur Ubuntu jetable (`ops/tester-installation-linux.sh`) et sur le laboratoire réel. Non éprouvés : mission réelle sous Linux, installation à neuf sous macOS, vraie restauration sur une autre machine. La mission SEO n’est plus prioritaire ; ses [critères](CRITERES_MISSION_SEO_LBT_2026-10-30.md) restent valables.
+Fusionné dans `main` (PR n° 1) : sauvegarde couvrant `.runtime/assistant`, Python Homebrew et versions figées, tests automatiques GitHub, audit ([AUDIT_SYSTEME_2026-10-30.md](archives/AUDIT_SYSTEME_2026-10-30.md)), cadrage de la vision ([CADRAGE_VISION_ET_HERMES_2026-10-30.md](archives/CADRAGE_VISION_ET_HERMES_2026-10-30.md)) et installation `./atelier install` ([INSTALLATION.md](INSTALLATION.md)). Installation validée à neuf sur Ubuntu jetable (`ops/tester-installation-linux.sh`) et sur le laboratoire réel. Non éprouvés : mission réelle sous Linux, installation à neuf sous macOS, vraie restauration sur une autre machine. La mission SEO n’est plus prioritaire ; ses [critères](CRITERES_MISSION_SEO_LBT_2026-10-30.md) restent valables.
 
 **Question ouverte de l’utilisateur (30 octobre) :** Paperclip est employé comme registre : agents en pause, enchaînement par le superviseur, hiérarchie sans effet, aucun recrutement ni délégation entre agents. Le réseau coupé des commandes semble incompatible avec la délégation native. Proposition en attente d’accord et de plafond : essai comparatif dans une entreprise Paperclip séparée, sur la veille technique, sans données privées ni connecteur.
 
-**Priorité décidée par l’utilisateur (30 octobre) : un portail propre et compréhensible avant toute mission.** Première passe faite, restes et décisions : [AUDIT_INTERFACE_2026-10-30.md](AUDIT_INTERFACE_2026-10-30.md).
+**Priorité décidée par l’utilisateur (30 octobre) : un portail propre et compréhensible avant toute mission.** Première passe faite, restes et décisions : [AUDIT_INTERFACE_2026-10-30.md](archives/AUDIT_INTERFACE_2026-10-30.md).
 
 **Remodelage (fusionné dans `main`, PR n° 3 et 4) :** page Mission unique et assistant lisant les documents livrés. Restent : réponses sur l’activité, correction ciblée d’un résultat, alerte de décision, coût en clair.
 
@@ -112,7 +112,7 @@ Fusionné dans `main` (PR n° 1) : sauvegarde couvrant `.runtime/assistant`, Pyt
 | Pilote SEO | `docs/PILOTE_PREPARATION_SEO.md` ; son paragraphe final sur les imports précède leur livraison |
 | Missions et capacités | `docs/MISSIONS_REUTILISABLES.md`, `docs/CATALOGUE_CAPACITES.md` |
 | Assistant et exploitation | `docs/ASSISTANT_ECRIT_LOCAL.md`, `docs/EXPLOITATION_LOCALE.md` |
-| Moteurs de développement | `docs/OMNIROUTE_DEVELOPPEMENT_2026-10-29.md`, état historique à revérifier |
+| Moteurs de développement | `docs/archives/OMNIROUTE_DEVELOPPEMENT_2026-10-29.md`, état historique à revérifier |
 
 Sources de code : `coordination/portal.py`, `coordination/missions.py`, `coordination/workspaces.py`, `coordination/assistant.py`, `coordination/library.py`, `coordination/context_inputs.py`, `coordination/professions.py`, `interface/`, `rag/`, `observability/` et `infra/`.
 

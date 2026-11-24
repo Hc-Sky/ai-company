@@ -26,7 +26,7 @@
 
 > **Rejet et correction réels éprouvés dans LAB-25.** Défaut éditorial détecté, une correction Writer, QA final PASS. Deux revues supplémentaires ont été nécessaires pour réparer le cadrage du cas de test. Lots approuvés inchangés, agents en pause, aucune publication. Voir [la recette et ses incidents](recettes/CORRECTION_REELLE.md).
 
-> **Campagne intégrée n8n validée techniquement : LAB-22/23/24.** Quatre envois n8n, une seule campagne, trois runs modèles réussis, QA PASS. Même parent retrouvé après redémarrage du service de liaison. Nouveau lot validé dans Paperclip le 21 octobre 2026 ; LAB-22 clôturé. Aucun envoi ni publication. Voir [le fonctionnement et les limites](INTEGRATION_N8N_CAMPAGNE.md).
+> **Campagne intégrée n8n validée techniquement : LAB-22/23/24.** Quatre envois n8n, une seule campagne, trois runs modèles réussis, QA PASS. Même parent retrouvé après redémarrage du service de liaison. Nouveau lot validé dans Paperclip le 21 octobre 2026 ; LAB-22 clôturé. Aucun envoi ni publication. Voir [le fonctionnement et les limites](archives/INTEGRATION_N8N_CAMPAGNE.md).
 
 > **Ajout Ollama : atelier local disponible et testé dans LAB-18.** Modèle Qwen3 4B, réponse livrée avec validation humaine, zéro appel Codex pour le test ; les quatre agents Codex restent en pause. Voir [le mode d’emploi](ATELIER_OLLAMA.md). La chaîne complète n’est pas encore migrée vers Ollama.
 

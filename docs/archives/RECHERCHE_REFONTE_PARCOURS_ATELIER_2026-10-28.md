@@ -1,6 +1,6 @@
 # L’Atelier : réunir la conversation, les agents et le travail
 
-Recherche et recommandation du 28 octobre 2026, à partir de la demande utilisateur, des sources officielles ci-dessous, du code local et d’une inspection du navigateur. **Ce document propose une refonte ; il ne décrit pas une interface déjà livrée.** Il complète [la vision du 27 octobre](VISION_PRODUIT_ET_RECHERCHE_UX.md) et précise le prochain parcours à construire. Aucun service, connecteur, moteur ou automatisme n’a été ajouté pendant cette recherche.
+Recherche et recommandation du 28 octobre 2026, à partir de la demande utilisateur, des sources officielles ci-dessous, du code local et d’une inspection du navigateur. **Ce document propose une refonte ; il ne décrit pas une interface déjà livrée.** Il complète [la vision du 27 octobre](../VISION_PRODUIT_ET_RECHERCHE_UX.md) et précise le prochain parcours à construire. Aucun service, connecteur, moteur ou automatisme n’a été ajouté pendant cette recherche.
 
 ## 1. Conclusion
 
@@ -35,7 +35,7 @@ Une vidéo jointe ou quelques captures permettront ensuite de comparer précisé
 
 Les noms courts sont visibles dans le décor, mais certaines descriptions accessibles affichent encore des rôles techniques. La cohérence des noms, des états et des libellés doit faire partie du nettoyage.
 
-Sources locales inspectées : `interface/assistant.js`, `interface/app.js`, `interface/src/office.ts`, `coordination/assistant.py`, [assistant écrit](ASSISTANT_ECRIT_LOCAL.md), [conception SEO](CONCEPTION_PARCOURS_SEO.md), [feuille de route du socle](FEUILLE_ROUTE_SOCLE.md). Le navigateur a confirmé les écrans assistant et bureau ainsi que le résultat de LAB-82, en lecture seule. Cette recherche ne constitue pas une nouvelle recette de toute l’infrastructure.
+Sources locales inspectées : `interface/assistant.js`, `interface/app.js`, `interface/src/office.ts`, `coordination/assistant.py`, [assistant écrit](../ASSISTANT_ECRIT_LOCAL.md), [conception SEO](../CONCEPTION_PARCOURS_SEO.md), [feuille de route du socle](../FEUILLE_ROUTE_SOCLE.md). Le navigateur a confirmé les écrans assistant et bureau ainsi que le résultat de LAB-82, en lecture seule. Cette recherche ne constitue pas une nouvelle recette de toute l’infrastructure.
 
 ## 4. Références et enseignements exploitables
 
