@@ -48,7 +48,7 @@ echo '--- Reprise'
 docker exec -u essai -w /home/essai/atelier "$name" ./atelier reprise \
   --archive /home/essai/reprise/snapshot.tar.enc --cle /home/essai/reprise/backup-master.key --remplacer ${REPRENDRE:+--forcer}
 echo '--- Après reprise'
-docker exec "$name" curl -fsS -o /dev/null -w 'Portail : %{http_code}\n' http://127.0.0.1:8012/atelier
+docker exec "$name" curl -fsS -o /dev/null -w 'Portail : %{http_code}\n' http://127.0.0.1:8012/
 docker exec "$name" curl -fsS -o /dev/null -w 'Page Site : %{http_code}\n' http://127.0.0.1:8012/site
 docker exec -u essai -w /home/essai/atelier "$name" sh -c ".runtime/rag-venv/bin/python -c \"from coordination import instance,site_pilotage as s;import json,urllib.request;a=json.load(urllib.request.urlopen('http://127.0.0.1:3100/api/companies/'+instance.load()['company_id']+'/agents'));print('Agents :',len(a),sorted({x['status'] for x in a}));v=s.vue();print('Site : pages publiées',v['compte']['en_ligne'],', plateaux',len(v['produits']))\""
 docker exec "$name" sh -c "docker exec ai-company-lab-db-1 sh -c 'psql -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\" -At -c \"SELECT count(*) FROM workflow_entity WHERE active;\"'" | sed 's/^/Workflows n8n actifs : /'

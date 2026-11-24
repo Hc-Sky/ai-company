@@ -357,7 +357,7 @@ class FrontTests(unittest.TestCase):
         self.assertNotIn('data-agent-suivi',self.client.get('/agents?agent=inconnu').text)
 
     def test_ancien_portail_toujours_servi(self):
-        self.assertEqual(self.client.get('/atelier').status_code,200)
+        r=self.client.get('/atelier',follow_redirects=False);self.assertEqual((r.status_code,r.headers['location']),(307,'/'))
         self.assertEqual(self.client.get('/atelier/bibliotheque').status_code,200)
 
 

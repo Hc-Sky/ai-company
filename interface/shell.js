@@ -40,5 +40,5 @@
   window.atelierIcon=icon;window.atelierIcons=fill;
   fill();
   // La recherche vit sur l'accueil : le raccourci y mène depuis les autres pages.
-  if(!document.querySelector('#command-menu'))document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();location.href='/atelier?recherche=1';}});
+  if(!document.querySelector('#command-menu'))document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();location.href='/recherche';}});
 })();
