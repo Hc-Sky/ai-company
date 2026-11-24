@@ -172,7 +172,7 @@ class CatalogueTests(unittest.TestCase):
         self.assertEqual((p['titre'], p['h1'], p['gabarit'], p['parent'], p['silo'], p['statut'], p['type']),
                          ('Le Jardin à Partager', 'Le Jardin à Partager', 'ProductPage', '/plateaux-aperitifs/', None, 'a_construire', 'product'))
         self.assertLessEqual(len(p['title']), 60);self.assertLessEqual(len(p['description']), 160)
-        self.assertIn('64,90 € TTC', p['description']);self.assertIn('Carottes multicolores', p['description']);self.assertNotIn('59', p['description'])
+        self.assertNotIn('€', p['description']);self.assertIn('pour 5 à 6 convives', p['description']);self.assertIn('Carottes multicolores', p['description']);self.assertNotIn('59', p['description'])
         # Une décision « description » prime sur la description tirée du catalogue.
         self.assertEqual(db.execute("SELECT description FROM ref_page WHERE route='/plateaux-aperitifs/l-aperitif-du-marche/'").fetchone()[0], 'Description validée.')
         self.assertEqual(db.execute("SELECT count(*) FROM ref_lien WHERE depart='/plateaux-aperitifs/' AND emplacement=?", (r.EMPLACEMENT_FICHES,)).fetchone()[0], 2)
