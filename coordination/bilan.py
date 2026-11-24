@@ -304,7 +304,7 @@ def demarrer(lundi=None,forcer=False,sources=None):
         try:
             liste,lecons=(sources or _sources)()
             construire(lundi,liste,lecons)
-        except Exception:pass  # Paperclip ou Ollama absents : le prochain passage réessaie.
+        except Exception:pass  # Paperclip ou Codex indisponibles : le prochain passage réessaie.
         finally:_en_cours.release()
     threading.Thread(target=travail,daemon=True,name='bilan-semaine').start()
     return True

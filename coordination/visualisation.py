@@ -1,7 +1,7 @@
 """Voir le cerveau SEO : graphe façon Obsidian, carte des vecteurs et contrôles « carré ». Tout se calcule sans modèle.
 
 - Graphe : les pages (couleur du silo, taille selon le volume), leurs parentés, leurs liens de contenu, et au besoin leurs mots-clés.
-- Carte des vecteurs : projection en deux dimensions (analyse en composantes principales) des fiches indexées ; une page dont le
+- Carte des vecteurs : projection en deux dimensions (t-SNE, calculée avec NumPy) des fiches indexées ; une page dont le
   vecteur est plus proche du centre d'un autre silo que du sien est signalée « hors de son silo sémantique ».
 - Contrôles : chaque garantie du cerveau (lignes lues = stockées, index à jour, maillage…) en chiffres, avec son état.
 """

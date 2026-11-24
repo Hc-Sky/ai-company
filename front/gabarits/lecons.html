@@ -36,7 +36,7 @@
     </header>
     <dl class="analyse"><dt>Erreur constatée</dt><dd class="pre">{{ l.error }}</dd>{% if l.cause %}<dt>Cause probable</dt><dd>{{ l.cause }}</dd>{% endif %}</dl>
     <form method="post" action="/lecons/{{ l.id }}/valider" class="lecon-directe">
-      <div class="champ regle"><label for="regle-{{ l.id }}">Règle proposée <span class="facultatif">{{ {"pending": "l'assistant local prépare une proposition…", "failed": "à écrire : aucune proposition disponible", "none": "à écrire"}.get(l.suggestion, "proposée par l'assistant local, modifiable") }}</span></label><textarea id="regle-{{ l.id }}" name="regle" rows="3" maxlength="300" required>{{ l.rule }}</textarea></div>
+      <div class="champ regle"><label for="regle-{{ l.id }}">Règle proposée <span class="facultatif">{{ {"pending": "Codex prépare une proposition…", "failed": "à écrire : aucune proposition disponible", "none": "à écrire"}.get(l.suggestion, "proposée par Codex, modifiable") }}</span></label><textarea id="regle-{{ l.id }}" name="regle" rows="3" maxlength="300" required>{{ l.rule }}</textarea></div>
       {{ portee(l) }}
       <footer class="revue-actions"><button class="btn btn-primaire">{{ icone("check") }}<span>Valider la leçon</span></button><button class="btn btn-secondaire" formaction="/lecons/{{ l.id }}/refuser" formnovalidate>{{ icone("x") }}<span>Refuser</span></button></footer>
     </form>

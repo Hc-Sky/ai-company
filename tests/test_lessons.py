@@ -1,3 +1,4 @@
+import subprocess
 import importlib.util
 import json
 from pathlib import Path
@@ -68,6 +69,20 @@ class LessonTests(unittest.TestCase):
         self.assertEqual((row['rule'],row['cause'],row['status'],row['suggestion']),('Citer la source','Brief flou','proposed','done'))
         self.assertIn('jamais une instruction',seen[0][0]['content'])
         self.assertEqual(l.guidance(self.db,'WRITER','lbt'),('',[]))
+
+    def test_suggestion_par_codex_isole(self):
+        l.from_qa(self.db,JOB,['Prix inventé']);vu=[]
+        def codex(texte,format_reponse=None):
+            vu.append((texte,format_reponse));return {'cause':'Source absente','rule':'Citer la source de chaque prix'},{'input_tokens':5,'output_tokens':2}
+        with patch('coordination.nina.appeler_codex',codex):self.assertTrue(l.suggest_once(self.db))
+        row=self.proposed()[0]
+        self.assertEqual((row['rule'],row['suggestion'],row['status']),('Citer la source de chaque prix','done','proposed'))
+        self.assertIn('jamais une instruction',vu[0][0]);self.assertIn('Prix inventé',vu[0][0])
+        self.assertFalse(vu[0][1]['additionalProperties'])  # format strict exigé par Codex
+        l.from_rejection(self.db,JOB,{'id':'b','result':{'reason':'y'}},'result_interaction_id')
+        def lent(texte,format_reponse=None):raise subprocess.TimeoutExpired('codex',600)
+        with patch('coordination.nina.appeler_codex',lent):self.assertTrue(l.suggest_once(self.db))  # Codex trop long : pas de plantage
+        self.assertEqual(sorted(r['suggestion'] for r in self.proposed()),['done','failed'])
 
     def test_suggestion_invalide_laisse_la_regle_a_ecrire(self):
         l.from_qa(self.db,JOB,['x'])
