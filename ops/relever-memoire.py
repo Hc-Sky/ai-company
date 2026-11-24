@@ -38,17 +38,31 @@ def octets(texte):
     return float(m.group(1)) * UNITES.get(m.group(2), 1) if m else 0.0
 
 
+# Docker Desktop ou Homebrew rangent `docker` hors du PATH de launchd : le chercher aussi là.
+DOCKER_CHEMINS = [str(Path.home() / '.docker/bin'), '/usr/local/bin', '/opt/homebrew/bin', '/Applications/Docker.app/Contents/Resources/bin']
+_dernier_signal = None
+
+
+def signaler(message):
+    """Écrit un incident dans le journal une seule fois tant qu'il dure (None : retour à la normale)."""
+    global _dernier_signal
+    if message != _dernier_signal:
+        print(f'{datetime.now():%d/%m %H:%M} {message or "docker de nouveau relevé"}', file=sys.stderr, flush=True)
+    _dernier_signal = message
+
+
 def conteneurs():
-    # Docker Desktop range souvent `docker` dans ~/.docker/bin, absent du PATH de launchd : le chercher aussi là.
-    docker = shutil.which('docker') or shutil.which('docker', path=str(Path.home() / '.docker/bin'))
+    docker = shutil.which('docker') or shutil.which('docker', path=':'.join(DOCKER_CHEMINS))
     if not docker:
-        print(f'{datetime.now():%H:%M} docker introuvable : conteneurs non relevés', file=sys.stderr, flush=True)
-        return {}
+        signaler('docker introuvable : conteneurs non relevés');return {}
     try:
         r = subprocess.run([docker, 'stats', '--no-stream', '--format', '{{.Name}}\t{{.MemUsage}}'], capture_output=True, text=True, timeout=60)
     except (OSError, subprocess.TimeoutExpired) as e:
-        print(f'{datetime.now():%H:%M} docker stats en échec : {e}', file=sys.stderr, flush=True)
-        return {}
+        signaler(f'docker stats en échec : {e}');return {}
+    if r.returncode != 0:  # Docker Desktop fermé ou en démarrage : sortie vide, à signaler
+        signaler(f'docker stats en échec : {r.stderr.strip()[:200] or "code " + str(r.returncode)}');return {}
+    if _dernier_signal:
+        signaler(None)
     mesures = {}
     for ligne in r.stdout.splitlines():
         nom, _, usage = ligne.partition('\t')

@@ -4,6 +4,7 @@ set -uo pipefail
 shopt -s nullglob
 cd "$(dirname "$0")/.."
 failed=0
+export ATELIER_TRAVAIL_FORCE="$(mktemp -d)/travailler-maintenant.json"  # jamais le vrai réglage de l'agence
 .runtime/rag-venv/bin/python -m unittest discover -s tests -p 'test_*.py' || failed=1
 for file in tests/*.test.cjs tests/*.test.mjs; do
   node --test "$file" || failed=1

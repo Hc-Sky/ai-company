@@ -18,6 +18,7 @@ entièrement (elle se termine avant le réveil), le seuil de la semaine s'appliq
 """
 from datetime import datetime, time, timedelta
 import json
+import os
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -56,7 +57,8 @@ def fin_fenetre(maintenant, quota):
 
 
 # « Travailler maintenant » : l'agence fait en journée le travail de nuit jusqu'à l'heure donnée (Mac éteint la nuit).
-FORCE = Path(__file__).resolve().parents[1] / '.runtime/agence-seo/travailler-maintenant.json'
+# ATELIER_TRAVAIL_FORCE : autre fichier (les tests l'utilisent pour ne jamais lire le vrai réglage).
+FORCE = Path(os.environ.get('ATELIER_TRAVAIL_FORCE') or Path(__file__).resolve().parents[1] / '.runtime/agence-seo/travailler-maintenant.json')
 
 
 def travailler_maintenant(jusqu_a, fichier=None):
