@@ -34,24 +34,24 @@
 </section>
 {% endif %}
 
-{# --- Chiffres clés : Search Console, 7 derniers jours de données contre les 7 d'avant --- #}
+{# --- Chiffres clés : Search Console, sur la même période que Statistiques (28 jours au plus) ; la tendance de la semaine en note --- #}
 <section class="indicateurs">
-  {% if sc and sc.branchee %}{% set s = sc.semaine.actuelle %}
+  {% if sc and sc.branchee %}{% set pe = sc.periode %}
   <a href="/statistiques" class="carte indicateur indicateur-abonnes">
-    <span class="indicateur-libelle">Impressions</span>
-    <strong>{{ nombre(s.impressions) }}</strong>
-    <span class="indicateur-note">{{ ecart(sc.ecarts.impressions) }} sur 7 jours, au {{ s.au[8:10] }}/{{ s.au[5:7] }}</span>
+    <span class="indicateur-libelle">Impressions · {{ pe.jours }} jours</span>
+    <strong>{{ nombre(pe.impressions) }}</strong>
+    <span class="indicateur-note">du {{ pe.du[8:10] }}/{{ pe.du[5:7] }} au {{ pe.au[8:10] }}/{{ pe.au[5:7] }} · {{ ecart(sc.ecarts.impressions) }} vs la semaine précédente</span>
     {{ g.courbe }}
   </a>
   <a href="/statistiques" class="carte indicateur">
-    <span class="indicateur-libelle">Clics</span>
-    <strong>{{ nombre(s.clics) }}</strong>
-    <span class="indicateur-note">{{ ecart(sc.ecarts.clics) }} sur 7 jours</span>
+    <span class="indicateur-libelle">Clics · {{ pe.jours }} jours</span>
+    <strong>{{ nombre(pe.clics) }}</strong>
+    <span class="indicateur-note">{{ ecart(sc.ecarts.clics) }} vs la semaine précédente</span>
   </a>
   <a href="/statistiques" class="carte indicateur">
-    <span class="indicateur-libelle">Position moyenne</span>
-    <strong>{{ nombre(s.position, 1) if s.position is not none else "—" }}</strong>
-    <span class="indicateur-note">{{ ecart(sc.ecarts.position, inverse=True) }} · plus bas, c'est mieux</span>
+    <span class="indicateur-libelle">Position moyenne · {{ pe.jours }} jours</span>
+    <strong>{{ nombre(pe.position, 1) if pe.position is not none else "—" }}</strong>
+    <span class="indicateur-note">{{ ecart(sc.ecarts.position, inverse=True) }} vs la semaine précédente · plus bas, c'est mieux</span>
   </a>
   {% else %}
   <div class="carte indicateur indicateur-abonnes"><span class="indicateur-libelle">Impressions</span><strong>—</strong><span class="indicateur-note">Search Console non branchée</span></div>
