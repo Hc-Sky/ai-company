@@ -51,6 +51,18 @@ Les conteneurs de bases de données sont sans réseau. Qdrant et son client de v
 
 La restauration des moteurs mesure une récupération de données sur le Mac actuel, avec les images en cache et un petit corpus fictif. Cette durée n’est pas le délai de reprise complète de l’entreprise après perte d’une machine. Les instantanés sont cohérents par moteur ; aucune transaction globale ne fige simultanément tous les services. Le rapport conserve le point de capture et les durées mesurées, sans promettre de RPO/RTO contractuel.
 
+## Sauvegarde automatique (24 novembre 2026)
+
+`ops/sauvegarde-auto.py`, vérifié chaque heure par launchd (`~/Library/LaunchAgents/fr.atelier.sauvegarde.plist`, hors Git : `StartInterval` 3600, `RunAtLoad`, PATH avec `~/.docker/bin`, journal `.runtime/lifecycle/sauvegarde-auto.log`).
+
+- **Tous les deux jours** (dernière sauvegarde de plus de 44 h) : `./atelier backup`, donc capture chiffrée et restauration de contrôle, environ une minute de maintenance.
+- **Reportée** tant qu'une étape de l'agence, une mission ou une maintenance est en cours ; réessayée l'heure suivante. Mac en veille ou éteint : faite au réveil.
+- **Copie hors de la machine** : `iCloud Drive/Atelier - sauvegardes/<paquet>/snapshot.tar.enc`, écrite sous un nom provisoire puis renommée. La clé n'est jamais copiée.
+- **Rotation**, ici et dans iCloud : les 3 derniers paquets et le dernier de chacun des 3 derniers mois ; seuls les dossiers `lab-…` complets sont concernés.
+- **Échec** : notification macOS et détail dans le journal. Essai à blanc : `ops/sauvegarde-auto.py --essai --forcer`.
+- Premier passage le 24 novembre : copie iCloud identique (SHA-256) et restaurée en moteurs isolés (`PASS_DATA_RESTORE`). Ne pas lancer ce script par `launchctl submit` : launchd le relance en boucle.
+- Sur le serveur : même script par cron, `--copie` vers un stockage séparé (ex. Storage Box).
+
 ## Reprise sur une nouvelle machine (23 novembre 2026)
 
 Depuis novembre, la sauvegarde contient aussi les données métier (`coordination/sauvegarde_metier.py`) : cerveau SEO, agence SEO, back-office du site, Google, `.env.supabase` et `.env.acces`, `~/Documents/LBT-donnees` et `LBT-cerveau-obsidian` (bases SQLite par copie en ligne cohérente, revérifiées à la restauration de contrôle).
