@@ -608,13 +608,17 @@ def _prix(v):
     return f'{v:.2f}'.replace('.', ',') + ' €'
 
 
+# Le site n'affiche plus les prix (retours du 24 novembre 2026 : tout passe par le devis) ; les balises n'en donnent donc pas.
+PRIX_DANS_LES_BALISES = False
+
+
 def balises_fiche(p):
-    """Title et description d'une fiche produit, tirés du catalogue seul (nom, prix TTC, quantité, convives, composition) : aucune
-    promesse hors des données. Une décision « title » ou « description » sur la route les remplace."""
+    """Title et description d'une fiche produit, tirés du catalogue seul (nom, convives, composition ; prix TTC si
+    PRIX_DANS_LES_BALISES) : aucune promesse hors des données. Une décision « title » ou « description » sur la route les remplace."""
     nom = p['nom'];title = f'{nom} : plateau traiteur à partager'
     if len(title) > 60:
         title = f'{nom}, plateau traiteur'
-    debut = nom + (f", {_prix(p['prix_ttc'])} TTC hors livraison" if p['prix_ttc'] is not None else '')
+    debut = nom + (f", {_prix(p['prix_ttc'])} TTC hors livraison" if PRIX_DANS_LES_BALISES and p['prix_ttc'] is not None else '')
     debut += f", pour {p['convives']} convives" if p['convives'] else ''  # la quantité reste sur la page : place à la composition
     fin = ' Livré de Monaco à Saint-Tropez.'
     # La composition, élément par élément, tant que la description tient en 155 caractères.
@@ -654,7 +658,7 @@ def _fiches_produit(db, bilan):
     db.executemany('INSERT INTO ref_page(' + ', '.join(COLONNES_PAGE) + ', title, description, publication) VALUES(' + ','.join('?' * (len(COLONNES_PAGE) + 3)) + ')', pages)
     db.executemany('INSERT INTO ref_lien VALUES(?,?,?,?,?,?,?)', liens)
     db.executemany('INSERT INTO ref_anomalie VALUES(?,?,?)', anomalies)
-    db.execute('INSERT OR REPLACE INTO ref_gabarit VALUES(?,?,?,?)', (gabarit, str(len(pages)), 'Fil d’Ariane · Fiche (plateau en relief, H1 = nom, composition, prix TTC, quantité, '
+    db.execute('INSERT OR REPLACE INTO ref_gabarit VALUES(?,?,?,?)', (gabarit, str(len(pages)), 'Fil d’Ariane · Fiche (plateau en relief, H1 = nom, composition, quantité, '
                'convives, Commander, devis) · Pièces du plateau · Autres plateaux · CTA devis', f'decision:{FICHES}:{decide_le}'))
     bilan['fiches_produit'] = len(pages)
 
