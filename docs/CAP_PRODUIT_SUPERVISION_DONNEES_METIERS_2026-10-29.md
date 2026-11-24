@@ -79,7 +79,7 @@ Commencer par nos relations réelles : **projet → mission → sources → livr
 
 Les liens explicitement enregistrés et les rapprochements suggérés doivent être distingués. Chaque lien conserve sa provenance et sa date ; une hypothèse n’est pas présentée comme un fait. Les autorisations sont filtrées côté serveur avant de fournir les nœuds au navigateur. Un contexte désactivé ne doit pas réapparaître par son voisinage.
 
-Une première vue peut être construite depuis nos registres existants. L’adoption de Graphify reste une décision distincte, fondée sur le [travail de recherche déjà consigné](RECHERCHE_GRAPHIFY_2026-10-28.md) et une comparaison sur nos questions. Une jolie vue de graphe ne démontre pas une meilleure mémoire ou une réponse plus juste.
+Une première vue peut être construite depuis nos registres existants. L’adoption de Graphify reste une décision distincte, fondée sur le [travail de recherche déjà consigné](archives/RECHERCHE_GRAPHIFY_2026-10-28.md) et une comparaison sur nos questions. Une jolie vue de graphe ne démontre pas une meilleure mémoire ou une réponse plus juste.
 
 ## Ordre conseillé après le lot livré
 
@@ -89,4 +89,4 @@ Une première vue peut être construite depuis nos registres existants. L’adop
 4. Exposer le graphe des relations déjà connues et l’ajout de sources, puis évaluer les enrichissements utiles.
 5. Éprouver une routine opérationnelle réelle et ses exceptions, avant une gestion administrative plus large.
 
-Le pilote OmniRoute de développement est un chantier d’exploitation distinct : [vérification et prérequis](OMNIROUTE_DEVELOPPEMENT_2026-10-29.md). Il ne doit pas retarder l’utilité quotidienne de la mission ni activer des actions métier par effet de bord.
+Le pilote OmniRoute de développement est un chantier d’exploitation distinct : [vérification et prérequis](archives/OMNIROUTE_DEVELOPPEMENT_2026-10-29.md). Il ne doit pas retarder l’utilité quotidienne de la mission ni activer des actions métier par effet de bord.

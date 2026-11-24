@@ -1,6 +1,5 @@
 import json
 import shutil
-import sqlite3
 import unittest
 
 from coordination import cerveau as c, historique_site as h, referentiel as r, site_pilotage as s

@@ -10,7 +10,6 @@
 """
 from datetime import date, datetime, timedelta, timezone
 import json
-from pathlib import Path
 import threading
 from urllib.parse import quote, urlparse
 

@@ -60,19 +60,19 @@ Les trois premières priorités peuvent avancer partiellement en parallèle. Auc
 
 ## Repères et preuves
 
-- [Feuille de route](FEUILLE_ROUTE_SOCLE.md).
-- [Benchmark réel et ses limites](BENCHMARK_REEL.md), résultat approuvé dans [LAB-29](http://127.0.0.1:3100/LAB/issues/LAB-29).
-- [Missions réutilisables](MISSIONS_REUTILISABLES.md) et [recette LAB-34](recettes/missions-reutilisables-001.json).
-- [Connaissances](CONNAISSANCES_PERMISSIONS.md), [isolation des commandes](ISOLATION_COMMANDES.md), [LAB-42 en cours](http://127.0.0.1:3100/LAB/issues/LAB-42).
-- [Lancement et exploitation](EXPLOITATION_LOCALE.md), [recette LAB-49](recettes/lanceur-049.json).
-- [Dernière restauration de données](recettes/restauration-005.json).
+- [Feuille de route](../FEUILLE_ROUTE_SOCLE.md).
+- [Benchmark réel et ses limites](../BENCHMARK_REEL.md), résultat approuvé dans [LAB-29](http://127.0.0.1:3100/LAB/issues/LAB-29).
+- [Missions réutilisables](../MISSIONS_REUTILISABLES.md) et [recette LAB-34](../recettes/missions-reutilisables-001.json).
+- [Connaissances](../CONNAISSANCES_PERMISSIONS.md), [isolation des commandes](../ISOLATION_COMMANDES.md), [LAB-42 en cours](http://127.0.0.1:3100/LAB/issues/LAB-42).
+- [Lancement et exploitation](../EXPLOITATION_LOCALE.md), [recette LAB-49](../recettes/lanceur-049.json).
+- [Dernière restauration de données](../recettes/restauration-005.json).
 
-Complément du 22 octobre — LAB-50 : registre de retrait et inventaire non destructif des copies connues ajoutés et éprouvés. Aucun retrait métier appliqué. [Preuves et limites](RETRAIT_CONSERVATION.md). Le lot LAB-42 reste en cours.
+Complément du 22 octobre — LAB-50 : registre de retrait et inventaire non destructif des copies connues ajoutés et éprouvés. Aucun retrait métier appliqué. [Preuves et limites](../RETRAIT_CONSERVATION.md). Le lot LAB-42 reste en cours.
 
-LAB-51 : préparation hors ligne d’une ancienne configuration en conservant les retraits récents et les contextes désactivés. Archive chiffrée réellement restaurée, décisions postérieures simulées sur témoins ; aucune activation ni modification métier. [Procédure et limites](RECONCILIATION_RESTAURATION.md). LAB-42 reste en cours.
+LAB-51 : préparation hors ligne d’une ancienne configuration en conservant les retraits récents et les contextes désactivés. Archive chiffrée réellement restaurée, décisions postérieures simulées sur témoins ; aucune activation ni modification métier. [Procédure et limites](../RECONCILIATION_RESTAURATION.md). LAB-42 reste en cours.
 
-LAB-52 : contrôle préalable des entrées de mission renforcé (liens, fichiers spéciaux, configurations imbriquées et bornes de parcours). 105 tests ciblés réussis, douze essais système repassés, cinq dossiers existants compatibles. Aucun contenu métier modifié ni appel modèle ; autres outils natifs toujours à qualifier. [Procédure et limites](CONTROLE_ENTREES_MISSION.md). LAB-42 reste en cours.
+LAB-52 : contrôle préalable des entrées de mission renforcé (liens, fichiers spéciaux, configurations imbriquées et bornes de parcours). 105 tests ciblés réussis, douze essais système repassés, cinq dossiers existants compatibles. Aucun contenu métier modifié ni appel modèle ; autres outils natifs toujours à qualifier. [Procédure et limites](../CONTROLE_ENTREES_MISSION.md). LAB-42 reste en cours.
 
-LAB-43 en cours : [suivi de consommation et alertes](USAGE_COUTS_ALERTES.md) ajouté aux prochaines étapes du parcours réutilisable. 116 tests ciblés réussis, deux alertes techniques reçues dans Paperclip sans appel modèle ; rapport historique disponible. Plafonds par version et contrôles entre runs, pas de quota compte ou montant facturé déduit. LAB-42 reste ouvert ; priorité actuelle à l’usage puis l’interface.
+LAB-43 en cours : [suivi de consommation et alertes](../USAGE_COUTS_ALERTES.md) ajouté aux prochaines étapes du parcours réutilisable. 116 tests ciblés réussis, deux alertes techniques reçues dans Paperclip sans appel modèle ; rapport historique disponible. Plafonds par version et contrôles entre runs, pas de quota compte ou montant facturé déduit. LAB-42 reste ouvert ; priorité actuelle à l’usage puis l’interface.
 
-LAB-53 : dialogue de clarification dans Paperclip ajouté. Questions natives humaines, reconnaissance ou sélection du contexte actif, réponses conservées dans la version et recadrage avant validation. Deux runs CMO réels dans LAB-54 ; deux défauts corrigés, finalisation du cadrage après revue opérateur, aucune production. 132 tests ciblés réussis. [Usage, preuves et limites](DIALOGUE_MISSIONS.md). Équipe toujours fixe ; sélection de spécialistes et interface dédiée ultérieures.
+LAB-53 : dialogue de clarification dans Paperclip ajouté. Questions natives humaines, reconnaissance ou sélection du contexte actif, réponses conservées dans la version et recadrage avant validation. Deux runs CMO réels dans LAB-54 ; deux défauts corrigés, finalisation du cadrage après revue opérateur, aucune production. 132 tests ciblés réussis. [Usage, preuves et limites](../DIALOGUE_MISSIONS.md). Équipe toujours fixe ; sélection de spécialistes et interface dédiée ultérieures.

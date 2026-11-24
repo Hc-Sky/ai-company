@@ -3,7 +3,6 @@ from pathlib import Path
 import sqlite3
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import patch
 
 from coordination import sante_site as s
 

@@ -7,7 +7,6 @@
 """
 import json
 import urllib.request
-import uuid
 
 import numpy
 

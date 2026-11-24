@@ -18,7 +18,7 @@ Assainissement effectué : A2 et A3 (Python Homebrew, verrou des versions), A4 (
 - **Tiers bien bornés.** Pixel Agents et Agency Agents sont épinglés à une révision, avec un adaptateur court (`interface/src/office.ts`, 103 lignes).
 - **Base de code petite.** Environ 3 200 lignes de backend, 3 100 de scripts, 2 800 de tests, 1 800 d’interface hors moteur assemblé.
 - **Honnêteté des preuves.** Les documents distinguent configuré, testé et approuvé, et évitent les pourcentages inventés. C’est rare et à conserver.
-- **Sauvegarde réellement restaurée**, contrôlée à nouveau ce jour ([recette 019](recettes/restauration-019.json)).
+- **Sauvegarde réellement restaurée**, contrôlée à nouveau ce jour ([recette 019](../recettes/restauration-019.json)).
 
 ## Constats
 
@@ -59,7 +59,7 @@ La chaîne assistant → dossier → apports → profil SEO → Codex → QA n�
 ## Ordre recommandé
 
 1. **Assainissement court, sans nouvelle fonctionnalité :** A1 à A5, plus une seule page d’état et de priorités (C6) et un schéma corrigé (C3).
-2. **Mission SEO réelle**, selon les [critères fixés](CRITERES_MISSION_SEO_LBT_2026-10-30.md), avec de vraies sources.
+2. **Mission SEO réelle**, selon les [critères fixés](../CRITERES_MISSION_SEO_LBT_2026-10-30.md), avec de vraies sources.
 3. **Assistant relié au dossier et à l’activité (B4, B5)**, selon ce que la mission aura montré, puis rendu structuré.
 4. **Simplification :** services hérités (C1), prototypes (C4), contrôle de cohérence (B1).
 5. **Avant plusieurs utilisateurs ou des données confidentielles :** hébergement, identité (B3), suppression réelle (B6), exécution parallèle (B2).

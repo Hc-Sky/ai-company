@@ -1,6 +1,6 @@
 # L’Atelier — interface quotidienne, LAB-74
 
-> **Parcours décrits ici antérieurs à la remise en ordre du 30 octobre 2026.** État actuel de l’interface : [AUDIT_INTERFACE_2026-10-30.md](AUDIT_INTERFACE_2026-10-30.md).
+> **Parcours décrits ici antérieurs à la remise en ordre du 30 octobre 2026.** État actuel de l’interface : [AUDIT_INTERFACE_2026-10-30.md](archives/AUDIT_INTERFACE_2026-10-30.md).
 
 Accès local : [ouvrir L’Atelier](http://127.0.0.1:8012/atelier). Le double-clic sur `Lancer le laboratoire.command` démarre les services puis ouvre cette adresse. Paperclip reste accessible depuis l’interface pour les opérations avancées.
 
@@ -63,4 +63,4 @@ Vérification : syntaxe JavaScript et 16 tests du portail réussis ; LAB-78 ouve
 Suite choisie : résultats d’analyse structurés dès le cadrage, prénoms et fiches des agents, assistant principal permettant d’interpeller un spécialiste dans la même mission. Premier connecteur prévu : Notion, recherche dans un espace choisi et préparation de pages. Ces fonctions ne sont pas livrées par ce premier lot de lecture.
 
 
-27 octobre — refonte du [studio interactif](STUDIO_INTERACTIF.md) : vue CSS en volume avec accès aux agents et dossiers, Pixel Agents conservé, recherche rapide, panneau de mission à la demande, prénoms de présentation et résultat prioritaire. 26 tests portail/bureau passent ; navigation sur missions réelles vérifiée sans soumission. Échanges libres et Notion restent ouverts.
+27 octobre — refonte du [studio interactif](archives/STUDIO_INTERACTIF.md) : vue CSS en volume avec accès aux agents et dossiers, Pixel Agents conservé, recherche rapide, panneau de mission à la demande, prénoms de présentation et résultat prioritaire. 26 tests portail/bureau passent ; navigation sur missions réelles vérifiée sans soumission. Échanges libres et Notion restent ouverts.

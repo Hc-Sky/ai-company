@@ -1,10 +1,8 @@
 """Worker des missions : cadrage puis production après confirmation Paperclip."""
 import fcntl
-import hashlib
 import importlib.util
 import json
 import re
-import os
 from pathlib import Path
 import shutil
 import subprocess

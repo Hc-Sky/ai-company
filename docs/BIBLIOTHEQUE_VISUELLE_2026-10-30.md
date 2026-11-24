@@ -6,7 +6,7 @@ Le retour utilisateur porte sur le produit quotidien : des formulaires et reçus
 
 [Obsidian, Graph view](https://obsidian.md/help/plugins/graph) : vue globale / locale, groupes, filtres, zoom et ouverture d’une note depuis son nœud. Ces interactions inspirent la navigation de la bibliothèque.
 
-[Graphify-Labs/graphify](https://github.com/Graphify-Labs/graphify) : graphe interrogeable et relations expliquées, sur le code et les sources associées. Cette piste complète l’[étude précédente](RECHERCHE_GRAPHIFY_2026-10-28.md), sans constituer ici une qualification de son moteur.
+[Graphify-Labs/graphify](https://github.com/Graphify-Labs/graphify) : graphe interrogeable et relations expliquées, sur le code et les sources associées. Cette piste complète l’[étude précédente](archives/RECHERCHE_GRAPHIFY_2026-10-28.md), sans constituer ici une qualification de son moteur.
 
 Un [composant tiers 2D/3D](https://github.com/hungnv26/2d-3d-knowledge-graph) a aussi été identifié dans la recherche ; il n’a été ni installé ni adopté. La présente vue repose sur du SVG local et n’ajoute aucune dépendance de graphe ou de fournisseur.
 

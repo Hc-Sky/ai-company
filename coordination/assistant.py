@@ -3,11 +3,10 @@
 Une identité opérateur sur ce Mac. Le contrôle documentaire existant reste requis.
 """
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime
 import fcntl
 import hashlib
 import json
-import os
 from pathlib import Path
 import re
 import sqlite3

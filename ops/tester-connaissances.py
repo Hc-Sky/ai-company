@@ -1,5 +1,5 @@
 """Recette documentaire réelle avec corpus témoin jetable ; zéro génération IA."""
-import copy,importlib.util,json,shutil,sys,time
+import importlib.util,json,shutil,sys
 from datetime import datetime,timezone,timedelta
 from pathlib import Path
 from uuid import uuid4
