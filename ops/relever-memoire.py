@@ -10,7 +10,9 @@ import argparse
 import csv
 import json
 import re
+import shutil
 import subprocess
+import sys
 import time
 from datetime import datetime
 from pathlib import Path
@@ -37,7 +39,16 @@ def octets(texte):
 
 
 def conteneurs():
-    r = subprocess.run(['docker', 'stats', '--no-stream', '--format', '{{.Name}}\t{{.MemUsage}}'], capture_output=True, text=True, timeout=60)
+    # Docker Desktop range souvent `docker` dans ~/.docker/bin, absent du PATH de launchd : le chercher aussi là.
+    docker = shutil.which('docker') or shutil.which('docker', path=str(Path.home() / '.docker/bin'))
+    if not docker:
+        print(f'{datetime.now():%H:%M} docker introuvable : conteneurs non relevés', file=sys.stderr, flush=True)
+        return {}
+    try:
+        r = subprocess.run([docker, 'stats', '--no-stream', '--format', '{{.Name}}\t{{.MemUsage}}'], capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        print(f'{datetime.now():%H:%M} docker stats en échec : {e}', file=sys.stderr, flush=True)
+        return {}
     mesures = {}
     for ligne in r.stdout.splitlines():
         nom, _, usage = ligne.partition('\t')
@@ -81,7 +92,8 @@ def main():
     while time.time() < fin:
         try:
             mesure = {**conteneurs(), **processus()}
-        except (OSError, subprocess.TimeoutExpired):
+        except (OSError, subprocess.TimeoutExpired) as e:
+            print(f'{datetime.now():%H:%M} relevé en échec : {e}', file=sys.stderr, flush=True)
             time.sleep(o.intervalle);continue
         colonnes = sorted(set(colonnes) | set(mesure))
         lignes.append({'le': datetime.now().isoformat(timespec='seconds'), **mesure})
