@@ -15,7 +15,7 @@ CFG={'company_id':'company','inbox_project_id':'inbox','contexts':{'lab':{'name'
 class PortalTests(unittest.TestCase):
     def setUp(self):
         self.client=TestClient(m.app,base_url='http://127.0.0.1:8012')
-        self.client.get('/atelier');self.token=self.client.cookies.get(p.COOKIE)
+        self.client.get('/atelier/mission');self.token=self.client.cookies.get(p.COOKIE)
         self.headers={'X-Atelier-Token':self.token,'Origin':'http://127.0.0.1:8012'}
         guards=[patch.object(m,'maintenance',return_value=False),patch.object(m,'config',return_value=CFG)]
         for guard in guards:guard.start();self.addCleanup(guard.stop)
@@ -30,7 +30,7 @@ class PortalTests(unittest.TestCase):
             self.assertEqual(self.client.post('/atelier/api/missions',json={},headers={**self.headers,'Origin':'https://other.example'}).status_code,403)
             self.assertEqual(self.client.post('/atelier/api/missions',json={},headers={'X-Atelier-Token':self.token}).status_code,403)
             api.assert_not_called()
-        response=self.client.get('/atelier')
+        response=self.client.get('/atelier/mission')
         self.assertIn('HttpOnly',response.headers['set-cookie']);self.assertIn('SameSite=strict',response.headers['set-cookie'])
         self.assertIn("frame-ancestors 'none'",response.headers['content-security-policy'])
         self.assertEqual(self.client.get('/atelier/assets/secrets.json').status_code,404)

@@ -199,7 +199,7 @@ const starterTexts={analyse:'Je veux analyser ',benchmark:'Je veux comparer ',co
 $('#close-mission').onclick=async()=>{
   if(busy)return;const missionId=standalone||data?.workspace?.mission?.id;const dossier=!missionId;
   if(!confirm(dossier?'Retirer ce brouillon de vos missions ? Il reste conservé.':'Fermer cette mission ? Le travail en attente est abandonné, ses données restent conservées.'))return;
-  setBusy(true);try{await api(dossier?'/assistant/'+current+'/archive':'/missions/'+missionId+'/close',{method:'POST',body:'{}'});store('atelier.assistant.current',null);location.href='/atelier';}catch(error){note(error.message);setBusy(false);}
+  setBusy(true);try{await api(dossier?'/assistant/'+current+'/archive':'/missions/'+missionId+'/close',{method:'POST',body:'{}'});store('atelier.assistant.current',null);location.href='/';}catch(error){note(error.message);setBusy(false);}
 };
 for(const b of document.querySelectorAll('[data-example]'))b.onclick=()=>{if(busy)return;$('#message').value=b.dataset.example;store(draftKey(),$('#message').value);$('#message').focus();};
 window.addEventListener('beforeunload',e=>{if(briefDirty||requirementsDirty||missionDirty||window.atelierContext.dirty){e.preventDefault();e.returnValue='';}});

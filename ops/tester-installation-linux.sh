@@ -29,7 +29,7 @@ docker exec -u essai -w /home/essai/atelier "$name" ./atelier test
 echo '--- Coordination n8n après 90 s'
 sleep 90
 docker exec "$name" sh -c "docker exec ai-company-lab-db-1 sh -c 'psql -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\" -At -c \"SELECT status,count(*) FROM execution_entity GROUP BY 1;\"'"
-docker exec "$name" curl -fsS -o /dev/null -w 'Portail : %{http_code}\n' http://127.0.0.1:8012/atelier
+docker exec "$name" curl -fsS -o /dev/null -w 'Portail : %{http_code}\n' http://127.0.0.1:8012/
 docker exec -u essai -w /home/essai/atelier "$name" sh -c ".runtime/rag-venv/bin/python -c \"import json,urllib.request;i=json.load(open('.runtime/instance.json'));a=json.load(urllib.request.urlopen('http://127.0.0.1:3100/api/companies/'+i['company_id']+'/agents'));print('Agents :',sorted((x['name'],x['status']) for x in a))\""
 echo '--- Modèle léger et indexation du corpus de référence'
 docker exec "$name" docker exec ai-company-lab-ollama-1 ollama pull nomic-embed-text >/dev/null 2>&1

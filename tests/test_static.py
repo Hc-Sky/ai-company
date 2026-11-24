@@ -39,7 +39,7 @@ class KitStaticTests(unittest.TestCase):
 
     def test_page_scripts_only_use_elements_of_their_page(self):
         interface = ROOT / 'interface'
-        for page, scripts in {'index.html': ['app.js'], 'assistant.html': ['assistant.js', 'context-inputs.js']}.items():
+        for page, scripts in {'assistant.html': ['assistant.js', 'context-inputs.js']}.items():
             html = (interface / page).read_text()
             for script in scripts:
                 source = (interface / script).read_text()

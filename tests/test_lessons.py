@@ -105,7 +105,7 @@ class LessonApiTests(unittest.TestCase):
         for guard in [patch.object(m,'JOBS',Path(tmp.name)/'jobs'),patch.object(m,'maintenance',return_value=False),patch.object(m,'config',return_value=CFG),patch.object(l,'start_suggestions')]:
             guard.start();self.addCleanup(guard.stop)
         self.db=Path(tmp.name)/'lessons.sqlite'
-        self.client=TestClient(m.app,base_url='http://127.0.0.1:8012');self.client.get('/atelier');token=self.client.cookies.get(p.COOKIE)
+        self.client=TestClient(m.app,base_url='http://127.0.0.1:8012');self.client.get('/atelier/mission');token=self.client.cookies.get(p.COOKIE)
         self.headers={'X-Atelier-Token':token,'Origin':'http://127.0.0.1:8012'}
 
     def test_session_requise(self):

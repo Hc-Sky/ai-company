@@ -34,5 +34,5 @@
     {"name": "Phoenix", "url": "http://127.0.0.1:6006/healthz"},
     {"name": "Ollama", "url": "http://127.0.0.1:11434/api/tags"}
   ],
-  "entry_url": "http://127.0.0.1:8012/atelier"
+  "entry_url": "http://127.0.0.1:8012/"
 }

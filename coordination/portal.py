@@ -11,7 +11,7 @@ from typing import Literal
 import urllib.error
 
 from fastapi import APIRouter,Depends,HTTPException,Request,Query
-from fastapi.responses import HTMLResponse,FileResponse
+from fastapi.responses import HTMLResponse,FileResponse,RedirectResponse
 from pydantic import BaseModel,ConfigDict,Field
 
 from coordination import lessons
@@ -73,9 +73,10 @@ def artifact(job,name):
     return {'text':p.read_text(),'sha256':m.sha(p)}
 
 
-@router.get('/atelier',response_class=HTMLResponse)
-def index(request:Request):
-    return browser_page(request,'index.html')
+@router.get('/atelier')
+def index():
+    # L'ancien accueil est remplacé par celui du portail (racine) ; les pages encore servies ici posent leur propre jeton.
+    return RedirectResponse('/',status_code=307)
 
 
 def browser_page(request:Request,filename:str):
@@ -97,7 +98,7 @@ def browser_page(request:Request,filename:str):
 
 @router.get('/atelier/assets/{name}')
 def assets(name:str):
-    if name not in {'shell.js','app.js','app.css','shell.css','office.js','office.css','assistant.js','assistant.css','documents.js','context-inputs.js','library.css','library.js','library-model.js','Geist-Variable.woff2'}:raise HTTPException(404)
+    if name not in {'shell.js','shell.css','office.js','office.css','assistant.js','assistant.css','documents.js','context-inputs.js','library.css','library.js','library-model.js','Geist-Variable.woff2'}:raise HTTPException(404)
     return FileResponse(ASSETS/name,headers={'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff'})
 
 
