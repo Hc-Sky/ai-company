@@ -46,14 +46,16 @@ def bonne_page(**autres):
 
 def setUpModule():
     # Le vrai mode « travailler maintenant » (.runtime) ne doit pas changer les créneaux des dates fictives des tests.
-    global _sans_force
+    global _sans_force, _dossier_force
     from coordination import creneaux
-    _sans_force = patch.object(creneaux, 'FORCE', Path(__file__).parent / 'absent-travailler-maintenant.json')
+    _dossier_force = TemporaryDirectory()
+    _sans_force = patch.object(creneaux, 'FORCE', Path(_dossier_force.name) / 'travailler-maintenant.json')
     _sans_force.start()
 
 
 def tearDownModule():
-    _sans_force.stop()
+    _sans_force.stop();_dossier_force.cleanup()
+
 
 class AgenceTests(unittest.TestCase):
     def setUp(self):
