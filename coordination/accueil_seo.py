@@ -18,7 +18,8 @@ def _ecart(actuel, avant):
 
 
 def search_console(chemin=None):
-    """La semaine (7 derniers jours de données contre les 7 d'avant), les séries par jour et ce que les gens cherchent."""
+    """Les chiffres de la période (28 jours au plus, comme Statistiques), la tendance de la semaine (7 derniers jours de
+    données contre les 7 d'avant), les séries par jour et ce que les gens cherchent."""
     from coordination import agence_rapports, google_seo
     etat = google_seo.etat(chemin)
     if etat.get('derniere_collecte'):  # horodatage local sans fuseau : ramené à Paris pour l'affichage « il y a… »
@@ -33,11 +34,16 @@ def search_console(chemin=None):
         lignes = {r['date']: dict(r) for r in db.execute('SELECT date, sum(clics) AS clics, sum(impressions) AS impressions, '
                                                           'round(sum(position*impressions)/max(sum(impressions),1), 1) AS position '
                                                           'FROM gsc_ligne WHERE date BETWEEN ? AND ? GROUP BY date', (debut.isoformat(), fin.isoformat()))}
+        # Les chiffres clés portent sur la même période que le graphique et la page Statistiques (28 jours au plus).
+        t = db.execute('SELECT sum(clics), sum(impressions), sum(position*impressions)/max(sum(impressions),1) FROM gsc_ligne WHERE date BETWEEN ? AND ?',
+                       (debut.isoformat(), fin.isoformat())).fetchone()
     jours = [debut + timedelta(days=i) for i in range((fin - debut).days + 1)]
     series = [{'jour': j, 'date': j.strftime('%d/%m'), 'clics': (lignes.get(j.isoformat()) or {}).get('clics') or 0,
                'impressions': (lignes.get(j.isoformat()) or {}).get('impressions') or 0} for j in jours]
     s, p = semaine['actuelle'], semaine['precedente']
-    return {'etat': etat, 'branchee': True, 'semaine': semaine, 'series': series,
+    periode = {'du': debut.isoformat(), 'au': fin.isoformat(), 'jours': len(jours), 'clics': t[0] or 0, 'impressions': t[1] or 0,
+               'position': round(t[2], 1) if t[1] else None}
+    return {'etat': etat, 'branchee': True, 'semaine': semaine, 'series': series, 'periode': periode,
             'ecarts': {'clics': _ecart(s['clics'], p['clics']), 'impressions': _ecart(s['impressions'], p['impressions']),
                        'position': _ecart(s['position'], p['position']), 'requetes': _ecart(s['requetes'], p['requetes'])},
             'requetes': semaine['requetes'][:8], 'pages': semaine['pages'][:6]}
