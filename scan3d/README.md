@@ -9,6 +9,8 @@ Les photos et les modèles restent hors Git, dans `~/Documents/Scans 3D/<date>_<
 | --- | --- |
 | `reconstruire.swift` | `swift scan3d/reconstruire.swift <photos> <modele.usdz \| dossier OBJ> [--detail medium] [--sans-masque] [--ordre libre]` : Object Capture d'Apple, sur le Mac, sans envoi en ligne. `medium` pour le web, `full`/`raw` pour les rendus. |
 | `disque-gradue.swift` | `swift scan3d/disque-gradue.swift <sortie.pdf>` : disque A4 (24 repères à 15°, 36 à 10°) qui remplace le plateau tournant pour un essai. Imprimer à 100 %. |
+| `vers_web.py` | `blender --background --python scan3d/vers_web.py -- <modele> <sortie.glb> [--triangles 40000] [--texture 2048] [--taille-cm 3]` : garde la plus grande pièce, pose l'objet au sol, allège, exporte un GLB compressé (Draco, textures JPEG). |
+| `plateau_virtuel.py` | `blender --background --python scan3d/plateau_virtuel.py -- <ingredient> <sortie.glb>` : plateau de démonstration 38 × 28 × 5,5 cm composé à partir d'un ingrédient scanné (copies liées). |
 | `essai_synthetique.py` | `blender --background --python scan3d/essai_synthetique.py -- <dossier>` : 82 photos d'un objet virtuel selon le protocole, pour éprouver la chaîne sans vraies photos. |
 
 Prérequis : Mac Apple Silicon (Object Capture pris en charge, vérifié sur le M5), Blender (`brew install --cask blender`,
@@ -16,3 +18,6 @@ Prérequis : Mac Apple Silicon (Object Capture pris en charge, vérifié sur le 
 
 Essai du 24 novembre : 82 photos virtuelles → modèle USDZ de 4,7 Mo (32 620 triangles) en 46 s en détail `medium`, fond retiré, forme
 et texture fidèles.
+
+Suite du 24 novembre : tomate virtuelle en GLB web de 0,31 Mo ; plateau virtuel composé (43 objets) de 0,33 Mo, affiché dans l'essai
+`essais/modele-3d/` du dépôt du site (photo d'abord, 3D au clic, three.js).
