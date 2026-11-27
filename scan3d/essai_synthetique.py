@@ -1,14 +1,18 @@
 """Essai de la chaîne sans vraies photos : Blender photographie un objet virtuel texturé comme le demande le cahier des charges
 (3 tours à 10-15°, 30° et 60° tous les 15°, puis le dessus), pour vérifier ensuite la reconstruction (scan3d/reconstruire.swift).
 
-Usage : blender --background --python scan3d/essai_synthetique.py -- <dossier de sortie>
+Usage : blender --background --python scan3d/essai_synthetique.py -- <dossier de sortie> [--video]
+  --video : plateau tournant filmé à la place des photos, trois vidéos MP4 (tour bas, milieu, haut) de 5 s chacune,
+            pour éprouver scan3d/video-vers-photos.swift.
 """
 import math
 import sys
 
 import bpy
 
-sortie = sys.argv[sys.argv.index('--') + 1]
+options = sys.argv[sys.argv.index('--') + 1:]
+sortie = options[0]
+video = '--video' in options
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 scene.render.engine = 'BLENDER_EEVEE_NEXT' if 'BLENDER_EEVEE_NEXT' in {e.identifier for e in bpy.types.RenderSettings.bl_rna.properties['engine'].enum_items} else 'BLENDER_EEVEE'
@@ -74,6 +78,30 @@ def photo(elevation, azimut, distance=5.5):
     numero += 1
     scene.render.filepath = f'{sortie}/IMG_{numero:04d}.jpg'
     bpy.ops.render.render(write_still=True)
+
+if video:
+    # Plateau tournant : la caméra reste fixe, l'objet fait un tour complet par vidéo.
+    scene.render.resolution_x, scene.render.resolution_y = 1280, 960
+    scene.render.fps, scene.frame_start, scene.frame_end = 30, 1, 150
+    if hasattr(scene.render.image_settings, 'media_type'):
+        scene.render.image_settings.media_type = 'VIDEO'
+    scene.render.image_settings.file_format = 'FFMPEG'
+    scene.render.ffmpeg.format, scene.render.ffmpeg.codec = 'MPEG4', 'H264'
+    scene.render.ffmpeg.constant_rate_factor = 'HIGH'
+    objet.rotation_euler = (0, 0, 0)
+    objet.keyframe_insert('rotation_euler', index=2, frame=1)
+    objet.rotation_euler = (0, 0, math.radians(360 * 149 / 150))
+    objet.keyframe_insert('rotation_euler', index=2, frame=150)
+    for courbe in (objet.animation_data.action.fcurves if hasattr(objet.animation_data.action, 'fcurves') else []):
+        for point in courbe.keyframe_points:
+            point.interpolation = 'LINEAR'
+    for n, elevation in enumerate((12, 30, 60), start=1):
+        e = math.radians(elevation)
+        camera.location = (0, -5.5 * math.cos(e), 5.5 * math.sin(e))
+        scene.render.filepath = f'{sortie}/tour{n}.mp4'
+        bpy.ops.render.render(animation=True)
+    print(f'3 vidéos écrites dans {sortie}')
+    sys.exit(0)
 
 for elevation in (12, 30, 60):                 # 3 tours, une photo tous les 15°
     for pas in range(24):
