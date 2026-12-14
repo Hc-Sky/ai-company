@@ -214,7 +214,7 @@
       el.setAttribute('aria-label', 'Aperçu');
       el.innerHTML = `
         <div class="p3d-vis-haut"><span class="p3d-vis-compte"></span>
-          <span class="p3d-vis-outils"><a class="p3d-vis-dl" download>${icone('download-simple')}<span>Télécharger</span></a>
+          <span class="p3d-vis-outils"><a class="p3d-vis-dl" hx-boost="false" download>${icone('download-simple')}<span>Télécharger</span></a>
           <button type="button" class="p3d-vis-fermer" aria-label="Fermer">${icone('x')}</button></span></div>
         <div class="p3d-vis-centre">
           <img class="p3d-vis-img" alt="">
@@ -292,7 +292,7 @@
       }
       img.alt = item.legende;
       const dl = el.querySelector('.p3d-vis-dl');
-      dl.href = src;
+      dl.href = src + (src.includes('?') ? '&' : '?') + 'telecharger=1';
       dl.hidden = !pret;
       el.querySelector('.p3d-vis-compte').textContent = items.length > 1 ? `${rang + 1} / ${items.length}` : '';
       const titreAngle = (ANGLES.find((a) => a.cle === angle) || {}).titre || '';
