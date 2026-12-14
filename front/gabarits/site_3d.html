@@ -83,7 +83,7 @@
     {% if ch.erreur %}<p class="p3d-erreur">{{ icone("warning-circle") }} {{ ch.erreur }}</p>{% endif %}
     {% if 'plateau.glb' in d.fichiers %}
     <p class="p3d-fichiers">{{ icone("download-simple") }}<span>Fichiers :</span>
-      {% for f in ('plateau.glb', 'plateau.usdz') if f in d.fichiers %}<a href="/site/3d/{{ d.id }}/{{ f }}" download>{{ 'GLB · site et AR Android' if f.endswith('glb') else 'USDZ · AR iPhone' }} <span class="aide">{{ d.poids[f] }} Mo</span></a>{% endfor %}
+      {% for f in ('plateau.glb', 'plateau.usdz') if f in d.fichiers %}<a href="/site/3d/{{ d.id }}/{{ f }}" hx-boost="false" download>{{ 'GLB · site et AR Android' if f.endswith('glb') else 'USDZ · AR iPhone' }} <span class="aide">{{ d.poids[f] }} Mo</span></a>{% endfor %}
     </p>
     {% endif %}
 

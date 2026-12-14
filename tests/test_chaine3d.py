@@ -216,7 +216,12 @@ class Page(Base):
         self.assertEqual(page.status_code, 200)
         for texte in ('La Pause Gourmande', 'À valider', f'/site/3d/{self.did}/yacht.png', 'USDZ · AR iPhone', '45 cm'):
             self.assertIn(texte, page.text)
-        self.assertEqual(self.client.get(f'/site/3d/{self.did}/plateau.usdz').headers['content-type'], 'model/vnd.usdz+zip')
+        usdz = self.client.get(f'/site/3d/{self.did}/plateau.usdz')
+        self.assertEqual(usdz.headers['content-type'], 'model/vnd.usdz+zip')
+        self.assertEqual(usdz.headers['content-disposition'], 'attachment; filename="la-pause-gourmande.usdz"')  # téléchargé, jamais affiché
+        self.assertNotIn('content-disposition', self.client.get(f'/site/3d/{self.did}/yacht.png').headers)  # rendu affiché
+        self.assertEqual(self.client.get(f'/site/3d/{self.did}/yacht.png?telecharger=1').headers['content-disposition'], 'attachment; filename="la-pause-gourmande-yacht.png"')
+        self.assertIn('plateau.glb" hx-boost="false" download', page.text)  # hors navigation HTMX
         self.assertEqual(self.client.get(f'/site/3d/{self.did}/depot.json').status_code, 404)
         self.assertEqual(self.client.post(f'/site/3d/{self.did}/valider').status_code, 403)  # sans origine
         for texte in ('data-decision', 'Valider ce plateau', 'Demander une nouvelle prise', 'data-motif="Image floue"', 'data-visionneuse="rendus-'):
