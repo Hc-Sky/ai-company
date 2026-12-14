@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#fafaf9">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Dépôt 3D">
+  <title>Dépôt 3D · La Belle Table</title>
+  <link rel="apple-touch-icon" href="/statique/icones/depot3d-180.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/statique/icones/favicon-32.png">
+  <script src="/statique/depot3d.js" defer></script>
+  <style>
+    @font-face{font-family:Geist;src:url(/statique/polices/Geist-Variable.woff2) format("woff2");font-weight:100 900}
+    :root{--fond:#fafaf9;--carte:#fff;--bord:#e7e5e4;--texte:#1c1917;--doux:#57534e;--pale:#a8a29e;--accent:#713cf5;--accent-doux:#f1ecfe;--ok:#15803d;--ok-doux:#dcfce7;--ko:#b91c1c;--ko-doux:#fee2e2}
+    *{box-sizing:border-box}
+    body{margin:0;font:17px/1.45 Geist,system-ui,sans-serif;background:var(--fond);color:var(--texte);padding:env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + 24px)}
+    main{max-width:34rem;margin:0 auto;padding:18px 16px}
+    h1{font-size:1.6rem;margin:.2rem 0 .1rem;letter-spacing:-.02em}
+    h2{font-size:.8rem;text-transform:uppercase;letter-spacing:.1em;color:var(--doux);margin:1.6rem 0 .5rem}
+    p{margin:.3rem 0}.doux{color:var(--doux)}.petit{font-size:.85rem}
+    select,button,.case{font:inherit;width:100%;border-radius:14px}
+    select{padding:14px;border:1px solid var(--bord);background:var(--carte);color:var(--texte);appearance:none}
+    .case{display:flex;align-items:center;gap:12px;padding:14px;border:1.5px dashed var(--bord);background:var(--carte);margin-bottom:10px;position:relative;cursor:pointer}
+    .case.choisie{border-style:solid;border-color:var(--accent)}
+    .case.ok{border-style:solid;border-color:var(--ok);background:var(--ok-doux)}
+    .case.ko{border-style:solid;border-color:var(--ko);background:var(--ko-doux)}
+    .case input{position:absolute;inset:0;opacity:0;cursor:pointer}
+    .num{flex:none;width:34px;height:34px;border-radius:50%;background:var(--texte);color:#fff;display:grid;place-items:center;font-weight:600}
+    .case .txt{flex:1;min-width:0}.case b,.case .info,.case .raisons{display:block}.case .info{font-size:.85rem;color:var(--doux);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .case .raisons{font-size:.85rem;color:var(--ko);white-space:normal}
+    .barre{height:6px;background:var(--bord);border-radius:3px;margin-top:6px;overflow:hidden;display:none}.barre i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
+    .envoi .barre{display:block}
+    button{padding:16px;border:0;background:var(--accent);color:#fff;font-weight:600;margin-top:8px}
+    button:disabled{opacity:.45}
+    .message{border-radius:14px;padding:14px;margin-top:14px;display:none}
+    .message.vu{display:block}.message.ok{background:var(--ok-doux);color:var(--ok)}.message.ko{background:var(--ko-doux);color:var(--ko)}.message.info{background:var(--accent-doux)}
+    .recus{font-size:2.2rem;text-align:center;margin:.2rem 0}
+    ul{list-style:none;padding:0;margin:0}
+    li a{display:flex;justify-content:space-between;gap:10px;padding:12px 2px;border-bottom:1px solid var(--bord);color:inherit;text-decoration:none}
+    .etat{align-self:center;flex:none;font-size:.8rem;border-radius:99px;padding:2px 10px;white-space:nowrap;background:var(--bord)}
+    .etat.pret{background:var(--ok-doux);color:var(--ok)}.etat.a_refaire{background:var(--ko-doux);color:var(--ko)}.etat.controle{background:var(--accent-doux);color:var(--accent)}
+    a.nouveau{display:block;text-align:center;margin-top:12px;color:var(--accent)}
+  </style>
+</head>
+<body>
+<main id="depot" data-morceau="{{ morceau }}" data-depot="{{ courant.id if courant else '' }}">
+  <p class="doux petit">La Belle Table · labo</p>
+  <h1>Dépôt 3D</h1>
+  <p class="doux">Un plateau, trois vidéos : bas, milieu, haut. Au Wi-Fi du labo.</p>
+
+  <h2>1 · Plateau</h2>
+  {% if courant %}
+    <p><b>{{ courant.nom }}</b></p><p class="doux petit">Dépôt du {{ courant.cree[8:10] }}/{{ courant.cree[5:7] }} à {{ courant.cree[11:16] }}</p>
+    <input type="hidden" id="plateau" value="{{ courant.plateau }}">
+  {% else %}
+    <select id="plateau" aria-label="Plateau filmé">
+      <option value="">Choisir le plateau…</option>
+      {% for p in plateaux %}<option value="{{ p.id }}">{{ p.nom }}</option>{% endfor %}
+    </select>
+  {% endif %}
+
+  <h2>2 · Vidéos</h2>
+  {% for tour in tours %}
+  {% set v = courant.videos[tour] if courant else none %}
+  <label class="case{% if v and v.etat == 'ok' %} ok{% elif v and v.etat == 'a_refaire' %} ko{% endif %}" data-tour="{{ tour }}">
+    <span class="num">{{ loop.index }}</span>
+    <span class="txt"><b>{{ {'bas':'Bas · 20 cm','milieu':'Milieu · 42 cm','haut':'Haut · 60 cm'}[tour] }}</b>
+      <span class="info">{% if v and v.etat == 'ok' %}Vidéo validée ✓{% elif v and v.etat == 'a_refaire' %}À refaire : toucher pour la remplacer{% elif v and v.etat == 'controle' %}Reçue, contrôle en cours…{% else %}Toucher pour choisir la vidéo{% endif %}</span>
+      {% if v and v.raisons %}<span class="raisons">{{ v.raisons|join(' ') }}</span>{% endif %}
+      <span class="barre"><i></i></span></span>
+    <input type="file" accept="video/*,.mov,.mp4" aria-label="Vidéo du tour {{ tour }}">
+  </label>
+  {% endfor %}
+
+  <button id="envoyer" type="button" disabled>Envoyer</button>
+  <p class="doux petit" style="text-align:center">Garder l'écran ouvert pendant l'envoi.</p>
+  <div id="message" class="message" role="status" aria-live="polite"></div>
+  {% if courant %}<a class="nouveau" href="/depot3d">Nouveau plateau</a>{% endif %}
+
+  {% if depots %}
+  <h2>Derniers dépôts</h2>
+  <ul>
+    {% for d in depots %}
+    <li><a href="/depot3d?depot={{ d.id }}"><span>{{ d.nom }}<br><span class="doux petit">{{ d.cree[8:10] }}/{{ d.cree[5:7] }} à {{ d.cree[11:16] }}</span></span>
+      <span class="etat {{ d.etat }}">{{ {'pret':'Prêt ✓','a_refaire':'À refaire','controle':'Contrôle…','en_cours':'Incomplet'}[d.etat] }}</span></a></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</main>
+</body>
+</html>
