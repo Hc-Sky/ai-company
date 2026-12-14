@@ -7,9 +7,9 @@ import json
 from pathlib import Path
 import re
 
-from coordination import cerveau, referentiel
+from coordination import cerveau, chemins, referentiel
 
-DOSSIER = Path.home() / 'Documents/LBT-cerveau-obsidian'
+DOSSIER = chemins.OBSIDIAN
 MANIFESTE = '.export-atelier.json'
 COULEURS = [0x2A78D6, 0xEB6834, 0x1BAF7A, 0xEDA100, 0xE87BA4, 0x008300, 0x6250D6, 0xE34948]
 

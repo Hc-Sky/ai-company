@@ -12,7 +12,7 @@ import threading
 from datetime import date, datetime, timezone
 from pathlib import Path
 
-from coordination import cerveau, plan_site, referentiel
+from coordination import cerveau, chemins, plan_site, referentiel
 
 SITE = plan_site.SORTIE.parents[1]
 # Blocs de texte de chaque gabarit, tels que le site les affiche (titre du bloc → texte de la décision « contenu »).
@@ -567,7 +567,7 @@ def creer_page(genre, titre, parent=None, mot_cle=None, chemin=None):
 
 
 # ---------------------------------------------------------------------------------------------- Photo d'un plateau
-DONNEES_LBT = Path.home() / 'Documents/LBT-donnees'
+DONNEES_LBT = chemins.DONNEES
 RELIEF = Path(__file__).resolve().parents[1] / '.runtime/site/relief'
 EXTENSIONS_PHOTO = {'.png': 'PNG', '.jpg': 'JPEG', '.jpeg': 'JPEG', '.webp': 'WEBP'}
 

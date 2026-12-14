@@ -25,7 +25,8 @@ class DonneesMetier(unittest.TestCase):
         (self.racine / '.runtime/site/corrections.json').write_text('[]')
         (self.racine / '.runtime/cerveau/backup-master.key').write_bytes(b'k' * 32)
         (self.racine / '.env.supabase').write_text('SUPABASE_URL=x\n')
-        (self.maison / 'Documents/LBT-donnees/catalogue').mkdir(parents=True);(self.maison / 'Documents/LBT-donnees/catalogue/plateaux.xlsx').write_bytes(b'xlsx')
+        self.donnees, self.obsidian = m.EXTERNES  # chemins relatifs au dossier personnel, réglés dans coordination/chemins.py
+        (self.maison / self.donnees / 'catalogue').mkdir(parents=True);(self.maison / self.donnees / 'catalogue/plateaux.xlsx').write_bytes(b'xlsx')
 
     def test_capture_et_verification(self):
         inv = m.capturer(self.racine, self.maison, self.dest)
@@ -38,8 +39,8 @@ class DonneesMetier(unittest.TestCase):
         self.assertTrue((cible / 'projet/.runtime/site/corrections.json').is_file())
         self.assertEqual(list(cible.rglob('backup-master.key')), [])  # la clé n'entre jamais dans l'archive
         self.assertTrue((cible / 'projet/.env.supabase').is_file())
-        self.assertTrue((cible / 'maison/Documents/LBT-donnees/catalogue/plateaux.xlsx').is_file())
-        self.assertIn('.env.acces', inv['absents']);self.assertIn('~/Documents/LBT-cerveau-obsidian', inv['absents'])
+        self.assertTrue((cible / 'maison' / self.donnees / 'catalogue/plateaux.xlsx').is_file())
+        self.assertIn('.env.acces', inv['absents']);self.assertIn('~/' + self.obsidian, inv['absents'])
         self.assertEqual(m.verifier(self.dest, inv)['bases_verifiees'], 1)
 
     def test_base_alteree_detectee(self):

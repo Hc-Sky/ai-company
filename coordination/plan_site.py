@@ -9,9 +9,9 @@ import json
 import os
 from pathlib import Path
 
-from coordination import cerveau, outils_seo
+from coordination import cerveau, chemins, outils_seo
 
-SORTIE = Path.home() / 'Documents/la-belle-table-site/seo/plan.json'
+SORTIE = chemins.SITE / 'seo/plan.json'
 
 CHAMPS = ('route', 'titre', 'gabarit', 'parent', 'silo', 'mot_cle', 'h1', 'title', 'description', 'bouton', 'ancienne_route')
 

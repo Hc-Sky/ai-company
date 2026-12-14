@@ -10,10 +10,10 @@ from pathlib import Path
 import socket
 import subprocess
 
-from coordination import cerveau, plan_site
+from coordination import cerveau, chemins, plan_site
 
 ROOT = Path(__file__).resolve().parents[1]
-SITE = Path.home() / 'Documents/la-belle-table-site'
+SITE = chemins.SITE
 SERVICES = [('Paperclip', 3100), ('n8n', 5678), ('Qdrant', 6333), ('Phoenix', 6006), ('Ollama', 11434), ('RAG hérité', 8008), ('Portail', 8012)]
 
 
