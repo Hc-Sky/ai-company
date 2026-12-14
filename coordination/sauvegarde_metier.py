@@ -12,6 +12,8 @@ import shutil
 import sqlite3
 from pathlib import Path
 
+from coordination import chemins
+
 # (chemin relatif à la racine du projet, motifs exclus)
 DOSSIERS = [
     ('.runtime/cerveau', []),
@@ -25,7 +27,7 @@ DOSSIERS = [
 ]
 FICHIERS = ['.runtime/quota-codex.json', '.env.supabase', '.env.acces']
 # Dossiers de La Belle Table hors du projet (relatifs au dossier personnel) : catalogue, photos, notes Obsidian.
-EXTERNES = ['Documents/LBT-donnees', 'Documents/LBT-cerveau-obsidian']
+EXTERNES = [chemins.relatif_maison(chemins.DONNEES), chemins.relatif_maison(chemins.OBSIDIAN)]
 JAMAIS = {'backup-master.key'}  # la clé reste à part de l'archive qu'elle chiffre
 SQLITE = ('.sqlite', '.db', '.sqlite3')
 # Tables dont le nombre de lignes est vérifié après restauration (si elles existent dans la base).

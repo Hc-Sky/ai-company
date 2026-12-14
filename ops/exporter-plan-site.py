@@ -1,7 +1,7 @@
 """Exporte le plan du nouveau site (pages, maillage, redirections, gabarits, règles) depuis le cerveau SEO, sans modèle.
 
 Le site Astro (dépôt la-belle-table-site) lit ce fichier pour générer ses pages ; il se régénère après chaque décision.
-Usage : .runtime/rag-venv/bin/python ops/exporter-plan-site.py [--sortie ~/Documents/la-belle-table-site/seo/plan.json]
+Usage : .runtime/rag-venv/bin/python ops/exporter-plan-site.py [--sortie <dépôt du site>/seo/plan.json]   (par défaut coordination/chemins.py : SITE)
 """
 import argparse
 import json

@@ -241,7 +241,8 @@ class FrontTests(unittest.TestCase):
             self.assertIn('Relit le livrable',self.client.get('/agents/'+AID).text)
 
     def test_chiffres_tires_du_dossier_de_mission_reel(self):
-        m.JOBS.mkdir(parents=True);fin='2026-11-02T09:00:00+00:00'
+        from datetime import datetime,timedelta,timezone
+        m.JOBS.mkdir(parents=True);fin=(datetime.now(timezone.utc)-timedelta(days=1)).isoformat(timespec='seconds')  # dans la fenêtre glissante de 30 jours
         job={'issue_id':IID,'identifier':'LAB-1','version':1,'status':'APPROVED','context':'lbt','capability_selection':{'id':'analyse','team':['CMO']},'steps':{'WRITER':{'assigned_role':'WRITER','status':'succeeded','startedAt':fin,'finishedAt':fin,'identifier':'LAB-2'},'WRITER_REVISION':{'assigned_role':'WRITER','status':'failed','startedAt':fin,'finishedAt':fin}},
              'usage_summary':{'reported_tokens_known':123456,'output_tokens_known':456,'input_tokens_known':1000,'cached_input_tokens_known':500,'agent_runs_or_reservations':2,'agent_duration_seconds_known':90,'usage_complete':True,'stages':[{'stage':'WRITER','input_tokens':10,'output_tokens':10}]}}
         (m.JOBS/(IID+'.json')).write_text(__import__('json').dumps(job))

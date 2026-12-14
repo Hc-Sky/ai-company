@@ -11,6 +11,13 @@ from coordination import google_seo as g
 AUJOURD_HUI = date(2026, 11, 4)
 
 
+class JourFige(date):
+    """`date.today()` ramené à AUJOURD_HUI : les fenêtres glissantes du connecteur tombent sur les données de l'essai."""
+    @classmethod
+    def today(cls):
+        return AUJOURD_HUI
+
+
 class FauxGoogle:
     """Répond comme les API Search Console et GA4, à partir de lignes fabriquées ; note chaque appel."""
 
@@ -58,7 +65,8 @@ class ConnecteurTests(unittest.TestCase):
         self.client = g.Client(self.google, self.config)
 
     def test_lecture_minimale(self):
-        r = g.tester(self.client)
+        with patch.object(g, 'date', JourFige):
+            r = g.tester(self.client)
         self.assertEqual(r['analytics']['sessions_28_jours'], 321);self.assertGreater(r['search_console']['impressions'], 0)
         self.assertIn('sc-domain%3Alabelle-table.com', self.google.appels[0][1])  # le site est encodé dans l'URL
 
