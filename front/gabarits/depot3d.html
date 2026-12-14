@@ -45,13 +45,35 @@
     .longueur{display:block;margin-top:12px;font-size:.95rem}.longueur span{display:flex;align-items:center;gap:8px;margin-top:6px}
     .longueur input{font:inherit;width:7rem;padding:12px 14px;border:1px solid var(--bord);border-radius:14px;background:var(--carte)}
     .etat.refuse{background:var(--ko-doux);color:var(--ko)}.etat.valide{background:var(--ok-doux);color:var(--ok)}
+    .etapes{display:flex;gap:6px;margin:14px 0 0}.etapes span{flex:1;height:4px;border-radius:2px;background:var(--bord);transition:background .4s}.etapes span.fait{background:var(--accent)}
+    .apercu{flex:none;width:58px;height:58px;border-radius:12px;overflow:hidden;background:#000;display:none;position:relative}
+    .apercu video{width:100%;height:100%;object-fit:cover;display:block}
+    .apercu em{position:absolute;right:3px;bottom:3px;font:600 .7rem/1 Geist,system-ui;font-style:normal;color:#fff;background:rgba(0,0,0,.6);padding:2px 4px;border-radius:5px}
+    .case.avec-apercu .apercu{display:block}.case.avec-apercu .num{position:absolute;left:6px;top:6px;width:22px;height:22px;font-size:.75rem;z-index:1}
+    .case .num{transition:background .3s}.case.ok .num{background:var(--ok);font-size:0}.case.ok .num::after{content:"✓";font-size:1rem;animation:pop .45s ease-out}
+    .case.ko .num{background:var(--ko);font-size:0}.case.ko .num::after{content:"!";font-size:1rem;animation:pop .45s ease-out}
+    .case.ok,.case.ko{animation:arrive .35s ease-out}
+    .geste{font-size:.8rem;color:var(--doux)}
+    .global{margin-top:12px;padding:14px;border-radius:14px;background:var(--accent-doux)}.global[hidden]{display:none}
+    .global .haut{display:flex;justify-content:space-between;align-items:baseline;font-size:.9rem}.global b{font-size:1.4rem;font-variant-numeric:tabular-nums}
+    .global .bg{height:10px;border-radius:5px;background:#fff;margin-top:8px;overflow:hidden}.global .bg i{display:block;height:100%;width:0;border-radius:5px;transition:width .4s;
+      background:linear-gradient(90deg,var(--accent),#a78bfa,var(--accent));background-size:200% 100%;animation:moire 1.6s linear infinite}
+    .suite{margin-top:14px;padding:14px;border-radius:14px;background:var(--carte);border:1px solid var(--bord);display:flex;gap:12px;align-items:center}.suite[hidden]{display:none}
+    .suite .rond{flex:none;width:30px;height:30px;border-radius:50%;border:3px solid var(--accent-doux);border-top-color:var(--accent);animation:tourne .9s linear infinite}
+    .suite.fini .rond{animation:none;border-color:var(--ok);background:var(--ok)}.suite.ko .rond{animation:none;border-color:var(--ko);background:var(--ko)}
+    @keyframes pop{0%{transform:scale(.3)}70%{transform:scale(1.25)}100%{transform:scale(1)}}
+    @keyframes arrive{from{transform:scale(.97)}to{transform:none}}
+    @keyframes moire{to{background-position:-200% 0}}
+    @keyframes tourne{to{transform:rotate(360deg)}}
+    @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
   </style>
 </head>
 <body>
-<main id="depot" data-morceau="{{ morceau }}" data-depot="{{ courant.id if courant else '' }}">
+<main id="depot" data-morceau="{{ morceau }}" data-depot="{{ courant.id if courant else '' }}" data-duree-min="{{ duree_min }}" data-duree-max="{{ duree_max }}" data-cote-min="{{ cote_min }}">
   <p class="doux petit">La Belle Table · labo</p>
   <h1>Dépôt 3D</h1>
   <p class="doux">Un plateau, trois vidéos : bas, milieu, haut. Au Wi-Fi du labo.</p>
+  <div class="etapes" aria-hidden="true"><span data-etape="plateau"></span><span data-etape="videos"></span><span data-etape="envoi"></span><span data-etape="3d"></span></div>
 
   <h2>1 · Plateau</h2>
   {% if courant %}
@@ -62,7 +84,7 @@
   {% else %}
     <select id="plateau" aria-label="Plateau filmé" data-longueurs="{{ longueurs }}">
       <option value="">Choisir le plateau…</option>
-      {% for p in plateaux %}<option value="{{ p.id }}">{{ p.nom }}</option>{% endfor %}
+      {% for p in plateaux %}<option value="{{ p.id }}">{{ p.nom }}{% if p.id in en_3d %} · déjà en 3D ✓{% endif %}</option>{% endfor %}
     </select>
     <label class="longueur">Longueur du plateau, poignées comprises
       <span><input id="longueur" type="number" inputmode="numeric" min="10" max="150" placeholder="45"> cm</span></label>
@@ -74,7 +96,9 @@
   {% set v = courant.videos[tour] if courant else none %}
   <label class="case{% if v and v.etat == 'ok' %} ok{% elif v and v.etat == 'a_refaire' %} ko{% endif %}" data-tour="{{ tour }}">
     <span class="num">{{ loop.index }}</span>
+    <span class="apercu"><video muted playsinline preload="metadata"></video><em></em></span>
     <span class="txt"><b>{{ {'bas':'Bas · 20 cm','milieu':'Milieu · 42 cm','haut':'Haut · 60 cm'}[tour] }}</b>
+      <span class="geste">{{ {'bas':'Inclinée 12° · un tour complet, 30 s ou plus','milieu':'Inclinée 36° · un tour complet, 30 s ou plus','haut':'Inclinée 60° · un tour complet, 30 s ou plus'}[tour] }}</span>
       <span class="info">{% if v and v.etat == 'ok' %}Vidéo validée ✓{% elif v and v.etat == 'a_refaire' %}À refaire : toucher pour la remplacer{% elif v and v.etat == 'controle' %}Reçue, contrôle en cours…{% else %}Toucher pour choisir la vidéo{% endif %}</span>
       {% if v and v.raisons %}<span class="raisons">{{ v.raisons|join(' ') }}</span>{% endif %}
       <span class="barre"><i></i></span></span>
@@ -82,9 +106,11 @@
   </label>
   {% endfor %}
 
+  <div id="global" class="global" hidden role="status" aria-live="polite"><div class="haut"><b data-pct>0 %</b><span data-reste class="doux"></span></div><div class="bg"><i></i></div></div>
   <button id="envoyer" type="button" disabled>Envoyer</button>
-  <p class="doux petit" style="text-align:center">Garder l'écran ouvert pendant l'envoi.</p>
+  <p id="ecran" class="doux petit" style="text-align:center">Garder l'écran ouvert pendant l'envoi.</p>
   <div id="message" class="message" role="status" aria-live="polite"></div>
+  <div id="suite" class="suite" hidden><span class="rond"></span><span><b data-suite-titre></b><br><span class="doux petit" data-suite-texte></span></span></div>
   {% if courant %}<a class="nouveau" href="/depot3d">Nouveau plateau</a>{% endif %}
 
   {% if depots %}

@@ -129,6 +129,20 @@ class Routes(unittest.TestCase):
         self.client = TestClient(m.app, base_url='http://127.0.0.1:8012', follow_redirects=False)
         self.origine = {'Origin': 'http://127.0.0.1:8012'}
 
+    def test_page_du_labo_apercu_et_plateaux_deja_en_3d(self):
+        from coordination import chaine3d
+        with TemporaryDirectory() as modeles:
+            (Path(modeles) / 'la-pause-gourmande').mkdir()
+            (Path(modeles) / 'la-pause-gourmande' / 'version.json').write_text('{}')
+            with patch.object(chaine3d, 'MODELES', Path(modeles)):
+                page = self.client.get('/depot3d')
+        self.assertIn('La Pause Gourmande · déjà en 3D ✓', page.text)
+        self.assertIn(f'data-duree-min="{d.DUREE_MIN}"', page.text)  # contrôle immédiat sur le téléphone, mêmes seuils
+        csp = page.headers['content-security-policy']
+        self.assertIn("media-src 'self' blob:", csp)  # aperçu local de la vidéo choisie
+        self.assertIn("script-src 'self';", csp)
+        self.assertNotIn('blob:', self.client.get('/site/3d').headers.get('content-security-policy', ''))  # seulement ici
+
     def test_parcours_du_labo(self):
         page = self.client.get('/depot3d')
         self.assertEqual(page.status_code, 200)
