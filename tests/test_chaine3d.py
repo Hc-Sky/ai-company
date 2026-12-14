@@ -123,6 +123,33 @@ class Chaine(Base):
                 c.fichier(self.did, nom)
 
 
+class Direct(Base):
+    def test_avancement_en_cours_et_fini(self):
+        dossier = d.DOSSIER / self.did
+        (dossier / 'photos').mkdir()
+        for i in range(60):
+            (dossier / 'photos' / f't1_{i:03d}.jpg').write_bytes(b'j')
+        (dossier / 'chaine.log').write_text('== modele\n120 photos\nAvancement :   7 %\rAvancement :  38 %\r')
+        with patch.object(c, '_EN_COURS', {self.did}):
+            d.modifier(self.did, lambda x: x.update(chaine={'etat': 'en_cours', 'etape': 'modele', 'debut': '2026-12-14T12:00:00+01:00',
+                                                            'etapes': {'photos': {'etat': 'fini', 'secondes': 29}, 'modele': {'etat': 'en_cours', 'debut': '2026-12-14T12:00:29+01:00'}}}))
+            etat = c.direct()['depots'][0]
+        self.assertEqual(etat['avancement'], {'photos': 100, 'modele': 38, 'web': 0, 'rendus': 0})
+        self.assertEqual((etat['chaine']['etape'], etat['photos']), ('modele', 60))
+        self.assertNotIn('erreur', etat['chaine']['etapes']['modele'])
+        self.assertEqual(c.direct()['depots'][0]['chaine']['etat'], 'interrompue')  # plus de travailleur
+        c.traiter(self.did, FauxOutils())
+        fini = c.direct()
+        self.assertEqual(fini['depots'][0]['avancement'], dict.fromkeys(('photos', 'modele', 'web', 'rendus'), 100))
+        self.assertEqual(fini['depots'][0]['rendus'], ['creme', 'yacht', 'riviera'])
+        self.assertEqual(set(fini['typiques']), {'photos', 'modele', 'web', 'rendus'})
+
+    def test_vignette_bornee(self):
+        for rang in (-1, 8, 99):
+            with self.assertRaises(ValueError):
+                c.vignette(self.did, rang)
+
+
 class Page(Base):
     def setUp(self):
         super().setUp()
@@ -148,6 +175,10 @@ class Page(Base):
         self.assertIn('info=', r.headers['location'])
         self.assertTrue((c.MODELES / 'la-pause-gourmande' / 'plateau.glb').is_file())
         self.assertIn('Validé le', self.client.get('/site/3d').text)
+        direct = self.client.get('/site/3d/direct')
+        self.assertEqual(direct.json()['depots'][0]['validation'], 'valide')
+        self.assertEqual(TestClient(m.app, base_url='http://127.0.0.1:8012').get('/site/3d/direct').status_code, 403)  # sans session
+        self.assertEqual(self.client.get(f'/site/3d/{self.did}/photo/3').status_code, 404)  # pas de photos ici
 
 
 if __name__ == '__main__':

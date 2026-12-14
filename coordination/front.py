@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import secrets
 import shutil
+import subprocess
 import time
 import urllib.request
 from urllib.parse import parse_qs,urlencode
@@ -1483,6 +1484,20 @@ def depot3d_etat(did:str):
 def site_3d(request:Request):
     from coordination import chaine3d
     return rendre(request,'site_3d.html','/site',depots=chaine3d.vue())
+
+
+@router.get('/site/3d/direct',dependencies=[Depends(garde_lecture)])
+def site_3d_direct():
+    from coordination import chaine3d
+    return JSONResponse(chaine3d.direct(),headers=ENTETES)
+
+
+@router.get('/site/3d/{did}/photo/{rang}',dependencies=[Depends(garde_lecture)])
+def site_3d_vignette(did:str,rang:int):
+    from coordination import chaine3d
+    try:chemin=chaine3d.vignette(did,rang)
+    except (OSError,ValueError,subprocess.SubprocessError):raise HTTPException(404)
+    return FileResponse(chemin,media_type='image/jpeg',headers={'Cache-Control':'max-age=3600','X-Content-Type-Options':'nosniff'})
 
 
 @router.get('/site/3d/{did}/{nom}',dependencies=[Depends(garde_lecture)])
