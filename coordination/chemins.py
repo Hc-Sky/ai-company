@@ -1,4 +1,4 @@
-"""Emplacements des dossiers de La Belle Table hors du projet : dépôt du site, données réelles, coffre Obsidian.
+"""Emplacements des dossiers de La Belle Table hors du projet : dépôt du site, données réelles, coffre Obsidian, scans 3D.
 
 Ils sont regroupés ici pour être déplacés d'un seul geste. Par défaut ils se trouvent sous
 `~/Documents/Travail/La Belle Table`. Sur un autre poste ou sur le serveur, la variable d'environnement
@@ -13,6 +13,7 @@ LBT = Path(os.environ.get('ATELIER_LBT') or MAISON / 'Documents/Travail/La Belle
 SITE = LBT / 'la-belle-table-site'
 DONNEES = LBT / 'LBT-donnees'
 OBSIDIAN = LBT / 'LBT-cerveau-obsidian'
+SCANS3D = LBT / 'Scans 3D'  # scans, modèles et dépôts du labo (Dépôt 3D)
 
 
 def relatif_maison(chemin):

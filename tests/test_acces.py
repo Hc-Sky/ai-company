@@ -76,7 +76,26 @@ class Porte(unittest.TestCase):
         @app.get('/')
         def racine(request: __import__('fastapi').Request):
             return {'utilisateur': getattr(request.state, 'utilisateur', None)}
-        self.client = TestClient(app, base_url='http://127.0.0.1:8012')
+        @app.get('/depot3d')
+        def depot(request: __import__('fastapi').Request):
+            return {'depot': getattr(request.state, 'utilisateur', None)}
+
+        @app.post('/lecons')
+        def lecons():
+            return {}
+        self.client = TestClient(app, base_url='http://127.0.0.1:8012', follow_redirects=False)
+
+    def test_compte_du_labo_borne_au_depot_3d(self):
+        cfg = {**CFG, 'labo': ('labo@exemple.fr',)}
+        tunnel = {'host': CFG['hote'], 'cf-access-jwt-assertion': jeton(email='Labo@exemple.fr')}
+        with patch.object(acces, 'config', return_value=cfg):
+            self.assertEqual(self.client.get('/depot3d', headers=tunnel).json(), {'depot': 'Labo@exemple.fr'})
+            accueil = self.client.get('/', headers=tunnel)
+            self.assertEqual((accueil.status_code, accueil.headers['location']), (303, '/depot3d'))
+            self.assertEqual(self.client.post('/lecons', headers=tunnel).status_code, 403)
+            self.assertEqual(self.client.get('/depot3dx', headers=tunnel).status_code, 303)
+            equipe = {'host': CFG['hote'], 'cf-access-jwt-assertion': jeton()}
+            self.assertEqual(self.client.get('/', headers=equipe).status_code, 200)  # l'équipe garde tout
 
     def test_mac_sans_reglage_inchange(self):
         with patch.object(acces, 'config', return_value=None):
@@ -103,6 +122,9 @@ class Reglages(unittest.TestCase):
         self.assertEqual(acces.config(f.name), CFG)
         self.assertIn('https://atelier.exemple.fr', acces.origines(CFG))
         self.assertIsNone(acces.config(Path(f.name).with_suffix('.absent')))
+        with open(f.name, 'a') as g:
+            g.write('ATELIER_ACCES_LABO= Labo@Exemple.fr , autre@exemple.fr\n')
+        self.assertEqual(acces.config(f.name)['labo'], ('labo@exemple.fr', 'autre@exemple.fr'))
         Path(f.name).write_text('ATELIER_ACCES_HOTE=atelier.exemple.fr\n')
         self.assertIsNone(acces.config(f.name))  # incomplet : porte éteinte plutôt que mal réglée
         Path(f.name).unlink()

@@ -3,7 +3,9 @@
 Outils de la chaîne photo → modèle 3D (projet du 24 novembre 2026). Consignes de prise de vue et principes : documents
 « Cahier des charges — prise de vue 3D des plateaux » et « Plateaux en 3D — comment ça marche » (Claude Docs).
 
-Les photos et les modèles restent hors Git, dans `~/Documents/Scans 3D/<date>_<objet>_<n°>/`.
+Les photos et les modèles restent hors Git, dans `~/Documents/Travail/La Belle Table/Scans 3D/<date>_<objet>_<n°>/` (`chemins.SCANS3D`).
+Le labo envoie ses vidéos par le **Dépôt 3D** (`/depot3d`, `coordination/depot3d.py`) : elles arrivent contrôlées dans `Scans 3D/depots/<date-heure>_<plateau>/`
+(`bas.mov`, `milieu.mov`, `haut.mov`, `depot.json`). Guide du labo : `Scans 3D/guide-labo-3d.pdf`.
 
 | Outil | Usage |
 | --- | --- |
