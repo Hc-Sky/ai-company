@@ -6,6 +6,9 @@
   const bouton = document.getElementById('envoyer');
   const message = document.getElementById('message');
   const plateau = document.getElementById('plateau');
+  const longueur = document.getElementById('longueur');
+  let longueurs = {};
+  try { longueurs = JSON.parse(plateau.dataset.longueurs || '{}'); } catch (e) { longueurs = {}; }
   const cases = [...page.querySelectorAll('.case')];
   const fichiers = {};
   let depot = page.dataset.depot || '';
@@ -21,7 +24,8 @@
 
   const pret = () => {
     const choisis = Object.keys(fichiers).length;
-    bouton.disabled = occupe || !plateau.value || choisis === 0 || (!depot && choisis < 3);
+    const sansLongueur = !depot && longueur && !(Number(longueur.value) >= 10 && Number(longueur.value) <= 150);
+    bouton.disabled = occupe || !plateau.value || sansLongueur || choisis === 0 || (!depot && choisis < 3);
     bouton.textContent = depot && choisis && choisis < 3 ? 'Envoyer ' + (choisis > 1 ? 'ces vidéos' : 'cette vidéo') : 'Envoyer';
   };
 
@@ -39,7 +43,13 @@
       pret();
     });
   });
-  if (plateau.tagName === 'SELECT') plateau.addEventListener('change', pret);
+  if (plateau.tagName === 'SELECT') {
+    plateau.addEventListener('change', () => {
+      if (longueurs[plateau.value]) longueur.value = longueurs[plateau.value]; // dernière mesure de ce plateau
+      pret();
+    });
+    longueur.addEventListener('input', pret);
+  }
 
   async function requete(url, options) {
     const r = await fetch(url, { credentials: 'same-origin', ...options });
@@ -128,11 +138,11 @@
     } catch (e) { veille = null; }
     try {
       if (!depot) {
-        const r = await requete('/depot3d/nouveau', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ plateau: plateau.value }) });
+        const r = await requete('/depot3d/nouveau', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ plateau: plateau.value, longueur: longueur.value }) });
         if (r.statut !== 200) throw new Error(r.corps.erreur || 'Dépôt refusé (' + r.statut + ').');
         depot = r.corps.id;
         history.replaceState(null, '', '/depot3d?depot=' + encodeURIComponent(depot));
-        if (plateau.tagName === 'SELECT') plateau.disabled = true;
+        if (plateau.tagName === 'SELECT') { plateau.disabled = true; longueur.disabled = true; }
       }
       dire('Envoi en cours : garder l\'écran ouvert.', 'info');
       for (const tour of ['bas', 'milieu', 'haut']) {

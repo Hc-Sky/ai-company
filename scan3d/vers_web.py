@@ -1,10 +1,11 @@
 """Prépare un modèle scanné pour le site : nettoyage, allègement, export GLB compressé (objectif : moins de 3 Mo).
 
-Usage : blender --background --python scan3d/vers_web.py -- <modele.usdz|.obj|.glb> <sortie.glb> [--triangles 40000] [--texture 2048]
+Usage : blender --background --python scan3d/vers_web.py -- <modele.usdz|.obj|.glb> <sortie.glb> [--triangles 40000] [--texture 2048] [--usdz <sortie.usdz>]
 - garde la plus grande pièce (retire les miettes flottantes laissées par la reconstruction) ;
 - centre l'objet, le pose sur le sol (z = 0), le met à l'échelle réelle si --taille-cm est donné (plus grande dimension) ;
 - réduit le nombre de triangles (décimation) sans toucher à la forme visible ;
-- réduit les textures et les enregistre en JPEG dans le GLB ; maillage compressé (Draco).
+- réduit les textures et les enregistre en JPEG dans le GLB ; maillage compressé (Draco) ;
+- avec --usdz, exporte aussi le même modèle allégé en USDZ (réalité augmentée sur iPhone et iPad, quelques Mo).
 """
 import argparse
 import sys
@@ -20,6 +21,7 @@ p.add_argument('sortie')
 p.add_argument('--triangles', type=int, default=40000)
 p.add_argument('--texture', type=int, default=2048)
 p.add_argument('--taille-cm', type=float, default=None)
+p.add_argument('--usdz', default=None)
 o = p.parse_args(argv)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -81,6 +83,7 @@ if o.taille_cm:
     facteur = (o.taille_cm / 100) / max(mx - mn)
     objet.scale = (facteur, facteur, facteur)
     bpy.ops.object.transform_apply(scale=True)
+    mn, mx = mn * facteur, mx * facteur  # taille affichée : celle du fichier exporté
 
 # Décimation.
 tri = sum(len(poly.vertices) - 2 for poly in objet.data.polygons)
@@ -103,5 +106,11 @@ bpy.ops.export_scene.gltf(
     export_apply=True,
 )
 import os
+if o.usdz:
+    # Depuis le GLB : ses textures sont déjà réduites en JPEG (exporté depuis le scan, l'USDZ garderait des PNG de 40 Mo).
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.gltf(filepath=o.sortie)
+    bpy.ops.wm.usd_export(filepath=o.usdz)
+    print(f'USDZ {os.path.getsize(o.usdz) / 1e6:.2f} Mo')
 print(f'WEB {avant} faces -> {apres} faces, miettes retirées : {len(miettes)}, '
       f'taille {tuple(round(v, 3) for v in (mx - mn))}, fichier {os.path.getsize(o.sortie) / 1e6:.2f} Mo')

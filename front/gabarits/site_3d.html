@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icone, etat_vide %}
+{# Plateaux en 3D : dépôts du labo (Dépôt 3D), chaîne automatique sur le Mac, puis validation de l'utilisateur. Rien ne part vers le site d'ici. #}
+{% block titre %}Plateaux en 3D{% endblock %}
+{% block sous_titre %}Le labo filme trois tours par plateau sur le <a href="/depot3d">Dépôt 3D</a> ; le Mac calcule le modèle, les fichiers AR et trois rendus. Validé, il est rangé dans <code>Scans 3D/modeles/</code> ; refusé, le labo lit le motif et refait la prise.{% endblock %}
+{% block contenu %}
+<style>
+  .p3d{display:grid;gap:1rem}
+  .p3d-tete{display:flex;flex-wrap:wrap;gap:.6rem 1rem;align-items:baseline;justify-content:space-between;padding:1rem 1.2rem .4rem}
+  .p3d-tete h2{margin:0;font-size:1.1rem}
+  .p3d-etapes{display:flex;flex-wrap:wrap;gap:.4rem;padding:.2rem 1.2rem .8rem;list-style:none;margin:0}
+  .p3d-etapes li{font-size:.85rem;border-radius:99px;padding:.15rem .7rem;background:var(--surface-douce);color:var(--texte-doux)}
+  .p3d-etapes li.fini{background:var(--succes-doux);color:var(--succes)}
+  .p3d-etapes li.en_cours{background:var(--attente-doux);color:var(--attente)}
+  .p3d-etapes li.echec{background:var(--danger-doux);color:var(--danger)}
+  .p3d-rendus{display:grid;grid-template-columns:repeat(auto-fit,minmax(16rem,1fr));gap:.8rem;padding:0 1.2rem}
+  .p3d-rendus figure{margin:0}
+  .p3d-rendus img{width:100%;border-radius:var(--rayon);display:block;background:var(--surface-douce)}
+  .p3d-rendus figcaption{font-size:.8rem;color:var(--texte-doux);text-align:center;margin-top:.2rem}
+  .p3d-pied{display:flex;flex-wrap:wrap;gap:.6rem;align-items:flex-end;padding:1rem 1.2rem 1.1rem}
+  .p3d-pied form{display:flex;gap:.5rem;align-items:flex-end}
+  .p3d-pied .champ{min-width:18rem}
+  .p3d-erreur{margin:0 1.2rem .8rem;font-size:.85rem;color:var(--danger);word-break:break-word}
+</style>
+{% if not depots %}
+  {{ etat_vide("images", "Aucun dépôt du labo", "Les plateaux filmés sur le Dépôt 3D apparaissent ici, avec leur modèle et leurs rendus à valider.") }}
+{% else %}
+<div class="p3d"{% if depots|selectattr("chaine.etat", "in", ["attente", "en_cours"])|list %} hx-get="/site/3d" hx-trigger="every 20s" hx-select=".p3d" hx-swap="outerHTML"{% endif %}>
+{% for d in depots %}
+  {% set ch = d.chaine %}{% set v = d.validation %}
+  <section class="carte">
+    <div class="p3d-tete">
+      <h2>{{ d.nom }}</h2>
+      <span class="aide">Déposé le {{ d.cree|date_fr }}{% if d.auteur %} · {{ d.auteur }}{% endif %}{% if d.longueur_cm %} · {{ d.longueur_cm }} cm poignées comprises{% endif %}</span>
+      {% if v and v.decision == 'valide' %}<span class="statut statut-valide">Validé le {{ v.le|date_fr }}</span>
+      {% elif v and v.decision == 'refuse' %}<span class="statut statut-refuse" title="{{ v.motif }}">Refusé</span>
+      {% elif ch.etat == 'fini' %}<span class="statut statut-attente">À valider</span>
+      {% elif ch.etat in ('attente', 'en_cours') %}<span class="statut statut-attente">Calcul en cours</span>
+      {% elif ch.etat in ('echec', 'interrompue') %}<span class="statut statut-refuse">{{ 'Échec' if ch.etat == 'echec' else 'Interrompu' }}</span>
+      {% elif d.etat == 'a_refaire' %}<span class="statut statut-refuse">Vidéo à refaire (labo)</span>
+      {% else %}<span class="statut statut-neutre">Vidéos en cours d'envoi</span>{% endif %}
+    </div>
+    {% if ch.etat %}
+    <ol class="p3d-etapes">
+      {% for e in d.etapes %}<li class="{{ e.etat or '' }}">{{ e.titre }}{% if e.secondes %} · {{ (e.secondes // 60) ~ ' min ' ~ (e.secondes % 60) ~ ' s' if e.secondes >= 60 else e.secondes ~ ' s' }}{% endif %}</li>{% endfor %}
+    </ol>
+    {% endif %}
+    {% if ch.erreur %}<p class="p3d-erreur">{{ icone("warning-circle") }} {{ ch.erreur }}</p>{% endif %}
+    {% if v and v.decision == 'refuse' %}<p class="p3d-erreur">Motif donné au labo : {{ v.motif }}</p>{% endif %}
+    {% set rendus = d.fichiers|select("ne", "plateau.glb")|select("ne", "plateau.usdz")|list %}
+    {% if rendus %}
+    <div class="p3d-rendus">
+      {% for f in rendus %}<figure><a href="/site/3d/{{ d.id }}/{{ f }}" target="_blank"><img src="/site/3d/{{ d.id }}/{{ f }}" alt="Rendu {{ f[:-4] }}" loading="lazy"></a><figcaption>{{ {'creme.png':'Crème','yacht.png':'Yacht','riviera.png':'Riviera'}[f] }}</figcaption></figure>{% endfor %}
+    </div>
+    {% endif %}
+    <div class="p3d-pied">
+      {% for f in ('plateau.glb', 'plateau.usdz') if f in d.fichiers %}
+      <a class="btn btn-secondaire btn-petit" href="/site/3d/{{ d.id }}/{{ f }}" download>{{ icone("download-simple") }}<span>{{ 'GLB · site, AR Android' if f.endswith('glb') else 'USDZ · AR iPhone' }} ({{ d.poids[f] }} Mo)</span></a>
+      {% endfor %}
+      {% if ch.etat == 'fini' and not (v and v.decision == 'valide') %}
+      <form method="post" action="/site/3d/{{ d.id }}/valider" hx-boost="false"><button class="btn btn-primaire btn-petit" type="submit">{{ icone("check") }}<span>Valider</span></button></form>
+      {% endif %}
+      {% if ch.etat == 'fini' and not v %}
+      <form method="post" action="/site/3d/{{ d.id }}/refuser" hx-boost="false">
+        <label class="champ">Motif du refus (lu par le labo)<input name="motif" maxlength="400" required placeholder="ex. fond trop clair, poignée coupée au tour haut"></label>
+        <button class="btn btn-danger btn-petit" type="submit">{{ icone("x") }}<span>Refuser</span></button>
+      </form>
+      {% endif %}
+      {% if d.etat == 'pret' and ch.etat in (none, 'echec', 'interrompue') %}
+      <form method="post" action="/site/3d/{{ d.id }}/relancer" hx-boost="false"><button class="btn btn-secondaire btn-petit" type="submit">{{ icone("arrow-counter-clockwise") }}<span>{{ 'Lancer' if not ch.etat else 'Relancer' }} le calcul</span></button></form>
+      {% endif %}
+    </div>
+  </section>
+{% endfor %}
+</div>
+{% endif %}
+{% endblock %}

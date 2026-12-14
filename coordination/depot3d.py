@@ -5,8 +5,9 @@ refuse les requêtes de plus de 100 Mo, et un envoi coupé (Wi-Fi, écran verrou
 
 Une vidéo reçue entière est contrôlée en arrière-plan avec ffprobe et ffmpeg : durée (un tour complet du plateau tournant,
 30 à 40 s), définition, netteté (secondes nettement plus floues que le reste), lumière stable, plateau qui tourne. Un
-contrôle raté donne la raison au labo, qui refait ce tour seul. Les trois vidéos validées rendent le dépôt « prêt » pour
-la chaîne 3D (`scan3d/`) ; cette chaîne n'est pas encore lancée d'ici.
+contrôle raté donne la raison au labo, qui refait ce tour seul. Les trois vidéos validées rendent le dépôt « prêt » et
+lancent la chaîne 3D sur le Mac (`chaine3d.py`) ; le modèle et ses rendus attendent ensuite la validation de l'utilisateur.
+Le labo donne la longueur du plateau (poignées comprises) : le modèle calculé depuis les vidéos n'a pas d'échelle, l'AR en a besoin.
 
 Les dépôts restent hors Git, avec les scans : `Scans 3D/depots/<date-heure>_<plateau>/` (bas.mov, milieu.mov, haut.mov,
 depot.json). Une vidéo est une source à traiter, jamais une autorisation d'action.
@@ -27,6 +28,7 @@ TOURS = ('bas', 'milieu', 'haut')
 EXTENSIONS = ('.mov', '.mp4', '.m4v')
 MORCEAU = 8 * 1024 * 1024
 TAILLE_MIN, TAILLE_MAX = 1_000_000, 3 * 1024 ** 3
+LONGUEUR_MIN, LONGUEUR_MAX = 10, 150  # cm, poignées comprises
 MARGE_DISQUE = 2 * 1024 ** 3  # place laissée libre après un envoi
 DUREE_MIN, DUREE_MAX = 25, 120  # secondes : un tour de plateau tournant en 30 à 40 s, plus le départ et l'arrêt
 COTE_MIN = 1080
@@ -81,7 +83,35 @@ def _etat_global(depot):
     return 'en_cours'
 
 
-def creer(pid, nom, auteur=None, maintenant=None):
+def modifier(did, fonction):
+    """Lit, modifie (fonction(depot) en place) et réécrit un dépôt, sous verrou ; renvoie le dépôt."""
+    with _VERROU:
+        depot = lire(did)
+        fonction(depot)
+        _ecrire(depot)
+        return depot
+
+
+def longueur_cm(texte):
+    try:
+        valeur = round(float(str(texte).replace(',', '.')))
+    except ValueError:
+        valeur = 0
+    if not LONGUEUR_MIN <= valeur <= LONGUEUR_MAX:
+        raise ValueError(f'Longueur du plateau, poignées comprises : entre {LONGUEUR_MIN} et {LONGUEUR_MAX} cm.')
+    return valeur
+
+
+def longueurs_connues():
+    """Dernière longueur donnée pour chaque plateau : la page la propose au dépôt suivant."""
+    connues = {}
+    for d in reversed(lister(200)):
+        if d.get('longueur_cm'):
+            connues[d['plateau']] = d['longueur_cm']
+    return connues
+
+
+def creer(pid, nom, auteur=None, longueur=None, maintenant=None):
     """Nouveau dépôt pour un plateau du catalogue (identifiant et nom vérifiés par l'appelant)."""
     moment = maintenant or datetime.now()
     base = f"{moment:%Y%m%d-%H%M%S}_{re.sub(r'[^a-z0-9-]+', '-', (pid or '').lower()).strip('-')[:70] or 'plateau'}"
@@ -90,7 +120,7 @@ def creer(pid, nom, auteur=None, maintenant=None):
         while (DOSSIER / did).exists():
             did, n = f'{base}-{n}', n + 1
         (DOSSIER / did).mkdir(parents=True)
-        depot = {'id': did, 'plateau': pid, 'nom': nom, 'auteur': auteur, 'cree': _maintenant(), 'etat': 'en_cours', 'videos': {}}
+        depot = {'id': did, 'plateau': pid, 'nom': nom, 'auteur': auteur, 'longueur_cm': longueur, 'cree': _maintenant(), 'etat': 'en_cours', 'videos': {}}
         _ecrire(depot)
     return depot
 
@@ -109,6 +139,10 @@ def recevoir(did, tour, decalage, octets, taille, nom_fichier, lancer=True):
     with _VERROU:
         dossier = _dossier(did)
         depot = json.loads((dossier / 'depot.json').read_text())
+        if (depot.get('chaine') or {}).get('etat') in ('attente', 'en_cours') and decalage == 0:
+            from coordination import chaine3d
+            if did in chaine3d._EN_COURS:
+                raise ValueError('Le modèle 3D de ce plateau est en cours de calcul : attendre la fin avant de renvoyer une vidéo.')
         partiel = dossier / f'{tour}.partiel'
         if decalage == 0:
             if shutil.disk_usage(dossier).free < taille + MARGE_DISQUE:
@@ -135,8 +169,8 @@ def recevoir(did, tour, decalage, octets, taille, nom_fichier, lancer=True):
         return depot
 
 
-def controler(did, tour, analyse=None):
-    """Contrôle d'une vidéo reçue ; le résultat (et ses raisons) est écrit dans le dépôt."""
+def controler(did, tour, analyse=None, lancer_chaine=True):
+    """Contrôle d'une vidéo reçue ; le résultat (et ses raisons) est écrit dans le dépôt. Trois vidéos bonnes : chaîne 3D lancée."""
     dossier = _dossier(did)
     fichier = next((dossier / f'{tour}{e}' for e in EXTENSIONS if (dossier / f'{tour}{e}').is_file()), None)
     try:
@@ -150,10 +184,15 @@ def controler(did, tour, analyse=None):
             return depot  # tour recommencé entre-temps : ce résultat ne vaut plus
         video.update(etat='a_refaire' if raisons else 'ok', raisons=raisons, mesures=mesures, controle_le=_maintenant())
         depot['etat'] = _etat_global(depot)
-        if depot['etat'] == 'pret':
-            depot.setdefault('pret_le', _maintenant())
+        pret = depot['etat'] == 'pret'
+        if pret:
+            depot['pret_le'] = _maintenant()
+            depot.pop('validation', None)  # une vidéo refaite : nouveau modèle, nouvelle validation
         _ecrire(depot)
-        return depot
+    if pret and lancer_chaine:
+        from coordination import chaine3d
+        chaine3d.demarrer(did)
+    return depot
 
 
 def _sonde(fichier, executer):
@@ -218,7 +257,11 @@ def resume(depot):
     for tour in TOURS:
         v = depot['videos'].get(tour) or {}
         videos[tour] = {'etat': v.get('etat', 'absent'), 'taille': v.get('taille', 0), 'recu': v.get('recu', 0), 'raisons': v.get('raisons', [])}
-    return {'id': depot['id'], 'plateau': depot['plateau'], 'nom': depot['nom'], 'cree': depot['cree'], 'etat': depot['etat'], 'videos': videos}
+    validation = depot.get('validation') or {}
+    chaine = depot.get('chaine') or {}
+    return {'id': depot['id'], 'plateau': depot['plateau'], 'nom': depot['nom'], 'cree': depot['cree'], 'etat': depot['etat'], 'videos': videos,
+            'longueur_cm': depot.get('longueur_cm'), 'chaine': {'etat': chaine.get('etat'), 'etape': chaine.get('etape')},
+            'validation': {'decision': validation.get('decision'), 'motif': validation.get('motif')} if validation else None}
 
 
 def lister(limite=15):

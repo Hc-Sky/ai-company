@@ -21,7 +21,7 @@ class Envoi(unittest.TestCase):
         tmp = TemporaryDirectory();self.addCleanup(tmp.cleanup)
         for garde in [patch.object(d, 'DOSSIER', Path(tmp.name) / 'depots'), patch.object(d, 'MORCEAU', 1_000_000)]:
             garde.start();self.addCleanup(garde.stop)
-        self.depot = d.creer('la-pause-gourmande', 'La Pause Gourmande', 'labo@exemple.fr')
+        self.depot = d.creer('la-pause-gourmande', 'La Pause Gourmande', 'labo@exemple.fr', 45)
 
     def envoyer(self, tour, octets=VIDEO):
         for i in range(0, len(octets), d.MORCEAU):
@@ -38,7 +38,7 @@ class Envoi(unittest.TestCase):
             self.envoyer(tour)
         self.assertEqual(d.lire(self.depot['id'])['etat'], 'controle')
         for tour in d.TOURS:
-            etat = d.controler(self.depot['id'], tour, analyse=lambda f: ([], {'duree': 35.0}))
+            etat = d.controler(self.depot['id'], tour, analyse=lambda f: ([], {'duree': 35.0}), lancer_chaine=False)
         self.assertEqual(etat['etat'], 'pret')
         self.assertIn('pret_le', etat)
 
@@ -55,7 +55,7 @@ class Envoi(unittest.TestCase):
 
     def test_tour_a_refaire_puis_renvoye(self):
         self.envoyer('haut')
-        etat = d.controler(self.depot['id'], 'haut', analyse=lambda f: (['Trop courte (12 s)'], {}))
+        etat = d.controler(self.depot['id'], 'haut', analyse=lambda f: (['Trop courte (12 s)'], {}), lancer_chaine=False)
         self.assertEqual((etat['etat'], etat['videos']['haut']['raisons']), ('a_refaire', ['Trop courte (12 s)']))
         etat = self.envoyer('haut', VIDEO[:1_500_000])
         self.assertEqual((etat['videos']['haut']['etat'], etat['videos']['haut']['raisons']), ('controle', []))
@@ -64,7 +64,7 @@ class Envoi(unittest.TestCase):
     def test_resultat_perime_ignore(self):
         self.envoyer('bas')
         d.recevoir(self.depot['id'], 'bas', 0, VIDEO[:1_000_000], TAILLE, 'b.mov', lancer=False)  # recommencé pendant le contrôle
-        etat = d.controler(self.depot['id'], 'bas', analyse=lambda f: ([], {}))
+        etat = d.controler(self.depot['id'], 'bas', analyse=lambda f: ([], {}), lancer_chaine=False)
         self.assertEqual(etat['videos']['bas']['etat'], 'envoi')
 
     def test_refus(self):
@@ -76,6 +76,22 @@ class Envoi(unittest.TestCase):
         for autre in ('../x', '20261214-120000_absent', ''):
             with self.assertRaisesRegex(ValueError, 'inconnu'):
                 d.lire(autre)
+
+    def test_longueur_et_derniere_connue(self):
+        for texte, attendu in (('45', 45), ('38,4', 38), (' 120 ', 120)):
+            self.assertEqual(d.longueur_cm(texte), attendu)
+        for texte in ('', 'abc', '5', '400'):
+            with self.assertRaises(ValueError):
+                d.longueur_cm(texte)
+        self.assertEqual(d.longueurs_connues(), {'la-pause-gourmande': 45})
+
+    def test_pret_lance_la_chaine(self):
+        for tour in d.TOURS:
+            self.envoyer(tour)
+        with patch('coordination.chaine3d.demarrer') as demarrer:
+            for tour in d.TOURS:
+                d.controler(self.depot['id'], tour, analyse=lambda f: ([], {}))
+        demarrer.assert_called_once_with(self.depot['id'])
 
     def test_resume_et_liste_sans_chemins(self):
         self.envoyer('bas')
@@ -118,8 +134,11 @@ class Routes(unittest.TestCase):
         self.assertEqual(page.status_code, 200)
         self.assertIn('La Pause Gourmande', page.text)
         self.assertIn('/statique/depot3d.js', page.text)
-        self.assertEqual(self.client.post('/depot3d/nouveau', data={'plateau': 'inconnu'}, headers=self.origine).status_code, 400)
-        r = self.client.post('/depot3d/nouveau', data={'plateau': 'la-pause-gourmande'}, headers=self.origine)
+        self.assertEqual(self.client.post('/depot3d/nouveau', data={'plateau': 'inconnu', 'longueur': '45'}, headers=self.origine).status_code, 400)
+        sans = self.client.post('/depot3d/nouveau', data={'plateau': 'la-pause-gourmande', 'longueur': '4'}, headers=self.origine)
+        self.assertIn('poignées comprises', sans.json()['erreur'])
+        r = self.client.post('/depot3d/nouveau', data={'plateau': 'la-pause-gourmande', 'longueur': '44,6'}, headers=self.origine)
+        self.assertEqual(r.json()['longueur_cm'], 45)
         did = r.json()['id']
         url = f'/depot3d/{did}/bas'
         params = {'taille': TAILLE, 'nom': 'IMG_1.MOV'}
