@@ -1,0 +1,214 @@
+"""Chaîne 3D : d'un dépôt prêt (trois vidéos contrôlées) au modèle, aux fichiers web et AR et aux rendus, puis validation.
+
+Tout tourne sur le Mac, un plateau à la fois, avec les outils de `scan3d/` :
+  1. photos   video-vers-photos.swift : 40 photos par tour (120), la plus nette de trois images voisines ;
+  2. modèle   reconstruire.swift : Object Capture d'Apple (macOS seulement), détail « full », objet isolé du fond ;
+  3. web      vers_web.py (Blender) : GLB allégé (≈ 1,5 Mo, site et AR Android) et USDZ (≈ 3 Mo, AR iPhone/iPad),
+              à l'échelle réelle donnée par le labo ;
+  4. rendus   mise_en_scene_lbt.py (Blender) : décors crème, yacht et riviera.
+Chaque étape écrit dans `chaine.log` du dépôt ; l'état (étape, durées, erreur) est dans `depot.json`.
+
+Rien ne part vers le site : l'utilisateur valide ou refuse sur `/site/3d`. Validé, le modèle et ses rendus sont copiés
+dans `Scans 3D/modeles/<plateau>/` (version courante) ; refusé avec un motif, le labo le voit sur le Dépôt 3D.
+"""
+from datetime import datetime
+import json
+import os
+from pathlib import Path
+import platform
+import queue
+import shutil
+import subprocess
+import threading
+
+from coordination import chemins, depot3d
+
+ROOT = Path(__file__).resolve().parents[1]
+OUTILS = ROOT / 'scan3d'
+MODELES = chemins.SCANS3D / 'modeles'
+BLENDER = shutil.which('blender') or '/Applications/Blender.app/Contents/MacOS/Blender'
+AMBIANCES = ('creme', 'yacht', 'riviera')
+ETAPES = (('photos', 'Photos tirées des vidéos'), ('modele', 'Modèle 3D (Object Capture)'), ('web', 'Fichiers web et AR'), ('rendus', 'Rendus La Belle Table'))
+DUREE_MAX = {'photos': 900, 'modele': 3600, 'web': 900, 'rendus': 900}
+FICHIERS = {'plateau.glb', 'plateau.usdz'} | {f'{a}.png' for a in AMBIANCES}  # seuls fichiers servis à la page
+_FILE = queue.Queue()
+_EN_COURS = set()
+_VERROU = threading.Lock()
+_TRAVAILLEUR = []
+
+
+def _maintenant():
+    return datetime.now().astimezone().isoformat(timespec='seconds')
+
+
+def _video(dossier, tour):
+    return next(str(dossier / f'{tour}{e}') for e in depot3d.EXTENSIONS if (dossier / f'{tour}{e}').is_file())
+
+
+def commandes(dossier, longueur):
+    """Les commandes de chaque étape, et le fichier que chacune doit produire."""
+    bibliotheque = {'SCAN3D_BIBLIOTHEQUE': str(chemins.SCANS3D / 'bibliotheque')}
+    taille = [str(longueur)] if longueur else []
+    return {
+        'photos': ([['swift', str(OUTILS / 'video-vers-photos.swift'), str(dossier / 'photos'), *(_video(dossier, t) for t in depot3d.TOURS), '--par-tour', '40']],
+                   dossier / 'photos', {}),
+        'modele': ([['swift', str(OUTILS / 'reconstruire.swift'), str(dossier / 'photos'), str(dossier / 'modele.usdz'), '--detail', 'full']],
+                   dossier / 'modele.usdz', {}),
+        'web': ([[BLENDER, '--background', '--python', str(OUTILS / 'vers_web.py'), '--', str(dossier / 'modele.usdz'), str(dossier / 'plateau.glb'),
+                  '--usdz', str(dossier / 'plateau.usdz'), *(['--taille-cm', *taille] if taille else [])]], dossier / 'plateau.usdz', {}),
+        'rendus': ([[BLENDER, '--background', '--python', str(OUTILS / 'mise_en_scene_lbt.py'), '--', str(dossier / 'modele.usdz'),
+                     str(dossier / 'rendus' / f'{a}.png'), a, *taille] for a in AMBIANCES], dossier / 'rendus' / f'{AMBIANCES[-1]}.png', bibliotheque),
+    }
+
+
+def _noter(did, **champs):
+    def changer(depot):
+        chaine = depot.setdefault('chaine', {'etapes': {}})
+        etape = champs.pop('etape_etat', None)
+        if etape:
+            chaine.setdefault('etapes', {}).setdefault(etape[0], {}).update(etape[1])
+        chaine.update(champs)
+    return depot3d.modifier(did, changer)
+
+
+def demarrer(did):
+    """Met un dépôt prêt dans la file (un plateau à la fois) ; sans effet s'il y est déjà."""
+    depot3d.lire(did)  # identifiant vérifié avant d'entrer dans la file
+    with _VERROU:
+        if did in _EN_COURS:
+            return False
+        _noter(did, etat='attente', etape=None, erreur=None, demande_le=_maintenant(), etapes={})
+        _EN_COURS.add(did)
+        _FILE.put(did)
+        if not _TRAVAILLEUR or not _TRAVAILLEUR[0].is_alive():
+            _TRAVAILLEUR[:] = [threading.Thread(target=_travailler, daemon=True, name='chaine3d')]
+            _TRAVAILLEUR[0].start()
+    return True
+
+
+def _travailler():
+    while True:
+        did = _FILE.get()
+        try:
+            traiter(did)
+        except Exception as exc:  # jamais de travailleur mort : l'erreur est écrite dans le dépôt
+            try:
+                _noter(did, etat='echec', erreur=f'{type(exc).__name__} : {str(exc)[:300]}', fin=_maintenant())
+            except Exception:
+                pass
+        finally:
+            with _VERROU:
+                _EN_COURS.discard(did)
+
+
+def traiter(did, executer=subprocess.run):
+    """Les quatre étapes, dans l'ordre ; la première qui échoue arrête la chaîne avec la fin de son journal."""
+    depot = depot3d.lire(did)
+    dossier = depot3d.DOSSIER / did
+    if platform.system() != 'Darwin' or not shutil.which('swift'):
+        return _noter(did, etat='echec', erreur='Object Capture demande le Mac (macOS, swift) : la chaîne ne tourne pas sur ce serveur.')
+    if depot['etat'] != 'pret':
+        return _noter(did, etat='echec', erreur='Les trois vidéos ne sont pas toutes validées.')
+    journal = dossier / 'chaine.log'
+    _noter(did, etat='en_cours', debut=_maintenant())
+    for cle, _ in ETAPES:
+        cmds, attendu, env = commandes(dossier, depot.get('longueur_cm'))[cle]
+        _noter(did, etape=cle, etape_etat=(cle, {'etat': 'en_cours', 'debut': _maintenant()}))
+        if cle == 'photos':
+            shutil.rmtree(dossier / 'photos', ignore_errors=True)
+        if cle == 'rendus':
+            (dossier / 'rendus').mkdir(exist_ok=True)
+        debut = datetime.now()
+        for cmd in cmds:
+            with open(journal, 'a') as f:
+                f.write(f'\n== {cle} {_maintenant()} : {" ".join(cmd)}\n');f.flush()
+                try:
+                    code = executer(cmd, stdout=f, stderr=subprocess.STDOUT, timeout=DUREE_MAX[cle], cwd=str(dossier),
+                                    env={**os.environ, **env}).returncode
+                except subprocess.TimeoutExpired:
+                    code = 'délai dépassé'
+            if code != 0:
+                break
+        ok = code == 0 and attendu.exists()
+        _noter(did, etape_etat=(cle, {'etat': 'fini' if ok else 'echec', 'fin': _maintenant(), 'secondes': round((datetime.now() - debut).total_seconds())}))
+        if not ok:
+            return _noter(did, etat='echec', fin=_maintenant(), erreur=f'Étape « {dict(ETAPES)[cle]} » : {code if code else "fichier absent"}. ' + fin_journal(journal))
+    return _noter(did, etat='fini', etape=None, fin=_maintenant())
+
+
+def fin_journal(journal, lignes=6):
+    try:
+        utiles = [l.strip() for l in journal.read_text(errors='replace').splitlines() if l.strip() and not l.startswith('== ')]
+        return ' | '.join(utiles[-lignes:])[-600:]  # la fin du journal de l'outil, sans les lignes de commande
+    except OSError:
+        return ''
+
+
+def vue():
+    """Les dépôts pour la page de validation : chaîne (une chaîne « en cours » sans travailleur est interrompue), fichiers."""
+    liste = []
+    for r in depot3d.lister(30):
+        depot = depot3d.lire(r['id'])
+        chaine = dict(depot.get('chaine') or {})
+        if chaine.get('etat') in ('attente', 'en_cours') and r['id'] not in _EN_COURS:
+            chaine['etat'] = 'interrompue'  # Atelier relancé pendant le calcul
+        dossier = depot3d.DOSSIER / r['id']
+        etapes = [{'cle': c, 'titre': t, **(chaine.get('etapes') or {}).get(c, {})} for c, t in ETAPES]
+        liste.append({**r, 'auteur': depot.get('auteur'), 'pret_le': depot.get('pret_le'), 'chaine': chaine, 'etapes': etapes,
+                      'validation': depot.get('validation'), 'fichiers': sorted(f for f in FICHIERS if _fichier(dossier, f).is_file()),
+                      'poids': {f: round(_fichier(dossier, f).stat().st_size / 1e6, 1) for f in ('plateau.glb', 'plateau.usdz') if _fichier(dossier, f).is_file()}})
+    return liste
+
+
+def _fichier(dossier, nom):
+    return dossier / ('rendus/' + nom if nom.endswith('.png') else nom)
+
+
+def fichier(did, nom):
+    """Chemin d'un fichier produit, seulement parmi ceux que la page affiche."""
+    if nom not in FICHIERS:
+        raise ValueError('Fichier inconnu.')
+    depot3d.lire(did)  # vérifie l'identifiant
+    chemin = _fichier(depot3d.DOSSIER / did, nom)
+    if not chemin.is_file():
+        raise ValueError('Fichier absent.')
+    return chemin
+
+
+def a_valider():
+    try:
+        return sum(1 for d in vue() if d['chaine'].get('etat') == 'fini' and not d['validation'])
+    except Exception:
+        return 0
+
+
+def valider(did, par=None):
+    """Validation de l'utilisateur : la version courante du plateau est copiée dans Scans 3D/modeles/<plateau>/."""
+    depot = depot3d.lire(did)
+    if (depot.get('chaine') or {}).get('etat') != 'fini':
+        raise ValueError('La chaîne 3D n’est pas terminée pour ce dépôt.')
+    dossier = depot3d.DOSSIER / did
+    cible = MODELES / depot['plateau']
+    provisoire = cible.with_name(cible.name + '.nouveau')
+    shutil.rmtree(provisoire, ignore_errors=True)
+    provisoire.mkdir(parents=True)
+    for nom in FICHIERS:
+        source = _fichier(dossier, nom)
+        if source.is_file():
+            shutil.copy2(source, provisoire / nom)
+    (provisoire / 'version.json').write_text(json.dumps({'depot': did, 'plateau': depot['plateau'], 'nom': depot['nom'], 'longueur_cm': depot.get('longueur_cm'),
+                                                         'valide_le': _maintenant(), 'par': par}, ensure_ascii=False, indent=1))
+    if cible.exists():
+        ancien = MODELES / '.anciens' / f"{depot['plateau']}-{datetime.now():%Y%m%d-%H%M%S}"
+        ancien.parent.mkdir(parents=True, exist_ok=True)
+        os.replace(cible, ancien)
+    os.replace(provisoire, cible)
+    return depot3d.modifier(did, lambda d: d.update(validation={'decision': 'valide', 'le': _maintenant(), 'par': par}))
+
+
+def refuser(did, motif, par=None):
+    motif = ' '.join((motif or '').split())[:400]
+    if len(motif) < 3:
+        raise ValueError('Donnez le motif du refus : le labo le lit pour refaire la prise.')
+    depot3d.lire(did)
+    return depot3d.modifier(did, lambda d: d.update(validation={'decision': 'refuse', 'motif': motif, 'le': _maintenant(), 'par': par}))

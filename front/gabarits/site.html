@@ -139,6 +139,7 @@
 
 {% if onglet in ("plateaux",) %}
 {# ---- Plateaux #}
+<p class="aide"><a href="/site/3d">{{ icone("images") }} Plateaux en 3D : dépôts du labo, modèles et rendus{% set n3d = plateaux_3d_a_valider() %}{% if n3d %} · <strong>{{ n3d }} à valider</strong>{% endif %}</a></p>
 <section class="sb-plateaux">
   {% for pr in site.produits %}
   <details class="carte sb-plateau{% if not pr.en_ligne %} sb-hors-ligne{% endif %}">

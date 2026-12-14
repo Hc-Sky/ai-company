@@ -105,6 +105,10 @@ def publication_site(attendre=False):
 
 
 templates.env.globals['publication_site']=publication_site
+def plateaux_3d_a_valider():
+    from coordination import chaine3d
+    return chaine3d.a_valider()
+templates.env.globals['plateaux_3d_a_valider']=plateaux_3d_a_valider
 templates.env.tests['contient']=lambda suite,valeur:valeur in (suite or ())  # selectattr("liste", "contient", x)
 
 
@@ -1435,7 +1439,7 @@ def depot3d_page(request:Request,depot:str=''):
         try:courant=depot3d.resume(depot3d.lire(depot))
         except (OSError,ValueError):courant=None
     response=templates.TemplateResponse(request,'depot3d.html',{'plateaux':plateaux,'depots':depot3d.lister(),'courant':courant,
-        'tours':depot3d.TOURS,'morceau':depot3d.MORCEAU})
+        'tours':depot3d.TOURS,'morceau':depot3d.MORCEAU,'longueurs':json.dumps(depot3d.longueurs_connues())})
     response.set_cookie(COOKIE,token,max_age=28800,httponly=True,samesite='strict',path='/',secure=origine.startswith('https://'))
     response.headers.update(ENTETES)
     return response
@@ -1444,10 +1448,12 @@ def depot3d_page(request:Request,depot:str=''):
 @router.post('/depot3d/nouveau',dependencies=[Depends(garde)])
 async def depot3d_nouveau(request:Request):
     from coordination import depot3d,site_pilotage
-    pid=un(await champs(request),'plateau')
+    valeurs=await champs(request);pid=un(valeurs,'plateau')
     plateaux={p['id']:p['nom'] for p in await run_in_threadpool(site_pilotage.produits)}
     if pid not in plateaux:return JSONResponse({'erreur':'Choisissez un plateau de la liste.'},400,headers=ENTETES)
-    depot=await run_in_threadpool(depot3d.creer,pid,plateaux[pid],getattr(request.state,'utilisateur',None) or 'Mac')
+    try:longueur=depot3d.longueur_cm(un(valeurs,'longueur'))
+    except ValueError as exc:return JSONResponse({'erreur':str(exc)},400,headers=ENTETES)
+    depot=await run_in_threadpool(depot3d.creer,pid,plateaux[pid],getattr(request.state,'utilisateur',None) or 'Mac',longueur)
     return JSONResponse(depot3d.resume(depot),headers=ENTETES)
 
 
@@ -1470,3 +1476,35 @@ def depot3d_etat(did:str):
     from coordination import depot3d
     try:return JSONResponse(depot3d.resume(depot3d.lire(did)),headers=ENTETES)
     except (OSError,ValueError):return JSONResponse({'erreur':'Dépôt inconnu.'},404,headers=ENTETES)
+
+
+# Plateaux en 3D : chaîne automatique (chaine3d.py) et validation par l'utilisateur ; rien ne part vers le site d'ici.
+@router.get('/site/3d')
+def site_3d(request:Request):
+    from coordination import chaine3d
+    return rendre(request,'site_3d.html','/site',depots=chaine3d.vue())
+
+
+@router.get('/site/3d/{did}/{nom}',dependencies=[Depends(garde_lecture)])
+def site_3d_fichier(did:str,nom:str):
+    from coordination import chaine3d
+    try:chemin=chaine3d.fichier(did,nom)
+    except (OSError,ValueError):raise HTTPException(404)
+    types={'.png':'image/png','.glb':'model/gltf-binary','.usdz':'model/vnd.usdz+zip'}
+    return FileResponse(chemin,media_type=types[chemin.suffix],headers={'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff'})
+
+
+@router.post('/site/3d/{did}/{action}',dependencies=[Depends(garde)])
+async def site_3d_action(request:Request,did:str,action:str):
+    from coordination import chaine3d
+    par=getattr(request.state,'utilisateur',None) or 'Mac'
+    try:
+        if action=='valider':
+            await run_in_threadpool(chaine3d.valider,did,par);info='Validé : modèle et rendus rangés dans Scans 3D/modeles/.'
+        elif action=='refuser':
+            await run_in_threadpool(chaine3d.refuser,did,un(await champs(request),'motif'),par);info='Refusé : le labo voit le motif sur le Dépôt 3D.'
+        elif action=='relancer':
+            await run_in_threadpool(chaine3d.demarrer,did);info='Calcul lancé : une dizaine de minutes, la page se met à jour seule.'
+        else:raise HTTPException(404)
+    except (OSError,ValueError) as exc:return retour('/site/3d',erreur=str(exc)[:300])
+    return retour('/site/3d',info=info)

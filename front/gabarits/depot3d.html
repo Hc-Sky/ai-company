@@ -42,6 +42,9 @@
     .etat{align-self:center;flex:none;font-size:.8rem;border-radius:99px;padding:2px 10px;white-space:nowrap;background:var(--bord)}
     .etat.pret{background:var(--ok-doux);color:var(--ok)}.etat.a_refaire{background:var(--ko-doux);color:var(--ko)}.etat.controle{background:var(--accent-doux);color:var(--accent)}
     a.nouveau{display:block;text-align:center;margin-top:12px;color:var(--accent)}
+    .longueur{display:block;margin-top:12px;font-size:.95rem}.longueur span{display:flex;align-items:center;gap:8px;margin-top:6px}
+    .longueur input{font:inherit;width:7rem;padding:12px 14px;border:1px solid var(--bord);border-radius:14px;background:var(--carte)}
+    .etat.refuse{background:var(--ko-doux);color:var(--ko)}.etat.valide{background:var(--ok-doux);color:var(--ok)}
   </style>
 </head>
 <body>
@@ -52,13 +55,18 @@
 
   <h2>1 · Plateau</h2>
   {% if courant %}
-    <p><b>{{ courant.nom }}</b></p><p class="doux petit">Dépôt du {{ courant.cree[8:10] }}/{{ courant.cree[5:7] }} à {{ courant.cree[11:16] }}</p>
+    <p><b>{{ courant.nom }}</b>{% if courant.longueur_cm %} · {{ courant.longueur_cm }} cm{% endif %}</p><p class="doux petit">Dépôt du {{ courant.cree[8:10] }}/{{ courant.cree[5:7] }} à {{ courant.cree[11:16] }}</p>
     <input type="hidden" id="plateau" value="{{ courant.plateau }}">
+    {% if courant.validation and courant.validation.decision == 'refuse' %}<div class="message vu ko"><b>Refusé par l'équipe :</b> {{ courant.validation.motif }}<br>Refilmer le ou les tours concernés, puis Envoyer.</div>
+    {% elif courant.validation and courant.validation.decision == 'valide' %}<div class="message vu ok">Modèle 3D validé par l'équipe. Merci !</div>{% endif %}
   {% else %}
-    <select id="plateau" aria-label="Plateau filmé">
+    <select id="plateau" aria-label="Plateau filmé" data-longueurs="{{ longueurs }}">
       <option value="">Choisir le plateau…</option>
       {% for p in plateaux %}<option value="{{ p.id }}">{{ p.nom }}</option>{% endfor %}
     </select>
+    <label class="longueur">Longueur du plateau, poignées comprises
+      <span><input id="longueur" type="number" inputmode="numeric" min="10" max="150" placeholder="45"> cm</span></label>
+    <p class="doux petit">À la règle, une fois par plateau : le modèle 3D prend la vraie taille (réalité augmentée).</p>
   {% endif %}
 
   <h2>2 · Vidéos</h2>
@@ -84,7 +92,8 @@
   <ul>
     {% for d in depots %}
     <li><a href="/depot3d?depot={{ d.id }}"><span>{{ d.nom }}<br><span class="doux petit">{{ d.cree[8:10] }}/{{ d.cree[5:7] }} à {{ d.cree[11:16] }}</span></span>
-      <span class="etat {{ d.etat }}">{{ {'pret':'Prêt ✓','a_refaire':'À refaire','controle':'Contrôle…','en_cours':'Incomplet'}[d.etat] }}</span></a></li>
+      {% if d.validation %}<span class="etat {{ d.validation.decision }}">{{ 'Refusé' if d.validation.decision == 'refuse' else 'Validé ✓' }}</span>
+      {% else %}<span class="etat {{ d.etat }}">{{ {'pret':'Prêt ✓','a_refaire':'À refaire','controle':'Contrôle…','en_cours':'Incomplet'}[d.etat] }}</span>{% endif %}</a></li>
     {% endfor %}
   </ul>
   {% endif %}
