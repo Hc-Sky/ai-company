@@ -13,6 +13,9 @@ Réglages : `.env.acces` à la racine (hors Git), trois lignes :
   ATELIER_ACCES_HOTE=atelier.labelle-table.com        nom public du tunnel
   ATELIER_ACCES_EQUIPE=<equipe>.cloudflareaccess.com  domaine de l'équipe Zero Trust
   ATELIER_ACCES_AUD=<étiquette AUD de l'application Access>
+et, en option, les adresses du labo, qui n'ouvrent que le Dépôt 3D (envoi des vidéos des plateaux) :
+  ATELIER_ACCES_LABO=labo@exemple.fr,autre@exemple.fr
+Ces adresses doivent aussi figurer dans la règle de l'application Access, qui reste la première porte.
 """
 import base64
 import json
@@ -41,7 +44,15 @@ def config(env=None):
             valeurs[cle.strip()[len('ATELIER_ACCES_'):].lower()] = valeur.strip()
     if not all(valeurs.get(k) for k in ('hote', 'equipe', 'aud')):
         return None
-    return {k: valeurs[k] for k in ('hote', 'equipe', 'aud')}
+    cfg = {k: valeurs[k] for k in ('hote', 'equipe', 'aud')}
+    labo = tuple(a.strip().lower() for a in valeurs.get('labo', '').split(',') if a.strip())
+    if labo:
+        cfg['labo'] = labo
+    return cfg
+
+
+def permis_au_labo(chemin):
+    return chemin == '/depot3d' or chemin.startswith('/depot3d/') or chemin.startswith('/statique/')
 
 
 def origine(request, cfg=None):
@@ -121,6 +132,10 @@ REFUS = '''<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name
 si le refus persiste, demandez à l'administrateur d'ajouter votre adresse.</p></body></html>'''
 
 
+REFUS_LABO = '''<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Réservé · L'Atelier</title></head>
+<body><p>Ce compte n'ouvre que le <a href="/depot3d">Dépôt 3D</a>.</p></body></html>'''
+
+
 async def porte(request, call_next):
     """Middleware : par Cloudflare, un jeton Access valide est exigé ; en local, rien ne change."""
     from fastapi.responses import HTMLResponse
@@ -131,4 +146,9 @@ async def porte(request, call_next):
             request.state.utilisateur = verifier(jeton, cfg).get('email')
         except Exception:
             return HTMLResponse(REFUS, status_code=403, headers={'Cache-Control': 'no-store'})
+        if (request.state.utilisateur or '').lower() in cfg.get('labo', ()) and not permis_au_labo(request.url.path):
+            from fastapi.responses import RedirectResponse
+            if request.method == 'GET':
+                return RedirectResponse('/depot3d', status_code=303)  # le labo arrive toujours sur sa page
+            return HTMLResponse(REFUS_LABO, status_code=403, headers={'Cache-Control': 'no-store'})
     return await call_next(request)

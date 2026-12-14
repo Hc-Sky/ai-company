@@ -1420,3 +1420,53 @@ async def quota_actualiser(request:Request):
     if not cible.startswith('/') or cible.startswith('//'):cible='/'
     etat=await run_in_threadpool(quota_codex.actualiser)
     return retour(cible,erreur='Limites Codex non relues : '+etat['erreur'] if etat.get('erreur') else None)
+
+
+# Dépôt 3D : page à part, sans la navigation de l'Atelier (le labo l'ouvre sur iPhone ou iPad, derrière Cloudflare Access ;
+# un compte du labo ne voit qu'elle, voir acces.py). Les vidéos arrivent par morceaux de 8 Mo, contrôlées sur le Mac.
+@router.get('/depot3d')
+def depot3d_page(request:Request,depot:str=''):
+    from coordination import depot3d,site_pilotage
+    origine=hote(request);token=session(request)
+    try:plateaux=[{'id':p['id'],'nom':p['nom']} for p in site_pilotage.produits()]
+    except Exception:plateaux=[]
+    courant=None
+    if depot:
+        try:courant=depot3d.resume(depot3d.lire(depot))
+        except (OSError,ValueError):courant=None
+    response=templates.TemplateResponse(request,'depot3d.html',{'plateaux':plateaux,'depots':depot3d.lister(),'courant':courant,
+        'tours':depot3d.TOURS,'morceau':depot3d.MORCEAU})
+    response.set_cookie(COOKIE,token,max_age=28800,httponly=True,samesite='strict',path='/',secure=origine.startswith('https://'))
+    response.headers.update(ENTETES)
+    return response
+
+
+@router.post('/depot3d/nouveau',dependencies=[Depends(garde)])
+async def depot3d_nouveau(request:Request):
+    from coordination import depot3d,site_pilotage
+    pid=un(await champs(request),'plateau')
+    plateaux={p['id']:p['nom'] for p in await run_in_threadpool(site_pilotage.produits)}
+    if pid not in plateaux:return JSONResponse({'erreur':'Choisissez un plateau de la liste.'},400,headers=ENTETES)
+    depot=await run_in_threadpool(depot3d.creer,pid,plateaux[pid],getattr(request.state,'utilisateur',None) or 'Mac')
+    return JSONResponse(depot3d.resume(depot),headers=ENTETES)
+
+
+@router.put('/depot3d/{did}/{tour}',dependencies=[Depends(garde)])
+async def depot3d_morceau(request:Request,did:str,tour:str,decalage:int,taille:int,nom:str):
+    from coordination import depot3d
+    if int(request.headers.get('content-length') or 0)>depot3d.MORCEAU:return JSONResponse({'erreur':'Morceau trop gros.'},413,headers=ENTETES)
+    octets=bytearray()
+    async for bloc in request.stream():
+        octets+=bloc
+        if len(octets)>depot3d.MORCEAU:return JSONResponse({'erreur':'Morceau trop gros.'},413,headers=ENTETES)
+    try:depot=await run_in_threadpool(depot3d.recevoir,did,tour,decalage,bytes(octets),taille,nom)
+    except depot3d.Decalage as exc:return JSONResponse({'erreur':str(exc),'recu':exc.recu},409,headers=ENTETES)
+    except (OSError,ValueError) as exc:return JSONResponse({'erreur':str(exc)[:300]},400,headers=ENTETES)
+    return JSONResponse(depot3d.resume(depot),headers=ENTETES)
+
+
+@router.get('/depot3d/{did}',dependencies=[Depends(garde_lecture)])
+def depot3d_etat(did:str):
+    from coordination import depot3d
+    try:return JSONResponse(depot3d.resume(depot3d.lire(did)),headers=ENTETES)
+    except (OSError,ValueError):return JSONResponse({'erreur':'Dépôt inconnu.'},404,headers=ENTETES)
