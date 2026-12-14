@@ -1439,10 +1439,16 @@ def depot3d_page(request:Request,depot:str=''):
     if depot:
         try:courant=depot3d.resume(depot3d.lire(depot))
         except (OSError,ValueError):courant=None
+    from coordination import chaine3d
+    try:en_3d={d.name for d in chaine3d.MODELES.iterdir() if (d/'version.json').is_file()}
+    except OSError:en_3d=set()
     response=templates.TemplateResponse(request,'depot3d.html',{'plateaux':plateaux,'depots':depot3d.lister(),'courant':courant,
-        'tours':depot3d.TOURS,'morceau':depot3d.MORCEAU,'longueurs':json.dumps(depot3d.longueurs_connues())})
+        'tours':depot3d.TOURS,'morceau':depot3d.MORCEAU,'longueurs':json.dumps(depot3d.longueurs_connues()),'en_3d':en_3d,
+        'duree_min':depot3d.DUREE_MIN,'duree_max':depot3d.DUREE_MAX,'cote_min':depot3d.COTE_MIN})
     response.set_cookie(COOKIE,token,max_age=28800,httponly=True,samesite='strict',path='/',secure=origine.startswith('https://'))
     response.headers.update(ENTETES)
+    # aperçu de la vidéo choisie, lue localement sur le téléphone (blob:), avant tout envoi
+    response.headers['Content-Security-Policy']=ENTETES['Content-Security-Policy'].replace("default-src 'self';","default-src 'self'; media-src 'self' blob:;")
     return response
 
 
