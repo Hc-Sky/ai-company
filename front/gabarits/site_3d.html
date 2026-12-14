@@ -1,58 +1,87 @@
 {% extends "base.html" %}
 {% from "_macros.html" import icone, etat_vide %}
-{# Plateaux en 3D : dépôts du labo (Dépôt 3D), chaîne automatique sur le Mac, puis validation de l'utilisateur. Rien ne part vers le site d'ici. #}
+{# Plateaux en 3D : dépôts du labo (Dépôt 3D), chaîne automatique sur le Mac, puis validation de l'utilisateur. Rien ne part vers le site d'ici.
+   La page se met à jour seule (site3d.js, /site/3d/direct toutes les 2 s pendant un envoi ou un calcul). #}
 {% block titre %}Plateaux en 3D{% endblock %}
 {% block sous_titre %}Le labo filme trois tours par plateau sur le <a href="/depot3d">Dépôt 3D</a> ; le Mac calcule le modèle, les fichiers AR et trois rendus. Validé, il est rangé dans <code>Scans 3D/modeles/</code> ; refusé, le labo lit le motif et refait la prise.{% endblock %}
 {% block contenu %}
-<style>
-  .p3d{display:grid;gap:1rem}
-  .p3d-tete{display:flex;flex-wrap:wrap;gap:.6rem 1rem;align-items:baseline;justify-content:space-between;padding:1rem 1.2rem .4rem}
-  .p3d-tete h2{margin:0;font-size:1.1rem}
-  .p3d-etapes{display:flex;flex-wrap:wrap;gap:.4rem;padding:.2rem 1.2rem .8rem;list-style:none;margin:0}
-  .p3d-etapes li{font-size:.85rem;border-radius:99px;padding:.15rem .7rem;background:var(--surface-douce);color:var(--texte-doux)}
-  .p3d-etapes li.fini{background:var(--succes-doux);color:var(--succes)}
-  .p3d-etapes li.en_cours{background:var(--attente-doux);color:var(--attente)}
-  .p3d-etapes li.echec{background:var(--danger-doux);color:var(--danger)}
-  .p3d-rendus{display:grid;grid-template-columns:repeat(auto-fit,minmax(16rem,1fr));gap:.8rem;padding:0 1.2rem}
-  .p3d-rendus figure{margin:0}
-  .p3d-rendus img{width:100%;border-radius:var(--rayon);display:block;background:var(--surface-douce)}
-  .p3d-rendus figcaption{font-size:.8rem;color:var(--texte-doux);text-align:center;margin-top:.2rem}
-  .p3d-pied{display:flex;flex-wrap:wrap;gap:.6rem;align-items:flex-end;padding:1rem 1.2rem 1.1rem}
-  .p3d-pied form{display:flex;gap:.5rem;align-items:flex-end}
-  .p3d-pied .champ{min-width:18rem}
-  .p3d-erreur{margin:0 1.2rem .8rem;font-size:.85rem;color:var(--danger);word-break:break-word}
-</style>
+{% set NOMS = {'creme': 'Crème', 'yacht': 'Yacht', 'riviera': 'Riviera'} %}
+<div class="p3d" data-p3d>
 {% if not depots %}
-  {{ etat_vide("images", "Aucun dépôt du labo", "Les plateaux filmés sur le Dépôt 3D apparaissent ici, avec leur modèle et leurs rendus à valider.") }}
-{% else %}
-<div class="p3d"{% if depots|selectattr("chaine.etat", "in", ["attente", "en_cours"])|list %} hx-get="/site/3d" hx-trigger="every 20s" hx-select=".p3d" hx-swap="outerHTML"{% endif %}>
+  <div data-vide>{{ etat_vide("images", "Aucun dépôt du labo", "Les plateaux filmés sur le Dépôt 3D apparaissent ici en direct, avec leur modèle et leurs rendus à valider.") }}</div>
+{% endif %}
 {% for d in depots %}
   {% set ch = d.chaine %}{% set v = d.validation %}
-  <section class="carte">
-    <div class="p3d-tete">
-      <h2>{{ d.nom }}</h2>
-      <span class="aide">Déposé le {{ d.cree|date_fr }}{% if d.auteur %} · {{ d.auteur }}{% endif %}{% if d.longueur_cm %} · {{ d.longueur_cm }} cm poignées comprises{% endif %}</span>
+  {% set actif = ch.etat in ('attente', 'en_cours') %}
+  <section class="carte p3d-carte{% if actif %} p3d-actif{% endif %}" id="d-{{ d.id }}" data-id="{{ d.id }}" data-chaine="{{ ch.etat or '' }}" data-depot="{{ d.etat }}">
+    <header class="p3d-tete">
+      <div>
+        <h2>{{ d.nom }}</h2>
+        <span class="aide">Déposé le {{ d.cree|date_fr }}{% if d.auteur %} · {{ d.auteur }}{% endif %}{% if d.longueur_cm %} · {{ d.longueur_cm }} cm poignées comprises{% endif %}</span>
+      </div>
+      <span class="p3d-badge">
       {% if v and v.decision == 'valide' %}<span class="statut statut-valide">Validé le {{ v.le|date_fr }}</span>
       {% elif v and v.decision == 'refuse' %}<span class="statut statut-refuse" title="{{ v.motif }}">Refusé</span>
       {% elif ch.etat == 'fini' %}<span class="statut statut-attente">À valider</span>
-      {% elif ch.etat in ('attente', 'en_cours') %}<span class="statut statut-attente">Calcul en cours</span>
+      {% elif ch.etat == 'attente' %}<span class="statut statut-neutre p3d-pulse">En file d'attente</span>
+      {% elif ch.etat == 'en_cours' %}<span class="statut statut-attente p3d-pulse">Calcul en cours</span>
       {% elif ch.etat in ('echec', 'interrompue') %}<span class="statut statut-refuse">{{ 'Échec' if ch.etat == 'echec' else 'Interrompu' }}</span>
       {% elif d.etat == 'a_refaire' %}<span class="statut statut-refuse">Vidéo à refaire (labo)</span>
-      {% else %}<span class="statut statut-neutre">Vidéos en cours d'envoi</span>{% endif %}
-    </div>
-    {% if ch.etat %}
-    <ol class="p3d-etapes">
-      {% for e in d.etapes %}<li class="{{ e.etat or '' }}">{{ e.titre }}{% if e.secondes %} · {{ (e.secondes // 60) ~ ' min ' ~ (e.secondes % 60) ~ ' s' if e.secondes >= 60 else e.secondes ~ ' s' }}{% endif %}</li>{% endfor %}
-    </ol>
+      {% elif d.etat == 'controle' %}<span class="statut statut-attente p3d-pulse">Contrôle des vidéos</span>
+      {% else %}<span class="statut statut-neutre p3d-pulse">Envoi par le labo</span>{% endif %}
+      </span>
+    </header>
+
+    {% if d.etat != 'pret' %}
+    <ul class="p3d-envoi">
+      {% for tour, vid in d.videos.items() %}
+      {% set pct = (100 * vid.recu / vid.taille)|round|int if vid.taille else 0 %}
+      <li data-tour="{{ tour }}" class="e-{{ vid.etat }}">
+        <span class="p3d-envoi-nom">{{ {'bas':'Bas','milieu':'Milieu','haut':'Haut'}[tour] }}</span>
+        <span class="p3d-jauge"><i style="width:{{ 100 if vid.etat in ('ok','controle','a_refaire') else pct }}%"></i></span>
+        <span class="p3d-envoi-etat" data-texte>{{ {'absent':'en attente','envoi':pct ~ ' %','controle':'contrôle…','ok':'validée ✓','a_refaire':'à refaire'}[vid.etat] }}</span>
+      </li>
+      {% endfor %}
+    </ul>
     {% endif %}
+
+    {% if ch.etat or d.etat == 'pret' %}
+    <ol class="p3d-frise">
+      {% for e in d.etapes %}
+      <li class="p3d-noeud n-{{ e.etat or 'attente' }}" data-cle="{{ e.cle }}">
+        <span class="p3d-rond">
+          <svg viewBox="0 0 36 36" aria-hidden="true"><circle class="fond" cx="18" cy="18" r="15"/><circle class="arc" cx="18" cy="18" r="15" style="stroke-dashoffset:{{ 0 if e.etat == 'fini' else 94.25 }}"/></svg>
+          <span class="p3d-coche">{{ icone("check") }}</span><span class="p3d-pct" data-pct></span><span class="p3d-num">{{ loop.index }}</span>
+        </span>
+        <span class="p3d-noeud-texte"><strong>{{ e.titre }}</strong><span class="aide" data-duree>{% if e.secondes %}{{ (e.secondes // 60) ~ ' min ' ~ '%02d'|format(e.secondes % 60) if e.secondes >= 60 else e.secondes ~ ' s' }}{% endif %}</span></span>
+      </li>
+      {% endfor %}
+    </ol>
+    <div class="p3d-direct" data-direct{% if not actif %} hidden{% endif %}>
+      <div class="p3d-total"><i data-total></i></div>
+      <p class="p3d-ligne"><span data-ligne>{{ "En file d'attente derrière un autre plateau" if ch.etat == 'attente' else 'Calcul en cours' }}</span><span class="p3d-chrono" data-chrono></span></p>
+    </div>
+    <div class="p3d-mosaique{% if ch.etape == 'modele' and actif %} p3d-balaye{% endif %}" data-mosaique{% if not d.photos_pretes %} hidden{% endif %}>
+      {% for i in range(8) %}<span class="p3d-vignette" style="--i: {{ i }}">{% if d.photos_pretes %}<img src="/site/3d/{{ d.id }}/photo/{{ i }}" alt="" loading="lazy">{% endif %}</span>{% endfor %}
+      <span class="p3d-balayage" aria-hidden="true"></span>
+      <span class="p3d-mosaique-legende" data-legende>{{ d.nb_photos }} photos tirées des vidéos</span>
+    </div>
+    {% endif %}
+
+    {% if actif or ch.etat == 'fini' or 'creme.png' in d.fichiers %}
+    <div class="p3d-rendus">
+      {% for a in ('creme', 'yacht', 'riviera') %}
+      {% set f = a ~ '.png' %}
+      <figure data-rendu="{{ a }}" class="{{ 'r-pret' if f in d.fichiers else 'r-vide' }}">
+        <a class="p3d-cadre" href="/site/3d/{{ d.id }}/{{ f }}" target="_blank">{% if f in d.fichiers %}<img src="/site/3d/{{ d.id }}/{{ f }}" alt="Rendu {{ NOMS[a] }}" loading="lazy">{% endif %}<span class="p3d-attente-rendu"><span class="p3d-spin"></span><span data-rendu-texte>En attente</span></span></a>
+        <figcaption>{{ NOMS[a] }}</figcaption>
+      </figure>
+      {% endfor %}
+    </div>
+    {% endif %}
+
     {% if ch.erreur %}<p class="p3d-erreur">{{ icone("warning-circle") }} {{ ch.erreur }}</p>{% endif %}
     {% if v and v.decision == 'refuse' %}<p class="p3d-erreur">Motif donné au labo : {{ v.motif }}</p>{% endif %}
-    {% set rendus = d.fichiers|select("ne", "plateau.glb")|select("ne", "plateau.usdz")|list %}
-    {% if rendus %}
-    <div class="p3d-rendus">
-      {% for f in rendus %}<figure><a href="/site/3d/{{ d.id }}/{{ f }}" target="_blank"><img src="/site/3d/{{ d.id }}/{{ f }}" alt="Rendu {{ f[:-4] }}" loading="lazy"></a><figcaption>{{ {'creme.png':'Crème','yacht.png':'Yacht','riviera.png':'Riviera'}[f] }}</figcaption></figure>{% endfor %}
-    </div>
-    {% endif %}
     <div class="p3d-pied">
       {% for f in ('plateau.glb', 'plateau.usdz') if f in d.fichiers %}
       <a class="btn btn-secondaire btn-petit" href="/site/3d/{{ d.id }}/{{ f }}" download>{{ icone("download-simple") }}<span>{{ 'GLB · site, AR Android' if f.endswith('glb') else 'USDZ · AR iPhone' }} ({{ d.poids[f] }} Mo)</span></a>
@@ -73,5 +102,4 @@
   </section>
 {% endfor %}
 </div>
-{% endif %}
 {% endblock %}

@@ -31,6 +31,9 @@ AMBIANCES = ('creme', 'yacht', 'riviera')
 ETAPES = (('photos', 'Photos tirées des vidéos'), ('modele', 'Modèle 3D (Object Capture)'), ('web', 'Fichiers web et AR'), ('rendus', 'Rendus La Belle Table'))
 DUREE_MAX = {'photos': 900, 'modele': 3600, 'web': 900, 'rendus': 900}
 FICHIERS = {'plateau.glb', 'plateau.usdz'} | {f'{a}.png' for a in AMBIANCES}  # seuls fichiers servis à la page
+PHOTOS = 120  # 40 par tour
+DUREES_TYPIQUES = {'photos': 30, 'modele': 300, 'web': 5, 'rendus': 120}  # secondes, deux essais du 14 décembre (M5) : pour estimer le reste
+VIGNETTES = 8
 _FILE = queue.Queue()
 _EN_COURS = set()
 _VERROU = threading.Lock()
@@ -154,7 +157,9 @@ def vue():
             chaine['etat'] = 'interrompue'  # Atelier relancé pendant le calcul
         dossier = depot3d.DOSSIER / r['id']
         etapes = [{'cle': c, 'titre': t, **(chaine.get('etapes') or {}).get(c, {})} for c, t in ETAPES]
+        nb_photos = len(_photos(dossier))
         liste.append({**r, 'auteur': depot.get('auteur'), 'pret_le': depot.get('pret_le'), 'chaine': chaine, 'etapes': etapes,
+                      'nb_photos': nb_photos, 'photos_pretes': nb_photos >= VIGNETTES and etapes[0].get('etat') == 'fini',
                       'validation': depot.get('validation'), 'fichiers': sorted(f for f in FICHIERS if _fichier(dossier, f).is_file()),
                       'poids': {f: round(_fichier(dossier, f).stat().st_size / 1e6, 1) for f in ('plateau.glb', 'plateau.usdz') if _fichier(dossier, f).is_file()}})
     return liste
@@ -212,3 +217,70 @@ def refuser(did, motif, par=None):
         raise ValueError('Donnez le motif du refus : le labo le lit pour refaire la prise.')
     depot3d.lire(did)
     return depot3d.modifier(did, lambda d: d.update(validation={'decision': 'refuse', 'motif': motif, 'le': _maintenant(), 'par': par}))
+
+
+def _avancement_modele(journal):
+    """Dernier « Avancement : N % » écrit par reconstruire.swift (lignes réécrites avec \\r), lu à la fin du journal."""
+    import re
+    try:
+        with open(journal, 'rb') as f:
+            f.seek(0, 2);f.seek(max(0, f.tell() - 4096))
+            trouves = re.findall(rb'Avancement :\s*(\d+) %', f.read())
+        return int(trouves[-1]) if trouves else 0
+    except OSError:
+        return 0
+
+
+def _photos(dossier):
+    try:
+        return sorted(f.name for f in (dossier / 'photos').iterdir() if f.suffix.lower() in ('.jpg', '.jpeg', '.png', '.heic'))
+    except OSError:
+        return []
+
+
+def direct():
+    """État léger, relu toutes les 2 s par la page : envoi des vidéos, étape en cours et son avancement, fichiers prêts."""
+    liste = []
+    for r in depot3d.lister(30):
+        try:
+            depot = depot3d.lire(r['id'])
+        except (OSError, ValueError):
+            continue
+        dossier = depot3d.DOSSIER / r['id']
+        chaine = dict(depot.get('chaine') or {})
+        if chaine.get('etat') in ('attente', 'en_cours') and r['id'] not in _EN_COURS:
+            chaine['etat'] = 'interrompue'
+        etape = chaine.get('etape') if chaine.get('etat') == 'en_cours' else None
+        photos = len(_photos(dossier))
+        rendus = [a for a in AMBIANCES if (dossier / 'rendus' / f'{a}.png').is_file()]
+        avancement = {}
+        for cle, _ in ETAPES:
+            e = (chaine.get('etapes') or {}).get(cle, {})
+            if e.get('etat') == 'fini':
+                avancement[cle] = 100
+            elif cle == etape:
+                avancement[cle] = {'photos': min(99, round(100 * photos / PHOTOS)), 'modele': min(99, _avancement_modele(dossier / 'chaine.log')),
+                                   'web': None, 'rendus': round(100 * len(rendus) / len(AMBIANCES))}[cle]
+            else:
+                avancement[cle] = 0
+        liste.append({'id': r['id'], 'etat': r['etat'], 'videos': r['videos'], 'validation': (depot.get('validation') or {}).get('decision'),
+                      'chaine': {'etat': chaine.get('etat'), 'etape': etape, 'debut': chaine.get('debut'), 'erreur': chaine.get('erreur'),
+                                 'etapes': {c: {k: v for k, v in (chaine.get('etapes') or {}).get(c, {}).items() if k in ('etat', 'debut', 'secondes')} for c, _ in ETAPES}},
+                      'avancement': avancement, 'photos': photos, 'rendus': rendus})
+    return {'maintenant': _maintenant(), 'typiques': DUREES_TYPIQUES, 'depots': liste}
+
+
+def vignette(did, rang):
+    """Une des photos tirées des vidéos, réduite à 320 px (sips, sur le Mac) et gardée dans vignettes/."""
+    depot3d.lire(did)
+    dossier = depot3d.DOSSIER / did
+    photos = _photos(dossier)
+    if not 0 <= rang < VIGNETTES or len(photos) < VIGNETTES:
+        raise ValueError('Vignette absente.')
+    nom = photos[rang * len(photos) // VIGNETTES]  # réparties sur les trois tours
+    cible = dossier / 'vignettes' / (Path(nom).stem + '.jpg')
+    if not cible.is_file():
+        cible.parent.mkdir(exist_ok=True)
+        subprocess.run(['sips', '-Z', '320', '-s', 'format', 'jpeg', str(dossier / 'photos' / nom), '--out', str(cible)],
+                       capture_output=True, timeout=30, check=True)
+    return cible

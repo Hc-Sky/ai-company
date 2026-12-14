@@ -19,6 +19,7 @@
      arrivé d'une page sans eux, l'éditeur restait sur « Préparation de la page ». Ils n'agissent que là où un éditeur est présent. #}
   <script src="/statique/apercu-pont.js" defer></script>
   <script src="/statique/site.js" defer></script>
+  <script src="/statique/site3d.js" defer></script>
   {% block scripts %}{% endblock %}
 </head>
 <body hx-boost="{{ 'false' if sans_boost else 'true' }}" data-mission="{{ detail.id if detail else '' }}">
