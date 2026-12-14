@@ -20,7 +20,7 @@
         <span class="aide">Déposé le {{ d.cree|date_fr }}{% if d.auteur %} · {{ d.auteur }}{% endif %}{% if d.longueur_cm %} · {{ d.longueur_cm }} cm poignées comprises{% endif %}</span>
       </div>
       <span class="p3d-badge">
-      {% if v and v.decision == 'valide' %}<span class="statut statut-valide">Validé le {{ v.le|date_fr }}</span>
+      {% if v and v.decision == 'valide' %}<span class="statut statut-valide">Validé</span>
       {% elif v and v.decision == 'refuse' %}<span class="statut statut-refuse" title="{{ v.motif }}">Refusé</span>
       {% elif ch.etat == 'fini' %}<span class="statut statut-attente">À valider</span>
       {% elif ch.etat == 'attente' %}<span class="statut statut-neutre p3d-pulse">En file d'attente</span>
@@ -62,7 +62,7 @@
       <p class="p3d-ligne"><span data-ligne>{{ "En file d'attente derrière un autre plateau" if ch.etat == 'attente' else 'Calcul en cours' }}</span><span class="p3d-chrono" data-chrono></span></p>
     </div>
     <div class="p3d-mosaique{% if ch.etape == 'modele' and actif %} p3d-balaye{% endif %}" data-mosaique{% if not d.photos_pretes %} hidden{% endif %}>
-      {% for i in range(8) %}<span class="p3d-vignette" style="--i: {{ i }}">{% if d.photos_pretes %}<img src="/site/3d/{{ d.id }}/photo/{{ i }}" alt="" loading="lazy">{% endif %}</span>{% endfor %}
+      {% for i in range(8) %}<a class="p3d-vignette" hx-boost="false" style="--i: {{ i }}" href="/site/3d/{{ d.id }}/photo/{{ i }}?taille=grande" data-visionneuse="photos-{{ d.id }}" data-titre="Photo {{ i + 1 }} sur 8 · tirée des vidéos">{% if d.photos_pretes %}<img src="/site/3d/{{ d.id }}/photo/{{ i }}" alt="Photo {{ i + 1 }} tirée des vidéos" loading="lazy">{% endif %}</a>{% endfor %}
       <span class="p3d-balayage" aria-hidden="true"></span>
       <span class="p3d-mosaique-legende" data-legende>{{ d.nb_photos }} photos tirées des vidéos</span>
     </div>
@@ -73,7 +73,7 @@
       {% for a in ('creme', 'yacht', 'riviera') %}
       {% set f = a ~ '.png' %}
       <figure data-rendu="{{ a }}" class="{{ 'r-pret' if f in d.fichiers else 'r-vide' }}">
-        <a class="p3d-cadre" href="/site/3d/{{ d.id }}/{{ f }}" target="_blank">{% if f in d.fichiers %}<img src="/site/3d/{{ d.id }}/{{ f }}" alt="Rendu {{ NOMS[a] }}" loading="lazy">{% endif %}<span class="p3d-attente-rendu"><span class="p3d-spin"></span><span data-rendu-texte>En attente</span></span></a>
+        <a class="p3d-cadre" hx-boost="false" href="/site/3d/{{ d.id }}/{{ f }}" data-visionneuse="rendus-{{ d.id }}" data-titre="{{ d.nom }} · décor {{ NOMS[a] }}">{% if f in d.fichiers %}<img src="/site/3d/{{ d.id }}/{{ f }}" alt="Rendu {{ NOMS[a] }}" loading="lazy">{% endif %}<span class="p3d-attente-rendu"><span class="p3d-spin"></span><span data-rendu-texte>En attente</span></span></a>
         <figcaption>{{ NOMS[a] }}</figcaption>
       </figure>
       {% endfor %}
@@ -81,24 +81,50 @@
     {% endif %}
 
     {% if ch.erreur %}<p class="p3d-erreur">{{ icone("warning-circle") }} {{ ch.erreur }}</p>{% endif %}
-    {% if v and v.decision == 'refuse' %}<p class="p3d-erreur">Motif donné au labo : {{ v.motif }}</p>{% endif %}
-    <div class="p3d-pied">
-      {% for f in ('plateau.glb', 'plateau.usdz') if f in d.fichiers %}
-      <a class="btn btn-secondaire btn-petit" href="/site/3d/{{ d.id }}/{{ f }}" download>{{ icone("download-simple") }}<span>{{ 'GLB · site, AR Android' if f.endswith('glb') else 'USDZ · AR iPhone' }} ({{ d.poids[f] }} Mo)</span></a>
-      {% endfor %}
-      {% if ch.etat == 'fini' and not (v and v.decision == 'valide') %}
-      <form method="post" action="/site/3d/{{ d.id }}/valider" hx-boost="false"><button class="btn btn-primaire btn-petit" type="submit">{{ icone("check") }}<span>Valider</span></button></form>
-      {% endif %}
-      {% if ch.etat == 'fini' and not v %}
-      <form method="post" action="/site/3d/{{ d.id }}/refuser" hx-boost="false">
-        <label class="champ">Motif du refus (lu par le labo)<input name="motif" maxlength="400" required placeholder="ex. fond trop clair, poignée coupée au tour haut"></label>
-        <button class="btn btn-danger btn-petit" type="submit">{{ icone("x") }}<span>Refuser</span></button>
+    {% if 'plateau.glb' in d.fichiers %}
+    <p class="p3d-fichiers">{{ icone("download-simple") }}<span>Fichiers :</span>
+      {% for f in ('plateau.glb', 'plateau.usdz') if f in d.fichiers %}<a href="/site/3d/{{ d.id }}/{{ f }}" download>{{ 'GLB · site et AR Android' if f.endswith('glb') else 'USDZ · AR iPhone' }} <span class="aide">{{ d.poids[f] }} Mo</span></a>{% endfor %}
+    </p>
+    {% endif %}
+
+    {% if ch.etat == 'fini' and not v %}
+    <div class="p3d-decision" data-decision>
+      <p class="p3d-decision-titre">Ce plateau est-il prêt pour le site ?</p>
+      <div class="p3d-choix">
+        <form method="post" action="/site/3d/{{ d.id }}/valider" hx-boost="false">
+          <button class="p3d-option p3d-oui" type="submit">
+            <span class="p3d-option-icone">{{ icone("check") }}</span>
+            <span><strong>Valider ce plateau</strong><span>Modèle, fichiers AR et rendus rangés dans <code>Scans 3D/modeles/</code>. Rien ne part sur le site.</span></span>
+          </button>
+        </form>
+        <button class="p3d-option p3d-non" type="button" data-ouvrir-refus aria-expanded="false" aria-controls="refus-{{ d.id }}">
+          <span class="p3d-option-icone">{{ icone("arrow-counter-clockwise") }}</span>
+          <span><strong>Demander une nouvelle prise</strong><span>Le labo voit le motif sur le Dépôt 3D et refilme.</span></span>
+        </button>
+      </div>
+      <form class="p3d-refus" id="refus-{{ d.id }}" method="post" action="/site/3d/{{ d.id }}/refuser" hx-boost="false" hidden>
+        <p class="p3d-refus-aide">Qu'est-ce qui ne va pas ? <span class="aide">Un ou plusieurs motifs, complétés si besoin.</span></p>
+        <div class="p3d-motifs">
+          {% for m in ['Image floue', 'Fond visible autour du plateau', 'Plateau coupé dans le cadre', 'Lumière inégale ou reflets', 'Couleurs fausses', 'Forme déformée', 'Plateau mal dressé'] %}
+          <button type="button" class="p3d-motif" data-motif="{{ m }}" aria-pressed="false">{{ m }}</button>
+          {% endfor %}
+        </div>
+        <label class="champ">Message au labo<textarea name="motif" rows="2" maxlength="400" required placeholder="ex. le tour haut coupe la poignée gauche : reculer le trépied"></textarea></label>
+        <div class="p3d-refus-pied">
+          <button class="btn btn-fantome btn-petit" type="button" data-fermer-refus>Annuler</button>
+          <button class="btn btn-danger btn-petit" type="submit">{{ icone("arrow-counter-clockwise") }}<span>Envoyer au labo</span></button>
+        </div>
       </form>
-      {% endif %}
-      {% if d.etat == 'pret' and ch.etat in (none, 'echec', 'interrompue') %}
-      <form method="post" action="/site/3d/{{ d.id }}/relancer" hx-boost="false"><button class="btn btn-secondaire btn-petit" type="submit">{{ icone("arrow-counter-clockwise") }}<span>{{ 'Lancer' if not ch.etat else 'Relancer' }} le calcul</span></button></form>
-      {% endif %}
     </div>
+    {% elif v and v.decision == 'valide' %}
+    <div class="p3d-verdict p3d-verdict-oui"><span class="p3d-option-icone">{{ icone("check") }}</span><span><strong>Validé le {{ v.le|date_fr }}</strong><span>Rangé dans <code>Scans 3D/modeles/{{ d.plateau }}/</code>, prêt pour la fiche produit.</span></span></div>
+    {% elif v and v.decision == 'refuse' %}
+    <div class="p3d-verdict p3d-verdict-non"><span class="p3d-option-icone">{{ icone("arrow-counter-clockwise") }}</span><span><strong>Nouvelle prise demandée le {{ v.le|date_fr }}</strong><span>« {{ v.motif }} »</span></span></div>
+    {% endif %}
+
+    {% if d.etat == 'pret' and ch.etat in (none, 'echec', 'interrompue') %}
+    <div class="p3d-pied"><form method="post" action="/site/3d/{{ d.id }}/relancer" hx-boost="false"><button class="btn btn-secondaire btn-petit" type="submit">{{ icone("arrow-counter-clockwise") }}<span>{{ 'Lancer' if not ch.etat else 'Relancer' }} le calcul</span></button></form></div>
+    {% endif %}
   </section>
 {% endfor %}
 </div>

@@ -150,6 +150,56 @@ class Direct(Base):
                 c.vignette(self.did, rang)
 
 
+class Angles(Base):
+    """Autres cadrages demandés depuis la visionneuse : mis en file (jamais Blender ici), rendus, suivis en direct."""
+    def setUp(self):
+        super().setUp()
+        import queue
+        vivant = type('T', (), {'is_alive': lambda s: True})()  # pas de vrai travailleur : la file est lue à la main
+        for garde in [patch.object(c, '_FILE', queue.Queue()), patch.object(c, '_TRAVAILLEUR', [vivant]), patch.object(c, '_ANGLES_DEMANDES', set())]:
+            garde.start();self.addCleanup(garde.stop)
+
+    def test_refuse_avant_la_fin_ou_hors_liste(self):
+        with self.assertRaises(ValueError):
+            c.demander_angle(self.did, 'yacht', 'dessus')  # chaîne pas finie
+        c.traiter(self.did, FauxOutils())
+        for amb, angle in (('plage', 'dessus'), ('yacht', 'drone'), ('yacht', '../x')):
+            with self.assertRaises(ValueError):
+                c.demander_angle(self.did, amb, angle)
+        self.assertEqual(c.demander_angle(self.did, 'yacht', 'trois-quarts'), 'fini')  # déjà là
+        self.assertTrue(c._FILE.empty())
+
+    def test_demande_rendu_et_direct(self):
+        c.traiter(self.did, FauxOutils())
+        self.assertEqual(c.demander_angle(self.did, 'yacht', 'dessus'), 'attente')
+        self.assertEqual(c.demander_angle(self.did, 'yacht', 'dessus'), 'attente')  # pas de doublon
+        self.assertEqual(c._FILE.qsize(), 1)
+        self.assertEqual(c.direct()['depots'][0]['angles']['yacht-dessus.png'], 'attente')
+        _, did, amb, angle = c._FILE.get()
+        outils = FauxOutils()
+        c.rendre_angle(did, amb, angle, outils)
+        cmd = outils.appels[0][1]
+        self.assertEqual((cmd[6], cmd[7], cmd[-1]), (str(d.DOSSIER / self.did / 'rendus' / 'yacht-dessus.png'), 'yacht', 'dessus'))
+        vue = c.direct()
+        self.assertEqual(vue['depots'][0]['angles']['yacht-dessus.png'], 'fini')
+        self.assertIn({'cle': 'gros-plan', 'titre': 'Gros plan'}, vue['angles'])
+        self.assertEqual(c.fichier(self.did, 'yacht-dessus.png').name, 'yacht-dessus.png')
+
+    def test_echec_et_copie_si_valide(self):
+        c.traiter(self.did, FauxOutils())
+        c.valider(self.did, 'test')
+        c.rendre_angle(self.did, 'creme', 'rasante', FauxOutils(echoue='mise_en_scene_lbt.py'))
+        self.assertEqual(c.direct()['depots'][0]['angles']['creme-rasante.png'], 'echec')
+        c.rendre_angle(self.did, 'creme', 'rasante', FauxOutils())
+        self.assertTrue((c.MODELES / 'la-pause-gourmande' / 'creme-rasante.png').is_file())  # le modèle validé le reçoit aussi
+
+    def test_demande_perdue_apres_relance(self):
+        c.traiter(self.did, FauxOutils())
+        c.demander_angle(self.did, 'riviera', 'diagonale')
+        c._ANGLES_DEMANDES.clear()  # Atelier relancé : la file en mémoire est perdue
+        self.assertEqual(c.direct()['depots'][0]['angles']['riviera-diagonale.png'], 'echec')
+
+
 class Page(Base):
     def setUp(self):
         super().setUp()
@@ -169,12 +219,21 @@ class Page(Base):
         self.assertEqual(self.client.get(f'/site/3d/{self.did}/plateau.usdz').headers['content-type'], 'model/vnd.usdz+zip')
         self.assertEqual(self.client.get(f'/site/3d/{self.did}/depot.json').status_code, 404)
         self.assertEqual(self.client.post(f'/site/3d/{self.did}/valider').status_code, 403)  # sans origine
+        for texte in ('data-decision', 'Valider ce plateau', 'Demander une nouvelle prise', 'data-motif="Image floue"', 'data-visionneuse="rendus-'):
+            self.assertIn(texte, page.text)
+        with patch.object(c, 'demander_angle', return_value='attente') as demande:
+            r = self.client.post(f'/site/3d/{self.did}/angle', data={'ambiance': 'yacht', 'angle': 'dessus'}, headers=self.origine)
+        self.assertEqual((r.status_code, r.json()), (200, {'etat': 'attente'}))
+        demande.assert_called_once_with(self.did, 'yacht', 'dessus')
+        self.assertEqual(self.client.post(f'/site/3d/{self.did}/angle', data={'ambiance': 'yacht', 'angle': 'drone'}, headers=self.origine).status_code, 400)
+        self.assertEqual(self.client.post(f'/site/3d/{self.did}/angle', data={'ambiance': 'yacht', 'angle': 'dessus'}).status_code, 403)
         r = self.client.post(f'/site/3d/{self.did}/refuser', data={'motif': ''}, headers=self.origine)
         self.assertIn('erreur=', r.headers['location'])
         r = self.client.post(f'/site/3d/{self.did}/valider', headers=self.origine)
         self.assertIn('info=', r.headers['location'])
         self.assertTrue((c.MODELES / 'la-pause-gourmande' / 'plateau.glb').is_file())
         self.assertIn('Validé le', self.client.get('/site/3d').text)
+        self.assertNotIn('data-decision', self.client.get('/site/3d').text)  # plus de choix une fois validé
         direct = self.client.get('/site/3d/direct')
         self.assertEqual(direct.json()['depots'][0]['validation'], 'valide')
         self.assertEqual(TestClient(m.app, base_url='http://127.0.0.1:8012').get('/site/3d/direct').status_code, 403)  # sans session

@@ -30,7 +30,15 @@ BLENDER = shutil.which('blender') or '/Applications/Blender.app/Contents/MacOS/B
 AMBIANCES = ('creme', 'yacht', 'riviera')
 ETAPES = (('photos', 'Photos tirées des vidéos'), ('modele', 'Modèle 3D (Object Capture)'), ('web', 'Fichiers web et AR'), ('rendus', 'Rendus La Belle Table'))
 DUREE_MAX = {'photos': 900, 'modele': 3600, 'web': 900, 'rendus': 900}
-FICHIERS = {'plateau.glb', 'plateau.usdz'} | {f'{a}.png' for a in AMBIANCES}  # seuls fichiers servis à la page
+# Cadrages de mise_en_scene_lbt.py : trois-quarts dans la chaîne, les autres à la demande depuis la visionneuse de /site/3d.
+ANGLES = (('trois-quarts', 'Trois-quarts'), ('dessus', 'Vue de dessus'), ('rasante', 'Rasante'), ('diagonale', 'Diagonale'), ('gros-plan', 'Gros plan'))
+
+
+def nom_rendu(ambiance, angle='trois-quarts'):
+    return f'{ambiance}.png' if angle == 'trois-quarts' else f'{ambiance}-{angle}.png'
+
+
+FICHIERS = {'plateau.glb', 'plateau.usdz'} | {nom_rendu(a, c) for a in AMBIANCES for c, _ in ANGLES}  # seuls fichiers servis à la page
 PHOTOS = 120  # 40 par tour
 DUREES_TYPIQUES = {'photos': 30, 'modele': 300, 'web': 5, 'rendus': 120}  # secondes, deux essais du 14 décembre (M5) : pour estimer le reste
 VIGNETTES = 8
@@ -92,6 +100,16 @@ def demarrer(did):
 def _travailler():
     while True:
         did = _FILE.get()
+        if isinstance(did, tuple):  # ('angle', dépôt, ambiance, angle) : un rendu demandé depuis la visionneuse
+            _, depot_id, ambiance, angle = did
+            try:
+                rendre_angle(depot_id, ambiance, angle)
+            except Exception as exc:
+                try:
+                    _noter_angle(depot_id, ambiance, angle, 'echec', f'{type(exc).__name__} : {str(exc)[:200]}')
+                except Exception:
+                    pass
+            continue
         try:
             traiter(did)
         except Exception as exc:  # jamais de travailleur mort : l'erreur est écrite dans le dépôt
@@ -263,24 +281,101 @@ def direct():
                                    'web': None, 'rendus': round(100 * len(rendus) / len(AMBIANCES))}[cle]
             else:
                 avancement[cle] = 0
-        liste.append({'id': r['id'], 'etat': r['etat'], 'videos': r['videos'], 'validation': (depot.get('validation') or {}).get('decision'),
+        angles = {}
+        for a in AMBIANCES:
+            for c, _ in ANGLES:
+                nom = nom_rendu(a, c)
+                etat = 'fini' if (dossier / 'rendus' / nom).is_file() else ((depot.get('angles') or {}).get(nom) or {}).get('etat')
+                if etat in ('attente', 'en_cours') and (r['id'], nom) not in _ANGLES_DEMANDES:
+                    etat = 'echec'  # Atelier relancé pendant le rendu : à redemander
+                if etat:
+                    angles[nom] = etat
+        liste.append({'id': r['id'], 'etat': r['etat'], 'videos': r['videos'], 'validation': (depot.get('validation') or {}).get('decision'), 'angles': angles,
                       'chaine': {'etat': chaine.get('etat'), 'etape': etape, 'debut': chaine.get('debut'), 'erreur': chaine.get('erreur'),
                                  'etapes': {c: {k: v for k, v in (chaine.get('etapes') or {}).get(c, {}).items() if k in ('etat', 'debut', 'secondes')} for c, _ in ETAPES}},
                       'avancement': avancement, 'photos': photos, 'rendus': rendus})
-    return {'maintenant': _maintenant(), 'typiques': DUREES_TYPIQUES, 'depots': liste}
+    return {'maintenant': _maintenant(), 'typiques': DUREES_TYPIQUES, 'angles': [{'cle': c, 'titre': t} for c, t in ANGLES], 'depots': liste}
 
 
-def vignette(did, rang):
-    """Une des photos tirées des vidéos, réduite à 320 px (sips, sur le Mac) et gardée dans vignettes/."""
+TAILLES_VIGNETTE = {'petite': 320, 'grande': 1600}  # mosaïque ; visionneuse
+
+
+def vignette(did, rang, taille='petite'):
+    """Une des photos tirées des vidéos, réduite (sips, sur le Mac) et gardée dans vignettes/ : 320 px pour la mosaïque,
+    1600 px pour la visionneuse."""
+    if taille not in TAILLES_VIGNETTE:
+        raise ValueError('Taille inconnue.')
     depot3d.lire(did)
     dossier = depot3d.DOSSIER / did
     photos = _photos(dossier)
     if not 0 <= rang < VIGNETTES or len(photos) < VIGNETTES:
         raise ValueError('Vignette absente.')
     nom = photos[rang * len(photos) // VIGNETTES]  # réparties sur les trois tours
-    cible = dossier / 'vignettes' / (Path(nom).stem + '.jpg')
+    cible = dossier / 'vignettes' / (Path(nom).stem + ('' if taille == 'petite' else '-' + taille) + '.jpg')
     if not cible.is_file():
         cible.parent.mkdir(exist_ok=True)
-        subprocess.run(['sips', '-Z', '320', '-s', 'format', 'jpeg', str(dossier / 'photos' / nom), '--out', str(cible)],
+        subprocess.run(['sips', '-Z', str(TAILLES_VIGNETTE[taille]), '-s', 'format', 'jpeg', str(dossier / 'photos' / nom), '--out', str(cible)],
                        capture_output=True, timeout=30, check=True)
     return cible
+
+
+def _noter_angle(did, ambiance, angle, etat, erreur=None):
+    def changer(depot):
+        depot.setdefault('angles', {})[nom_rendu(ambiance, angle)] = {'etat': etat, 'le': _maintenant(), **({'erreur': erreur} if erreur else {})}
+    return depot3d.modifier(did, changer)
+
+
+def demander_angle(did, ambiance, angle):
+    """Un autre cadrage d'un rendu, calculé à la suite dans la file (≈ 1 min) ; sans effet s'il existe ou est demandé."""
+    if ambiance not in AMBIANCES or angle not in dict(ANGLES):
+        raise ValueError('Décor ou angle inconnu.')
+    depot = depot3d.lire(did)
+    if (depot.get('chaine') or {}).get('etat') != 'fini':
+        raise ValueError('Le modèle 3D de ce dépôt n’est pas encore terminé.')
+    nom = nom_rendu(ambiance, angle)
+    if (depot3d.DOSSIER / did / 'rendus' / nom).is_file():
+        return 'fini'
+    with _VERROU:
+        if (depot.get('angles') or {}).get(nom, {}).get('etat') in ('attente', 'en_cours') and (did, nom) in _ANGLES_DEMANDES:
+            return 'attente'
+        _ANGLES_DEMANDES.add((did, nom))
+        _noter_angle(did, ambiance, angle, 'attente')
+        _FILE.put(('angle', did, ambiance, angle))
+        if not _TRAVAILLEUR or not _TRAVAILLEUR[0].is_alive():
+            _TRAVAILLEUR[:] = [threading.Thread(target=_travailler, daemon=True, name='chaine3d')]
+            _TRAVAILLEUR[0].start()
+    return 'attente'
+
+
+_ANGLES_DEMANDES = set()
+
+
+def rendre_angle(did, ambiance, angle, executer=subprocess.run):
+    """Rend un cadrage avec mise_en_scene_lbt.py ; validé, le plateau reçoit aussi ce rendu dans Scans 3D/modeles/."""
+    nom = nom_rendu(ambiance, angle)
+    try:
+        depot = depot3d.lire(did)
+        dossier = depot3d.DOSSIER / did
+        _noter_angle(did, ambiance, angle, 'en_cours')
+        (dossier / 'rendus').mkdir(exist_ok=True)
+        cmd = [BLENDER, '--background', '--python', str(OUTILS / 'mise_en_scene_lbt.py'), '--', str(dossier / 'modele.usdz'),
+               str(dossier / 'rendus' / nom), ambiance, str(depot.get('longueur_cm') or 38), '0', angle]
+        with open(dossier / 'chaine.log', 'a') as f:
+            f.write(f'\n== angle {nom} {_maintenant()} : {" ".join(cmd)}\n');f.flush()
+            try:
+                code = executer(cmd, stdout=f, stderr=subprocess.STDOUT, timeout=DUREE_MAX['rendus'], cwd=str(dossier),
+                                env={**os.environ, 'SCAN3D_BIBLIOTHEQUE': str(chemins.SCANS3D / 'bibliotheque')}).returncode
+            except subprocess.TimeoutExpired:
+                code = 'délai dépassé'
+        if code != 0 or not (dossier / 'rendus' / nom).is_file():
+            return _noter_angle(did, ambiance, angle, 'echec', f'Rendu {nom} : {code if code else "fichier absent"}. ' + fin_journal(dossier / 'chaine.log', 3))
+        valide = MODELES / depot['plateau']
+        try:
+            if json.loads((valide / 'version.json').read_text()).get('depot') == did:
+                shutil.copy2(dossier / 'rendus' / nom, valide / nom)
+        except (OSError, ValueError):
+            pass
+        return _noter_angle(did, ambiance, angle, 'fini')
+    finally:
+        with _VERROU:
+            _ANGLES_DEMANDES.discard((did, nom))
