@@ -1493,9 +1493,9 @@ def site_3d_direct():
 
 
 @router.get('/site/3d/{did}/photo/{rang}',dependencies=[Depends(garde_lecture)])
-def site_3d_vignette(did:str,rang:int):
+def site_3d_vignette(did:str,rang:int,taille:str='petite'):
     from coordination import chaine3d
-    try:chemin=chaine3d.vignette(did,rang)
+    try:chemin=chaine3d.vignette(did,rang,taille)
     except (OSError,ValueError,subprocess.SubprocessError):raise HTTPException(404)
     return FileResponse(chemin,media_type='image/jpeg',headers={'Cache-Control':'max-age=3600','X-Content-Type-Options':'nosniff'})
 
@@ -1513,6 +1513,11 @@ def site_3d_fichier(did:str,nom:str):
 async def site_3d_action(request:Request,did:str,action:str):
     from coordination import chaine3d
     par=getattr(request.state,'utilisateur',None) or 'Mac'
+    if action=='angle':  # visionneuse : appel en arrière-plan, réponse JSON
+        valeurs=await champs(request)
+        try:etat=await run_in_threadpool(chaine3d.demander_angle,did,un(valeurs,'ambiance'),un(valeurs,'angle'))
+        except (OSError,ValueError) as exc:return JSONResponse({'erreur':str(exc)[:300]},400,headers=ENTETES)
+        return JSONResponse({'etat':etat},headers=ENTETES)
     try:
         if action=='valider':
             await run_in_threadpool(chaine3d.valider,did,par);info='Validé : modèle et rendus rangés dans Scans 3D/modeles/.'
