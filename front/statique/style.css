@@ -2646,3 +2646,10 @@ body.carte-plein-ecran { overflow: hidden; }
 .p3d-vis-note { margin: 0; font-size: .8rem; color: rgba(250, 250, 249, .55); }
 @keyframes p3d-vis-ouvre { from { opacity: 0; } to { opacity: 1; } }
 @media (max-width: 760px) { .p3d-vis-centre { padding: 0 .5rem; } .p3d-vis-img { max-width: 100%; max-height: calc(100dvh - 16rem); } .p3d-vis-fleche { width: 2.4rem; height: 2.4rem; background: rgba(14, 12, 11, .55) !important; } .p3d-vis-prec { left: .8rem; } .p3d-vis-suiv { right: .8rem; } }
+
+/* Plateaux en 3D : AR Quick Look (iPhone, iPad) ; l'ancre ne doit contenir qu'une image */
+.p3d-ar { display: flex; align-items: center; gap: .9rem; padding: .7rem; border-radius: var(--rayon-grand); background: var(--surface-douce); }
+.p3d-ar-lien { position: relative; flex: none; display: block; width: 92px; height: 66px; border-radius: 10px; overflow: hidden; }
+.p3d-ar-lien img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.p3d-ar-lien::after { content: "AR"; position: absolute; right: 4px; bottom: 4px; font: 700 .68rem/1 inherit; color: #fff; background: rgba(0, 0, 0, .65); padding: 3px 5px; border-radius: 5px; letter-spacing: .04em; }
+.p3d-ar > span { display: grid; gap: .1rem; } .p3d-ar > span > span { font-size: .84rem; color: var(--texte-doux); }

@@ -1507,13 +1507,13 @@ def site_3d_vignette(did:str,rang:int,taille:str='petite'):
 
 
 @router.get('/site/3d/{did}/{nom}',dependencies=[Depends(garde_lecture)])
-def site_3d_fichier(did:str,nom:str,telecharger:bool=False):
+def site_3d_fichier(did:str,nom:str,telecharger:bool=False,ar:bool=False):
     from coordination import chaine3d
     try:chemin=chaine3d.fichier(did,nom)
     except (OSError,ValueError):raise HTTPException(404)
     types={'.png':'image/png','.glb':'model/gltf-binary','.usdz':'model/vnd.usdz+zip'}
     entetes={'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff'}
-    if telecharger or chemin.suffix!='.png':  # modèles 3D toujours en pièce jointe, nommés d'après le plateau ; rendus affichés sauf demande
+    if (telecharger or chemin.suffix!='.png') and not ar:  # modèles en pièce jointe (sauf ?ar=1 : AR Quick Look de l'iPhone) ; rendus affichés sauf demande
         plateau=did.split('_',1)[-1]  # ex. le-duo-charcuteries-fromages.usdz, le-duo-charcuteries-fromages-yacht-dessus.png
         entetes['Content-Disposition']=f'attachment; filename="{plateau}{chemin.suffix if nom.startswith("plateau.") else "-"+nom}"'
     return FileResponse(chemin,media_type=types[chemin.suffix],headers=entetes)
