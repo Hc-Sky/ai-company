@@ -220,6 +220,8 @@ class Page(Base):
         self.assertEqual(usdz.headers['content-type'], 'model/vnd.usdz+zip')
         self.assertEqual(usdz.headers['content-disposition'], 'attachment; filename="la-pause-gourmande.usdz"')  # téléchargé, jamais affiché
         self.assertNotIn('content-disposition', self.client.get(f'/site/3d/{self.did}/yacht.png').headers)  # rendu affiché
+        self.assertNotIn('content-disposition', self.client.get(f'/site/3d/{self.did}/plateau.usdz?ar=1').headers)  # AR Quick Look
+        self.assertIn('rel="ar" href="/site/3d/' + self.did + '/plateau.usdz?ar=1', page.text)
         self.assertEqual(self.client.get(f'/site/3d/{self.did}/yacht.png?telecharger=1').headers['content-disposition'], 'attachment; filename="la-pause-gourmande-yacht.png"')
         self.assertIn('plateau.glb" hx-boost="false" download', page.text)  # hors navigation HTMX
         self.assertEqual(self.client.get(f'/site/3d/{self.did}/depot.json').status_code, 404)

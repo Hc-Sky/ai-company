@@ -82,6 +82,12 @@
 
     {% if ch.erreur %}<p class="p3d-erreur">{{ icone("warning-circle") }} {{ ch.erreur }}</p>{% endif %}
     {% if 'plateau.glb' in d.fichiers %}
+    {% if 'plateau.usdz' in d.fichiers and 'creme.png' in d.fichiers %}
+    <div class="p3d-ar">
+      <a rel="ar" href="/site/3d/{{ d.id }}/plateau.usdz?ar=1#allowsContentScaling=0" hx-boost="false" class="p3d-ar-lien"><img src="/site/3d/{{ d.id }}/creme.png" alt="Voir {{ d.nom }} en réalité augmentée"></a>
+      <span><strong>Voir en AR</strong><span>Sur iPhone ou iPad, toucher l'image : le plateau se pose sur la table, à sa vraie taille ({{ d.longueur_cm or '?' }} cm).</span></span>
+    </div>
+    {% endif %}
     <p class="p3d-fichiers">{{ icone("download-simple") }}<span>Fichiers :</span>
       {% for f in ('plateau.glb', 'plateau.usdz') if f in d.fichiers %}<a href="/site/3d/{{ d.id }}/{{ f }}" hx-boost="false" download>{{ 'GLB · site et AR Android' if f.endswith('glb') else 'USDZ · AR iPhone' }} <span class="aide">{{ d.poids[f] }} Mo</span></a>{% endfor %}
     </p>
