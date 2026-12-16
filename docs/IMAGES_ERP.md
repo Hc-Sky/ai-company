@@ -6,38 +6,61 @@ réaliste, détourée sur fond transparent, et la dépose dans Cloudflare R2. Pa
 
 ## Appel
 
+L'ERP envoie le corps de création de l'article, tel quel :
+
 ```
 POST https://<adresse de l'Atelier>/api/images-erp
 Authorization: Bearer <IMAGES_HOOK_SECRET>
 Content-Type: application/json
 
 {
-  "type": "ingredient",          // "ingredient" (inventory.items) ou "produit" (catalog.products)
-  "id": 42,                      // identifiant de l'article dans sa table
-  "nom": "Avocado",              // obligatoire, 200 caractères au plus
-  "categorie": "food",           // facultatif : aide le modèle
-  "sous_categorie": "fruit",     // facultatif
-  "reference": "ING-00042",      // facultatif
-  "details": "Hass, mûr",        // facultatif : précisions utiles à l'image
-  "regenerer": false             // facultatif : true pour refaire l'image même si elle existe
+  "name": "Avocat en dés",
+  "nature": "brut",
+  "category": "food",
+  "family": "Fruits",
+  "conservation": "ambient",
+  "unit": "kg",
+  "pickLocationId": "863628268183087",
+  "threshold": 0,
+  "supplierRef": { "supplierId": "…", "code": "AV-01", "packType": "carton", "packQuantity": 0, "price": 0 }
 }
 ```
 
-Les noms anglais sont acceptés aussi (`name`, `category`, `subcategory`, `sku`, `description`, `source`).
+Ce que l'Atelier en retient :
+
+| Champ | Usage |
+| --- | --- |
+| `name` | **obligatoire** (200 caractères au plus) : c'est lui qui décrit l'image. Préciser la forme : « Avocat » donne le fruit entier, « Avocat en dés » des dés, « Citron en rondelles » des rondelles. |
+| `nature` | tout ce qui n'est pas `brut` est traité comme un aliment transformé (mis en scène seul, sans contenant). |
+| `category`, `family` | aident le modèle (catégorie, famille). |
+| `supplierRef.code` | gardé comme référence dans le tableau de bord. |
+| `id` | facultatif. Sans `id`, le nom identifie l'image : deux articles au même nom (casse, accents et espaces ignorés) partagent la même image, générée une seule fois. Avec un `id` entier, l'image est propre à cet article. |
+| `type` | facultatif : `ingredient` (par défaut) ou `produit`. |
+| `details` | facultatif : précisions utiles à l'image (« rondelles entières », « melon charentais »). |
+| `regenerer` | facultatif : `true` pour refaire l'image même si elle existe. |
+
+Les autres champs (`unit`, `conservation`, `threshold`, `pickLocationId`, prix…) sont acceptés et ignorés. Les noms
+français (`nom`, `categorie`, `sous_categorie`, `reference`) sont acceptés aussi.
 
 ## Réponse
 
-Immédiate : la génération se fait ensuite, en une minute environ.
+Immédiate : la génération se fait ensuite, en 15 à 30 secondes.
 
 ```
-202 {"statut": "en_cours", "type": "ingredients", "id": 42, "cle": "erp/ingredients/42.webp",
-     "url": "https://<domaine public R2>/erp/ingredients/42.webp", "message": "…"}
+202 {"statut": "en_cours", "type": "ingredients", "id": 168043713272393717,
+     "cle": "erp/ingredients/168043713272393717.webp",
+     "url": "https://<domaine public R2>/erp/ingredients/168043713272393717.webp", "message": "…"}
+```
+
+**`url` est le lien à enregistrer dans la fiche de l'article** : il ne change pas, et l'image y arrive dans les 15 à 30 s.
+
+```
 ```
 
 | Code | `statut` | Sens |
 | --- | --- | --- |
-| 202 | `en_cours` | image demandée ; elle sera à `url` dans une minute environ |
-| 200 | `a_jour` | l'image existe déjà pour cette fiche (même nom, même catégorie) : rien à faire |
+| 202 | `en_cours` | image demandée ; elle sera à `url` dans 15 à 30 secondes |
+| 200 | `a_jour` | l'image existe déjà pour ce nom (même catégorie, famille, nature) : `url` est déjà bonne |
 | 200 | `ignore` | article ignoré depuis l'Atelier (pas d'image voulue) |
 | 200 | `plafond` | plafond d'images du jour atteint (40 par défaut) : fait plus tard par un rattrapage |
 | 200 | `bloque` | trois échecs de génération pour cette fiche : à relancer depuis l'Atelier |
@@ -47,8 +70,8 @@ Immédiate : la génération se fait ensuite, en une minute environ.
 
 ## Où lire l'image
 
-- Adresse stable, constructible à partir de l'id : `https://<domaine public R2>/erp/ingredients/<id>.webp` ou
-  `…/erp/produits/<id>.webp`. WebP 1024 × 1024 avec transparence.
+- Adresse stable : celle rendue dans `url` (`https://<domaine public R2>/erp/ingredients/<id>.webp`).
+  WebP 1024 × 1024 avec transparence.
 - Manifeste : `https://<domaine public R2>/erp/index.json` liste toutes les images (`type`, `id`, `nom`, `url`, `version`,
   `genere_le`). Après une nouvelle version, ajouter `?v=<version>` à l'adresse pour passer le cache (1 h).
 - Un renommage dans l'ERP suivi d'un nouvel appel donne une nouvelle version au même endroit.
