@@ -3,7 +3,7 @@
 {# Images des articles de l'ERP (coordination/images_erp.py) : génération automatique, sans validation, vers Cloudflare R2.
    La page ne fait que montrer : chiffres, articles et leur image, historique des générations, passages. #}
 {% block titre %}Images des articles{% endblock %}
-{% block sous_titre %}Chaque aliment ou boisson créé dans l'ERP reçoit son image : réaliste, détourée, même style pour toute la série. L'Atelier lit l'ERP toutes les 10 minutes, génère avec {{ v.modele }} et dépose l'image dans Cloudflare R2, où l'ERP la récupère.{% endblock %}
+{% block sous_titre %}Chaque aliment ou boisson créé dans l'ERP reçoit son image : réaliste, détourée, même style pour toute la série. L'ERP appelle l'Atelier (<code>POST /api/images-erp</code>, contrat dans <code>docs/IMAGES_ERP.md</code>), qui génère avec {{ v.modele }} et dépose l'image dans Cloudflare R2, où l'ERP la récupère.{% endblock %}
 {% block contenu %}
 {% set ETATS = {'ok': ('statut-valide', 'À jour'), 'a_faire': ('statut-attente', 'À générer'), 'a_refaire': ('statut-attente', 'Fiche modifiée'),
                 'erreur': ('statut-refuse', 'Échec, nouvel essai'), 'bloque': ('statut-refuse', '3 échecs'), 'ignore': ('statut-neutre', 'Ignoré')} %}
@@ -14,14 +14,14 @@
   {{ icone("warning-circle") }}
   <div>
     <strong>Génération en pause : réglages manquants</strong>
-    <p class="aide">À ajouter dans <code>.env.images</code> (hors Git) : {% for c in v.manquants %}<code>{{ c }}</code>{{ ", " if not loop.last }}{% endfor %}. Les articles de l'ERP sont déjà lus et listés ci-dessous ; rien n'est généré ni facturé tant que ces réglages manquent.</p>
+    <p class="aide">À ajouter dans <code>.env.images</code> (hors Git) : {% for c in v.manquants %}<code>{{ c }}</code>{{ ", " if not loop.last }}{% endfor %}. Les appels de l'ERP sont notés et les articles listés ci-dessous ; rien n'est généré ni facturé tant que ces réglages manquent.</p>
   </div>
 </div>
 {% endif %}
 
 <div class="ag-chiffres">
   <div class="carte ag-chiffre"><span class="ag-chiffre-icone">{{ icone("image-square") }}</span><strong>{{ v.compte.ok }} / {{ v.articles|length - v.compte.ignore }}</strong><span>articles avec une image à jour</span></div>
-  <div class="carte ag-chiffre{% if v.compte.a_faire + v.compte.a_refaire %} ag-chiffre-alerte{% endif %}"><span class="ag-chiffre-icone">{{ icone("clock-counter-clockwise") }}</span><strong>{{ v.compte.a_faire + v.compte.a_refaire }}</strong><span>en attente du prochain passage</span></div>
+  <div class="carte ag-chiffre{% if v.compte.a_faire + v.compte.a_refaire %} ag-chiffre-alerte{% endif %}"><span class="ag-chiffre-icone">{{ icone("clock-counter-clockwise") }}</span><strong>{{ v.compte.a_faire + v.compte.a_refaire }}</strong><span>en attente{% if v.en_file %} ({{ v.en_file }} en cours de génération){% endif %}</span></div>
   <div class="carte ag-chiffre{% if v.compte.erreur + v.compte.bloque %} ag-chiffre-alerte{% endif %}"><span class="ag-chiffre-icone">{{ icone("warning-circle") }}</span><strong>{{ v.compte.erreur + v.compte.bloque }}</strong><span>en échec</span></div>
   <div class="carte ag-chiffre"><span class="ag-chiffre-icone">{{ icone("chart-bar") }}</span><strong>{{ "%.2f"|format(v.cout_mois)|replace(".", ",") }} $</strong><span>{{ v.images_mois }} image{{ "s" if v.images_mois != 1 }} ce mois · {{ "%.2f"|format(v.cout_total)|replace(".", ",") }} $ en tout</span></div>
   <div class="carte ag-chiffre"><span class="ag-chiffre-icone">{{ icone("calendar-blank") }}</span><strong>{{ v.aujourdhui }} / {{ v.plafond_jour }}</strong><span>images aujourd'hui (plafond du jour)</span></div>
@@ -34,13 +34,13 @@
     <span>Images de style : {% if v.references %}<strong>{{ v.references|length }}</strong> ({{ v.references|join(", ") }}){% else %}aucune (à déposer dans <code>.runtime/images-erp/references/</code> pour fixer le rendu){% endif %}</span>
   </div>
   <form method="post" action="/images-erp/passage" hx-boost="false">
-    <button class="btn btn-secondaire btn-petit" type="submit">{{ icone("arrow-counter-clockwise") }}<span>Lancer un passage maintenant</span></button>
+    <button class="btn btn-secondaire btn-petit" type="submit" title="Lit l'ERP une fois (lecture seule) et génère les images des articles créés avant le branchement">{{ icone("arrow-counter-clockwise") }}<span>Rattraper les articles sans image</span></button>
   </form>
 </section>
 
 <h2 class="ierp-titre">Articles</h2>
 {% if not v.articles %}
-  {{ etat_vide("image-square", "Aucun article lu pour l'instant", "Le premier passage lit les aliments et boissons de l'ERP (inventaire et produits traiteur) et les liste ici avec leur image.") }}
+  {{ etat_vide("image-square", "Aucun article pour l'instant", "Les articles arrivent ici quand l'ERP appelle l'Atelier, ou avec « Rattraper les articles sans image ».") }}
 {% else %}
 <div class="ierp-grille">
   {% for a in v.articles %}
@@ -95,9 +95,22 @@
 </table></div></div>
 {% endif %}
 
-<h2 class="ierp-titre">Passages</h2>
+<h2 class="ierp-titre">Appels de l'ERP</h2>
+{% if not v.appels %}
+  <p class="aide">Aucun appel reçu pour l'instant.</p>
+{% else %}
+<ul class="carte bloc ierp-passages">
+  {% for c in v.appels %}
+  <li><strong>{{ c.recu_le|date_fr }}</strong> · {{ c.nom }} <span class="aide">{{ v.sources.get(c.source, c.source) }} n° {{ c.erp_id }}</span> ·
+    {{ {'en_cours': 'image demandée', 'a_jour': 'image déjà à jour', 'ignore': 'article ignoré', 'non_configure': 'génération non configurée', 'plafond': 'plafond du jour atteint', 'bloque': 'bloqué après 3 échecs'}.get(c.statut, c.statut) }}
+    {% if c.message %}<span class="aide"> · {{ c.message }}</span>{% endif %}</li>
+  {% endfor %}
+</ul>
+{% endif %}
+
+<h2 class="ierp-titre">Rattrapages</h2>
 {% if not v.passages %}
-  <p class="aide">Aucun passage pour l'instant.</p>
+  <p class="aide">Aucun rattrapage pour l'instant.</p>
 {% else %}
 <ul class="carte bloc ierp-passages">
   {% for p in v.passages %}

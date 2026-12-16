@@ -479,3 +479,24 @@ class SiteFrontTests(unittest.TestCase):
                 self.assertIn('erreur=',self.post('/images-erp/autre/3/regenerer').headers['location'])
                 self.assertEqual(self.post('/images-erp/passage').status_code,303);lancer.assert_called_once()
                 self.assertEqual(self.client.get('/images-erp/image/1').status_code,404)
+
+    def test_appel_de_l_erp_par_la_route(self):
+        from coordination import images_erp as ie
+        with TemporaryDirectory() as d:
+            r=Path(d);(r/'.env.images').write_text('IMAGES_HOOK_SECRET=jeton-erp\n')
+            with patch.object(ie,'DOSSIER',r),patch.object(ie,'BASE',r/'i.sqlite'),patch.object(ie,'ENV',r/'.env.images'),patch.object(ie,'REFERENCES',r/'ref'),\
+                 patch.object(ie,'FICHIERS',r/'f'),patch.object(ie,'VERROU',r/'l'),patch.object(ie,'_demarrer_ouvrier'):
+                url='/api/images-erp';corps={'type':'ingredient','id':9,'nom':'Avocado'}
+                self.assertEqual(self.client.post(url,json=corps).status_code,401)
+                self.assertEqual(self.client.post(url,json=corps,headers={'Authorization':'Bearer faux'}).status_code,401)
+                ok={'Authorization':'Bearer jeton-erp'}
+                rep=self.client.post(url,json=corps,headers=ok)
+                self.assertEqual(rep.status_code,200);self.assertEqual(rep.json()['statut'],'non_configure');self.assertEqual(rep.json()['cle'],'erp/ingredients/9.webp')
+                self.assertEqual(self.client.post(url,content=b'{pas du json',headers=ok).status_code,400)
+                rep=self.client.post(url,json={'type':'jouet','id':1,'nom':'x'},headers=ok);self.assertEqual(rep.status_code,400);self.assertIn('type',rep.json()['erreur'])
+                self.assertEqual(self.client.post(url,content=b'x'*20000,headers=ok).status_code,413)
+                page=self.client.get('/images-erp').text
+                self.assertIn("Appels de l'ERP",page);self.assertIn('génération non configurée',page)
+            (r/'.env.images').write_text('')
+            with patch.object(ie,'ENV',r/'.env.images'):
+                self.assertEqual(self.client.post('/api/images-erp',json={},headers={'Authorization':'Bearer '}).status_code,401)  # sans secret réglé : fermé
