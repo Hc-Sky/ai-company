@@ -159,12 +159,32 @@ class ImagesErpTests(unittest.TestCase):
         self.assertEqual([a['statut'] for a in appels], ['ignore', 'non_configure', 'en_cours', 'a_jour', 'en_cours'])
 
     def test_appel_invalide_refuse_avec_une_raison(self):
-        for donnees, mot in (([], 'objet'), ({'id': 1, 'nom': 'x'}, 'type'), ({'type': 'jouet', 'id': 1, 'nom': 'x'}, 'type'),
+        for donnees, mot in (([], 'objet'), ({'type': 'jouet', 'id': 1, 'nom': 'x'}, 'type'),
                              ({'type': 'produit', 'id': 'abc', 'nom': 'x'}, 'id'), ({'type': 'produit', 'id': 0, 'nom': 'x'}, 'id'),
-                             ({'type': 'produit', 'id': 3}, 'nom'), ({'type': 'produit', 'id': 3, 'nom': 'x' * 201}, 'nom')):
+                             ({'type': 'produit', 'id': 3}, 'name'), ({'type': 'produit', 'id': 3, 'nom': 'x' * 201}, 'name')):
             with self.assertRaises(ValueError) as e:
                 ie.recevoir(donnees, cfg=CFG, demarrer=False)
             self.assertIn(mot, str(e.exception))
+
+
+    def test_corps_de_creation_de_l_erp_accepte_tel_quel(self):
+        corps = {'name': 'Avocat en dés', 'nature': 'brut', 'category': 'food', 'family': 'Fruits', 'conservation': 'ambient',
+                 'unit': 'kg', 'pickLocationId': '863628268183087', 'threshold': 0,
+                 'supplierRef': {'supplierId': '87459079656441944711510301710853369337046232', 'code': 'AV-01',
+                                 'packType': 'carton', 'packQuantity': 0, 'price': 0}}
+        rep = ie.recevoir(corps, cfg=CFG, demarrer=False)
+        self.assertEqual((rep['statut'], rep['type']), ('en_cours', 'ingredients'))
+        self.assertTrue(rep['url'].endswith(f"/erp/ingredients/{rep['id']}.webp"))
+        article = ie.article_du_hook(corps)
+        self.assertEqual((article['reference'], article['sous_categorie']), ('AV-01', 'Fruits'))
+        self.assertTrue(ie.transforme(article))  # « en dés » dans le nom
+        # Même nom (casse, accents, espaces) : même image, pas de seconde génération.
+        self.assertEqual(ie.recevoir(dict(corps, name='  avocat en DES '), cfg=CFG, demarrer=False)['id'], rep['id'])
+        # Une nature autre que « brut » rend l'aliment transformé, même si le nom ne le dit pas.
+        self.assertFalse(ie.transforme(ie.article_du_hook(dict(corps, name='Avocat', family=None))))
+        self.assertTrue(ie.transforme(ie.article_du_hook(dict(corps, name='Guacamole maison', nature='transforme'))))
+        # Le prompt n'impose jamais de contenant.
+        self.assertIn('Never any container', ie.prompt(article))
 
 
 if __name__ == '__main__':

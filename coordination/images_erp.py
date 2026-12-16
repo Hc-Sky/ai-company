@@ -28,6 +28,7 @@ import hmac
 import json
 from pathlib import Path
 import queue
+import re
 import sqlite3
 import threading
 import time
@@ -66,11 +67,16 @@ SOURCES = {
 NOMS_SOURCES = {'ingredients': 'Ingrédient', 'produits': 'Produit'}
 
 STYLE = (
-    'Realistic studio product photograph of a single subject: {sujet}. '
-    'The whole subject is visible, centered, filling about 80% of the frame, seen in a three-quarter view from slightly above. '
-    'Soft diffused light from the upper left, natural colors, sharp focus on the entire subject, appetizing and clean. '
-    'Fully transparent background: no backdrop, no surface, no table, no props, no cast shadow, no text, no added logo, no hands. '
-    'Show the item as it is usually bought or served: a fruit or vegetable whole, a drink in its usual bottle, can or glass.'
+    'Striking, high-end advertising hero shot, realistic studio product photograph of a single subject: {sujet}. '
+    'The whole subject is visible and centered, filling about 65% of the frame with an even empty margin on every side, '
+    'seen in a three-quarter view from slightly above, with a bold, dynamic and appetizing composition. '
+    'Soft diffused light from the upper left with crisp highlights, rich natural colors, sharp focus on the entire subject, fresh and glossy. '
+    'Fully transparent background with clean, crisp edges and no stray semi-transparent marks: no backdrop, no surface, no table, '
+    'no props, no cast shadow, no text, no added logo, no hands. Natural, irregular surface texture, never a repeated pattern. '
+    'Never any container or serving ware: no bowl, plate, dish, pan, tray, board, glass, cup, jar or basket; '
+    'only the retail packaging of the product itself (bottle, can, box) may appear. '
+    'Show the item as it is usually bought: a fruit or vegetable whole, a drink in its own bottle or can. '
+    'Branded products appear with the packaging currently sold in France, with French text on labels.'
 )
 STYLE_REFERENCES = 'Match exactly the photographic style, lighting, camera angle, framing and scale of the reference images. '
 
@@ -212,8 +218,27 @@ def sujet(article):
     return texte
 
 
+# Mots qui signalent un aliment transformé : il est alors mis en scène seul, sans contenant.
+TRANSFORME = re.compile(
+    r"\b(tranch|rondelle|lamelle|d[ée]s\b|cub|bille|quartier|morceau|r[âa]p|[ée]minc|hach|cisel|julienne|brunoise|"
+    r"pur[ée]e|coulis|sauce|salade|tartare|carpaccio|guacamole|houmous|hummus|tapenade|marin|cuit|r[ôo]ti|grill|"
+    r"[ée]pluch|pel[ée]|press|zest|pr[ée]par|"
+    r"slice|sliced|dice|diced|cube|cubed|ball|wedge|chunk|chopped|minced|grated|shredded|julienned|peeled|"
+    r"mashed|cooked|roasted|grilled|marinated|dip|spread|salad|prepared)",
+    re.IGNORECASE)
+CONTENANT = (' This is a prepared, processed food: show only the prepared food itself, free-standing with no container, '
+             'in an eye-catching arrangement: slices fanned out or stacked, pieces or balls in a neat sculpted pile with a few '
+             'pieces tumbling in mid-air, a sauce, dip or spread as a glossy sculpted swirl. No whole uncut product next to it.')
+
+
+def transforme(article):
+    texte = ' '.join(str(article.get(c) or '') for c in ('nom', 'sous_categorie', 'details'))
+    return bool(TRANSFORME.search(texte))
+
+
 def prompt(article, avec_references=False):
-    return (STYLE_REFERENCES if avec_references else '') + STYLE.format(sujet=sujet(article))
+    texte = STYLE.format(sujet=sujet(article)) + (CONTENANT if transforme(article) else '')
+    return (STYLE_REFERENCES if avec_references else '') + texte
 
 
 def references():
@@ -419,26 +444,51 @@ def lancer_en_arriere_plan(origine='page'):
 
 # --- Appel de l'ERP (hook) ----------------------------------------------------------------------------------------------
 
+NATURES_BRUTES = {'brut', 'brute', 'raw', 'cru', 'crue'}
+
+
+def _normaliser(nom):
+    import unicodedata
+    sans_accents = ''.join(c for c in unicodedata.normalize('NFKD', nom.lower()) if not unicodedata.combining(c))
+    return ' '.join(re.sub(r'[^a-z0-9]+', ' ', sans_accents).split())
+
+
+def identifiant(donnees, nom):
+    """L'`id` de l'ERP s'il est donné ; sinon un identifiant tiré du nom : même nom, même image (une seule génération)."""
+    brut = donnees.get('id')
+    if brut not in (None, ''):
+        texte = str(brut).strip()
+        if texte.isdigit() and 0 < int(texte) < 2 ** 63:
+            return int(texte)
+        raise ValueError('Champ « id » : un identifiant entier positif est attendu (ou aucun id : le nom suffit).')
+    return int(hashlib.sha256(_normaliser(nom).encode()).hexdigest()[:15], 16)
+
+
 def article_du_hook(donnees):
-    """L'article décrit par l'appel de l'ERP ; ValueError avec une raison lisible par Clément."""
+    """L'article décrit par l'appel de l'ERP ; ValueError avec une raison lisible par Clément.
+
+    Accepte le corps de création d'un article de l'ERP tel quel (`name`, `nature`, `category`, `family`, `supplierRef`…) :
+    sans `type`, c'est un ingrédient ; sans `id`, le nom identifie l'image ; les champs inutiles à l'image sont ignorés."""
     if not isinstance(donnees, dict):
         raise ValueError('Corps JSON attendu : un objet.')
-    source = ALIAS.get(str(donnees.get('type') or donnees.get('source') or '').strip().lower())
+    type_brut = str(donnees.get('type') or donnees.get('source') or 'ingredient').strip().lower()
+    source = ALIAS.get(type_brut)
     if not source:
-        raise ValueError('Champ « type » attendu : « ingredient » (inventory.items) ou « produit » (catalog.products).')
-    try:
-        erp_id = int(donnees.get('id'))
-        if erp_id <= 0:
-            raise ValueError
-    except (TypeError, ValueError):
-        raise ValueError('Champ « id » attendu : l’identifiant entier de l’article dans l’ERP.')
+        raise ValueError('Champ « type » : « ingredient » (par défaut) ou « produit ».')
     nom = str(donnees.get('nom') or donnees.get('name') or '').strip()
     if not nom or len(nom) > 200:
-        raise ValueError('Champ « nom » attendu (200 caractères au plus).')
+        raise ValueError('Champ « name » attendu (200 caractères au plus).')
+    erp_id = identifiant(donnees, nom)
     texte = lambda *cles: next((str(donnees[c]).strip()[:400] for c in cles if donnees.get(c) not in (None, '')), None)
-    return {'source': source, 'erp_id': erp_id, 'nom': nom, 'reference': texte('reference', 'sku'),
-            'categorie': texte('categorie', 'category'), 'sous_categorie': texte('sous_categorie', 'subcategory'),
-            'details': texte('details', 'description', 'notes')}
+    fournisseur = donnees.get('supplierRef') if isinstance(donnees.get('supplierRef'), dict) else {}
+    reference = texte('reference', 'sku') or (str(fournisseur.get('code')).strip()[:100] if fournisseur.get('code') else None)
+    details = texte('details', 'description', 'notes')
+    nature = str(donnees.get('nature') or '').strip().lower()
+    if nature and nature not in NATURES_BRUTES:
+        details = f'prepared, processed product ({nature})' + (f'; {details}' if details else '')
+    return {'source': source, 'erp_id': erp_id, 'nom': nom, 'reference': reference,
+            'categorie': texte('categorie', 'category'), 'sous_categorie': texte('sous_categorie', 'subcategory', 'family'),
+            'details': details}
 
 
 def _noter_appel(cx, article, statut, message=None):
