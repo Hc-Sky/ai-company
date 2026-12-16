@@ -52,6 +52,9 @@
       {{ lien_nav("/site/historique", "clock-counter-clockwise", "Historique", "/site/historique" if rubrique_site == 'historique' else '') }}
       {{ lien_nav("/site/bascule", "globe", "Bascule", "/site/bascule" if rubrique_site == 'bascule' else '') }}
 
+      <p class="nav-titre">ERP</p>
+      {{ lien_nav("/images-erp", "image-square", "Images des articles", actif) }}
+
       <p class="nav-titre">SEO</p>
       {{ lien_nav("/statistiques", "chart-bar", "Statistiques", actif) }}
       {{ lien_nav("/agence", "sparkle", "Agence SEO", actif) }}

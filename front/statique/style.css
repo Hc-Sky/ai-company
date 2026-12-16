@@ -2653,3 +2653,28 @@ body.carte-plein-ecran { overflow: hidden; }
 .p3d-ar-lien img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .p3d-ar-lien::after { content: "AR"; position: absolute; right: 4px; bottom: 4px; font: 700 .68rem/1 inherit; color: #fff; background: rgba(0, 0, 0, .65); padding: 3px 5px; border-radius: 5px; letter-spacing: .04em; }
 .p3d-ar > span { display: grid; gap: .1rem; } .p3d-ar > span > span { font-size: .84rem; color: var(--texte-doux); }
+
+/* Images des articles de l'ERP (/images-erp) : galerie sur damier, pour voir la transparence des images. */
+.ierp { display: grid; gap: 14px; }
+.ierp-alerte { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-color: var(--attente); background: var(--attente-doux); }
+.ierp-alerte p { margin: 4px 0 0; }
+.ierp-reglages { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 12px 16px; flex-wrap: wrap; }
+.ierp-reglages-texte { display: grid; gap: 2px; font-size: 13px; color: var(--texte-doux); }
+.ierp-titre { font-size: 16px; margin: 10px 0 0; }
+.ierp-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.ierp-carte { display: grid; grid-template-rows: auto 1fr; overflow: hidden; }
+.ierp-carte.ierp-ignore { opacity: .55; }
+.ierp-image { aspect-ratio: 1; display: grid; place-items: center; border-bottom: 1px solid var(--bordure);
+  background: repeating-conic-gradient(var(--surface-douce) 0 25%, var(--surface) 0 50%) 0 0 / 18px 18px; }
+.ierp-image img { width: 100%; height: 100%; object-fit: contain; }
+.ierp-vide { color: var(--texte-pale); transform: scale(2); }
+.ierp-texte { display: grid; gap: 4px; padding: 10px 12px 12px; align-content: start; }
+.ierp-tete { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.ierp-tete .statut { flex: none; }
+.ierp-erreur { color: var(--danger); }
+.ierp-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.ierp-actions form { margin: 0; }
+.ierp-tableau td { vertical-align: top; font-size: 13px; }
+.ierp-prompt summary { cursor: pointer; color: var(--accent); }
+.ierp-prompt p { max-width: 420px; white-space: normal; font-size: 12px; }
+.ierp-passages { list-style: none; margin: 0; padding: 12px 16px; display: grid; gap: 6px; font-size: 13px; }
