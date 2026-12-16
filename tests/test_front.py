@@ -460,3 +460,22 @@ class SiteFrontTests(unittest.TestCase):
             formulaire=self.client.get('/site/page/formulaire?route=/brunch/').text
             self.assertNotIn('data-editeur-page',formulaire);self.assertIn('name="_formulaire"',formulaire)
 
+
+    def test_page_images_erp(self):
+        from coordination import images_erp as ie
+        with TemporaryDirectory() as d:
+            r=Path(d)
+            with patch.object(ie,'DOSSIER',r),patch.object(ie,'BASE',r/'i.sqlite'),patch.object(ie,'ENV',r/'.env.images'),patch.object(ie,'REFERENCES',r/'ref'),\
+                 patch.object(ie,'FICHIERS',r/'f'),patch.object(ie,'VERROU',r/'l'),patch.object(ie,'lancer_en_arriere_plan') as lancer:
+                page=self.client.get('/images-erp').text
+                self.assertIn('Génération en pause',page);self.assertIn('OPENAI_API_KEY',page);self.assertIn('Images des articles',page)
+                with ie.base() as cx:ie.enregistrer_articles(cx,[{'source':'ingredients','erp_id':3,'nom':'Avocado <b>','categorie':'food'}],ie.maintenant())
+                page=self.client.get('/images-erp').text
+                self.assertIn('Avocado &lt;b&gt;',page);self.assertIn('À générer',page)
+                self.assertEqual(self.client.post('/images-erp/ingredients/3/ignorer').status_code,403)  # sans origine : refusé
+                self.assertEqual(self.post('/images-erp/ingredients/3/ignorer').status_code,303)
+                self.assertIn('Ignoré',self.client.get('/images-erp').text)
+                self.assertEqual(self.post('/images-erp/ingredients/3/supprimer').status_code,404)
+                self.assertIn('erreur=',self.post('/images-erp/autre/3/regenerer').headers['location'])
+                self.assertEqual(self.post('/images-erp/passage').status_code,303);lancer.assert_called_once()
+                self.assertEqual(self.client.get('/images-erp/image/1').status_code,404)

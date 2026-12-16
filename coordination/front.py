@@ -1486,6 +1486,39 @@ def depot3d_etat(did:str):
 
 
 # Plateaux en 3D : chaîne automatique (chaine3d.py) et validation par l'utilisateur ; rien ne part vers le site d'ici.
+@router.get('/images-erp')
+def images_erp_page(request:Request):
+    from coordination import images_erp
+    return rendre(request,'images_erp.html','/images-erp',v=images_erp.vue())
+
+
+@router.get('/images-erp/image/{image_id}',dependencies=[Depends(garde_lecture)])
+def images_erp_fichier(image_id:int):
+    from coordination import images_erp
+    try:chemin=images_erp.fichier(image_id)
+    except (OSError,ValueError):raise HTTPException(404)
+    return FileResponse(chemin,media_type='image/webp',headers={'Cache-Control':'max-age=86400','X-Content-Type-Options':'nosniff'})
+
+
+@router.post('/images-erp/passage',dependencies=[Depends(garde)])
+def images_erp_passage():
+    from coordination import images_erp
+    images_erp.lancer_en_arriere_plan('page')
+    return retour('/images-erp',info='Passage lancé : la page affiche le résultat dans une minute ou deux.')
+
+
+@router.post('/images-erp/{source}/{erp_id}/{action}',dependencies=[Depends(garde)])
+def images_erp_action(source:str,erp_id:int,action:str):
+    from coordination import images_erp
+    try:
+        if action=='regenerer':images_erp.regenerer(source,erp_id);info='Image redemandée : elle sera refaite au prochain passage.'
+        elif action=='ignorer':images_erp.ignorer(source,erp_id,True);info='Article ignoré : aucune image ne sera générée.'
+        elif action=='reprendre':images_erp.ignorer(source,erp_id,False);info='Article repris.'
+        else:raise HTTPException(404)
+    except ValueError as exc:return retour('/images-erp',erreur=str(exc))
+    return retour('/images-erp',info=info)
+
+
 @router.get('/site/3d')
 def site_3d(request:Request):
     from coordination import chaine3d
