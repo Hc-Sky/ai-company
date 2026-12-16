@@ -1,16 +1,19 @@
 """Images des articles de l'ERP : chaque aliment ou boisson créé dans l'ERP reçoit son image, sans validation humaine.
 
-Décision de l'utilisateur du 16 décembre 2026. Un passage (toutes les 10 minutes par launchd, ou à la demande depuis la
-page `/images-erp`) lit l'ERP en lecture seule, repère les articles sans image ou dont la fiche a changé, génère l'image
-avec le modèle d'image d'OpenAI (réaliste, détourée sur fond transparent, même style pour toute la série) et l'envoie
-dans le bucket Cloudflare R2, où l'ERP vient la chercher. L'Atelier n'écrit jamais dans les schémas de l'ERP.
+Décision de l'utilisateur du 16 décembre 2026. L'ERP (Clément) appelle `POST /api/images-erp` quand un article est
+créé ou modifié (contrat : `docs/IMAGES_ERP.md`). L'Atelier répond tout de suite avec l'adresse de l'image, la génère
+avec le modèle d'image d'OpenAI (réaliste, détourée sur fond transparent, même style pour toute la série) et la dépose
+dans le bucket Cloudflare R2, où l'ERP vient la chercher. Les générations passent une à une dans une file. Aucune lecture
+régulière de l'ERP ; le bouton « Rattraper » de la page `/images-erp` le lit une fois (lecture seule) pour les articles
+créés avant le branchement. L'Atelier n'écrit jamais dans les schémas de l'ERP.
 
 Dans R2 : `erp/<source>/<id>.webp` (adresse stable, que l'ERP peut construire seul à partir de l'id de l'article) et
 `erp/index.json` (toutes les images, avec leur version, pour casser le cache avec `?v=`).
 
 Réglages dans `.env.images` (hors Git, jamais affichés) : OPENAI_API_KEY, R2_ACCOUNT_ID, R2_ACCESS_KEY_ID,
-R2_SECRET_ACCESS_KEY, R2_BUCKET, R2_URL_PUBLIQUE (facultatif : domaine public du bucket), IMAGES_MODELE, IMAGES_QUALITE,
-IMAGES_PLAFOND_JOUR. Sans clé, rien n'est généré et la page dit ce qui manque.
+R2_SECRET_ACCESS_KEY, R2_BUCKET, IMAGES_HOOK_SECRET (jeton que l'ERP envoie), R2_URL_PUBLIQUE (facultatif : domaine
+public du bucket), IMAGES_MODELE, IMAGES_QUALITE, IMAGES_PLAFOND_JOUR. Sans clé, rien n'est généré et la page dit ce qui
+manque.
 
 Garde-fous de coût : plafond d'images par jour et par passage, trois échecs au plus pour une même fiche (une fiche
 modifiée ou « Regénérer » relance). Images de style facultatives dans `.runtime/images-erp/references/` : jointes à
@@ -24,6 +27,7 @@ import hashlib
 import hmac
 import json
 from pathlib import Path
+import queue
 import sqlite3
 import threading
 import time
@@ -46,7 +50,11 @@ ESSAIS = 3
 REFERENCES_MAX = 4
 # Tarifs de l'API par million de tokens (developers.openai.com/api/docs/pricing, 16 décembre 2026), en dollars.
 TARIFS = {'image_entree': 8.0, 'image_sortie': 30.0, 'texte_entree': 5.0}
-CLES = ('OPENAI_API_KEY', 'R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET')
+CLES = ('OPENAI_API_KEY', 'R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET', 'IMAGES_HOOK_SECRET')
+GENERATION = CLES[:5]  # ce qu'il faut pour générer et déposer ; le jeton ne sert qu'à l'appel de l'ERP
+# Noms acceptés dans l'appel de l'ERP pour dire d'où vient l'article.
+ALIAS = {'ingredient': 'ingredients', 'ingredients': 'ingredients', 'item': 'ingredients', 'inventory.items': 'ingredients',
+         'produit': 'produits', 'produits': 'produits', 'product': 'produits', 'catalog.products': 'produits'}
 
 # Lecture seule de l'ERP : aliments et boissons de l'inventaire, produits traiteur du catalogue (Sea Toys exclu).
 SOURCES = {
@@ -87,8 +95,8 @@ def config(env=None):
     return valeurs
 
 
-def manquants(cfg):
-    return [c for c in CLES if not cfg.get(c)]
+def manquants(cfg, cles=CLES):
+    return [c for c in cles if not cfg.get(c)]
 
 
 def _entier(cfg, cle, defaut):
@@ -111,6 +119,8 @@ create table if not exists images(id integer primary key, source text not null, 
 create index if not exists images_article on images(source, erp_id, id);
 create table if not exists passages(id integer primary key, debut text not null, fin text, origine text, articles integer,
   nouveaux integer, generees integer, erreurs integer, message text);
+create table if not exists appels(id integer primary key, recu_le text not null, source text, erp_id integer, nom text,
+  statut text not null, message text);
 '''
 
 
@@ -310,12 +320,12 @@ def index(cx, cfg):
 # --- Passage -----------------------------------------------------------------------------------------------------------
 
 @contextmanager
-def _exclusif():
-    """Un seul passage à la fois (launchd et bouton de la page) ; un second rend None au lieu d'attendre."""
+def _exclusif(attendre=False):
+    """Une génération à la fois (file de l'ERP, rattrapage, ligne de commande) ; sans `attendre`, rend False si c'est pris."""
     DOSSIER.mkdir(parents=True, exist_ok=True)
     with open(VERROU, 'w') as f:
         try:
-            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            fcntl.flock(f, fcntl.LOCK_EX | (0 if attendre else fcntl.LOCK_NB))
         except BlockingIOError:
             yield False
             return
@@ -328,7 +338,7 @@ def _exclusif():
 def passage(origine='planifié', cfg=None, lecteur=None, generateur=None, envoyeur=None, base_chemin=None):
     """Un tour complet : lire l'ERP, générer ce qui manque (dans les plafonds), envoyer dans R2, noter l'historique."""
     cfg = config() if cfg is None else cfg
-    manque = manquants(cfg)
+    manque = manquants(cfg, GENERATION)
     lecteur = lecteur or lire_erp
     generateur = generateur or (lambda texte, style: generer_openai(texte, cfg, style))
     envoyeur = envoyeur or (lambda cle, corps, mime: envoyer_r2(cle, corps, mime, cfg))
@@ -403,8 +413,118 @@ def _une_image(cx, article, cfg, style, generateur, envoyeur):
 
 
 def lancer_en_arriere_plan(origine='page'):
-    """Bouton « Lancer un passage » : le passage tourne à côté du portail, la page se recharge ensuite."""
+    """Bouton « Rattraper » : lit l'ERP une fois et génère ce qui manque, à côté du portail."""
     threading.Thread(target=passage, kwargs={'origine': origine}, daemon=True).start()
+
+
+# --- Appel de l'ERP (hook) ----------------------------------------------------------------------------------------------
+
+def article_du_hook(donnees):
+    """L'article décrit par l'appel de l'ERP ; ValueError avec une raison lisible par Clément."""
+    if not isinstance(donnees, dict):
+        raise ValueError('Corps JSON attendu : un objet.')
+    source = ALIAS.get(str(donnees.get('type') or donnees.get('source') or '').strip().lower())
+    if not source:
+        raise ValueError('Champ « type » attendu : « ingredient » (inventory.items) ou « produit » (catalog.products).')
+    try:
+        erp_id = int(donnees.get('id'))
+        if erp_id <= 0:
+            raise ValueError
+    except (TypeError, ValueError):
+        raise ValueError('Champ « id » attendu : l’identifiant entier de l’article dans l’ERP.')
+    nom = str(donnees.get('nom') or donnees.get('name') or '').strip()
+    if not nom or len(nom) > 200:
+        raise ValueError('Champ « nom » attendu (200 caractères au plus).')
+    texte = lambda *cles: next((str(donnees[c]).strip()[:400] for c in cles if donnees.get(c) not in (None, '')), None)
+    return {'source': source, 'erp_id': erp_id, 'nom': nom, 'reference': texte('reference', 'sku'),
+            'categorie': texte('categorie', 'category'), 'sous_categorie': texte('sous_categorie', 'subcategory'),
+            'details': texte('details', 'description', 'notes')}
+
+
+def _noter_appel(cx, article, statut, message=None):
+    cx.execute('insert into appels(recu_le, source, erp_id, nom, statut, message) values(?,?,?,?,?,?)',
+               (maintenant(), article.get('source'), article.get('erp_id'), article.get('nom'), statut, message))
+
+
+def recevoir(donnees, cfg=None, base_chemin=None, demarrer=True):
+    """Appel de l'ERP : enregistre l'article, met sa génération en file et rend tout de suite l'adresse de l'image."""
+    cfg = config() if cfg is None else cfg
+    article = article_du_hook(donnees)
+    cle = cle_r2(article['source'], article['erp_id'])
+    reponse = {'type': article['source'], 'id': article['erp_id'], 'cle': cle, 'url': url_publique(cle, cfg)}
+    with base(base_chemin) as cx:
+        quand = maintenant()
+        enregistrer_articles(cx, [article], quand)
+        if donnees.get('regenerer'):
+            cx.execute('update articles set force=1, ignore=0 where source=? and erp_id=?', (article['source'], article['erp_id']))
+        ligne = cx.execute('select ignore from articles where source=? and erp_id=?', (article['source'], article['erp_id'])).fetchone()
+        a_faire = any(a['source'] == article['source'] and a['erp_id'] == article['erp_id'] for a in a_generer(cx))
+        manque = manquants(cfg, GENERATION)
+        if ligne['ignore']:
+            statut, message = 'ignore', 'Article ignoré depuis l’Atelier : aucune image.'
+        elif not a_faire and cx.execute("select 1 from images where source=? and erp_id=? and statut='ok'",
+                                        (article['source'], article['erp_id'])).fetchone():
+            statut, message = 'a_jour', 'L’image existe déjà pour cette fiche.'
+        elif not a_faire:
+            statut, message = 'bloque', f'{ESSAIS} échecs pour cette fiche : à relancer depuis l’Atelier (« Regénérer »).'
+        elif manque:
+            statut, message = 'non_configure', f'Génération pas encore configurée dans l’Atelier ({", ".join(manque)}).'
+        elif generees_aujourdhui(cx, quand) >= _entier(cfg, 'IMAGES_PLAFOND_JOUR', PLAFOND_JOUR):
+            statut, message = 'plafond', 'Plafond d’images du jour atteint : l’article sera fait par un rattrapage.'
+        else:
+            statut, message = 'en_cours', 'Image en cours de génération (environ une minute).'
+        _noter_appel(cx, article, statut, None if statut == 'en_cours' else message)
+    if statut == 'en_cours' and demarrer:
+        _FILE.put((article['source'], article['erp_id']))
+        _demarrer_ouvrier()
+    return dict(reponse, statut=statut, message=message)
+
+
+_FILE = queue.Queue()
+_OUVRIER = {'fil': None}
+_OUVRIER_VERROU = threading.Lock()
+
+
+def _demarrer_ouvrier():
+    with _OUVRIER_VERROU:
+        if _OUVRIER['fil'] is None or not _OUVRIER['fil'].is_alive():
+            _OUVRIER['fil'] = threading.Thread(target=_ouvrier, daemon=True, name='images-erp')
+            _OUVRIER['fil'].start()
+
+
+def _ouvrier():
+    while True:
+        source, erp_id = _FILE.get()
+        try:
+            traiter(source, erp_id)
+        except Exception:
+            pass  # l'échec est noté dans l'historique par _une_image ; la file continue
+        finally:
+            _FILE.task_done()
+
+
+def en_file():
+    return _FILE.qsize()
+
+
+def traiter(source, erp_id, cfg=None, generateur=None, envoyeur=None, base_chemin=None):
+    """Génère l'image d'un article s'il en a besoin ; rend True, False (échec) ou None (rien à faire)."""
+    cfg = config() if cfg is None else cfg
+    if manquants(cfg, GENERATION):
+        return None
+    generateur = generateur or (lambda texte, style: generer_openai(texte, cfg, style))
+    envoyeur = envoyeur or (lambda cle, corps, mime: envoyer_r2(cle, corps, mime, cfg))
+    with _exclusif(attendre=True), base(base_chemin) as cx:
+        article = next((a for a in a_generer(cx) if a['source'] == source and a['erp_id'] == int(erp_id)), None)
+        if article is None or generees_aujourdhui(cx, maintenant()) >= _entier(cfg, 'IMAGES_PLAFOND_JOUR', PLAFOND_JOUR):
+            return None
+        ok = _une_image(cx, article, cfg, references(), generateur, envoyeur)
+        if ok:
+            try:
+                envoyeur('erp/index.json', json.dumps(index(cx, cfg), ensure_ascii=False, indent=1).encode(), 'application/json')
+            except Exception:
+                pass  # l'image est en place ; le manifeste sera réécrit à la prochaine image
+        return ok
 
 
 # --- Actions de la page -------------------------------------------------------------------------------------------------
@@ -473,13 +593,14 @@ def vue(base_chemin=None, cfg=None):
         historique = [dict(i) for i in cx.execute(
             'select images.*, articles.nom from images left join articles using(source, erp_id) order by images.id desc limit 60')]
         passages = [dict(p) for p in cx.execute('select * from passages order by id desc limit 12')]
+        appels = [dict(p) for p in cx.execute('select * from appels order by id desc limit 30')]
         mois = maintenant()[:7]
         totaux = cx.execute("select count(*) n, coalesce(sum(cout_usd), 0) c from images where statut='ok'").fetchone()
         du_mois = cx.execute("select count(*) n, coalesce(sum(cout_usd), 0) c from images where substr(cree_le, 1, 7)=?", (mois,)).fetchone()
         aujourdhui = generees_aujourdhui(cx, maintenant())
     compte = {e: sum(1 for a in articles if a['etat'] == e) for e in ('ok', 'a_faire', 'a_refaire', 'erreur', 'bloque', 'ignore')}
     return {
-        'articles': articles, 'historique': historique, 'passages': passages, 'compte': compte,
+        'articles': articles, 'historique': historique, 'passages': passages, 'appels': appels, 'en_file': en_file(), 'compte': compte,
         'total_images': totaux['n'], 'cout_total': round(totaux['c'], 2), 'images_mois': du_mois['n'], 'cout_mois': round(du_mois['c'], 2),
         'aujourdhui': aujourdhui, 'plafond_jour': _entier(cfg, 'IMAGES_PLAFOND_JOUR', PLAFOND_JOUR), 'par_passage': PAR_PASSAGE,
         'manquants': manquants(cfg), 'modele': cfg.get('IMAGES_MODELE') or MODELE, 'qualite': cfg.get('IMAGES_QUALITE') or QUALITE,

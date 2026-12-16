@@ -141,6 +141,31 @@ class ImagesErpTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             ie.regenerer('autre', 1)
 
+    def test_appel_de_l_erp_enregistre_met_en_file_et_rend_l_adresse(self):
+        cfg = dict(CFG, IMAGES_HOOK_SECRET='s')
+        r = ie.recevoir({'type': 'ingredient', 'id': '42', 'name': 'Avocado', 'category': 'food'}, cfg=cfg, demarrer=False)
+        self.assertEqual((r['statut'], r['type'], r['id'], r['cle']), ('en_cours', 'ingredients', 42, 'erp/ingredients/42.webp'))
+        self.assertEqual(r['url'], 'https://medias.example.test/erp/ingredients/42.webp')
+        faux = Faux()
+        self.assertTrue(ie.traiter('ingredients', 42, cfg=cfg, generateur=faux.generer, envoyeur=faux.envoyer))
+        self.assertEqual([c for c, _, _ in faux.envois], ['erp/ingredients/42.webp', 'erp/index.json'])
+        self.assertIsNone(ie.traiter('ingredients', 42, cfg=cfg, generateur=faux.generer, envoyeur=faux.envoyer))  # déjà fait
+        self.assertEqual(ie.recevoir({'type': 'ingredient', 'id': 42, 'nom': 'Avocado', 'categorie': 'food'}, cfg=cfg, demarrer=False)['statut'], 'a_jour')
+        self.assertEqual(ie.recevoir({'type': 'ingredient', 'id': 42, 'nom': 'Avocado', 'categorie': 'food', 'regenerer': True}, cfg=cfg, demarrer=False)['statut'], 'en_cours')
+        self.assertEqual(ie.recevoir({'type': 'produit', 'id': 5, 'nom': 'Prosecco'}, cfg={}, demarrer=False)['statut'], 'non_configure')
+        ie.ignorer('produits', 5)
+        self.assertEqual(ie.recevoir({'type': 'produit', 'id': 5, 'nom': 'Prosecco'}, cfg=cfg, demarrer=False)['statut'], 'ignore')
+        appels = ie.vue(cfg=cfg)['appels']
+        self.assertEqual([a['statut'] for a in appels], ['ignore', 'non_configure', 'en_cours', 'a_jour', 'en_cours'])
+
+    def test_appel_invalide_refuse_avec_une_raison(self):
+        for donnees, mot in (([], 'objet'), ({'id': 1, 'nom': 'x'}, 'type'), ({'type': 'jouet', 'id': 1, 'nom': 'x'}, 'type'),
+                             ({'type': 'produit', 'id': 'abc', 'nom': 'x'}, 'id'), ({'type': 'produit', 'id': 0, 'nom': 'x'}, 'id'),
+                             ({'type': 'produit', 'id': 3}, 'nom'), ({'type': 'produit', 'id': 3, 'nom': 'x' * 201}, 'nom')):
+            with self.assertRaises(ValueError) as e:
+                ie.recevoir(donnees, cfg=CFG, demarrer=False)
+            self.assertIn(mot, str(e.exception))
+
 
 if __name__ == '__main__':
     unittest.main()

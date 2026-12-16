@@ -1500,11 +1500,29 @@ def images_erp_fichier(image_id:int):
     return FileResponse(chemin,media_type='image/webp',headers={'Cache-Control':'max-age=86400','X-Content-Type-Options':'nosniff'})
 
 
+@router.post('/api/images-erp')
+async def images_erp_hook(request:Request):
+    """Appel de l'ERP (contrat : docs/IMAGES_ERP.md) : jeton partagé, pas de session ; l'image est générée à côté."""
+    import hmac
+    from coordination import images_erp
+    cfg=images_erp.config();secret=cfg.get('IMAGES_HOOK_SECRET','')
+    fourni=request.headers.get('authorization','').removeprefix('Bearer ').strip()
+    if not secret or not hmac.compare_digest(fourni.encode(),secret.encode()):
+        return JSONResponse({'erreur':'Jeton absent ou invalide (en-tête Authorization: Bearer …).'},401,headers=ENTETES)
+    corps=await request.body()
+    if len(corps)>16_000:return JSONResponse({'erreur':'Corps trop long.'},413,headers=ENTETES)
+    try:donnees=json.loads(corps or b'null')
+    except ValueError:return JSONResponse({'erreur':'Corps JSON illisible.'},400,headers=ENTETES)
+    try:r=await run_in_threadpool(images_erp.recevoir,donnees,cfg)
+    except ValueError as exc:return JSONResponse({'erreur':str(exc)},400,headers=ENTETES)
+    return JSONResponse(r,202 if r['statut']=='en_cours' else 200,headers=ENTETES)
+
+
 @router.post('/images-erp/passage',dependencies=[Depends(garde)])
 def images_erp_passage():
     from coordination import images_erp
-    images_erp.lancer_en_arriere_plan('page')
-    return retour('/images-erp',info='Passage lancé : la page affiche le résultat dans une minute ou deux.')
+    images_erp.lancer_en_arriere_plan('rattrapage')
+    return retour('/images-erp',info='Rattrapage lancé : l’ERP est lu une fois, les images manquantes arrivent dans quelques minutes.')
 
 
 @router.post('/images-erp/{source}/{erp_id}/{action}',dependencies=[Depends(garde)])
