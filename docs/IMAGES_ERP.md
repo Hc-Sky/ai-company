@@ -72,8 +72,8 @@ Immédiate : la génération se fait ensuite, en 15 à 30 secondes.
 
 - Adresse stable : celle rendue dans `url` (`https://<domaine public R2>/erp/ingredients/<id>.webp`).
   WebP 1024 × 1024 avec transparence.
-- Manifeste : `https://<domaine public R2>/erp/index.json` liste toutes les images (`type`, `id`, `nom`, `url`, `version`,
-  `genere_le`). Après une nouvelle version, ajouter `?v=<version>` à l'adresse pour passer le cache (1 h).
+- Manifeste : `https://<domaine public R2>/erp/index.json` liste toutes les images (`images` : `source`, `erp_id`, `reference`,
+  `nom`, `cle`, `url`, `version`, `a_jour`, `genere_le`, `octets`). Après une nouvelle version, ajouter `?v=<version>` à l'adresse pour passer le cache (1 h).
 - Un renommage dans l'ERP suivi d'un nouvel appel donne une nouvelle version au même endroit.
 
 ## Accès depuis l'extérieur
