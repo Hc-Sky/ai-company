@@ -78,6 +78,14 @@ Immédiate : la génération se fait ensuite, en 15 à 30 secondes.
 
 ## Accès depuis l'extérieur
 
-L'Atelier tourne aujourd'hui sur un Mac, sans adresse publique. L'ERP pourra l'appeler une fois le tunnel Cloudflare
-ouvert (`atelier.labelle-table.com`, voir `coordination/acces.py`). L'application Cloudflare Access du tunnel devra
-accepter un jeton de service pour l'ERP : l'ERP envoie alors aussi `CF-Access-Client-Id` et `CF-Access-Client-Secret`.
+Depuis le 18 décembre 2026, la génération tourne sur le serveur Hetzner « N8N » (l'Atelier du Mac ne génère plus) :
+
+```
+POST https://atelier.128-140-41-252.nip.io/api/images-erp
+```
+
+Le Caddy du serveur (celui du n8n) ne publie que cette route, en POST, corps de 32 Ko au plus ; toute autre adresse
+répond 404, et l'Atelier lui-même reste fermé. `nip.io` est un service tiers de noms gratuits : pour la production, le
+remplacer par un nom à soi (ex. `atelier-api.<domaine>`) en changeant seulement le bloc du Caddyfile. Si l'Atelier est un
+jour publié derrière Cloudflare Access, l'application Access devra accepter un jeton de service pour l'ERP : l'ERP
+enverra alors aussi `CF-Access-Client-Id` et `CF-Access-Client-Secret`.
