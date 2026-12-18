@@ -67,6 +67,7 @@ def http(url, data=None, methode=None):
 
 def fichiers_compose():
     noms = ['compose.yaml', 'compose.n8n.lock.json', 'compose.rag.lock.json', 'compose.phoenix.yaml'] + ([] if MACOS else ['compose.linux.yaml'])
+    noms += ['compose.machine.yaml'] if (ROOT / 'infra/compose.machine.yaml').exists() else []  # réglages de la machine, hors Git
     return [DOCKER, 'compose', '-p', PROJET_DOCKER, '--env-file', str(ROOT / 'infra/.env'), *sum((['-f', str(ROOT / 'infra' / n)] for n in noms), [])]
 
 

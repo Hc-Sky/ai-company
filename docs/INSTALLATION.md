@@ -41,6 +41,8 @@ Ajouter `--yes` pour accepter l’installation des logiciels manquants, et `--sa
   3. Écrire `.env.acces` à la racine (hors Git) : `ATELIER_ACCES_HOTE=atelier.labelle-table.com`, `ATELIER_ACCES_EQUIPE=<equipe>.cloudflareaccess.com`, `ATELIER_ACCES_AUD=<AUD>`, puis relancer le portail.
   4. Vérifier : sans connexion Access, l’adresse publique répond 403 ; après connexion, l’Atelier s’ouvre. Toute requête arrivée par Cloudflare doit porter un jeton Access valide (signature, application, émetteur, dates), sinon 403 ; les requêtes locales du serveur (n8n et `/tick`, scripts) restent permises. Sans `.env.acces` (le Mac), rien ne change.
 
+- **Serveur Linux :** `infra/systemd/atelier.service` relance l'Atelier au démarrage de la machine (installation en tête du fichier). Sur un petit serveur partagé, `infra/compose.machine.yaml` (hors Git, lu au démarrage et à la reprise s'il existe) porte les réglages propres à la machine, par exemple des plafonds `mem_limit`. Depuis un poste qui garde son propre Atelier sur 8012 : `ATELIER_ACCES_TUNNEL_SSH=18012` dans `.env.acces` du serveur, puis `ssh -N -L 18012:127.0.0.1:8012 …` et http://localhost:18012.
+
 ## Limites à connaître
 
 - **Installation à neuf = instance vide.** Vos missions, dossiers et corpus privés ne sont pas dans Git. Pour les retrouver sur une autre machine : `./atelier backup` sur l’ancienne, puis, sur la nouvelle juste après `./atelier install`, `./atelier reprise --archive <snapshot.tar.enc> --cle <backup-master.key> --remplacer` (voir `docs/SAUVEGARDE_RESTAURATION.md`).
