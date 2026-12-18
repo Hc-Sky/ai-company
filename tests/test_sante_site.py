@@ -51,6 +51,13 @@ class SanteSiteTests(unittest.TestCase):
         self.assertIsNone(r['github']);self.assertTrue(r['erreurs'][0].startswith('GitHub'))
         self.assertEqual(r['local']['branche'], 'master')
 
+    def test_gh_absent(self):
+        def executer(args, **k):
+            if 'gh' in args[0]:raise FileNotFoundError(2, 'No such file or directory', args[0])
+            return faux_executer(args)
+        r = s.lire_depot(executer=executer)
+        self.assertEqual(r['erreurs'][0], 'GitHub : outil gh absent sur cette machine (accès GitHub non configuré)')
+
     def test_analytics(self):
         with TemporaryDirectory() as d:
             base = Path(d) / 'c.sqlite'

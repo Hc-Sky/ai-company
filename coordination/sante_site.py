@@ -31,7 +31,10 @@ def _cmd(args, cwd=None, executer=subprocess.run):
 
 def _gh(args, executer=subprocess.run):
     gh = shutil.which('gh') or '/opt/homebrew/bin/gh'
-    return json.loads(_cmd([gh, *args], executer=executer) or 'null')
+    try:
+        return json.loads(_cmd([gh, *args], executer=executer) or 'null')
+    except FileNotFoundError:  # serveur sans GitHub CLI : le dire, plutôt qu'un chemin du Mac
+        raise RuntimeError('outil gh absent sur cette machine (accès GitHub non configuré)') from None
 
 
 def lire_depot(executer=subprocess.run):
