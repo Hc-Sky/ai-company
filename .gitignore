@@ -14,3 +14,4 @@ outputs/observability/
 /projects/campaign-demo/
 /projects/benchmark-la-belle-table/
 /projects/missions/
+infra/compose.machine.yaml

@@ -8,6 +8,8 @@ if [[ "$(uname -s)" != "Darwin" ]]; then
   files+=(compose.linux.yaml)
   services+=(ollama relais-hote)
 fi
+# Réglages propres à la machine, hors Git (ex. plafonds de mémoire sur un petit serveur partagé).
+[[ -f "$base/infra/compose.machine.yaml" ]] && files+=(compose.machine.yaml)
 args=()
 for file in .env "${files[@]}"; do
   test -f "$base/infra/$file" || { echo "Configuration absente : $file" >&2; exit 1; }

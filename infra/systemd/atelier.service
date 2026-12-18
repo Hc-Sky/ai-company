@@ -1,0 +1,22 @@
+# Démarrage de l'Atelier avec le serveur (Linux). Les conteneurs repartent seuls (restart: unless-stopped),
+# pas Paperclip, le portail ni les services Python : ce service lance `./atelier start` après Docker.
+# Installation (root), en adaptant User et les chemins si l'Atelier n'est pas dans /home/atelier/atelier :
+#   install -m 644 infra/systemd/atelier.service /etc/systemd/system/ && systemctl daemon-reload && systemctl enable atelier
+[Unit]
+Description=L'Atelier (Paperclip, portail, services Python)
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User=atelier
+WorkingDirectory=/home/atelier/atelier
+ExecStart=/home/atelier/atelier/atelier start
+ExecStop=/home/atelier/atelier/atelier stop
+TimeoutStartSec=1500
+TimeoutStopSec=300
+
+[Install]
+WantedBy=multi-user.target
