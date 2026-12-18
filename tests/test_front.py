@@ -371,6 +371,8 @@ class SiteFrontTests(unittest.TestCase):
              'fusionnees':[],'compte':{'en_ligne':1,'retiree':0,'fusionnee':0,'en_attente':0,'a_corriger':0,'par_type':{'contenu':0,'coherence':0,'seo':0,'visuel':0}},'a_ecrire':0,'produits':[],'mise_en_ligne':None,'non_envoyes':{'nombre':2,'depuis':None}}
         with patch.object(site_pilotage,'vue',return_value=vue):
             page=self.client.get('/site');self.assertEqual(page.status_code,200);self.assertIn('Plateaux &lt;b&gt;',page.text);self.assertIn('Envoyer sur le staging',page.text)
+        with patch.object(site_pilotage,'vue',side_effect=RuntimeError('cerveau vide')):  # serveur neuf : message, pas d'erreur 500
+            page=self.client.get('/site');self.assertEqual(page.status_code,200);self.assertIn('RuntimeError : cerveau vide',page.text)
         with patch.object(site_pilotage,'retirer') as retirer:
             rep=self.post('/site/retirer',route='/plateaux-aperitifs/');self.assertEqual(rep.status_code,303);retirer.assert_called_once_with('/plateaux-aperitifs/')
         with patch.object(site_pilotage,'vue',return_value=vue):

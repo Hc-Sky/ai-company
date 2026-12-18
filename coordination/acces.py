@@ -16,6 +16,8 @@ Réglages : `.env.acces` à la racine (hors Git), trois lignes :
 et, en option, les adresses du labo, qui n'ouvrent que le Dépôt 3D (envoi des vidéos des plateaux) :
   ATELIER_ACCES_LABO=labo@exemple.fr,autre@exemple.fr
 Ces adresses doivent aussi figurer dans la règle de l'application Access, qui reste la première porte.
+Indépendamment de Cloudflare, un serveur joint par tunnel SSH depuis un poste qui a déjà son Atelier sur 8012 :
+  ATELIER_ACCES_TUNNEL_SSH=18012                      (ssh -L 18012:127.0.0.1:8012 …, puis http://localhost:18012)
 """
 import base64
 import json
@@ -62,9 +64,26 @@ def origine(request, cfg=None):
     return ('https://' if cfg and hote == cfg['hote'] else 'http://') + hote
 
 
-def origines(cfg=None):
+def ports_tunnel(env=None):
+    """Ports locaux d'un tunnel SSH vers ce serveur (`ATELIER_ACCES_TUNNEL_SSH=18012` dans `.env.acces`).
+
+    Le poste qui ouvre le tunnel garde souvent son propre Atelier sur 8012 : le navigateur voit alors
+    http://localhost:18012, que l'interface doit accepter comme origine. Seuls des numéros de port sont retenus."""
+    try:
+        lignes = Path(env or ENV).read_text().splitlines()
+    except OSError:
+        return ()
+    for ligne in lignes:
+        cle, _, valeur = ligne.partition('=')
+        if cle.strip() == 'ATELIER_ACCES_TUNNEL_SSH':
+            return tuple(int(p) for p in (x.strip() for x in valeur.split(',')) if p.isdigit() and 0 < int(p) < 65536)
+    return ()
+
+
+def origines(cfg=None, env=None):
     base = {'http://127.0.0.1:8012', 'http://localhost:8012'}
-    cfg = cfg if cfg is not None else config()
+    base |= {f'http://{h}:{p}' for p in ports_tunnel(env) for h in ('127.0.0.1', 'localhost')}
+    cfg = cfg if cfg is not None else config(env)
     return base | ({'https://' + cfg['hote']} if cfg else set())
 
 

@@ -129,6 +129,16 @@ class Reglages(unittest.TestCase):
         self.assertIsNone(acces.config(f.name))  # incomplet : porte éteinte plutôt que mal réglée
         Path(f.name).unlink()
 
+    def test_tunnel_ssh(self):
+        with tempfile.NamedTemporaryFile('w', suffix='.env', delete=False) as f:
+            f.write('ATELIER_ACCES_TUNNEL_SSH= 18012 , x, 99999\n')
+        self.assertEqual(acces.ports_tunnel(f.name), (18012,))
+        self.assertIsNone(acces.config(f.name))  # le tunnel seul n'allume pas Cloudflare Access
+        self.assertEqual(acces.origines(env=f.name), {'http://127.0.0.1:8012', 'http://localhost:8012',
+                                                       'http://127.0.0.1:18012', 'http://localhost:18012'})
+        self.assertNotIn('http://localhost:18012', acces.origines(env=Path(f.name).with_suffix('.absent')))
+        Path(f.name).unlink()
+
 
 if __name__ == '__main__':
     unittest.main()

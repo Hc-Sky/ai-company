@@ -693,7 +693,7 @@ def page_site(request:Request,onglet:str='pages',type:str=''):
     from coordination import site_pilotage
     site=erreur_site=None
     try:site=site_pilotage.vue()
-    except Exception as exc:erreur_site=type(exc).__name__+' : '+str(exc)[:200]
+    except Exception as exc:erreur_site=exc.__class__.__name__+' : '+str(exc)[:200]  # `type` est ici le paramètre de la requête
     onglet={'a_completer':'a_corriger'}.get(onglet,onglet)  # ancienne adresse
     onglet=onglet if onglet in {'publiees','a_corriger','non_publiees','plateaux','fusionnees'} else 'publiees'
     type_probleme=type if type in site_pilotage.TYPES_PROBLEME else ''
